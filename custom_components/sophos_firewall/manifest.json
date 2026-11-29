@@ -2,7 +2,8 @@
   "domain": "sophos_firewall",
   "name": "Sophos Firewall",
   "codeowners": [
-    "@johnnyh1975"
+    "@johnnyh1975",
+    "@hdcoffeeboy"
   ],
   "config_flow": true,
   "documentation": "https://github.com/johnnyh1975/ha_sophos_fw",
