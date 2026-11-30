@@ -542,3 +542,121 @@ async def test_wireless_status_with_unknown_interface(
 async def test_ipsec_activate(client: SophosClient, xml_api: FakeSophosApi) -> None:
     await client.set_ipsec_connection_active("Azure_VPN", True)
     assert xml_api.ipsec_actions == [("Active", "Azure_VPN")]
+
+
+# ── Timed-out writes (#46) ────────────────────────────────────────────────────
+# Field data (SFVH, SFOS 22.0.1 MR-1): the firewall answers a <Set> only after
+# applying it; writes over 20 s timed out on the client but had been applied.
+
+
+@pytest.fixture
+def no_readback_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "custom_components.sophos_firewall.sophos_client.WRITE_READBACK_INTERVAL", 0
+    )
+
+
+async def test_writes_get_the_longer_timeout(
+    client: SophosClient, session: aiohttp.ClientSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    timeouts: dict[str, float | None] = {}
+    original = session.post
+
+    def spy(url: str, **kwargs: Any) -> Any:
+        xml = kwargs["data"]["reqxml"]
+        timeouts["set" if "<Set" in xml else "get"] = kwargs["timeout"].total
+        return original(url, **kwargs)
+
+    monkeypatch.setattr(session, "post", spy)
+    await client.set_firewall_rule_status("Block Guest", True)
+    assert timeouts == {"get": 20, "set": 60}
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_write_that_was_applied_succeeds(
+    client: SophosClient, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    xml_api.timeout_sets.add("FirewallRule")
+    await client.set_firewall_rule_status("Block Guest", True)
+    rule = next(r for r in xml_api.records["FirewallRule"] if r["Name"] == "Block Guest")
+    assert rule["Status"] == "Enable"
+    assert xml_api.count("set", "FirewallRule") == 1  # never sent twice
+    assert "shows it was applied" in caplog.text
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_write_that_never_shows_up_is_a_timeout(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    from custom_components.sophos_firewall.const import WRITE_READBACK_ATTEMPTS
+
+    xml_api.timeout_sets.add("FirewallRule")
+    xml_api.ignore_sets.add("FirewallRule")
+    gets = xml_api.count("get", "FirewallRule")
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.set_firewall_rule_status("Block Guest", True)
+    assert xml_api.count("get", "FirewallRule") == gets + 1 + WRITE_READBACK_ATTEMPTS
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_group_write_is_read_back(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.timeout_sets.add("WebFilterURLGroup")
+    assert await client.set_url_in_group("Empty Group", "a.example", True) is True
+    group = next(r for r in xml_api.records["WebFilterURLGroup"] if r["Name"] == "Empty Group")
+    assert group["URLlist"] == {"URL": "a.example"}
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_host_creation_is_read_back(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.timeout_sets.add("IPHost")
+    assert await client.block_ip_in_group("Empty Devices", "10.10.0.77", "Tablet") == (True, "Tablet")
+    assert xml_api.count("set", "IPHost") == 1
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_read_back_survives_a_failing_read(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """A read-back that fails is just another attempt, not the end."""
+    xml_api.timeout_sets.add("FirewallRule")
+    xml_api.break_gets_after_set.add("FirewallRule")
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.set_firewall_rule_status("Block Guest", True)
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_ipsec_write_is_reported(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """No XML read-back exists for an IPsec connection's state."""
+    xml_api.timeout_sets.add("VPNIPSecConnection")
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.set_ipsec_connection_active("Azure-VPN", False)
+
+
+_WLAN = {"Name": "Guest WiFi", "HardwareName": "wlnet1", "SSID": "Guest", "Status": "Enable"}
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_wireless_write_that_was_applied_succeeds(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.records["WirelessNetworks"] = [dict(_WLAN)]
+    xml_api.timeout_sets.add("WirelessNetworkStatus")
+    await client.set_wireless_network_status("wlnet1", False)
+    assert xml_api.records["WirelessNetworks"][0]["Status"] == "Disable"
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_wireless_write_that_never_shows_up_is_a_timeout(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.records["WirelessNetworks"] = [dict(_WLAN)]
+    xml_api.timeout_sets.add("WirelessNetworkStatus")
+    xml_api.ignore_sets.add("WirelessNetworkStatus")
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.set_wireless_network_status("wlnet1", False)

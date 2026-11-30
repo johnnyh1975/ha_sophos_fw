@@ -1,0 +1,57 @@
+# Working on sophos_firewall
+
+Instructions for AI coding agents (Claude and others) working in this repository. Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md); the same rules apply.
+
+`sophos_firewall` is a Home Assistant custom integration for Sophos Firewall (SFOS). It reads the firewall over the XML API (port 4444) and SNMP (UDP 161), and can change a few things (rule switches, web filter, URL/IP host groups) when the user allows it. Maintainers: @johnnyh1975, @hdcoffeeboy.
+
+## Non-negotiable rules
+
+1. **Propose before implementing.** Describe what you will change and why, and wait for the maintainer's confirmation. Go one step at a time; do not bundle unrelated changes.
+2. **Never guess the firewall's behaviour.** Take every XML tag, field, status code and SNMP OID from a real source:
+   - field data from a real firewall (debug log, diagnostics file, API response)
+   - Sophos documentation, the Sophos Firewall SDK, or the SFOS MIB
+
+   Cite the source in a code comment next to the code. If no source exists, say so. Build it only after the maintainers agree, and mark it as untested (⚗️ in the README).
+3. **Find the root cause.** Read the logs and the code before writing a fix. Fixing a symptom is not acceptable.
+4. **Be honest about what is verified.** Say clearly what was tested on a real firewall, what only in the fakes, and what not at all.
+5. **Versions are the maintainers' call.** Do not change the version in `manifest.json`, the README badge or release notes unless asked.
+
+## Architecture you must respect
+
+- **XML API: one request at a time.** The firewall answers strictly in sequence. Reads take a few seconds, up to about 10 s on some firewalls (field logs: 4.6–10.5 s). Writes can take 10–60 s, because the firewall replies only after applying the change (field data from SFOS 22.0.1 MR-1, #46). `SophosClient` enforces one request at a time with a semaphore (`XML_MAX_CONCURRENT_REQUESTS = 1`) and gives reads 20 s (`DEFAULT_TIMEOUT`) and writes 60 s (`XML_WRITE_TIMEOUT`). Never parallelise XML requests.
+- **Writes are opt-in.** Anything that changes the firewall needs the "Allow changes" option (`CONF_WRITE_ACCESS`). Without it, no write entity or action may do anything.
+- **Writes replace the whole object.** `<Set operation="update">` replaces the record. Always read the record, change it and write the whole thing back inside one request slot. Use `SophosClient._modify_record`, not a hand-built partial XML. A write only counts when the response carries an explicit 2xx code (`_confirm`). Group changes are read back and verified.
+- **A timed-out write is not a failed write.** If a write times out, read the record back before reporting failure; the firewall has often applied it anyway. `SophosClient._read_back_after_timeout` does this, up to 6 times, 5 s apart (`WRITE_READBACK_ATTEMPTS`, `WRITE_READBACK_INTERVAL`). Every new write must give it a way to see whether the change arrived (`applied`/`verify` for `_modify_record`, a probe otherwise). Never resend a write after a timeout.
+- **Switches report back after the confirmed write.** The re-read runs in the background (`async_schedule_refresh_endpoints`). The Apple Watch gives an action 15 s (#40).
+- **Coordinators.** There are two, XML and SNMP, with tiered polling. An endpoint key must equal its dataclass field name in `models.py`.
+- **Entities.** Dynamic objects (rules, interfaces, hosts …) go through `DynamicFamily` in `entity.py`, which adds and removes entities as objects appear and disappear. Never change the `unique_id` format: it breaks existing installs.
+- **Privacy.** Diagnostics redact credentials, serials, DHCP lease details, SSIDs and access-point IPs. New data with addresses, names or identifiers needs a decision on redaction (`diagnostics.py`).
+
+## Tests
+
+- pytest is mandatory. Every fix comes with a regression test that **fails on the old code** and passes on the new code. Check this.
+- Use the realistic fakes, `tests/fake_sophos.py` (XML API) and `tests/fake_snmp.py` (SNMP agent), not `MagicMock` of the client. The fakes behave like SFOS: `update` replaces the whole record, missing mandatory fields answer 501 with `<Params>`, empty results use the real "Number of records Zero." marker. When a new object type needs faking, give it the real shape from a cited source.
+- Tests run on the oldest supported Home Assistant (2025.5, Python 3.13) and the current one (Python 3.14).
+
+## Gates: all must pass before a PR
+
+```bash
+python -m pytest tests/ -n auto -q                      # both HA versions
+mypy                                                    # strict, on HA 2025.5
+ruff check custom_components/
+python3 scripts/check_translations.py                   # strings.json, en.json, de.json complete
+python3 scripts/check_version_badge.py
+python3 scripts/check_markdown_links.py
+python -m pytest tests/ -n auto -q --cov=custom_components/sophos_firewall --cov-branch --cov-report=xml
+python3 scripts/check_coverage_per_module.py coverage.xml  # every module >= 95 %
+```
+
+CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green and one approval from the other maintainer.
+
+## Conventions
+
+- **Language.** Code, comments, commit messages, release notes: English. README: German. Every user-facing string goes into `strings.json`, `translations/en.json` and `translations/de.json`.
+- **Ruff.** The rule set is deliberately small, and `ruff format` / isort are deliberately off (see `pyproject.toml`). Do not reformat the aligned constant tables.
+- **Comments.** Explain why, and cite sources. Do not restate the code.
+- **Never commit** `__pycache__`, virtual environments, coverage files or real addresses, MACs or hostnames from someone's network.
+- **Releases** are built by `.github/workflows/release.yml`. It is started by a `v*.*.*` tag, or by hand with the tag as input. It runs the tests, builds `sophos_firewall.zip` without bytecode, checks it, and publishes the release.

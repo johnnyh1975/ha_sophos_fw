@@ -35,7 +35,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -44,6 +44,9 @@ import aiohttp
 
 from .const import (
     DEFAULT_TIMEOUT,
+    WRITE_READBACK_ATTEMPTS,
+    WRITE_READBACK_INTERVAL,
+    XML_WRITE_TIMEOUT,
     XML_API_PATH,
     XML_MAX_CONCURRENT_REQUESTS,
     XML_TAG_ADMIN,
@@ -87,6 +90,15 @@ class SophosError(Exception):
 
 class SophosConnectionError(SophosError):
     """The firewall could not be reached or did not answer in time."""
+
+
+class SophosTimeoutError(SophosConnectionError):
+    """The firewall did not answer in time.
+
+    For a write this does not mean the write failed: the firewall answers
+    a <Set> only after applying it, and often applies it after the client
+    has given up (field data, #46).
+    """
 
 
 class SophosAuthError(SophosError):
@@ -335,6 +347,7 @@ class SophosClient:
         self._password = password
         self._url = f"https://{host}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
         self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
     # ── Low-level request ─────────────────────────────────────────────────────
@@ -352,13 +365,21 @@ class SophosClient:
         """Wrap an operation in the standard request envelope."""
         return f"<Request>{self._login_block()}{body}</Request>"
 
-    async def _post(self, xml: str, label: str = "request", *, slot_held: bool = False) -> ET.Element:
+    async def _post(
+        self,
+        xml: str,
+        label: str = "request",
+        *,
+        slot_held: bool = False,
+        write: bool = False,
+    ) -> ET.Element:
         """POST an XML request and return the parsed <Response> element.
 
         Logs at debug level how long the request waited for its turn
         (XML_MAX_CONCURRENT_REQUESTS) and how long the firewall took.
         ``slot_held``: the caller already holds the request slot (a read and
         the write that depends on it must not let other requests in between).
+        ``write``: a <Set>; it gets the longer XML_WRITE_TIMEOUT.
         """
         queued = time.monotonic()
         started: float | None = None
@@ -373,7 +394,7 @@ class SophosClient:
                     self._url,
                     data={"reqxml": xml},
                     headers={"Connection": "close"},
-                    timeout=self._timeout,
+                    timeout=self._write_timeout if write else self._timeout,
                 ) as resp:
                     if resp.status == 403:
                         raise SophosAccessError(
@@ -388,7 +409,7 @@ class SophosClient:
         except TimeoutError as exc:
             # aiohttp raises the builtin TimeoutError (not a ClientError) when
             # the total timeout expires — it must not escape as a raw exception.
-            raise SophosConnectionError(
+            raise SophosTimeoutError(
                 f"Timeout talking to {self._host}:{self._port}"
             ) from exc
         except aiohttp.ClientError as exc:
@@ -530,6 +551,7 @@ class SophosClient:
         name: str,
         change: Callable[[ET.Element], bool],
         verify: Callable[[ET.Element], bool] | None = None,
+        applied: Callable[[ET.Element], bool] | None = None,
     ) -> None:
         """Read one record unparsed, let ``change`` edit it, write it all back.
 
@@ -537,7 +559,7 @@ class SophosClient:
         is already in the group); then no Set is sent.
         """
         async with self._semaphore:
-            await self._modify_record_held(tag, name, change, verify)
+            await self._modify_record_held(tag, name, change, verify, applied)
 
     async def _modify_record_held(
         self,
@@ -545,6 +567,7 @@ class SophosClient:
         name: str,
         change: Callable[[ET.Element], bool],
         verify: Callable[[ET.Element], bool] | None = None,
+        applied: Callable[[ET.Element], bool] | None = None,
     ) -> None:
         """``_modify_record`` for a caller that already holds the request slot.
 
@@ -553,15 +576,30 @@ class SophosClient:
         alone does not prove that SFOS applied an update the way it was
         sent (e.g. when the last member is removed). If the change is not
         visible the write counts as failed.
+
+        ``applied`` (default: ``verify``) is only used when the write's reply
+        times out: the record is then read back until the change shows up
+        (see ``_read_back_after_timeout``). Without either, a timeout is
+        reported as it is.
         """
         elem = await self._get_record_element(tag, name)
         if not change(elem):
             return
         body = ET.tostring(elem, encoding="unicode")
-        root = await self._post(
-            self._request(f'<Set operation="update">{body}</Set>'),
-            label=f"Set {tag}", slot_held=True,
-        )
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="update">{body}</Set>'),
+                label=f"Set {tag}", slot_held=True, write=True,
+            )
+        except SophosTimeoutError as err:
+            if (check := applied or verify) is None:
+                raise
+
+            async def probe() -> bool:
+                return check(await self._get_record_element(tag, name))
+
+            await self._read_back_after_timeout(f"{tag} {name!r}", probe, err)
+            return
         self._confirm(root, f"Set {tag} {name!r}", f"{tag}/Status")
         if verify is None:
             return
@@ -576,6 +614,31 @@ class SophosClient:
                 "but reading it back shows it was not applied",
                 code="not_applied",
             )
+
+    async def _read_back_after_timeout(
+        self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosTimeoutError
+    ) -> None:
+        """After a write timed out: wait for the change to show up, or re-raise.
+
+        The firewall answers a <Set> only after applying it and often applies
+        it after the client gave up (field data, #46). Read back up to
+        WRITE_READBACK_ATTEMPTS times, WRITE_READBACK_INTERVAL apart; only if
+        the change never shows up is the timeout reported. The caller keeps
+        the request slot meanwhile, so no poll reads a half-applied state.
+        """
+        for attempt in range(1, WRITE_READBACK_ATTEMPTS + 1):
+            await asyncio.sleep(WRITE_READBACK_INTERVAL)
+            try:
+                if await probe():
+                    _LOGGER.info(
+                        "%s: the write timed out, but reading it back (attempt %d) "
+                        "shows it was applied", what, attempt,
+                    )
+                    return
+            except SophosError as read_err:
+                _LOGGER.debug("%s: read-back %d after a timed-out write failed: %s",
+                              what, attempt, read_err)
+        raise err
 
     async def _update_field(self, tag: str, name: str, field: str, value: str) -> None:
         """Change one field of a record and write the whole record back.
@@ -600,7 +663,9 @@ class SophosClient:
             target.text = value
             return True
 
-        await self._modify_record(tag, name, change)
+        await self._modify_record(
+            tag, name, change, applied=lambda e: (_child_text(e, field) or "") == value
+        )
 
     async def set_firewall_rule_status(self, name: str, enable: bool) -> None:
         """Enable or disable a firewall rule by name."""
@@ -770,16 +835,24 @@ class SophosClient:
 
     async def _add_ip_host_held(self, ip: str, name: str) -> str:
         """Create an IPHost (HostType IP) for ``ip`` named ``name`` (slot held)."""
-        root = await self._post(
-            self._request(
-                '<Set operation="add"><IPHost>'
-                f"<Name>{_xml_escape(name)}</Name><IPFamily>IPv4</IPFamily>"
-                f"<HostType>IP</HostType><IPAddress>{_xml_escape(ip)}</IPAddress>"
-                "<Description>Created by Home Assistant</Description>"
-                "</IPHost></Set>"
-            ),
-            label="Set IPHost", slot_held=True,
-        )
+        try:
+            root = await self._post(
+                self._request(
+                    '<Set operation="add"><IPHost>'
+                    f"<Name>{_xml_escape(name)}</Name><IPFamily>IPv4</IPFamily>"
+                    f"<HostType>IP</HostType><IPAddress>{_xml_escape(ip)}</IPAddress>"
+                    "<Description>Created by Home Assistant</Description>"
+                    "</IPHost></Set>"
+                ),
+                label="Set IPHost", slot_held=True, write=True,
+            )
+        except SophosTimeoutError as err:
+
+            async def probe() -> bool:
+                return name in await self._ip_hosts_held(ip)
+
+            await self._read_back_after_timeout(f"IP host {name!r}", probe, err)
+            return name
         try:
             self._confirm(root, f"Add IP host {name!r}", "IPHost/Status")
         except SophosWriteError as err:
@@ -813,14 +886,25 @@ class SophosClient:
         "Disable"). The display name is rejected (526).
         """
         status = "Enable" if enable else "Disable"
-        root = await self._post(
-            self._request(
-                '<Set operation="update"><WirelessNetworkStatus>'
-                f"<Name>{_xml_escape(hardware_name)}</Name><Status>{status}</Status>"
-                "</WirelessNetworkStatus></Set>"
-            ),
-            label="Set WirelessNetworkStatus",
-        )
+        try:
+            root = await self._post(
+                self._request(
+                    '<Set operation="update"><WirelessNetworkStatus>'
+                    f"<Name>{_xml_escape(hardware_name)}</Name><Status>{status}</Status>"
+                    "</WirelessNetworkStatus></Set>"
+                ),
+                label="Set WirelessNetworkStatus", write=True,
+            )
+        except SophosTimeoutError as err:
+
+            async def probe() -> bool:
+                network = (await self.get_wireless_networks()).get(hardware_name)
+                return network is not None and network.enabled is enable
+
+            await self._read_back_after_timeout(
+                f"Wireless network {hardware_name!r}", probe, err
+            )
+            return
         self._confirm(root, f"Wireless network {hardware_name!r}", "WirelessNetworkStatus/Status")
 
     # ── IPsec (untested: no appliance with IPsec available) ───────────────────
@@ -840,7 +924,9 @@ class SophosClient:
                 f"<Name>{_xml_escape(name)}</Name>"
                 f"</{action}></VPNIPSecConnection></Set>"
             ),
-            label=f"Set VPNIPSecConnection {action}",
+            # No read-back after a timeout: the XML API offers no documented
+            # way to read a connection's active state (it comes from SNMP).
+            label=f"Set VPNIPSecConnection {action}", write=True,
         )
         self._confirm(
             root, f"IPsec connection {name!r}",
