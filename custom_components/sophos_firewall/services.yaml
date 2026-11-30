@@ -71,3 +71,37 @@ unblock_device:
       example: "192.168.1.50"
       selector:
         text:
+add_to_rule:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    rule:
+      required: true
+      example: "Kids internet"
+      selector:
+        text:
+    network:
+      required: true
+      example: "Kids Tablet"
+      selector:
+        text:
+remove_from_rule:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    rule:
+      required: true
+      example: "Kids internet"
+      selector:
+        text:
+    network:
+      required: true
+      example: "Kids Tablet"
+      selector:
+        text:

@@ -490,6 +490,12 @@
     },
     "write_not_applied": {
       "message": "{name}: the firewall confirmed the change, but reading the group back shows it was not applied. Check the group in the web admin."
+    },
+    "source_any": {
+      "message": "The source of rule {name} is \"Any\". Adding {network} would restrict the rule to that object only, so nothing was changed."
+    },
+    "last_source": {
+      "message": "{network} is the last source network of rule {name}. Removing it would open the rule to \"Any\", so nothing was changed."
     }
   },
   "issues": {
@@ -576,6 +582,42 @@
         "ip_address": {
           "name": "IP address",
           "description": "IPv4 address of the device."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Add to rule",
+      "description": "Adds a host object (IP host, host group, MAC host …) to the source networks of a firewall rule. Refused if the rule's source is \"Any\", because the rule would then only apply to this object. Needs the option \"Allow changes\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "The Sophos Firewall entry."
+        },
+        "rule": {
+          "name": "Firewall rule",
+          "description": "Name of the firewall rule."
+        },
+        "network": {
+          "name": "Host object",
+          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …)."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Remove from rule",
+      "description": "Removes a host object from the source networks of a firewall rule. Refused for the last one, because the rule would then apply to \"Any\". Needs the option \"Allow changes\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "The Sophos Firewall entry."
+        },
+        "rule": {
+          "name": "Firewall rule",
+          "description": "Name of the firewall rule."
+        },
+        "network": {
+          "name": "Host object",
+          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …)."
         }
       }
     }

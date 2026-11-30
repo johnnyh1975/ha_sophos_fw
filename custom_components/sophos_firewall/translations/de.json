@@ -490,6 +490,12 @@
     },
     "write_not_applied": {
       "message": "{name}: Die Firewall hat die Änderung bestätigt, aber beim Nachlesen ist sie nicht da. Bitte prüfe die Gruppe in der Weboberfläche."
+    },
+    "source_any": {
+      "message": "Die Quelle der Regel {name} ist „Any“. Mit {network} gälte die Regel nur noch für dieses Objekt, deshalb wurde nichts geändert."
+    },
+    "last_source": {
+      "message": "{network} ist das letzte Quell-Netz der Regel {name}. Ohne es gälte die Regel für „Any“, deshalb wurde nichts geändert."
     }
   },
   "issues": {
@@ -576,6 +582,42 @@
         "ip_address": {
           "name": "IP-Adresse",
           "description": "IPv4-Adresse des Geräts."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Zu Regel hinzufügen",
+      "description": "Nimmt ein Host-Objekt (IP-Host, Host-Gruppe, MAC-Host …) in die Quell-Netze einer Firewall-Regel auf. Wird abgelehnt, wenn die Quelle der Regel „Any“ ist, weil die Regel dann nur noch für dieses Objekt gälte. Braucht die Option „Änderungen erlauben“.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "rule": {
+          "name": "Firewall-Regel",
+          "description": "Name der Firewall-Regel."
+        },
+        "network": {
+          "name": "Host-Objekt",
+          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …)."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Aus Regel entfernen",
+      "description": "Entfernt ein Host-Objekt aus den Quell-Netzen einer Firewall-Regel. Für das letzte wird es abgelehnt, weil die Regel dann für „Any“ gälte. Braucht die Option „Änderungen erlauben“.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "rule": {
+          "name": "Firewall-Regel",
+          "description": "Name der Firewall-Regel."
+        },
+        "network": {
+          "name": "Host-Objekt",
+          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …)."
         }
       }
     }

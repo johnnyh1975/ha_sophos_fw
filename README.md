@@ -20,7 +20,7 @@ Die Einstufung „Platinum“ ist eine **Selbsteinschätzung**: Für Custom Inte
 - [Einrichtung](#einrichtung)
 - [Optionen](#optionen)
 - [Entitäten](#entitäten)
-- [Aktionen: Seite oder Gerät sperren](#aktionen-seite-oder-gerät-sperren)
+- [Aktionen: Seite oder Gerät sperren, Regeln ändern](#aktionen-seite-oder-gerät-sperren-regeln-ändern)
 - [Wie und wann Daten aktualisiert werden](#wie-und-wann-daten-aktualisiert-werden)
 - [Anwendungsfälle](#anwendungsfälle)
 - [Beispiele](#beispiele)
@@ -53,7 +53,7 @@ Die Einstufung „Platinum“ ist eine **Selbsteinschätzung**: Für Custom Inte
 | WLAN | XML + SNMP | WLAN-Netze ein/aus ⚗️, Access Points verbunden und Anzahl Clients ⚗️ |
 | PoE | SNMP | Leistung pro PoE-Port ⚗️ |
 | MAC-Hosts | XML | Jedes MAC-Host-Objekt der Firewall als eigenes Gerät, verknüpft mit dem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly) ⚗️ |
-| Aktionen | XML | Seite sperren/freigeben (URL-Gruppe), Gerät sperren/freigeben (IP-Host-Gruppe), mit Schreibzugriff |
+| Aktionen | XML | Seite sperren/freigeben (URL-Gruppe), Gerät sperren/freigeben (IP-Host-Gruppe), Host-Objekte zu Regeln hinzufügen/entfernen, mit Schreibzugriff |
 | Reparaturen | — | Hinweise unter *Einstellungen → Reparaturen*, wenn die Firewall den API-Zugriff verweigert oder SNMP nicht antwortet |
 
 Ohne SNMP bleiben die XML-Funktionen: Interfaces (nur Ein/Aus), Firewall-Regeln, DHCP, Web-Filter, Backup, WLAN-Netze, MAC-Hosts und die Aktionen.
@@ -138,7 +138,7 @@ Mit eingeschaltetem SNMP wird der Agent vor dem Speichern abgefragt.
 
 | Feld | Bedeutung |
 |---|---|
-| Änderungen erlauben | legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und gibt die [Aktionen](#aktionen-seite-oder-gerät-sperren) frei. Ohne Schreibzugriff zeigen stattdessen Nur-Lese-Sensoren den Zustand der Regeln und WLAN-Netze |
+| Änderungen erlauben | legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und gibt die [Aktionen](#aktionen-seite-oder-gerät-sperren-regeln-ändern) frei. Ohne Schreibzugriff zeigen stattdessen Nur-Lese-Sensoren den Zustand der Regeln und WLAN-Netze |
 
 ### Schritt 4: Abfrage
 
@@ -260,9 +260,9 @@ Temperatur-, Lüfter- und Netzteil-Entitäten entstehen erst, wenn die Firewall 
 
 ---
 
-## Aktionen: Seite oder Gerät sperren
+## Aktionen: Seite oder Gerät sperren, Regeln ändern
 
-Zwei Paare von Aktionen ändern Gruppen auf der Firewall. Regeln legen sie nicht an; die richtest du einmal selbst ein. Danach ändert Home Assistant nur noch, wer in der Gruppe steht. Alle vier brauchen die Option „Änderungen erlauben“ und geben `changed` zurück (`true`, wenn wirklich etwas geändert wurde). Nach jeder Änderung liest die Aktion die Gruppe noch einmal von der Firewall und meldet einen Fehler, wenn die Änderung dort nicht angekommen ist.
+Drei Paare von Aktionen ändern, wer auf der Firewall in einer Gruppe oder Regel steht. Regeln und Gruppen legen sie nicht an; die richtest du einmal selbst ein. Alle sechs brauchen die Option „Änderungen erlauben“ und geben `changed` zurück (`true`, wenn wirklich etwas geändert wurde). Nach jeder Änderung liest die Aktion die Gruppe oder Regel noch einmal von der Firewall und meldet einen Fehler, wenn die Änderung dort nicht angekommen ist.
 
 **Seite sperren** (`sophos_firewall.block_url` / `unblock_url`)
 1. Auf der Firewall unter *Web → URL groups* eine eigene URL-Gruppe anlegen, z. B. „HA Blocked Sites“. Vordefinierte Gruppen lassen sich nicht ändern.
@@ -273,6 +273,13 @@ Zwei Paare von Aktionen ändern Gruppen auf der Firewall. Regeln legen sie nicht
 1. Auf der Firewall unter *Hosts and services → IP host group* eine IPv4-Gruppe anlegen, z. B. „HA Blocked Devices“.
 2. Eine Firewall-Regel mit dieser Gruppe als Quelle und der Aktion „Drop“ oder „Reject“ anlegen, oben in der Regelliste.
 3. `block_device` nimmt das Gerät per IPv4-Adresse in die Gruppe auf. Gibt es schon einen IP-Host mit dieser Adresse, wird er verwendet; sonst legt die Aktion einen an (Name „HA“ plus Adresse, z. B. „HA 192.168.1.50“, oder `host_name`). Die Antwort nennt den verwendeten Host (`host`). Ist `host_name` schon an einen Host mit anderer Adresse vergeben, bricht die Aktion mit einer Meldung ab. `unblock_device` nimmt jeden IP-Host mit dieser Adresse aus der Gruppe (Antwort `hosts`); die IP-Hosts selbst bleiben bestehen.
+
+**Zu Regel hinzufügen** (`sophos_firewall.add_to_rule` / `remove_from_rule`)
+1. Die Regel gibt es schon auf der Firewall, mit mindestens einem Host-Objekt als Quelle, z. B. eine Regel „Kinder Internet“ mit dem MAC-Host „Kinder-Tablet“.
+2. `add_to_rule` nimmt ein weiteres Host-Objekt in die Quell-Netze der Regel auf: IP-Host, Host-Gruppe oder MAC-Host, mit dem Namen wie auf der Firewall. `remove_from_rule` nimmt es wieder heraus.
+3. Zwei Änderungen lehnt die Aktion ab, weil sie die Bedeutung der Regel umdrehen würden:
+   - Hinzufügen zu einer Regel mit der Quelle „Any“: Die Regel gälte danach nur noch für dieses eine Objekt.
+   - Entfernen des letzten Quell-Objekts: Die Regel gälte danach für alle („Any“).
 
 ```yaml
 # Kinder-Tablet um 21 Uhr sperren
@@ -295,6 +302,15 @@ data:
   config_entry_id: 0123456789abcdef0123456789abcdef
   url_group: HA Blocked Sites
   url: example.com
+```
+
+```yaml
+# Shelly für ein Firmware-Update ins Internet lassen
+action: sophos_firewall.add_to_rule
+data:
+  config_entry_id: 0123456789abcdef0123456789abcdef
+  rule: IoT Internet
+  network: Shelly Plug
 ```
 
 Die ID des Eintrags wählst du im Aktions-Editor über das Feld „Firewall“ aus. Ein Gerät per DHCP braucht eine feste Adresse (statische Zuordnung), sonst sperrt die Regel nach einem Adresswechsel das falsche Gerät.

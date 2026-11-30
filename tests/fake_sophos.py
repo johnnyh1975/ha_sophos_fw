@@ -52,6 +52,8 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
          "NetworkPolicy": {
              "Action": "Drop", "LogTraffic": "Disable", "SkipLocalDestined": "Disable",
              "SourceZones": {"Zone": "Guest"}, "Schedule": "Work hours",
+             # source networks as in a rule (Sophos API docs; ha-sophos field data)
+             "SourceNetworks": {"Network": ["Guest Devices", "Kids Tablet"]},
          }},
     ],
     # Fields as in a recorded SFOS response (demisto/content SophosXGFirewall

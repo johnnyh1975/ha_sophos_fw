@@ -322,6 +322,14 @@ def parse_wireless_network(record: Mapping[str, Any]) -> WirelessNetwork | None:
     )
 
 
+def _rule_policy(rule: ET.Element) -> ET.Element:
+    """The NetworkPolicy or UserPolicy block of a firewall rule (SFOS 18+)."""
+    for tag in ("NetworkPolicy", "UserPolicy"):
+        if (policy := rule.find(tag)) is not None:
+            return policy
+    raise SophosWriteError("The firewall rule has no NetworkPolicy or UserPolicy")
+
+
 def parse_mac_host(record: Mapping[str, Any]) -> MacHost | None:
     """Parse one <MACHost> record.
 
@@ -710,6 +718,69 @@ class SophosClient:
         action = "Allow" if allow else "Deny"
         await self._update_field(XML_TAG_WEB_FILTER, name, "DefaultAction", action)
         _LOGGER.debug("WebFilterPolicy %r → %s", name, action)
+
+    # ── Firewall rules: source networks ───────────────────────────────────────
+
+    async def set_rule_source(self, rule: str, network: str, present: bool) -> bool:
+        """Add a network object to a firewall rule's source networks, or remove it.
+
+        ``network`` is the name of any host object the firewall offers there
+        (IP host, IP host group, MAC host …). Shape: the rule's NetworkPolicy
+        (or UserPolicy) holds <SourceNetworks><Network>name</Network>…; no
+        SourceNetworks means "Any" (Sophos API docs, firewall rule; field data
+        behind ha-sophos `modify_firewall_rule_source_networks`, SFOS 22.0.1).
+
+        Two changes are refused because they would change what the rule
+        means (guards from ha-sophos, field-proven):
+        - adding to a rule whose source is "Any": it would then match this
+          one object only (code "source_any")
+        - removing the last source network: the rule would match "Any"
+          (code "last_source")
+        Returns False if nothing had to change.
+        """
+        changed = True
+
+        def sources(elem: ET.Element) -> list[str]:
+            networks = _rule_policy(elem).find("SourceNetworks")
+            if networks is None:
+                return []
+            return [(n.text or "").strip() for n in networks.findall("Network") if (n.text or "").strip()]
+
+        def change(elem: ET.Element) -> bool:
+            nonlocal changed
+            current = sources(elem)
+            networks = _rule_policy(elem).find("SourceNetworks")
+            if present:
+                if network in current:
+                    changed = False
+                    return False
+                if networks is None or not current:
+                    raise SophosWriteError(
+                        f"The source of rule {rule!r} is 'Any'; adding {network!r} would "
+                        "restrict it to that object only",
+                        code="source_any",
+                    )
+                ET.SubElement(networks, "Network").text = network
+                return True
+            if network not in current or networks is None:
+                changed = False
+                return False
+            if len(current) == 1:
+                raise SophosWriteError(
+                    f"{network!r} is the last source network of rule {rule!r}; removing "
+                    "it would open the rule to 'Any'",
+                    code="last_source",
+                )
+            for entry in networks.findall("Network"):
+                if (entry.text or "").strip() == network:
+                    networks.remove(entry)
+            return True
+
+        await self._modify_record(
+            XML_TAG_FIREWALL_RULE, rule, change,
+            verify=lambda e: (network in sources(e)) == present,
+        )
+        return changed
 
     # ── URL groups: block / unblock a site ────────────────────────────────────
 
