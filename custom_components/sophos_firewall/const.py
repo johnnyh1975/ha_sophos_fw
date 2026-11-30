@@ -63,7 +63,17 @@ DEFAULT_PORT           = 4444
 DEFAULT_USERNAME       = "admin"
 DEFAULT_SNMP_PORT      = 161
 DEFAULT_SNMP_COMMUNITY = "public"
-DEFAULT_TIMEOUT        = 20   # seconds for one XML API request
+DEFAULT_TIMEOUT        = 20   # seconds for one XML API read
+# Writes take longer: the firewall answers a <Set> only after it has applied
+# the change. Field data (SFVH, SFOS 22.0.1 MR-1, #46): rule status and
+# source-network changes regularly over 10 s, several over 20 s — and
+# applied although the client had given up.
+XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
+# A write whose reply times out may still have been applied. Read the record
+# back this many times, this far apart, before reporting a failure (same
+# field data as above; ha-sophos uses 6 x 5 s).
+WRITE_READBACK_ATTEMPTS = 6
+WRITE_READBACK_INTERVAL = 5.0  # seconds
 
 # SNMP timing. puresnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll

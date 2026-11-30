@@ -172,6 +172,9 @@ class FakeSophosApi:
         self.auth_failures_left = 0             # transient auth failures
         self.requests: list[tuple[str, str]] = []  # (operation, tag)
         self.delay = 0.0                        # seconds per request
+        # tags whose <Set> is processed (applied, unless in ignore_sets) but
+        # whose reply never arrives in time: the client sees a timeout (#46)
+        self.timeout_sets: set[str] = set()
         self.in_flight = 0
         self.peak_in_flight = 0
 
@@ -188,7 +191,10 @@ class FakeSophosApi:
         try:
             if self.delay:
                 await asyncio.sleep(self.delay)
-            return self._answer(url, data)
+            response = self._answer(url, data)
+            if self.requests and self.requests[-1][0] == "set" and self.requests[-1][1] in self.timeout_sets:
+                raise TimeoutError
+            return response
         finally:
             self.in_flight -= 1
 
