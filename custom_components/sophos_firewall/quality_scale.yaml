@@ -137,8 +137,8 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
-    status: exempt
-    comment: One device per config entry (the firewall). Its objects, access points included, are entities of that device, added and removed as they appear and disappear (DynamicFamily); access points are not modelled as devices of their own.
+    status: done
+    comment: MAC host objects (option "MAC hosts") are devices of their own, created as they appear on the firewall (DynamicFamily). All other objects, access points included, are entities of the firewall device.
   entity-category:
     status: done
     comment: >
@@ -174,10 +174,13 @@ rules:
       (agent silent for 10 minutes since setup, warning); cleared on recovery,
       when SNMP is switched off and when the entry is disabled or removed.
   stale-devices:
-    status: exempt
+    status: done
     comment: >
-      One device per config entry, removed with the entry. Stale entities
-      (vanished interfaces, rules, tunnels, …) are removed from the registry.
+      A MAC host's device is removed when the host is gone from the firewall
+      (not on an empty or failed answer), all of them when the option is
+      switched off; async_remove_config_entry_device lets the user delete a
+      gone host's device by hand. Stale entities (vanished interfaces, rules,
+      tunnels, …) are removed from the registry.
 
   # ── Platinum ──────────────────────────────────────────────────────────────
   async-dependency:

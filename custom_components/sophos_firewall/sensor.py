@@ -23,6 +23,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
@@ -39,6 +40,7 @@ from .const import (
     EP_HEALTH,
     EP_INTERFACES,
     EP_LICENSES,
+    EP_MAC_HOSTS,
     EP_POE,
     EP_SERVICES,
     EP_STATS,
@@ -61,11 +63,13 @@ from .entity import (
     async_remove_stale_entities,
     async_setup_dynamic_entities,
 )
+from .mac_hosts import async_remove_stale_mac_host_devices, mac_host_device_info
 from .models import (
     AccessPoint,
     DhcpServer,
     InterfaceTraffic,
     License,
+    MacHost,
     PoePort,
     SnmpData,
     XmlData,
@@ -330,7 +334,15 @@ async def async_setup_entry(
     )
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "sensor", async_add_entities,
-        [DynamicFamily("dhcp_leases_", EP_DHCP_SERVERS, _dhcp_items, SophosDHCPLeaseSensor)],
+        [
+            DynamicFamily("dhcp_leases_", EP_DHCP_SERVERS, _dhcp_items, SophosDHCPLeaseSensor),
+            DynamicFamily("machost_", EP_MAC_HOSTS, _mac_host_items, SophosMacHostSensor),
+        ],
+    )
+    xml = runtime.xml
+    async_remove_stale_mac_host_devices(hass, entry, xml)
+    entry.async_on_unload(
+        xml.async_add_listener(lambda: async_remove_stale_mac_host_devices(hass, entry, xml))
     )
 
     if (snmp := runtime.snmp) is None:
@@ -488,6 +500,13 @@ def _dhcp_items(data: XmlData) -> dict[str, DhcpServer] | None:
     return {f"dhcp_leases_{name}": server for name, server in data.dhcp_servers.items()}
 
 
+def _mac_host_items(data: XmlData) -> dict[str, MacHost] | None:
+    """MAC hosts with at least one address; one without gets no device."""
+    if data.mac_hosts is None:
+        return None
+    return {f"machost_{name}": host for name, host in data.mac_hosts.items() if host.macs}
+
+
 def _fan_items(data: SnmpData) -> dict[str, str] | None:
     return None if data.health is None else {f"sensor_{key}": key for key in data.health.fans}
 
@@ -580,6 +599,51 @@ class SophosDHCPLeaseSensor(SophosXmlEntity, SensorEntity):
             "max_lease_time": server.max_lease_time,
             "lease_count": len(server.static_leases),
             "leases": [dict(lease) for lease in server.static_leases],
+        }
+
+
+class SophosMacHostSensor(SophosXmlEntity, SensorEntity):
+    """The address(es) of a MAC host object, on the host's own device.
+
+    State: the MAC address of a single host, the number of addresses of a
+    MAC list. See mac_hosts.py for the device.
+    """
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: SophosXmlCoordinator, host: MacHost) -> None:
+        super().__init__(coordinator, f"machost_{host.name}", EP_MAC_HOSTS)
+        self._name = host.name
+        self._is_list = host.is_list
+        self._attr_translation_key = "mac_host_list" if host.is_list else "mac_host"
+        self._attr_device_info = mac_host_device_info(
+            coordinator.hass, coordinator.config_entry, host
+        )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name (the host) is prepended by Home Assistant."""
+        return "mac_addresses" if self._is_list else "mac_address"
+
+    def _host(self) -> MacHost | None:
+        return (self.xml.mac_hosts or {}).get(self._name)
+
+    @property
+    def native_value(self) -> StateType:
+        if (host := self._host()) is None or not host.macs:
+            return None
+        if self._is_list:
+            return len(host.macs)
+        return format_mac(host.macs[0])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        if (host := self._host()) is None:
+            return {}
+        return {
+            "sophos_name": host.name,
+            "description": host.description,
+            "mac_addresses": [format_mac(mac) for mac in host.macs],
         }
 
 

@@ -139,6 +139,12 @@
       },
       "poe_power": {
         "default": "mdi:flash"
+      },
+      "mac_host": {
+        "default": "mdi:tag-outline"
+      },
+      "mac_host_list": {
+        "default": "mdi:tag-multiple-outline"
       }
     },
     "switch": {

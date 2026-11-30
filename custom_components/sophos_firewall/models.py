@@ -85,6 +85,16 @@ class WirelessNetwork:
 
 
 @dataclass(frozen=True, slots=True)
+class MacHost:
+    """A MAC host object: one MAC address, or a list of them (Type MACLIST)."""
+
+    name: str
+    description: str | None
+    is_list: bool
+    macs: tuple[str, ...]  # as the firewall returns them; normalised by the entities
+
+
+@dataclass(frozen=True, slots=True)
 class BackupSettings:
     """Scheduled backup configuration."""
 
@@ -110,6 +120,7 @@ class XmlData:
     backup: BackupSettings | None = None
     admin: AdminSettings | None = None
     wireless_networks: dict[str, WirelessNetwork] | None = None  # HardwareName → network
+    mac_hosts: dict[str, MacHost] | None = None
 
 
 # ── SNMP ──────────────────────────────────────────────────────────────────────

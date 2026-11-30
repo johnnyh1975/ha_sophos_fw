@@ -52,12 +52,13 @@ Die Einstufung „Platinum“ ist eine **Selbsteinschätzung**: Für Custom Inte
 | Backup | XML | Backup-Häufigkeit |
 | WLAN | XML + SNMP | WLAN-Netze ein/aus ⚗️, Access Points verbunden und Anzahl Clients ⚗️ |
 | PoE | SNMP | Leistung pro PoE-Port ⚗️ |
+| MAC-Hosts | XML | Jedes MAC-Host-Objekt der Firewall als eigenes Gerät, verknüpft mit dem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly) ⚗️ |
 | Aktionen | XML | Seite sperren/freigeben (URL-Gruppe), Gerät sperren/freigeben (IP-Host-Gruppe), mit Schreibzugriff |
 | Reparaturen | — | Hinweise unter *Einstellungen → Reparaturen*, wenn die Firewall den API-Zugriff verweigert oder SNMP nicht antwortet |
 
-Ohne SNMP bleiben die XML-Funktionen: Interfaces (nur Ein/Aus), Firewall-Regeln, DHCP, Web-Filter, Backup, WLAN-Netze und die Aktionen.
+Ohne SNMP bleiben die XML-Funktionen: Interfaces (nur Ein/Aus), Firewall-Regeln, DHCP, Web-Filter, Backup, WLAN-Netze, MAC-Hosts und die Aktionen.
 
-⚗️ **Ungetestet:** nach Sophos-Doku, MIB und Sophos-SDK gebaut, aber an keiner echten Firewall geprüft, weil keine mit Access Points, PoE oder IPsec verfügbar war. Entitäten entstehen nur, wenn die Firewall Daten liefert. Rückmeldungen über ein [Issue](https://github.com/johnnyh1975/ha_sophos_fw/issues) sind sehr willkommen.
+⚗️ **Ungetestet:** nach Sophos-Doku, MIB und Sophos-SDK gebaut, aber an keiner echten Firewall geprüft, weil keine mit Access Points, PoE oder IPsec verfügbar war. Die MAC-Hosts beruhen auf Sophos-Doku und Felddaten einer SFOS-22.0.1-Firewall, sind in dieser Integration aber noch nicht an einer echten Firewall geprüft. Entitäten entstehen nur, wenn die Firewall Daten liefert. Rückmeldungen über ein [Issue](https://github.com/johnnyh1975/ha_sophos_fw/issues) sind sehr willkommen.
 
 ---
 
@@ -178,6 +179,7 @@ Intervalle und Datenquellen wie unter [Optionen](#optionen). Die Standardwerte p
 | DHCP-Server | an | Status und statische Leases |
 | Web-Filter-Richtlinien | an | Standardaktion jeder Richtlinie |
 | Backup-Zeitplan | aus | Backup-Häufigkeit |
+| MAC-Hosts | aus | jedes MAC-Host-Objekt als eigenes Gerät; eine XML-Anfrage mehr pro Durchlauf ⚗️ |
 | Lizenzen (SNMP) | an | Status und Ablaufdatum der Lizenzmodule |
 
 Bei der Einrichtung (Schritt 4) erscheinen die SNMP-Datenquellen nur, wenn SNMP eingeschaltet ist. In den Optionen sind sie immer zu sehen, wirken aber nur mit eingeschaltetem SNMP.
@@ -203,8 +205,19 @@ Entity-IDs beginnen mit dem Hostnamen der Firewall, hier `5heynexg` für die Fir
 | `sensor.5heynexg_dhcp_leases_<server>` | Netz · DHCP-Leases … | an | In Betrieb/Außer Betrieb; Attribute `server_name`, `interface`, `default_lease_time` und `max_lease_time` (Minuten), `lease_count`, `leases` (je `HostName`, `MACAddress`, `IPAddress`) |
 | `sensor.5heynexg_sensor_web_filter_default_action` | Sicherheit · Web-Filter-Standardaktion | an | Zulassen/Verweigern, von der Richtlinie mit „default“ im Namen, sonst von der ersten |
 | `sensor.5heynexg_sensor_backup_frequency` | System · Backup-Häufigkeit | aus, Diagnose | Nie/Täglich/Wöchentlich/Monatlich; nur mit Option „Backup-Zeitplan“ |
+| `sensor.<host>_mac_address` | MAC-Adresse | an, Diagnose | ⚗️ nur mit Option „MAC-Hosts“; am Gerät des MAC-Hosts (z. B. `sensor.kinder_tablet_mac_address`). Attribute `sophos_name`, `description`, `mac_addresses` |
+| `sensor.<host>_mac_addresses` | MAC-Adressen | an, Diagnose | ⚗️ wie oben, für eine MAC-Liste; Zustand = Anzahl der Adressen |
 | `binary_sensor.5heynexg_wlan_wlnet1` | Netz · WLAN … | an | ⚗️ nur ohne Schreibzugriff und mit Option „WLAN-Netze“; Attribute `ssid`, `interface` |
 | `switch.5heynexg_switch_wlan_wlnet1` | WLAN … | an, Konfiguration | ⚗️ nur mit Schreibzugriff und Option „WLAN-Netze“; z. B. Gäste-WLAN ein/aus |
+
+#### MAC-Hosts als Geräte ⚗️
+
+Mit der Option „MAC-Hosts“ wird jedes MAC-Host-Objekt der Firewall ein eigenes Gerät unter der Firewall, benannt wie das Objekt.
+
+- **Verknüpfung:** Ein Host mit genau einer MAC trägt sie als Verbindung. Ab Home Assistant 2026.8 bleibt er ein eigenes Gerät und erscheint unter „Verknüpfte Geräte“ beim Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly, ESPHome), und umgekehrt. Vor 2026.8 legt Home Assistant beide zu einem Gerät zusammen.
+- **MAC-Listen** stehen für mehrere Geräte und bekommen deshalb keine Verbindung.
+- **Ohne Adresse:** Ein MAC-Host ohne Adresse bekommt kein Gerät.
+- **Aufräumen:** Verschwindet ein Host von der Firewall, entfernt die Integration sein Gerät. Schaltest du die Option aus, verschwinden alle MAC-Host-Geräte.
 
 ### Aus SNMP
 
@@ -297,7 +310,7 @@ Die Integration fragt ab (*local polling*); die Firewall meldet nichts von sich 
 | Echtzeit | 30 s | Interfaces | Systemstatistik, CPU, Dienste, Interface-Traffic, Link-Zustand |
 | Schnell | 2 min | — | IPsec-VPN, Hochverfügbarkeit, Access Points, PoE |
 | Operativ | 10 min | Firewall-Regeln, WLAN-Netze | Hardware-Zustand |
-| Statisch | 30 min | DHCP, Web-Filter, Backup, Admin-Einstellungen (Hostname) | Lizenzen, Geräteinfo (Modell, Firmware, Versionen) |
+| Statisch | 30 min | DHCP, Web-Filter, Backup, MAC-Hosts, Admin-Einstellungen (Hostname) | Lizenzen, Geräteinfo (Modell, Firmware, Versionen) |
 
 - **Die XML-API ist langsam.** Die Firewall beantwortet XML-Anfragen nacheinander und braucht pro Anfrage etwa 5 bis 10 Sekunden. Gemessen an einer SFVH: Interfaces 4,6 s, Admin-Einstellungen 10,5 s. Die Integration stellt deshalb immer nur eine Anfrage gleichzeitig; jede hat bis zu 20 Sekunden Zeit.
 - **Schreiben dauert länger.** Die Firewall antwortet erst, wenn sie eine Änderung angewendet hat; das kann 10 bis 60 Sekunden dauern. Eine Schreib-Anfrage hat deshalb bis zu 60 Sekunden Zeit. Kommt die Antwort trotzdem zu spät, liest die Integration bis zu sechsmal im Abstand von 5 Sekunden nach und meldet nur dann einen Fehler, wenn die Änderung nicht angekommen ist.

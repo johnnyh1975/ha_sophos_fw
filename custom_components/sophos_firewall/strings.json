@@ -105,6 +105,7 @@
               "poll_xml_dhcp": "DHCP servers",
               "poll_xml_webfilter": "Web filter policies",
               "poll_xml_backup": "Backup schedule",
+              "poll_xml_mac_hosts": "MAC hosts",
               "poll_snmp_licenses": "Subscriptions (SNMP)"
             },
             "data_description": {
@@ -112,6 +113,7 @@
               "poll_xml_dhcp": "State of every DHCP server and its static leases.",
               "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
               "poll_xml_backup": "Frequency of the scheduled backup.",
+              "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
               "poll_snmp_licenses": "Status and expiry date of every subscription module."
             }
           }
@@ -235,6 +237,7 @@
               "poll_xml_dhcp": "DHCP servers",
               "poll_xml_webfilter": "Web filter policies",
               "poll_xml_backup": "Backup schedule",
+              "poll_xml_mac_hosts": "MAC hosts",
               "poll_snmp_licenses": "Subscriptions (SNMP)"
             },
             "data_description": {
@@ -242,6 +245,7 @@
               "poll_xml_dhcp": "State of every DHCP server and its static leases.",
               "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
               "poll_xml_backup": "Frequency of the scheduled backup.",
+              "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
               "poll_snmp_licenses": "Status and expiry date of every subscription module."
             }
           }
@@ -421,6 +425,12 @@
       },
       "poe_power": {
         "name": "PoE {port}"
+      },
+      "mac_host": {
+        "name": "MAC address"
+      },
+      "mac_host_list": {
+        "name": "MAC addresses"
       }
     },
     "switch": {

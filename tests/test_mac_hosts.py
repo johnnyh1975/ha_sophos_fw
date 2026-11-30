@@ -1,0 +1,219 @@
+"""MAC host objects as devices of their own (#47)."""
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.sophos_firewall import async_remove_config_entry_device
+from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.sophos_client import parse_mac_host
+
+from .conftest import ENTRY_ID, make_entry, setup_entry
+from .fake_sophos import FakeSophosApi
+
+MAC_HOSTS = {"poll_xml_mac_hosts": True}
+
+
+def _by_identifier(hass: HomeAssistant, identifier: str) -> dr.DeviceEntry | None:
+    # searched per config entry: async_get_device is deprecated since HA 2026.10
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID):
+        if (DOMAIN, identifier) in device.identifiers:
+            return device
+    return None
+
+
+def _device(hass: HomeAssistant, host: str) -> dr.DeviceEntry | None:
+    return _by_identifier(hass, f"{ENTRY_ID}_machost_{host}")
+
+
+async def _refresh(hass: HomeAssistant, entry: Any) -> None:
+    xml = entry.runtime_data.xml
+    xml.invalidate("mac_hosts")
+    await xml.async_refresh()
+    await hass.async_block_till_done()
+
+
+# ── Parsing ───────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("record", "expected"),
+    [
+        pytest.param(
+            {"Name": "A", "Type": "MACAddress", "MACAddress": " 02:00:5E:10:00:01 "},
+            (False, ("02:00:5E:10:00:01",)), id="single",
+        ),
+        pytest.param(
+            {"Name": "B", "Type": "MACLIST", "MACList": {"MACAddress": ["02:00:5E:10:00:01", "02:00:5E:10:00:02"]}},
+            (True, ("02:00:5E:10:00:01", "02:00:5E:10:00:02")), id="list",
+        ),
+        pytest.param(
+            {"Name": "C", "Type": "MACLIST", "MACList": {"MACAddress": "02:00:5E:10:00:01"}},
+            (True, ("02:00:5E:10:00:01",)), id="list-of-one",
+        ),
+        pytest.param(
+            {"Name": "D", "Type": "MACList", "MACList": {"MACAddress": ["02:00:5E:10:00:01"]}},
+            (True, ("02:00:5E:10:00:01",)), id="docs-sample-casing",
+        ),
+        pytest.param({"Name": "E", "Type": "MACLIST", "MACList": ""}, (True, ()), id="empty-list"),
+        pytest.param({"Name": "F", "Type": "MACLIST"}, (True, ()), id="no-list-element"),
+        pytest.param({"Name": "G", "Type": "MACAddress"}, (False, ()), id="single-without-address"),
+    ],
+)
+def test_parse_mac_host(record: dict[str, Any], expected: tuple[bool, tuple[str, ...]]) -> None:
+    host = parse_mac_host(record)
+    assert host is not None
+    assert (host.is_list, host.macs) == expected
+
+
+def test_mac_host_without_name_is_skipped() -> None:
+    assert parse_mac_host({"Type": "MACAddress", "MACAddress": "02:00:5E:10:00:01"}) is None
+
+
+# ── Devices ───────────────────────────────────────────────────────────────────
+
+
+async def test_option_is_off_by_default(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """An update must not create a device per MAC host unasked."""
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    assert xml_api.count("get", "MACHost") == 0
+    assert _device(hass, "Kids Tablet") is None
+
+
+async def test_every_mac_host_becomes_a_named_device(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(MAC_HOSTS, snmp_enabled=False))
+    firewall = _by_identifier(hass, ENTRY_ID)
+    assert firewall is not None
+
+    tablet = _device(hass, "Kids Tablet")
+    assert tablet is not None
+    assert (tablet.name, tablet.manufacturer, tablet.model) == ("Kids Tablet", "Sophos", "MAC host")
+    assert tablet.connections == {(dr.CONNECTION_NETWORK_MAC, "02:00:5e:10:00:01")}
+    assert tablet.via_device_id == firewall.id
+
+    group = _device(hass, "Kids Devices")
+    assert group is not None
+    assert (group.name, group.model) == ("Kids Devices", "MAC host list")
+    assert group.connections == set()  # a list stands for several devices
+
+
+async def test_sensor_states(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(MAC_HOSTS, snmp_enabled=False))
+    state = hass.states.get("sensor.shelly_plug_mac_address")
+    assert state is not None
+    assert state.state == "02:00:5e:10:00:02"
+    assert state.attributes["description"] == "kitchen"
+    group = hass.states.get("sensor.kids_devices_mac_addresses")
+    assert group is not None
+    assert group.state == "2"
+    assert group.attributes["mac_addresses"] == ["02:00:5e:10:00:01", "02:00:5e:10:00:03"]
+    entity = er.async_get(hass).async_get("sensor.shelly_plug_mac_address")
+    assert entity is not None
+    assert entity.device_id == _device(hass, "Shelly Plug").id  # type: ignore[union-attr]
+
+
+async def test_host_without_address_gets_no_device(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    xml_api.records["MACHost"].append({"Name": "Empty", "Description": "", "Type": "MACLIST"})
+    await setup_entry(hass, make_entry(MAC_HOSTS, snmp_enabled=False))
+    assert _device(hass, "Empty") is None
+
+
+async def test_device_of_a_removed_host_is_removed(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.records["MACHost"] = [r for r in xml_api.records["MACHost"] if r["Name"] != "Kids Tablet"]
+    await _refresh(hass, entry)
+    assert _device(hass, "Kids Tablet") is None
+    assert hass.states.get("sensor.kids_tablet_mac_address") is None
+    assert _device(hass, "Shelly Plug") is not None
+
+
+async def test_empty_answer_removes_nothing(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """An empty answer can mean the API profile may not read MAC hosts."""
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.records["MACHost"] = []
+    await _refresh(hass, entry)
+    assert _device(hass, "Kids Tablet") is not None
+
+
+async def test_failed_fetch_removes_nothing(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.broken_gets.add("MACHost")
+    await _refresh(hass, entry)
+    assert _device(hass, "Kids Tablet") is not None
+
+
+async def test_switching_the_option_off_removes_the_devices(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "poll_xml_mac_hosts": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _device(hass, "Kids Tablet") is None
+    assert _device(hass, "Kids Devices") is None
+    assert _by_identifier(hass, ENTRY_ID) is not None
+
+
+async def test_manual_removal_only_for_hosts_that_are_gone(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    firewall = _by_identifier(hass, ENTRY_ID)
+    tablet = _device(hass, "Kids Tablet")
+    assert firewall is not None and tablet is not None
+    assert not await async_remove_config_entry_device(hass, entry, firewall)
+    assert not await async_remove_config_entry_device(hass, entry, tablet)  # still on the firewall
+    xml_api.records["MACHost"] = [r for r in xml_api.records["MACHost"] if r["Name"] != "Kids Tablet"]
+    entry.runtime_data.xml.invalidate("mac_hosts")
+    await entry.runtime_data.xml.async_refresh()
+    # the automatic removal ran already; the check itself must allow it, too
+    assert await async_remove_config_entry_device(hass, entry, tablet)
+
+
+async def test_diagnostics_keep_only_counts(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["xml"]["data"]["mac_hosts"] == {"count": 3, "lists": 1, "without_address": 0}
+    assert "02:00:5e" not in str(diagnostics).lower()
+    assert "Kids Tablet" not in str(diagnostics)
+
+
+async def test_device_of_another_integration_with_the_same_mac(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Merged with it before HA 2026.8, linked to it from 2026.8 on — either
+    way the other integration's device survives our host's removal."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    other = MockConfigEntry(domain="unifi", entry_id="other_entry")
+    other.add_to_hass(hass)
+    mac = (dr.CONNECTION_NETWORK_MAC, "02:00:5e:10:00:02")
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, connections={mac}, name="Shelly (UniFi)"
+    )
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    ours = _device(hass, "Shelly Plug")
+    assert ours is not None and mac in ours.connections
+
+    xml_api.records["MACHost"] = [r for r in xml_api.records["MACHost"] if r["Name"] != "Shelly Plug"]
+    await _refresh(hass, entry)
+    assert _device(hass, "Shelly Plug") is None
+    theirs = dr.async_entries_for_config_entry(dr.async_get(hass), other.entry_id)
+    assert [mac in d.connections for d in theirs] == [True]
