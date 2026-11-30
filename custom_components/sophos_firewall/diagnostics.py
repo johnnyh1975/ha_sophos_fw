@@ -1,7 +1,8 @@
 """Diagnostics for the Sophos Firewall integration.
 
 Credentials, the SNMP community, the appliance serial number, all
-DHCP lease details (MAC, IP, hostname), wireless SSIDs (findable on public
+DHCP lease details (MAC, IP, hostname), MAC host names and addresses
+(only counts remain), wireless SSIDs (findable on public
 Wi-Fi maps) and access-point IP addresses are redacted. For the static leases
 only their number and field names are kept: without them a parser that
 read every mapping as one empty lease (#29) looked like any redacted list.
@@ -41,6 +42,16 @@ def _lease_shape(data: dict[str, Any]) -> None:
         }
 
 
+def _mac_host_shape(data: dict[str, Any]) -> None:
+    """Replace the MAC hosts (names and addresses) by counts."""
+    hosts = (data.get("mac_hosts") or {}).values()
+    data["mac_hosts"] = {
+        "count": len(hosts),
+        "lists": sum(1 for host in hosts if host.get("is_list")),
+        "without_address": sum(1 for host in hosts if not host.get("macs")),
+    }
+
+
 def _coordinator_diagnostics(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any]:
     now = time.monotonic()
     endpoints = {}
@@ -67,6 +78,8 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
     data: dict[str, Any] = asdict(coordinator.data)
     if "dhcp_servers" in data:
         _lease_shape(data)
+    if data.get("mac_hosts") is not None:
+        _mac_host_shape(data)
     return data
 
 

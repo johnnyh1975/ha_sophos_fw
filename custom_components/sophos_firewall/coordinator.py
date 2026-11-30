@@ -66,6 +66,7 @@ from .const import (
     CONF_POLL_SNMP_POE,
     CONF_POLL_SNMP_TRAFFIC,
     CONF_POLL_SNMP_WIFI,
+    CONF_POLL_XML_MAC_HOSTS,
     CONF_POLL_XML_WIRELESS,
     CONF_POLL_SNMP_TUNNELS,
     CONF_POLL_XML_BACKUP,
@@ -82,6 +83,7 @@ from .const import (
     DEFAULT_POLL_SNMP_POE,
     DEFAULT_POLL_SNMP_TRAFFIC,
     DEFAULT_POLL_SNMP_WIFI,
+    DEFAULT_POLL_XML_MAC_HOSTS,
     DEFAULT_POLL_XML_WIRELESS,
     DEFAULT_POLL_SNMP_TUNNELS,
     DEFAULT_POLL_XML_BACKUP,
@@ -105,6 +107,7 @@ from .const import (
     EP_ACCESS_POINTS,
     EP_LINKS,
     EP_POE,
+    EP_MAC_HOSTS,
     EP_WIRELESS,
     EP_TRAFFIC,
     EP_TUNNELS,
@@ -470,6 +473,8 @@ _XML_ENDPOINTS: tuple[Endpoint[SophosClient], ...] = (
     Endpoint(EP_ADMIN, Tier.STATIC, lambda c: c.get_admin_settings()),
     Endpoint(EP_WIRELESS, Tier.OPERATIVE, lambda c: c.get_wireless_networks(),
              CONF_POLL_XML_WIRELESS, DEFAULT_POLL_XML_WIRELESS),
+    Endpoint(EP_MAC_HOSTS, Tier.STATIC, lambda c: c.get_mac_hosts(),
+             CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS),
 )
 
 

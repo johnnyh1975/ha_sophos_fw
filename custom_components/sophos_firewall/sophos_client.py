@@ -53,6 +53,7 @@ from .const import (
     XML_TAG_IP_HOST,
     XML_TAG_IP_HOST_GROUP,
     XML_TAG_URL_GROUP,
+    XML_TAG_MAC_HOST,
     XML_TAG_WIRELESS_NETWORKS,
     XML_TAG_BACKUP,
     XML_TAG_DHCP_SERVER,
@@ -66,6 +67,7 @@ from .models import (
     DhcpServer,
     FirewallRule,
     Interface,
+    MacHost,
     WebFilterPolicy,
     WirelessNetwork,
 )
@@ -320,6 +322,32 @@ def parse_wireless_network(record: Mapping[str, Any]) -> WirelessNetwork | None:
     )
 
 
+def parse_mac_host(record: Mapping[str, Any]) -> MacHost | None:
+    """Parse one <MACHost> record.
+
+    Sophos API documentation, "Add/Edit Mac Host" (SFOS 21.0): Name (max. 60
+    characters), Description, Type "MACAddress" with one <MACAddress>, or a
+    list: <MACList><MACAddress>…</MACAddress>…</MACList>. The page's field
+    table says "MACLIST", its sample "MACList"; a real firewall answers
+    "MACLIST" (field data, SFOS 22.0.1 MR-1, #47) — compared case-blind.
+    What an empty list looks like is not known; it yields no addresses.
+    """
+    if (name := _text(record, "Name")) is None:
+        return None
+    is_list = (_text(record, "Type") or "").lower() == "maclist"
+    if is_list:
+        container = record.get("MACList")
+        raw = container.get("MACAddress", []) if isinstance(container, Mapping) else []
+        values = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+        macs = tuple(v.strip() for v in values if isinstance(v, str) and v.strip())
+    else:
+        mac = _text(record, "MACAddress")
+        macs = (mac,) if mac else ()
+    return MacHost(
+        name=name, description=_text(record, "Description"), is_list=is_list, macs=macs
+    )
+
+
 def parse_admin(record: Mapping[str, Any]) -> AdminSettings:
     """Parse the <AdminSettings> record."""
     return AdminSettings(hostname=_text(_path(record, "HostnameSettings"), "HostName"))
@@ -515,6 +543,10 @@ class SophosClient:
         return _by_name(
             parse_dhcp_server(r) for r in await self._get_records(XML_TAG_DHCP_SERVER)
         )
+
+    async def get_mac_hosts(self) -> dict[str, MacHost]:
+        """Return all MAC host objects keyed by name."""
+        return _by_name(parse_mac_host(r) for r in await self._get_records(XML_TAG_MAC_HOST))
 
     async def get_backup(self) -> BackupSettings:
         """Return the scheduled-backup configuration."""
@@ -935,7 +967,7 @@ class SophosClient:
         )
 
 
-def _by_name[T: (Interface, FirewallRule, WebFilterPolicy, DhcpServer)](
+def _by_name[T: (Interface, FirewallRule, WebFilterPolicy, DhcpServer, MacHost)](
     items: Iterable[T | None],
 ) -> dict[str, T]:
     """Collect parsed records into a dict keyed by name, dropping None."""

@@ -57,6 +57,7 @@ from .const import (
 from . import session as xml_session
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .issues import ISSUE_SNMP_UNREACHABLE, async_clear_all_issues, async_clear_issue
+from .mac_hosts import device_removable
 from .services import async_setup_services
 from .snmp_client import SNMPClient
 from .sophos_client import SophosClient
@@ -317,6 +318,13 @@ async def _async_update_listener(hass: HomeAssistant, entry: SophosConfigEntry) 
 
 
 @callback
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: SophosConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow deleting a MAC host's device once the host is gone from the firewall."""
+    return device_removable(entry, entry.runtime_data.xml, device)
+
+
 def _async_update_device(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     """Create or update the firewall's device registry entry.
 

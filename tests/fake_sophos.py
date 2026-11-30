@@ -83,6 +83,17 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
     ],
     # Shapes per the Sophos SDK functional test / Ansible integration tests
     # (URL group, IP host group) and recorded responses (IP host, XSOAR).
+    # Shapes: Sophos API docs "Add/Edit Mac Host" (SFOS 21.0); a real firewall
+    # answers Type "MACLIST" for lists (SFOS 22.0.1 MR-1, #47). Addresses are
+    # locally administered (02:…) so they belong to no real device.
+    "MACHost": [
+        {"Name": "Kids Tablet", "Description": "", "Type": "MACAddress",
+         "MACAddress": "02:00:5E:10:00:01"},
+        {"Name": "Shelly Plug", "Description": "kitchen", "Type": "MACAddress",
+         "MACAddress": "02:00:5e:10:00:02"},
+        {"Name": "Kids Devices", "Description": "", "Type": "MACLIST",
+         "MACList": {"MACAddress": ["02:00:5E:10:00:01", "02:00:5E:10:00:03"]}},
+    ],
     "WebFilterURLGroup": [
         {"Name": "HA Blocked Sites", "Description": "", "IsDefault": "No",
          "URLlist": {"URL": ["games.example", "video.example"]}},

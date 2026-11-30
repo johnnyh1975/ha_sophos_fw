@@ -55,6 +55,7 @@ CONF_POLL_SNMP_HA        = "poll_snmp_ha"
 CONF_POLL_SNMP_LICENSES  = "poll_snmp_licenses"
 CONF_POLL_SNMP_TRAFFIC   = "poll_snmp_traffic"
 CONF_POLL_XML_WIRELESS   = "poll_xml_wireless"
+CONF_POLL_XML_MAC_HOSTS  = "poll_xml_mac_hosts"
 CONF_POLL_SNMP_WIFI      = "poll_snmp_wifi"
 CONF_POLL_SNMP_POE       = "poll_snmp_poe"
 
@@ -108,6 +109,9 @@ DEFAULT_POLL_SNMP_LICENSES  = True
 DEFAULT_POLL_SNMP_TRAFFIC   = True
 # One more XML request (5-10 s) per cycle; only useful with Sophos access points.
 DEFAULT_POLL_XML_WIRELESS   = False
+# Opt-in: every MAC host becomes a device of its own, which an update must
+# not create unasked on existing installs.
+DEFAULT_POLL_XML_MAC_HOSTS  = False
 DEFAULT_POLL_SNMP_WIFI      = True   # empty tables on firewalls without access points
 DEFAULT_POLL_SNMP_POE       = True   # empty table on models without PoE
 
@@ -146,6 +150,7 @@ EP_CPU            = "cpu"
 EP_TRAFFIC        = "traffic"
 EP_LINKS          = "links"
 EP_WIRELESS       = "wireless_networks"
+EP_MAC_HOSTS      = "mac_hosts"
 EP_ACCESS_POINTS  = "access_points"
 EP_POE            = "poe"
 
@@ -167,6 +172,7 @@ XML_TAG_URL_GROUP      = "WebFilterURLGroup"
 XML_TAG_IP_HOST        = "IPHost"
 XML_TAG_IP_HOST_GROUP  = "IPHostGroup"
 XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
+XML_TAG_MAC_HOST       = "MACHost"
 
 # ── SNMP OIDs (Sophos MIB: enterprises.2604.5.1.x) ───────────────────────────
 _BASE = "1.3.6.1.4.1.2604.5.1"
