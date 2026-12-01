@@ -281,6 +281,18 @@ Drei Paare von Aktionen ändern, wer auf der Firewall in einer Gruppe oder Regel
    - Hinzufügen zu einer Regel mit der Quelle „Any“: Die Regel gälte danach nur noch für dieses eine Objekt.
    - Entfernen des letzten Quell-Objekts: Die Regel gälte danach für alle („Any“).
 
+**Gerät per MAC sperren** (mit `add_to_rule` / `remove_from_rule`)
+
+Die IP-Sperre oben trifft nach einem Adresswechsel per DHCP das falsche Gerät. Über die MAC-Adresse bleibt es dasselbe Gerät. Einmal auf der Firewall einrichten:
+1. Unter *Hosts and services → MAC host* für jedes Gerät, das gesperrt werden soll, einen MAC-Host anlegen, z. B. „Kinder-Tablet“.
+2. Einen **Platzhalter** anlegen: einen MAC-Host „HA Block Placeholder“ mit einer ungenutzten Adresse, z. B. `02:00:00:00:00:00`.
+3. Eine Firewall-Regel „HA Blocked Devices“ mit der Aktion „Drop“ oder „Reject“ oben in der Regelliste anlegen, mit **nur dem Platzhalter** als Quelle. Diese Regel nur zum Sperren verwenden.
+
+Dann sperrt `add_to_rule` ein Gerät (Regel „HA Blocked Devices“, Objekt „Kinder-Tablet“), und `remove_from_rule` gibt es wieder frei.
+
+- **Den Platzhalter nie entfernen.** Er ist der Grund, dass das letzte echte Gerät wieder freigegeben werden kann. Ohne ihn wäre es das letzte Quell-Objekt, und die Aktion lehnt das Entfernen ab, weil die Regel sonst für alle gälte und alles sperren würde.
+- **Nur direkt angeschlossene Netze.** Die Firewall sieht die MAC-Adresse nur bei Geräten in Netzen, an denen sie direkt hängt. Hinter einem weiteren Router kommt alles mit dessen MAC an.
+
 ```yaml
 # Kinder-Tablet um 21 Uhr sperren
 triggers:
