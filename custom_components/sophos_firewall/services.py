@@ -1,4 +1,5 @@
-"""Actions: block or unblock a site (URL group) or a device (IP host group).
+"""Actions: block or unblock a site (URL group) or a device (IP host group),
+and add or remove a host object in a firewall rule's source networks.
 
 The integration does not create rules. The user prepares the firewall once:
 a web filter URL group used by a web policy (for sites), or an IP host group
@@ -31,11 +32,15 @@ ATTR_URL = "url"
 ATTR_HOST_GROUP = "host_group"
 ATTR_IP_ADDRESS = "ip_address"
 ATTR_HOST_NAME = "host_name"
+ATTR_RULE = "rule"
+ATTR_NETWORK = "network"
 
 SERVICE_BLOCK_URL = "block_url"
 SERVICE_UNBLOCK_URL = "unblock_url"
 SERVICE_BLOCK_DEVICE = "block_device"
 SERVICE_UNBLOCK_DEVICE = "unblock_device"
+SERVICE_ADD_TO_RULE = "add_to_rule"
+SERVICE_REMOVE_FROM_RULE = "remove_from_rule"
 
 # SFOS accepts domain names only in URL groups: "You must enter a valid domain
 # name. Regular expressions aren't allowed." (SFOS 22 help); Sophos' migration
@@ -88,6 +93,9 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
+RULE_SCHEMA = vol.Schema(
+    {**_ENTRY, vol.Required(ATTR_RULE): cv.string, vol.Required(ATTR_NETWORK): cv.string}
+)
 
 
 def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
@@ -113,13 +121,17 @@ def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
     return client
 
 
-def _raise(err: SophosError, name: str, host_name: str | None = None) -> NoReturn:
+def _raise(
+    err: SophosError, name: str, host_name: str | None = None, network: str = ""
+) -> NoReturn:
     """Translate a failed write; the firewall's code picks the message."""
     code = err.code if isinstance(err, SophosWriteError) else None
     key = {
         "528": "group_not_editable",
         "522": "group_full", "523": "group_full", "524": "group_full", "525": "group_full",
         "not_applied": "write_not_applied",
+        "source_any": "source_any",
+        "last_source": "last_source",
     }.get(code or "", "write_failed")
     if isinstance(err, SophosNotFoundError):
         key = "group_not_found"
@@ -127,7 +139,7 @@ def _raise(err: SophosError, name: str, host_name: str | None = None) -> NoRetur
         key, name = "host_name_taken", host_name
     raise HomeAssistantError(
         translation_domain=DOMAIN, translation_key=key,
-        translation_placeholders={"name": name, "error": str(err)},
+        translation_placeholders={"name": name, "network": network, "error": str(err)},
     ) from err
 
 
@@ -164,6 +176,17 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
     return {"changed": changed, "hosts": removed}
 
 
+async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
+    client = _client(hass, call)
+    rule = call.data[ATTR_RULE].strip()
+    network = call.data[ATTR_NETWORK].strip()
+    try:
+        changed = await client.set_rule_source(rule, network, present)
+    except SophosError as err:
+        _raise(err, rule, network=network)
+    return {"changed": changed}
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions (once, in async_setup)."""
 
@@ -179,11 +202,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def unblock_device(call: ServiceCall) -> ServiceResponse:
         return await _unblock_device(hass, call)
 
+    async def add_to_rule(call: ServiceCall) -> ServiceResponse:
+        return await _set_rule_source(hass, call, True)
+
+    async def remove_from_rule(call: ServiceCall) -> ServiceResponse:
+        return await _set_rule_source(hass, call, False)
+
     for service, handler, schema in (
         (SERVICE_BLOCK_URL, block_url, URL_SCHEMA),
         (SERVICE_UNBLOCK_URL, unblock_url, URL_SCHEMA),
         (SERVICE_BLOCK_DEVICE, block_device, BLOCK_DEVICE_SCHEMA),
         (SERVICE_UNBLOCK_DEVICE, unblock_device, UNBLOCK_DEVICE_SCHEMA),
+        (SERVICE_ADD_TO_RULE, add_to_rule, RULE_SCHEMA),
+        (SERVICE_REMOVE_FROM_RULE, remove_from_rule, RULE_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, service, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL

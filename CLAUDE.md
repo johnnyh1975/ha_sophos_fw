@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents (Claude and others) working in this repository. Human contributors: see [CONTRIBUTING.md](CONTRIBUTING.md); the same rules apply.
 
-`sophos_firewall` is a Home Assistant custom integration for Sophos Firewall (SFOS). It reads the firewall over the XML API (port 4444) and SNMP (UDP 161), and can change a few things (rule switches, web filter, URL/IP host groups) when the user allows it. Maintainers: @johnnyh1975, @hdcoffeeboy.
+`sophos_firewall` is a Home Assistant custom integration for Sophos Firewall (SFOS). It reads the firewall over the XML API (port 4444) and SNMP (UDP 161), and can change a few things (rule switches, rule source networks, web filter, URL/IP host groups) when the user allows it. Maintainers: @johnnyh1975, @hdcoffeeboy.
 
 ## Non-negotiable rules
 

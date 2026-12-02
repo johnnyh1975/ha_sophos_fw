@@ -185,6 +185,12 @@
     },
     "unblock_device": {
       "service": "mdi:lan-connect"
+    },
+    "add_to_rule": {
+      "service": "mdi:playlist-plus"
+    },
+    "remove_from_rule": {
+      "service": "mdi:playlist-minus"
     }
   }
 }
