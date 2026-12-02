@@ -9,9 +9,9 @@
 # as reviewable PRs. The *minimum* supported version is pinned separately in
 # .github/ci/requirements-test-min.txt, outside Dependabot's reach.
 #
-# Python: PHCC 0.13.357 / Home Assistant 2026.8 require Python >= 3.14.
+# Python: Home Assistant 2026.8 and later (PHCC 0.13.357+) require Python >= 3.14.
 
-pytest-homeassistant-custom-component==0.13.375  # homeassistant==2026.8.3
+pytest-homeassistant-custom-component==0.13.375  # pins homeassistant==2026.10.2
 
 # The integration's runtime SNMP dependency (mirrors manifest.json).
 puresnmp==2.0.2
