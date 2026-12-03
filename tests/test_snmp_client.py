@@ -95,7 +95,7 @@ async def test_concurrent_preloads_patch_once(hass: HomeAssistant, snmp_agent: F
 
     assert security._sophos_ha_patched is True
     for client in clients:
-        assert await client.test_connection() == "5HeyneXG"
+        assert await client.test_connection() == "MyFirewall"
 
 
 # ── Data ──────────────────────────────────────────────────────────────────────
@@ -104,7 +104,7 @@ async def test_concurrent_preloads_patch_once(hass: HomeAssistant, snmp_agent: F
 async def test_device_info(hass: HomeAssistant, snmp_agent: FakeSnmpAgent) -> None:
     client = await _client(hass)
     assert await client.get_device_info() == DeviceInfo(
-        name="5HeyneXG",
+        name="MyFirewall",
         model="SFVH_KV01_SFOS",
         firmware="22.0.2 MR-2-Build546",
         serial="C01001D2MQT76C4",

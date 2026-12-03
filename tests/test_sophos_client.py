@@ -108,7 +108,7 @@ async def test_parses_all_record_types(client: SophosClient) -> None:
     assert dhcp["Main_DHCP"].max_lease_time == 2880
     assert dhcp["Guest_DHCP"] == DhcpServer("Guest_DHCP", False, "PortC", 60, 120, ())
     assert await client.get_backup() == BackupSettings("Mail", "Monthly")
-    assert await client.get_admin_settings() == AdminSettings("5HeyneXG")
+    assert await client.get_admin_settings() == AdminSettings("MyFirewall")
 
 
 def test_parsers_tolerate_unexpected_shapes() -> None:
