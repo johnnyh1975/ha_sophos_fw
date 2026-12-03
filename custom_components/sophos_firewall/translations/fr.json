@@ -1,0 +1,625 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Se connecter au Sophos Firewall",
+        "description": "La XML API doit être activée sur le pare-feu et l'adresse IP de ce Home Assistant doit être autorisée dans la configuration de l'API.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port de l'API",
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe",
+          "verify_ssl": "Vérifier le certificat TLS"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom d'hôte du pare-feu.",
+          "port": "Port de la console d'administration web / XML API, généralement 4444.",
+          "username": "Un administrateur du pare-feu. Un administrateur API dédié avec un profil en lecture seule est recommandé (lecture/écriture uniquement si vous activez l'accès en écriture).",
+          "password": "Mot de passe de cet administrateur.",
+          "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
+        }
+      },
+      "snmp": {
+        "title": "SNMP (optionnel)",
+        "description": "SNMP fournit les mesures que la XML API ne propose pas.",
+        "data": {
+          "snmp_enabled": "Utiliser SNMP",
+          "snmp_community": "Chaîne de communauté"
+        },
+        "data_description": {
+          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite un agent SNMPv2c sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
+          "snmp_community": "La communauté SNMPv2c configurée sur le pare-feu."
+        }
+      },
+      "write_access": {
+        "title": "Accès en écriture (optionnel)",
+        "description": "Les interrupteurs modifient la configuration active du pare-feu. N'activez cette option que si Home Assistant doit pouvoir le faire.",
+        "data": {
+          "write_access": "Autoriser les modifications"
+        },
+        "data_description": {
+          "write_access": "Crée des interrupteurs pour activer/désactiver les règles de pare-feu et définir l'action par défaut des politiques de filtrage web. Nécessite un administrateur disposant du droit d'écriture."
+        }
+      },
+      "polling": {
+        "title": "Interrogation",
+        "description": "À quelle fréquence chaque donnée est lue. Les valeurs par défaut conviennent à la plupart des installations.",
+        "sections": {
+          "realtime": {
+            "name": "Temps réel",
+            "description": "Interrogé à chaque cycle : l'intervalle de base de l'intégration.",
+            "data": {
+              "interval_realtime": "Intervalle (secondes)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Statistiques système (SNMP)",
+              "poll_snmp_services": "Services (SNMP)",
+              "poll_snmp_traffic": "Trafic des interfaces (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Tous les autres niveaux sont vérifiés lors de ces cycles.",
+              "poll_xml_interfaces": "État du lien, zone et attribution IP de chaque interface. Détermine aussi les interfaces dont les débits de trafic sont activés par défaut (uniquement celles listées ici).",
+              "poll_snmp_stats": "Utilisation du CPU, de la RAM, du disque et du swap, dernier démarrage, utilisateurs du portail captif et compteurs de connexions par protocole.",
+              "poll_snmp_services": "État des 21 services du pare-feu (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Débit de réception/d'émission et compteurs d'octets de chaque interface (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Rapide",
+            "description": "Données qui changent occasionnellement.",
+            "data": {
+              "interval_fast": "Intervalle (secondes)",
+              "poll_snmp_tunnels": "Connexions VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Cluster haute disponibilité (SNMP)",
+              "poll_snmp_wifi": "Points d'accès (SNMP)",
+              "poll_snmp_poe": "Puissance PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Un capteur de connectivité par connexion IPsec.",
+              "poll_snmp_ha": "Utile uniquement si le pare-feu fonctionne en paire haute disponibilité.",
+              "poll_snmp_wifi": "Connexion et nombre de clients des points d'accès Sophos gérés par le pare-feu. Pas encore testé sur du matériel réel.",
+              "poll_snmp_poe": "Puissance par port PoE sur les modèles avec PoE. Pas encore testé sur du matériel réel."
+            }
+          },
+          "operative": {
+            "name": "Opérationnel",
+            "description": "Données qui changent rarement.",
+            "data": {
+              "interval_operative": "Intervalle (secondes)",
+              "poll_xml_fw_rules": "Règles de pare-feu",
+              "poll_snmp_health": "État du matériel (SNMP)",
+              "poll_xml_wireless": "Réseaux sans fil"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Un interrupteur basculé dans Home Assistant est relu immédiatement.",
+              "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
+              "poll_snmp_health": "Températures, ventilateurs et alimentations. S'arrête automatiquement sur les appliances virtuelles.",
+              "poll_xml_wireless": "Marche/arrêt des réseaux sans fil des points d'accès Sophos (une requête XML de plus par cycle). Pas encore testé sur du matériel réel."
+            }
+          },
+          "static": {
+            "name": "Statique",
+            "description": "Données qui ne changent presque jamais.",
+            "data": {
+              "interval_static": "Intervalle (secondes)",
+              "poll_xml_dhcp": "Serveurs DHCP",
+              "poll_xml_webfilter": "Politiques de filtrage web",
+              "poll_xml_backup": "Planification de la sauvegarde",
+              "poll_xml_mac_hosts": "Hôtes MAC",
+              "poll_snmp_licenses": "Abonnements (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Le nom d'hôte, le modèle et le firmware sont aussi lus à cet intervalle.",
+              "poll_xml_dhcp": "État de chaque serveur DHCP et de ses baux statiques.",
+              "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
+              "poll_xml_backup": "Fréquence de la sauvegarde planifiée.",
+              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
+              "poll_snmp_licenses": "État et date d'expiration de chaque module d'abonnement."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentifier",
+        "description": "Le pare-feu à l'adresse {host} a refusé le mot de passe de **{username}**. Saisissez le mot de passe actuel.",
+        "data": {
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "password": "Mot de passe de cet administrateur."
+        }
+      },
+      "reconfigure": {
+        "title": "Modifier la connexion",
+        "description": "Paramètres de connexion du pare-feu actuellement à l'adresse {host}. Les entités et leur historique sont conservés.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port de l'API",
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe",
+          "verify_ssl": "Vérifier le certificat TLS"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom d'hôte du pare-feu.",
+          "port": "Port de la console d'administration web / XML API, généralement 4444.",
+          "username": "Un administrateur du pare-feu. Un administrateur API dédié avec un profil en lecture seule est recommandé (lecture/écriture uniquement si vous activez l'accès en écriture).",
+          "password": "Mot de passe de cet administrateur.",
+          "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Le pare-feu a refusé le nom d'utilisateur ou le mot de passe.",
+      "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
+      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port.",
+      "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
+      "unknown": "Erreur inattendue – consultez le journal de Home Assistant."
+    },
+    "abort": {
+      "already_configured": "Ce pare-feu est déjà configuré.",
+      "reauth_successful": "La réauthentification a réussi.",
+      "reconfigure_successful": "Connexion mise à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "L'activation de SNMP ou la modification de la chaîne de communauté teste d'abord la connexion SNMP. Les sources de données SNMP n'ont aucun effet tant que SNMP est désactivé.",
+        "data": {
+          "snmp_enabled": "Utiliser SNMP",
+          "snmp_community": "Chaîne de communauté",
+          "write_access": "Autoriser les modifications"
+        },
+        "data_description": {
+          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite un agent SNMPv2c sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
+          "snmp_community": "La communauté SNMPv2c configurée sur le pare-feu.",
+          "write_access": "Crée des interrupteurs pour activer/désactiver les règles de pare-feu et définir l'action par défaut des politiques de filtrage web. Nécessite un administrateur disposant du droit d'écriture."
+        },
+        "sections": {
+          "realtime": {
+            "name": "Temps réel",
+            "description": "Interrogé à chaque cycle : l'intervalle de base de l'intégration.",
+            "data": {
+              "interval_realtime": "Intervalle (secondes)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Statistiques système (SNMP)",
+              "poll_snmp_services": "Services (SNMP)",
+              "poll_snmp_traffic": "Trafic des interfaces (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Tous les autres niveaux sont vérifiés lors de ces cycles.",
+              "poll_xml_interfaces": "État du lien, zone et attribution IP de chaque interface. Détermine aussi les interfaces dont les débits de trafic sont activés par défaut (uniquement celles listées ici).",
+              "poll_snmp_stats": "Utilisation du CPU, de la RAM, du disque et du swap, dernier démarrage, utilisateurs du portail captif et compteurs de connexions par protocole.",
+              "poll_snmp_services": "État des 21 services du pare-feu (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Débit de réception/d'émission et compteurs d'octets de chaque interface (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Rapide",
+            "description": "Données qui changent occasionnellement.",
+            "data": {
+              "interval_fast": "Intervalle (secondes)",
+              "poll_snmp_tunnels": "Connexions VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Cluster haute disponibilité (SNMP)",
+              "poll_snmp_wifi": "Points d'accès (SNMP)",
+              "poll_snmp_poe": "Puissance PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Un capteur de connectivité par connexion IPsec.",
+              "poll_snmp_ha": "Utile uniquement si le pare-feu fonctionne en paire haute disponibilité.",
+              "poll_snmp_wifi": "Connexion et nombre de clients des points d'accès Sophos gérés par le pare-feu. Pas encore testé sur du matériel réel.",
+              "poll_snmp_poe": "Puissance par port PoE sur les modèles avec PoE. Pas encore testé sur du matériel réel."
+            }
+          },
+          "operative": {
+            "name": "Opérationnel",
+            "description": "Données qui changent rarement.",
+            "data": {
+              "interval_operative": "Intervalle (secondes)",
+              "poll_xml_fw_rules": "Règles de pare-feu",
+              "poll_snmp_health": "État du matériel (SNMP)",
+              "poll_xml_wireless": "Réseaux sans fil"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Un interrupteur basculé dans Home Assistant est relu immédiatement.",
+              "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
+              "poll_snmp_health": "Températures, ventilateurs et alimentations. S'arrête automatiquement sur les appliances virtuelles.",
+              "poll_xml_wireless": "Marche/arrêt des réseaux sans fil des points d'accès Sophos (une requête XML de plus par cycle). Pas encore testé sur du matériel réel."
+            }
+          },
+          "static": {
+            "name": "Statique",
+            "description": "Données qui ne changent presque jamais.",
+            "data": {
+              "interval_static": "Intervalle (secondes)",
+              "poll_xml_dhcp": "Serveurs DHCP",
+              "poll_xml_webfilter": "Politiques de filtrage web",
+              "poll_xml_backup": "Planification de la sauvegarde",
+              "poll_xml_mac_hosts": "Hôtes MAC",
+              "poll_snmp_licenses": "Abonnements (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Le nom d'hôte, le modèle et le firmware sont aussi lus à cet intervalle.",
+              "poll_xml_dhcp": "État de chaque serveur DHCP et de ses baux statiques.",
+              "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
+              "poll_xml_backup": "Fréquence de la sauvegarde planifiée.",
+              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
+              "poll_snmp_licenses": "État et date d'expiration de chaque module d'abonnement."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
+      "unknown": "Erreur inattendue – consultez le journal de Home Assistant."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "interface_status": {
+        "name": "Interface {name}"
+      },
+      "firewall_rule_status": {
+        "name": "Règle {name}"
+      },
+      "vpn_tunnel_status": {
+        "name": "VPN {name}"
+      },
+      "ha_enabled": {
+        "name": "Haute disponibilité · État"
+      },
+      "psu_status": {
+        "name": "Système · Alimentation {psu}"
+      },
+      "wireless_network": {
+        "name": "Wi-Fi {name}"
+      },
+      "access_point": {
+        "name": "Point d'accès {name}"
+      }
+    },
+    "sensor": {
+      "services_summary": {
+        "name": "Services"
+      },
+      "licenses_summary": {
+        "name": "Licences"
+      },
+      "memory_percent": {
+        "name": "Utilisation de la RAM"
+      },
+      "disk_percent": {
+        "name": "Utilisation du disque"
+      },
+      "swap_percent": {
+        "name": "Utilisation du swap"
+      },
+      "uptime": {
+        "name": "Dernier démarrage"
+      },
+      "http_hits": {
+        "name": "Connexions HTTP"
+      },
+      "smtp_hits": {
+        "name": "Connexions SMTP"
+      },
+      "live_users": {
+        "name": "Utilisateurs actifs du portail captif"
+      },
+      "cpu_temperature": {
+        "name": "Température CPU"
+      },
+      "npu_temperature": {
+        "name": "Température NPU"
+      },
+      "fan_speed": {
+        "name": "Ventilateur {fan}"
+      },
+      "dhcp_leases": {
+        "name": "Baux DHCP {server}",
+        "state": {
+          "off": "Inactif",
+          "on": "Actif"
+        }
+      },
+      "web_filter_default_action": {
+        "name": "Action par défaut du filtrage web",
+        "state": {
+          "allow": "Autoriser",
+          "deny": "Refuser"
+        }
+      },
+      "backup_frequency": {
+        "name": "Fréquence de sauvegarde",
+        "state": {
+          "never": "Jamais",
+          "daily": "Quotidienne",
+          "weekly": "Hebdomadaire",
+          "monthly": "Mensuelle"
+        }
+      },
+      "ftp_hits": {
+        "name": "Connexions FTP"
+      },
+      "ips_version": {
+        "name": "Version des signatures IPS"
+      },
+      "webcat_version": {
+        "name": "Version des catégories web"
+      },
+      "ha_current_state": {
+        "name": "Haute disponibilité · Rôle (ce nœud)",
+        "state": {
+          "not_applicable": "Non applicable",
+          "auxiliary": "Auxiliaire",
+          "standalone": "Autonome",
+          "primary": "Principal",
+          "faulty": "Défaillant",
+          "ready": "Prêt"
+        }
+      },
+      "ha_peer_state": {
+        "name": "Haute disponibilité · Rôle (nœud pair)",
+        "state": {
+          "not_applicable": "Non applicable",
+          "auxiliary": "Auxiliaire",
+          "standalone": "Autonome",
+          "primary": "Principal",
+          "faulty": "Défaillant",
+          "ready": "Prêt"
+        }
+      },
+      "imap_hits": {
+        "name": "Connexions IMAP"
+      },
+      "pop3_hits": {
+        "name": "Connexions POP3"
+      },
+      "cpu_usage": {
+        "name": "Utilisation du CPU"
+      },
+      "cpu_core": {
+        "name": "Cœur CPU {core}"
+      },
+      "traffic_rx_rate": {
+        "name": "Interface {name} reçu"
+      },
+      "traffic_tx_rate": {
+        "name": "Interface {name} envoyé"
+      },
+      "traffic_rx_bytes": {
+        "name": "Interface {name} reçu au total"
+      },
+      "traffic_tx_bytes": {
+        "name": "Interface {name} envoyé au total"
+      },
+      "service": {
+        "name": "Service {name}",
+        "state": {
+          "untouched": "Non démarré",
+          "stopped": "Arrêté",
+          "initializing": "Initialisation",
+          "running": "En cours d'exécution",
+          "exiting": "Arrêt en cours",
+          "dead": "En échec",
+          "frozen": "Figé",
+          "unregistered": "Non enregistré"
+        }
+      },
+      "license": {
+        "name": "Licence {name}",
+        "state": {
+          "none": "Aucune",
+          "evaluating": "En évaluation",
+          "not_subscribed": "Sans abonnement",
+          "subscribed": "Avec abonnement",
+          "expired": "Expirée",
+          "deactivated": "Désactivée"
+        }
+      },
+      "access_point_clients": {
+        "name": "Clients du point d'accès {name}"
+      },
+      "poe_power": {
+        "name": "PoE {port}"
+      },
+      "mac_host": {
+        "name": "Adresse MAC"
+      },
+      "mac_host_list": {
+        "name": "Adresses MAC"
+      }
+    },
+    "switch": {
+      "firewall_rule": {
+        "name": "Règle {name}"
+      },
+      "web_filter_policy": {
+        "name": "Filtrage web {name}"
+      },
+      "wireless_network": {
+        "name": "Wi-Fi {name}"
+      },
+      "ipsec_connection": {
+        "name": "IPsec {name}"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Échec de l'authentification – l'intégration est suspendue jusqu'à la mise à jour des identifiants."
+    },
+    "xml_unreachable": {
+      "message": "La XML API du Sophos Firewall à l'adresse {host} est injoignable : {error}"
+    },
+    "snmp_unreachable": {
+      "message": "L'agent SNMP du Sophos Firewall à l'adresse {host} ne répond pas : {error}"
+    },
+    "api_access_denied": {
+      "message": "Le Sophos Firewall à l'adresse {host} refuse l'accès à l'API (code {code}). Activez la XML API et ajoutez l'adresse IP de ce Home Assistant aux adresses autorisées dans la configuration de l'API du pare-feu."
+    },
+    "write_failed": {
+      "message": "Impossible de modifier {name} : {error}"
+    },
+    "no_data": {
+      "message": "Le Sophos Firewall à l'adresse {host} n'a renvoyé aucune donnée exploitable : {error}"
+    },
+    "entry_not_found": {
+      "message": "Aucune entrée Sophos Firewall avec l'ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "{title} n'est pas chargé."
+    },
+    "write_access_disabled": {
+      "message": "{title} n'autorise pas les modifications. Activez « Autoriser les modifications » dans les options de l'intégration."
+    },
+    "group_not_found": {
+      "message": "{name} n'existe pas sur le pare-feu. Créez-le d'abord sur le pare-feu."
+    },
+    "group_not_editable": {
+      "message": "{name} est un groupe prédéfini et ne peut pas être modifié. Créez votre propre groupe."
+    },
+    "group_full": {
+      "message": "{name} est plein : {error}"
+    },
+    "host_name_taken": {
+      "message": "Un hôte IP nommé {name} existe déjà avec une autre adresse. Choisissez un autre host_name."
+    },
+    "write_not_applied": {
+      "message": "{name} : le pare-feu a confirmé la modification, mais la relecture du groupe montre qu'elle n'a pas été appliquée. Vérifiez le groupe dans l'interface d'administration web."
+    },
+    "source_any": {
+      "message": "La source de la règle {name} est « Any ». Ajouter {network} limiterait la règle à ce seul objet, rien n'a donc été modifié."
+    },
+    "last_source": {
+      "message": "{network} est le dernier réseau source de la règle {name}. Le retirer ouvrirait la règle à « Any », rien n'a donc été modifié."
+    }
+  },
+  "issues": {
+    "api_access_denied": {
+      "title": "{title} : accès à l'API refusé",
+      "description": "Le Sophos Firewall à l'adresse {host} refuse les requêtes API de Home Assistant (code d'état {code}).\n\nSur le pare-feu, ouvrez **Backup & firmware > API**, activez la configuration de l'API et ajoutez l'adresse IP de Home Assistant aux adresses IP autorisées.\n\nL'intégration continue de réessayer ; ce message disparaît dès que l'accès fonctionne."
+    },
+    "snmp_unreachable": {
+      "title": "{title} : l'agent SNMP ne répond pas",
+      "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe une communauté SNMPv1/v2c dont le nom correspond à la communauté configurée dans Home Assistant et dont l'adresse IP est celle de Home Assistant.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nSi vous n'utilisez pas SNMP, désactivez-le dans les options de l'intégration. Ce message disparaît dès que l'agent répond."
+    }
+  },
+  "services": {
+    "block_url": {
+      "name": "Bloquer un site",
+      "description": "Ajoute un domaine à un groupe d'URL du filtrage web. Bloquez une fois le groupe dans une politique de filtrage web du pare-feu ; l'action ne modifie que la liste du groupe. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Groupe d'URL",
+          "description": "Nom d'un groupe d'URL existant (pas un groupe prédéfini)."
+        },
+        "url": {
+          "name": "Domaine",
+          "description": "Nom de domaine, par ex. example.com ; les sous-domaines sont inclus. Un chemin ou un schéma est ignoré."
+        }
+      }
+    },
+    "unblock_url": {
+      "name": "Débloquer un site",
+      "description": "Retire un domaine d'un groupe d'URL du filtrage web. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Groupe d'URL",
+          "description": "Nom du groupe d'URL."
+        },
+        "url": {
+          "name": "Domaine",
+          "description": "Nom de domaine à retirer."
+        }
+      }
+    },
+    "block_device": {
+      "name": "Bloquer un appareil",
+      "description": "Ajoute un appareil (adresse IPv4) à un groupe d'hôtes IP. Utilisez une fois le groupe comme source d'une règle Drop ou Reject sur le pare-feu ; l'action crée l'hôte IP si nécessaire et ne modifie que les membres du groupe. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Groupe d'hôtes IP",
+          "description": "Nom d'un groupe d'hôtes IPv4 existant."
+        },
+        "ip_address": {
+          "name": "Adresse IP",
+          "description": "Adresse IPv4 de l'appareil. Un hôte IP existant avec cette adresse est réutilisé."
+        },
+        "host_name": {
+          "name": "Nom d'hôte",
+          "description": "Nom d'un nouvel hôte IP (par défaut : « HA » suivi de l'adresse, par ex. « HA 192.168.1.50 ») ; 50 caractères max., sans virgule."
+        }
+      }
+    },
+    "unblock_device": {
+      "name": "Débloquer un appareil",
+      "description": "Retire un appareil d'un groupe d'hôtes IP. L'hôte IP lui-même est conservé. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Groupe d'hôtes IP",
+          "description": "Nom du groupe d'hôtes IP."
+        },
+        "ip_address": {
+          "name": "Adresse IP",
+          "description": "Adresse IPv4 de l'appareil."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Ajouter à une règle",
+      "description": "Ajoute un objet hôte (hôte IP, groupe d'hôtes, hôte MAC…) aux réseaux source d'une règle de pare-feu. Refusé si la source de la règle est « Any », car la règle ne s'appliquerait alors plus qu'à cet objet. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "rule": {
+          "name": "Règle de pare-feu",
+          "description": "Nom de la règle de pare-feu."
+        },
+        "network": {
+          "name": "Objet hôte",
+          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…)."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Retirer d'une règle",
+      "description": "Retire un objet hôte des réseaux source d'une règle de pare-feu. Refusé pour le dernier, car la règle s'appliquerait alors à « Any ». Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "rule": {
+          "name": "Règle de pare-feu",
+          "description": "Nom de la règle de pare-feu."
+        },
+        "network": {
+          "name": "Objet hôte",
+          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…)."
+        }
+      }
+    }
+  }
+}
