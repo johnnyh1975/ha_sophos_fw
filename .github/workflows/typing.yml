@@ -35,7 +35,7 @@ jobs:
 
       # Pinned: an unpinned type checker turns each of its releases into a
       # build break nobody chose.
-      - name: Install Home Assistant 2025.5 and mypy
+      - name: Install Home Assistant 2025.8 and mypy
         run: |
           python -m pip install --upgrade pip
           pip install -r .github/ci/requirements-test-min.txt "mypy==2.3.1"

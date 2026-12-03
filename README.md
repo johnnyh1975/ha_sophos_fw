@@ -2,7 +2,7 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![Version](https://img.shields.io/badge/Version-1.2.1-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
-[![HA Version](https://img.shields.io/badge/HA-2025.5%2B-blue)](https://www.home-assistant.io)
+[![HA Version](https://img.shields.io/badge/HA-2025.8%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
 [![Validate](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml)
 [![Typing](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/typing.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/typing.yml)
@@ -69,7 +69,7 @@ Without SNMP, the XML features remain: interfaces (on/off only), firewall rules,
 | SFVH (virtual appliance), SFOS 22.0.2 MR-2 | ✅ tested in the field (API version 2200.1) |
 | XGS hardware | ⚠️ Temperatures, fans and power supplies are implemented from the Sophos MIB and checked with test data, but not on real hardware |
 | SFOS 20.x / 21.x | ⚠️ not tested; according to Sophos documentation, the XML API and MIB have the same structure there |
-| Home Assistant | 2025.5 or newer; tested in CI with 2025.5.2 and 2026.8.3 |
+| Home Assistant | 2025.8 or newer; tested in CI with 2025.8.3 and 2026.10.2 |
 
 Not supported: the older Sophos UTM (SG) and cloud management through Sophos Central.
 
