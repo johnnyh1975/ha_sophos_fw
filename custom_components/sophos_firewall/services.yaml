@@ -79,15 +79,24 @@ add_to_rule:
         config_entry:
           integration: sophos_firewall
     rule:
-      required: true
       example: "Kids internet"
       selector:
         text:
+    rule_entity:
+      selector:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain: switch
     network:
-      required: true
       example: "Kids Tablet"
       selector:
         text:
+    network_device:
+      selector:
+        device:
+          filter:
+            integration: sophos_firewall
 remove_from_rule:
   fields:
     config_entry_id:
@@ -96,12 +105,21 @@ remove_from_rule:
         config_entry:
           integration: sophos_firewall
     rule:
-      required: true
       example: "Kids internet"
       selector:
         text:
+    rule_entity:
+      selector:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain: switch
     network:
-      required: true
       example: "Kids Tablet"
       selector:
         text:
+    network_device:
+      selector:
+        device:
+          filter:
+            integration: sophos_firewall

@@ -7,8 +7,11 @@ import logging
 from typing import Any
 
 import pytest
+import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.sophos_firewall.const import DOMAIN
 
@@ -459,4 +462,92 @@ async def test_rule_without_policy_block_is_refused(
     with pytest.raises(HomeAssistantError) as err:
         await _call(hass, "add_to_rule", rule="Old", network="Kids Tablet")
     assert err.value.translation_key == "write_failed"
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+# ── Rule actions with pickers (#52) ───────────────────────────────────────────
+
+
+def _entity_id(hass: HomeAssistant, unique_suffix: str) -> str:
+    reg = er.async_get(hass)
+    entity_id = reg.async_get_entity_id("switch", DOMAIN, f"{ENTRY_ID}_{unique_suffix}")
+    assert entity_id is not None
+    return entity_id
+
+
+def _device_id(hass: HomeAssistant, identifier: str) -> str:
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID):
+        if (DOMAIN, identifier) in device.identifiers:
+            return device.id
+    raise AssertionError(identifier)
+
+
+async def test_picked_rule_switch_uses_the_exact_rule_name(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The entity_id is slugified ("kinder_gerate"); the unique_id keeps the name."""
+    rule = copy.deepcopy(_rule(xml_api, "Block Guest"))
+    rule["Name"] = "Kinder Geräte"
+    xml_api.records["FirewallRule"].append(rule)
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = _entity_id(hass, "switch_fwrule_Kinder Geräte")
+    response = await _call(hass, "add_to_rule", rule_entity=entity_id, network="Shelly Plug")
+    assert response == {"changed": True}
+    assert "Shelly Plug" in _rule(xml_api, "Kinder Geräte")["NetworkPolicy"]["SourceNetworks"]["Network"]
+
+
+async def test_picked_mac_host_device(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    device_id = _device_id(hass, f"{ENTRY_ID}_machost_Shelly Plug")
+    response = await _call(hass, "add_to_rule", rule="Block Guest", network_device=device_id)
+    assert response == {"changed": True}
+    response = await _call(hass, "remove_from_rule", rule="Block Guest", network_device=device_id)
+    assert response == {"changed": True}
+
+
+@pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"network": "Kids Tablet"},
+        {"rule": "Block Guest"},
+        {"rule": "Block Guest", "rule_entity": "switch.x", "network": "Kids Tablet"},
+        {"rule": "Block Guest", "network": "Kids Tablet", "network_device": "abc"},
+    ],
+)
+async def test_rule_and_network_need_exactly_one_of_each(
+    hass: HomeAssistant, xml_api: FakeSophosApi, data: dict[str, str]
+) -> None:
+    with pytest.raises(vol.Invalid):
+        await _call(hass, "add_to_rule", **data)
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+async def test_picked_switch_must_be_a_rule_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    web_filter = next(
+        e.entity_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), ENTRY_ID)
+        if e.unique_id.startswith(f"{ENTRY_ID}_switch_webfilter_")
+    )
+    for entity_id in (web_filter, "switch.not_registered"):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(hass, "add_to_rule", rule_entity=entity_id, network="Kids Tablet")
+        assert err.value.translation_key == "not_a_rule_switch"
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+async def test_picked_device_must_be_a_mac_host(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    firewall = _device_id(hass, ENTRY_ID)
+    for device_id in (firewall, "no-such-device"):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(hass, "add_to_rule", rule="Block Guest", network_device=device_id)
+        assert err.value.translation_key == "not_a_mac_host_device"
     assert ("set", "FirewallRule") not in xml_api.requests

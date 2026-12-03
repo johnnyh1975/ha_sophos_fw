@@ -20,10 +20,15 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util.json import JsonValueType
 
 from .const import CONF_WRITE_ACCESS, DOMAIN
+from .entity import build_unique_id
+from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
@@ -34,6 +39,8 @@ ATTR_IP_ADDRESS = "ip_address"
 ATTR_HOST_NAME = "host_name"
 ATTR_RULE = "rule"
 ATTR_NETWORK = "network"
+ATTR_RULE_ENTITY = "rule_entity"
+ATTR_NETWORK_DEVICE = "network_device"
 
 SERVICE_BLOCK_URL = "block_url"
 SERVICE_UNBLOCK_URL = "unblock_url"
@@ -93,13 +100,26 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
-RULE_SCHEMA = vol.Schema(
-    {**_ENTRY, vol.Required(ATTR_RULE): cv.string, vol.Required(ATTR_NETWORK): cv.string}
+# The rule and the host object can be typed (rule, network) or picked (a rule
+# switch, a MAC host device); each call names exactly one of each pair. The
+# text fields stay for existing automations (#52).
+RULE_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            **_ENTRY,
+            vol.Exclusive(ATTR_RULE, "rule"): cv.string,
+            vol.Exclusive(ATTR_RULE_ENTITY, "rule"): cv.entity_id,
+            vol.Exclusive(ATTR_NETWORK, "network"): cv.string,
+            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): cv.string,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
+    cv.has_at_least_one_key(ATTR_NETWORK, ATTR_NETWORK_DEVICE),
 )
 
 
-def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
-    """The XML client of the targeted entry, if it is loaded and may write."""
+def _entry(hass: HomeAssistant, call: ServiceCall) -> ConfigEntry:
+    """The targeted entry, if it is loaded and may write."""
     entry_id = call.data[ATTR_CONFIG_ENTRY_ID]
     entry = hass.config_entries.async_get_entry(entry_id)
     if entry is None or entry.domain != DOMAIN:
@@ -117,8 +137,51 @@ def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
             translation_domain=DOMAIN, translation_key="write_access_disabled",
             translation_placeholders={"title": entry.title},
         )
-    client: SophosClient = entry.runtime_data.xml.client
+    return entry
+
+
+def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
+    """The XML client of the targeted entry, if it is loaded and may write."""
+    client: SophosClient = _entry(hass, call).runtime_data.xml.client
     return client
+
+
+def _picked_rule(hass: HomeAssistant, entry: ConfigEntry, entity_id: str) -> str:
+    """The exact rule name behind a firewall rule switch of this entry.
+
+    Taken from the unique_id ("<entry_id>_switch_fwrule_<rule name>"), not
+    the entity_id, which is slugified and loses spaces and umlauts.
+    """
+    prefix = build_unique_id(entry, "switch_fwrule_")
+    reg_entry = er.async_get(hass).async_get(entity_id)
+    if (
+        reg_entry is None
+        or reg_entry.platform != DOMAIN
+        or reg_entry.config_entry_id != entry.entry_id
+        or not reg_entry.unique_id.startswith(prefix)
+    ):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_a_rule_switch",
+            translation_placeholders={"entity_id": entity_id, "title": entry.title},
+        )
+    return reg_entry.unique_id[len(prefix):]
+
+
+def _picked_network(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> str:
+    """The exact MAC host name behind a MAC host device of this entry.
+
+    The identifier ("<entry_id>_machost_<name>") names the entry, so it also
+    proves the device belongs to it (DeviceEntry.config_entries is deprecated
+    since HA 2026.10; its replacement config_entry_id is missing in 2025.5).
+    """
+    device = dr.async_get(hass).async_get(device_id)
+    name = mac_host_name(entry, device) if device is not None else None
+    if name is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_a_mac_host_device",
+            translation_placeholders={"title": entry.title},
+        )
+    return name
 
 
 def _raise(
@@ -177,9 +240,16 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
 
 
 async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
-    client = _client(hass, call)
-    rule = call.data[ATTR_RULE].strip()
-    network = call.data[ATTR_NETWORK].strip()
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
+    if ATTR_RULE_ENTITY in call.data:
+        rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
+    else:
+        rule = call.data[ATTR_RULE].strip()
+    if ATTR_NETWORK_DEVICE in call.data:
+        network = _picked_network(hass, entry, call.data[ATTR_NETWORK_DEVICE])
+    else:
+        network = call.data[ATTR_NETWORK].strip()
     try:
         changed = await client.set_rule_source(rule, network, present)
     except SophosError as err:
