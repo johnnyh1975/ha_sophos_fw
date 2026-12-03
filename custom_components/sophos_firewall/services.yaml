@@ -95,8 +95,13 @@ add_to_rule:
     network_device:
       selector:
         device:
+          # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
+          # MAC lists are valid rule sources too.
           filter:
-            integration: sophos_firewall
+            - integration: sophos_firewall
+              model: MAC host
+            - integration: sophos_firewall
+              model: MAC host list
 remove_from_rule:
   fields:
     config_entry_id:
@@ -121,5 +126,10 @@ remove_from_rule:
     network_device:
       selector:
         device:
+          # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
+          # MAC lists are valid rule sources too.
           filter:
-            integration: sophos_firewall
+            - integration: sophos_firewall
+              model: MAC host
+            - integration: sophos_firewall
+              model: MAC host list
