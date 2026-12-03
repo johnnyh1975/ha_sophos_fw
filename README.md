@@ -488,7 +488,7 @@ The related query fails; the cause is logged once (`fetching … failed`). Often
 **Temperature and fan sensors are missing**
 Normal on the virtual appliance; these values do not exist there.
 
-**After the update: "unit changed" notice for services/licenses**
+**After the update: "The unit of … has changed" notice for services/licenses**
 The two sensors no longer have a pseudo unit (see [release notes](release-notes/v1.1.0.md)). Confirm with one click under *Developer tools → Statistics*; until then, their long-term statistics pause.
 
 **Debug log and diagnostics**
