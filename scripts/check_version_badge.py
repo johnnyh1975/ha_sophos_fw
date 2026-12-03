@@ -28,7 +28,8 @@ README_PATH = ROOT / "README.md"
 # The colour segment is matched loosely ([a-z]+) so recolouring the badge
 # doesn't silently break the check.
 BADGE_PATTERN = re.compile(
-    r"!\[Version\]\(https://img\.shields\.io/badge/Version-([\d.]+)-[a-z]+\)"
+    # pre-releases too: 1.3.0b1 (shields.io takes it as is)
+    r"!\[Version\]\(https://img\.shields\.io/badge/Version-(\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?)-[a-z]+\)"
 )
 
 
