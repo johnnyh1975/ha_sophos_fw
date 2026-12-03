@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} es la última red de origen de la regla {name}. Quitarla abriría la regla a «Any», así que no se ha cambiado nada."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} no es un interruptor de regla del firewall de {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "El dispositivo seleccionado no es un host MAC de {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Regla del firewall",
-          "description": "Nombre de la regla del firewall."
+          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+        },
+        "rule_entity": {
+          "name": "Interruptor de regla del firewall",
+          "description": "Elige la regla por su interruptor en lugar de escribir su nombre. Usa esto o «Regla del firewall»."
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…)."
+          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Regla del firewall",
-          "description": "Nombre de la regla del firewall."
+          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+        },
+        "rule_entity": {
+          "name": "Interruptor de regla del firewall",
+          "description": "Elige la regla por su interruptor en lugar de escribir su nombre. Usa esto o «Regla del firewall»."
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…)."
+          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
         }
       }
     }

@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} is het laatste bronnetwerk van regel {name}. Door het te verwijderen zou de regel voor \"Any\" gaan gelden, dus er is niets gewijzigd."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} is geen firewallregelschakelaar van {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Het gekozen apparaat is geen MAC-host van {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Firewallregel",
-          "description": "Naam van de firewallregel."
+          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+        },
+        "rule_entity": {
+          "name": "Firewallregelschakelaar",
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
         },
         "network": {
           "name": "Hostobject",
-          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …)."
+          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+        },
+        "network_device": {
+          "name": "MAC-host-apparaat",
+          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Firewallregel",
-          "description": "Naam van de firewallregel."
+          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+        },
+        "rule_entity": {
+          "name": "Firewallregelschakelaar",
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
         },
         "network": {
           "name": "Hostobject",
-          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …)."
+          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+        },
+        "network_device": {
+          "name": "MAC-host-apparaat",
+          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
         }
       }
     }

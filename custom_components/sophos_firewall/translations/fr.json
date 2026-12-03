@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} est le dernier réseau source de la règle {name}. Le retirer ouvrirait la règle à « Any », rien n'a donc été modifié."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} n'est pas un interrupteur de règle de pare-feu de {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "L'appareil sélectionné n'est pas un hôte MAC de {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu."
+          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+        },
+        "rule_entity": {
+          "name": "Interrupteur de règle de pare-feu",
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…)."
+          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+        },
+        "network_device": {
+          "name": "Appareil hôte MAC",
+          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu."
+          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+        },
+        "rule_entity": {
+          "name": "Interrupteur de règle de pare-feu",
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…)."
+          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+        },
+        "network_device": {
+          "name": "Appareil hôte MAC",
+          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
         }
       }
     }

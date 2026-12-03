@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} to ostatnia sieć źródłowa reguły {name}. Jej usunięcie otworzyłoby regułę na „Any”, więc niczego nie zmieniono."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} nie jest przełącznikiem reguły zapory we wpisie {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Wybrane urządzenie nie jest hostem MAC we wpisie {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory."
+          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+        },
+        "rule_entity": {
+          "name": "Przełącznik reguły zapory",
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …)."
+          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+        },
+        "network_device": {
+          "name": "Urządzenie hosta MAC",
+          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory."
+          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+        },
+        "rule_entity": {
+          "name": "Przełącznik reguły zapory",
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …)."
+          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+        },
+        "network_device": {
+          "name": "Urządzenie hosta MAC",
+          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
         }
       }
     }

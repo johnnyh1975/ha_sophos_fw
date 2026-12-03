@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} è l'ultima rete di origine della regola {name}. Rimuoverla aprirebbe la regola ad «Any», quindi non è stato modificato nulla."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} non è un interruttore di regola del firewall di {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Il dispositivo selezionato non è un host MAC di {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Regola del firewall",
-          "description": "Nome della regola del firewall."
+          "description": "Nome della regola del firewall. Lascia vuoto se scegli invece l'interruttore della regola."
+        },
+        "rule_entity": {
+          "name": "Interruttore della regola del firewall",
+          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome. Usa questo oppure «Regola del firewall»."
         },
         "network": {
           "name": "Oggetto host",
-          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…)."
+          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…). Lascia vuoto se scegli invece un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Scegli un dispositivo host MAC di questo firewall invece di digitare un nome. Richiede l'opzione «Host MAC». Usa questo oppure «Oggetto host»."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Regola del firewall",
-          "description": "Nome della regola del firewall."
+          "description": "Nome della regola del firewall. Lascia vuoto se scegli invece l'interruttore della regola."
+        },
+        "rule_entity": {
+          "name": "Interruttore della regola del firewall",
+          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome. Usa questo oppure «Regola del firewall»."
         },
         "network": {
           "name": "Oggetto host",
-          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…)."
+          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…). Lascia vuoto se scegli invece un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Scegli un dispositivo host MAC di questo firewall invece di digitare un nome. Richiede l'opzione «Host MAC». Usa questo oppure «Oggetto host»."
         }
       }
     }
