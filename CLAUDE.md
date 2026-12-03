@@ -50,7 +50,7 @@ CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is pr
 
 ## Conventions
 
-- **Language.** Code, comments, commit messages, release notes: English. README: German. Every user-facing string goes into `strings.json`, `translations/en.json` and `translations/de.json`.
+- **Language.** Code, comments, commit messages, release notes, README: English. Every user-facing string goes into `strings.json`, `translations/en.json` and `translations/de.json`.
 - **Ruff.** The rule set is deliberately small, and `ruff format` / isort are deliberately off (see `pyproject.toml`). Do not reformat the aligned constant tables.
 - **Comments.** Explain why, and cite sources. Do not restate the code.
 - **Never commit** `__pycache__`, virtual environments, coverage files or real addresses, MACs or hostnames from someone's network.
