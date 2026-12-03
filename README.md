@@ -190,7 +190,7 @@ If you turn off a data source or SNMP as a whole, the related entities disappear
 
 ## Entities
 
-Entity IDs start with the firewall's hostname, here `5heynexg` for the firewall "5HeyneXG". A suffix such as `porta` stands for the object in question. The names in the table are the English display names.
+Entity IDs start with the firewall's hostname, here `myfirewall` for the firewall "MyFirewall". A suffix such as `porta` stands for the object in question. The names in the table are the English display names.
 
 **Default:** *on* = enabled, *off* = disabled when first created; can be enabled with one click under *Entities*. This only applies to newly created entities; existing ones keep their state. **Diagnostic** or **Configuration** = category on the device page.
 
@@ -198,17 +198,17 @@ Entity IDs start with the firewall's hostname, here `5heynexg` for the firewall 
 
 | Entity (example ID) | Name | Default | Note |
 |---|---|---|---|
-| `binary_sensor.5heynexg_iface_porta` | Interface PortA | on | Connected/Disconnected: with SNMP the real link state (IF-MIB `ifOperStatus`), without SNMP only whether the port is enabled; a disabled port is always "Disconnected". Attributes `zone`, `ipv4_assignment`, `speed`, `mtu`, `enabled`, `link_source` (`snmp`/`switch`), `oper_status` |
-| `binary_sensor.5heynexg_fwrule_<rule>` | Rule … | off, Diagnostic | only without write access; attributes `action`, `policy_type`, `ip_family` |
-| `switch.5heynexg_switch_fwrule_<rule>` | Rule … | on, Configuration | only with write access |
-| `switch.5heynexg_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with write access; on = Allow |
-| `sensor.5heynexg_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
-| `sensor.5heynexg_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
-| `sensor.5heynexg_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" option |
+| `binary_sensor.myfirewall_iface_porta` | Interface PortA | on | Connected/Disconnected: with SNMP the real link state (IF-MIB `ifOperStatus`), without SNMP only whether the port is enabled; a disabled port is always "Disconnected". Attributes `zone`, `ipv4_assignment`, `speed`, `mtu`, `enabled`, `link_source` (`snmp`/`switch`), `oper_status` |
+| `binary_sensor.myfirewall_fwrule_<rule>` | Rule … | off, Diagnostic | only without write access; attributes `action`, `policy_type`, `ip_family` |
+| `switch.myfirewall_switch_fwrule_<rule>` | Rule … | on, Configuration | only with write access |
+| `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with write access; on = Allow |
+| `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
+| `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
+| `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" option |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" option; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
-| `binary_sensor.5heynexg_wlan_wlnet1` | Wireless … | on | ⚗️ only without write access and with the "Wireless networks" option; attributes `ssid`, `interface` |
-| `switch.5heynexg_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with write access and the "Wireless networks" option; e.g. guest wireless on/off |
+| `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without write access and with the "Wireless networks" option; attributes `ssid`, `interface` |
+| `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with write access and the "Wireless networks" option; e.g. guest wireless on/off |
 
 #### MAC hosts as devices
 
@@ -223,36 +223,36 @@ With the "MAC hosts" option, each MAC host object of the firewall becomes its ow
 
 | Entity (example ID) | Name | Default | Note |
 |---|---|---|---|
-| `sensor.5heynexg_sensor_cpu_usage` | CPU usage | on | average of all cores, % |
-| `sensor.5heynexg_sensor_cpu_core_1` | CPU core 1 | off | per core, % |
-| `sensor.5heynexg_sensor_memory_percent` | RAM usage | on | % |
-| `sensor.5heynexg_sensor_disk_percent` | Disk usage | on | % |
-| `sensor.5heynexg_sensor_swap_percent` | Swap usage | off | % |
-| `sensor.5heynexg_sensor_uptime` | Last boot | on, Diagnostic | time of the last boot |
-| `sensor.5heynexg_traffic_rx_rate_portb` | Interface PortB received | on* | Mbit/s |
-| `sensor.5heynexg_traffic_tx_rate_portb` | Interface PortB sent | on* | Mbit/s |
-| `sensor.5heynexg_traffic_rx_bytes_portb` | Interface PortB received total | off | GB, increasing counter |
-| `sensor.5heynexg_traffic_tx_bytes_portb` | Interface PortB sent total | off | GB, increasing counter |
-| `sensor.5heynexg_sensor_services_summary` | Services | on | number of running services; attributes `total`, `running`, `stopped` (all not running), `details` |
-| `sensor.5heynexg_service_ips` | Service IPS | off, Diagnostic | Running/Stopped/…/Unregistered, for each of the 21 services |
-| `sensor.5heynexg_sensor_licenses_summary` | Licenses | on | number of valid licenses; attributes `total`, `ok`, `problem` (all others, including modules never licensed), `next_expiry` (earliest date, even a past one), `details` |
-| `sensor.5heynexg_license_base_fw` | License Base Firewall | off, Diagnostic | Subscribed/Evaluating/Expired/…; attribute `expiry_date` |
-| `binary_sensor.5heynexg_vpn_1` | VPN … | on | IPsec connection connected; attributes `partially_active`, `activated`, `tunnels_configured` |
-| `switch.5heynexg_switch_ipsec_1` | IPsec … | on, Configuration | ⚗️ only with write access and SNMP; enable/disable the connection (state from SNMP, switched over the XML API) |
-| `binary_sensor.5heynexg_ap_<name>` | Access point … | on | ⚗️ connected to the firewall; attributes `model`, `ip_address`, `clients` |
-| `sensor.5heynexg_ap_clients_<name>` | Access point … clients | on | ⚗️ number of connected clients |
-| `sensor.5heynexg_poe_<port>` | PoE … | on | ⚗️ W; attributes `enabled`, `limit_w` |
-| `binary_sensor.5heynexg_ha_enabled` | High availability · Status | on, Diagnostic | only with the "High-availability cluster" option |
-| `sensor.5heynexg_ha_current_state` | High availability · Role (this node) | on | Primary/Auxiliary/Standalone/Ready/Faulty/Not applicable; only with the same option |
-| `sensor.5heynexg_ha_peer_state` | High availability · Role (peer) | off, Diagnostic | as above |
-| `sensor.5heynexg_sensor_http_hits` | HTTP connections | on | increasing counter |
-| `sensor.5heynexg_sensor_smtp_hits` etc. | SMTP, IMAP, POP3, FTP connections | off | increasing counters |
-| `sensor.5heynexg_sensor_live_users` | Active captive portal users | on | |
-| `sensor.5heynexg_sensor_ips_version` | IPS signature version | off, Diagnostic | |
-| `sensor.5heynexg_sensor_webcat_version` | Web category version | off, Diagnostic | omitted if the firewall reports no version |
-| `sensor.5heynexg_sensor_cpu_temperature` | CPU temperature | on, Diagnostic | hardware only; likewise the NPU temperature |
-| `sensor.5heynexg_sensor_fan_1` | Fan fan 1 | off, Diagnostic | hardware only, rpm |
-| `binary_sensor.5heynexg_psu_psu_1` | System · PSU psu 1 | on, Diagnostic | hardware only |
+| `sensor.myfirewall_sensor_cpu_usage` | CPU usage | on | average of all cores, % |
+| `sensor.myfirewall_sensor_cpu_core_1` | CPU core 1 | off | per core, % |
+| `sensor.myfirewall_sensor_memory_percent` | RAM usage | on | % |
+| `sensor.myfirewall_sensor_disk_percent` | Disk usage | on | % |
+| `sensor.myfirewall_sensor_swap_percent` | Swap usage | off | % |
+| `sensor.myfirewall_sensor_uptime` | Last boot | on, Diagnostic | time of the last boot |
+| `sensor.myfirewall_traffic_rx_rate_portb` | Interface PortB received | on* | Mbit/s |
+| `sensor.myfirewall_traffic_tx_rate_portb` | Interface PortB sent | on* | Mbit/s |
+| `sensor.myfirewall_traffic_rx_bytes_portb` | Interface PortB received total | off | GB, increasing counter |
+| `sensor.myfirewall_traffic_tx_bytes_portb` | Interface PortB sent total | off | GB, increasing counter |
+| `sensor.myfirewall_sensor_services_summary` | Services | on | number of running services; attributes `total`, `running`, `stopped` (all not running), `details` |
+| `sensor.myfirewall_service_ips` | Service IPS | off, Diagnostic | Running/Stopped/…/Unregistered, for each of the 21 services |
+| `sensor.myfirewall_sensor_licenses_summary` | Licenses | on | number of valid licenses; attributes `total`, `ok`, `problem` (all others, including modules never licensed), `next_expiry` (earliest date, even a past one), `details` |
+| `sensor.myfirewall_license_base_fw` | License Base Firewall | off, Diagnostic | Subscribed/Evaluating/Expired/…; attribute `expiry_date` |
+| `binary_sensor.myfirewall_vpn_1` | VPN … | on | IPsec connection connected; attributes `partially_active`, `activated`, `tunnels_configured` |
+| `switch.myfirewall_switch_ipsec_1` | IPsec … | on, Configuration | ⚗️ only with write access and SNMP; enable/disable the connection (state from SNMP, switched over the XML API) |
+| `binary_sensor.myfirewall_ap_<name>` | Access point … | on | ⚗️ connected to the firewall; attributes `model`, `ip_address`, `clients` |
+| `sensor.myfirewall_ap_clients_<name>` | Access point … clients | on | ⚗️ number of connected clients |
+| `sensor.myfirewall_poe_<port>` | PoE … | on | ⚗️ W; attributes `enabled`, `limit_w` |
+| `binary_sensor.myfirewall_ha_enabled` | High availability · Status | on, Diagnostic | only with the "High-availability cluster" option |
+| `sensor.myfirewall_ha_current_state` | High availability · Role (this node) | on | Primary/Auxiliary/Standalone/Ready/Faulty/Not applicable; only with the same option |
+| `sensor.myfirewall_ha_peer_state` | High availability · Role (peer) | off, Diagnostic | as above |
+| `sensor.myfirewall_sensor_http_hits` | HTTP connections | on | increasing counter |
+| `sensor.myfirewall_sensor_smtp_hits` etc. | SMTP, IMAP, POP3, FTP connections | off | increasing counters |
+| `sensor.myfirewall_sensor_live_users` | Active captive portal users | on | |
+| `sensor.myfirewall_sensor_ips_version` | IPS signature version | off, Diagnostic | |
+| `sensor.myfirewall_sensor_webcat_version` | Web category version | off, Diagnostic | omitted if the firewall reports no version |
+| `sensor.myfirewall_sensor_cpu_temperature` | CPU temperature | on, Diagnostic | hardware only; likewise the NPU temperature |
+| `sensor.myfirewall_sensor_fan_1` | Fan fan 1 | off, Diagnostic | hardware only, rpm |
+| `binary_sensor.myfirewall_psu_psu_1` | System · PSU psu 1 | on, Diagnostic | hardware only |
 
 \* **Traffic:** The rates are enabled for the interfaces that the XML API knows as interfaces, that is the ports such as PortA and PortB. VLANs (e.g. PortA.30), wireless networks and tunnel interfaces are created disabled. Internal helper interfaces of the firewall (`lo`, `dummy0`, `ipsec0`, `sit0`, `ip6tnl0`, `gre0`, `gretap0`, `erspan0`, `ifb0`, `dfq`, `spq` and similar) get no entities at all. "Received" and "sent" count from the firewall's point of view: on the WAN port, "received" is your download; on the LAN port, it is "sent".
 
@@ -363,14 +363,14 @@ The integration polls (*local polling*); the firewall reports nothing on its own
 
 ## Examples
 
-The entity IDs apply to a firewall with the hostname "5HeyneXG"; adjust them to yours.
+The entity IDs apply to a firewall with the hostname "MyFirewall"; adjust them to yours.
 
 **Notification on WAN outage:**
 
 ```yaml
 triggers:
   - trigger: state
-    entity_id: binary_sensor.5heynexg_iface_portb
+    entity_id: binary_sensor.myfirewall_iface_portb
     to: "off"
     for: "00:01:00"
 actions:
@@ -386,7 +386,7 @@ The summary sensor counts the valid licenses. If the number drops, a module has 
 ```yaml
 triggers:
   - trigger: state
-    entity_id: sensor.5heynexg_sensor_licenses_summary
+    entity_id: sensor.myfirewall_sensor_licenses_summary
 conditions:
   - condition: template
     value_template: >
@@ -406,7 +406,7 @@ actions:
 ```yaml
 triggers:
   - trigger: numeric_state
-    entity_id: sensor.5heynexg_sensor_cpu_usage
+    entity_id: sensor.myfirewall_sensor_cpu_usage
     above: 90
     for: "00:10:00"
 actions:
@@ -418,7 +418,7 @@ actions:
 **Show services that are not running (template):**
 
 ```yaml
-{{ state_attr('sensor.5heynexg_sensor_services_summary', 'stopped') | join(', ') }}
+{{ state_attr('sensor.myfirewall_sensor_services_summary', 'stopped') | join(', ') }}
 ```
 
 **Switch a firewall rule on a schedule** (write access needed):
@@ -430,13 +430,13 @@ triggers:
 actions:
   - action: switch.turn_off
     target:
-      entity_id: switch.5heynexg_switch_fwrule_guest_access_internet
+      entity_id: switch.myfirewall_switch_fwrule_guest_access_internet
 ```
 
 **IP address for a MAC from the static DHCP leases (template):**
 
 ```yaml
-{{ state_attr('sensor.5heynexg_dhcp_leases_main_dhcp', 'leases')
+{{ state_attr('sensor.myfirewall_dhcp_leases_main_dhcp', 'leases')
    | selectattr('MACAddress', 'eq', 'aa:bb:cc:dd:ee:ff')
    | map(attribute='IPAddress') | first }}
 ```
@@ -521,7 +521,7 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 - **SNMP:** puresnmp 2.x over asyncio. puresnmp's plugin discovery loads modules, so it runs once at startup in the import executor and never in the event loop. Tables are read column by column with GETBULK, with a time budget per query.
 - **Values:** Sophos's own MIB (`1.3.6.1.4.1.2604.5.1`) plus standard MIBs for CPU (HOST-RESOURCES-MIB) and interfaces (IF-MIB, 64-bit counters).
 - **unique_id:** `{Config-Entry-ID}_{Objekt}`, independent of host and IP. Up to 1.0.x it was `{Host}_{Port}_{Objekt}`; the update migrates automatically.
-- **Tests:** over 250 tests with the Home Assistant test framework, a real UDP SNMP agent and a simulated XML API. At least 95 % coverage in every module, `mypy --strict`; both checked in CI.
+- **Tests:** over 350 tests with the Home Assistant test framework, a real UDP SNMP agent and a simulated XML API. At least 95 % coverage in every module, `mypy --strict`; both checked in CI.
 
 ---
 
