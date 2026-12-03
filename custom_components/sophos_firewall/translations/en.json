@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} is the last source network of rule {name}. Removing it would open the rule to \"Any\", so nothing was changed."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} is not a firewall rule switch of {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "The selected device is not a MAC host of {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Firewall rule",
-          "description": "Name of the firewall rule."
+          "description": "Name of the firewall rule. Leave empty when you pick the rule's switch instead."
+        },
+        "rule_entity": {
+          "name": "Firewall rule switch",
+          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
         },
         "network": {
           "name": "Host object",
-          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …)."
+          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …). Leave empty when you pick a MAC host device instead."
+        },
+        "network_device": {
+          "name": "MAC host device",
+          "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Firewall rule",
-          "description": "Name of the firewall rule."
+          "description": "Name of the firewall rule. Leave empty when you pick the rule's switch instead."
+        },
+        "rule_entity": {
+          "name": "Firewall rule switch",
+          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
         },
         "network": {
           "name": "Host object",
-          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …)."
+          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …). Leave empty when you pick a MAC host device instead."
+        },
+        "network_device": {
+          "name": "MAC host device",
+          "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
         }
       }
     }

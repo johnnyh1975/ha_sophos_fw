@@ -496,6 +496,12 @@
     },
     "last_source": {
       "message": "{network} ist das letzte Quell-Netz der Regel {name}. Ohne es gälte die Regel für „Any“, deshalb wurde nichts geändert."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} ist kein Schalter einer Firewall-Regel von {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Das gewählte Gerät ist kein MAC-Host von {title}."
     }
   },
   "issues": {
@@ -595,11 +601,19 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel."
+          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+        },
+        "rule_entity": {
+          "name": "Schalter der Firewall-Regel",
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …)."
+          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+        },
+        "network_device": {
+          "name": "MAC-Host-Gerät",
+          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
         }
       }
     },
@@ -613,11 +627,19 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel."
+          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+        },
+        "rule_entity": {
+          "name": "Schalter der Firewall-Regel",
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …)."
+          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+        },
+        "network_device": {
+          "name": "MAC-Host-Gerät",
+          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
         }
       }
     }

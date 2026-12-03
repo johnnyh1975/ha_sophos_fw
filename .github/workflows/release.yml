@@ -40,6 +40,14 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Tag: ${TAG} -> Version: ${VERSION}"
+          # Pre-release = a lowercase a/b/rc plus digits right after the
+          # patch number (1.3.0a1, 1.3.0b1, 1.3.0rc1), as in Roomba+. The old
+          # substring check missed alphas and would match any "b" in a tag.
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+$ ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Validate manifest.json version matches tag
         run: |
@@ -175,7 +183,7 @@ jobs:
           name: ${{ steps.version.outputs.tag }}
           body_path: ${{ steps.notes.outputs.found == 'true' && steps.notes.outputs.path || '' }}
           draft: false
-          prerelease: ${{ contains(steps.version.outputs.tag, 'b') || contains(steps.version.outputs.tag, 'rc') }}
+          prerelease: ${{ steps.version.outputs.prerelease }}
           files: |
             sophos_firewall.zip
             ha_sophos_fw-${{ steps.version.outputs.tag }}-full.zip

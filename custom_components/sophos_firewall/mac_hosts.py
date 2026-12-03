@@ -76,7 +76,7 @@ def entry_device(hass: HomeAssistant, entry: ConfigEntry, identifier: str) -> dr
     return None
 
 
-def _is_mac_host_device(entry: ConfigEntry, device: dr.DeviceEntry) -> str | None:
+def mac_host_name(entry: ConfigEntry, device: dr.DeviceEntry) -> str | None:
     """Return the host name if the device is one of this entry's MAC hosts."""
     prefix = _identifier_prefix(entry)
     for domain, identifier in device.identifiers:
@@ -122,7 +122,7 @@ def async_remove_stale_mac_host_devices(
         keep = set()
     registry = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
-        name = _is_mac_host_device(entry, device)
+        name = mac_host_name(entry, device)
         if name is not None and name not in keep:
             _LOGGER.debug("Removing the device of MAC host %r", name)
             registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
@@ -136,7 +136,7 @@ def device_removable(
     Only MAC host devices whose host is no longer on the firewall; the
     firewall device and present hosts would come back with the next poll.
     """
-    name = _is_mac_host_device(entry, device)
+    name = mac_host_name(entry, device)
     if name is None:
         return False
     hosts = current_hosts(coordinator)
