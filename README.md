@@ -1,7 +1,7 @@
 # Sophos Firewall — Home Assistant Integration
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.2.1-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
+[![Version](https://img.shields.io/badge/Version-1.3.0-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
 [![HA Version](https://img.shields.io/badge/HA-2025.5%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
 [![Validate](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml)
@@ -52,13 +52,13 @@ The "Platinum" rating is a **self-assessment**: nobody reviews the Quality Scale
 | Backup | XML | Backup frequency |
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
-| MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) ⚗️ |
+| MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, with write access |
 | Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 
-⚗️ **Untested:** built from Sophos documentation, the MIB and the Sophos SDK, but not checked on a real firewall, because none with access points, PoE or IPsec was available. The MAC hosts are based on Sophos documentation and field data from an SFOS 22.0.1 firewall, but have not yet been checked on a real firewall in this integration. Entities are only created when the firewall delivers data. Feedback through an [issue](https://github.com/johnnyh1975/ha_sophos_fw/issues) is very welcome.
+⚗️ **Untested:** built from Sophos documentation, the MIB and the Sophos SDK, but not checked on a real firewall, because none with access points, PoE or IPsec was available. Entities are only created when the firewall delivers data. Feedback through an [issue](https://github.com/johnnyh1975/ha_sophos_fw/issues) is very welcome.
 
 ---
 
@@ -179,7 +179,7 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 | DHCP servers | on | Status and static leases |
 | Web filter policies | on | Default action of each policy |
 | Backup schedule | off | Backup frequency |
-| MAC hosts | off | each MAC host object as its own device; one more XML request per run ⚗️ |
+| MAC hosts | off | each MAC host object as its own device; one more XML request per run |
 | Subscriptions (SNMP) | on | Status and expiry date of the license modules |
 
 During setup (step 4), the SNMP data sources only appear when SNMP is turned on. In the options they are always visible, but only take effect with SNMP turned on.
@@ -205,12 +205,12 @@ Entity IDs start with the firewall's hostname, here `5heynexg` for the firewall 
 | `sensor.5heynexg_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
 | `sensor.5heynexg_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `sensor.5heynexg_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" option |
-| `sensor.<host>_mac_address` | MAC address | on, Diagnostic | ⚗️ only with the "MAC hosts" option; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
-| `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | ⚗️ as above, for a MAC list; state = number of addresses |
+| `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" option; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
+| `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
 | `binary_sensor.5heynexg_wlan_wlnet1` | Wireless … | on | ⚗️ only without write access and with the "Wireless networks" option; attributes `ssid`, `interface` |
 | `switch.5heynexg_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with write access and the "Wireless networks" option; e.g. guest wireless on/off |
 
-#### MAC hosts as devices ⚗️
+#### MAC hosts as devices
 
 With the "MAC hosts" option, each MAC host object of the firewall becomes its own device under the firewall, named like the object.
 
@@ -280,6 +280,7 @@ Three pairs of actions change who is in a group or rule on the firewall. They do
 3. The action rejects two changes, because they would reverse the meaning of the rule:
    - Adding to a rule with the source "Any": the rule would then apply only to this one object.
    - Removing the last source object: the rule would then apply to everyone ("Any").
+4. In the action editor you can pick instead of typing: the rule by its switch (`rule_entity`), and a MAC host or MAC list by its device (`network_device`, needs the "MAC hosts" option). Use either the name or the pick for each.
 
 **Block a device by MAC** (with `add_to_rule` / `remove_from_rule`)
 
@@ -527,6 +528,11 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 ## Changes
 
 All versions with details: [Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases) and [`release-notes/`](release-notes/).
+
+**1.3.0**, the main points; details in the [release notes](release-notes/v1.3.0.md):
+- New: MAC host objects as devices of their own, linked to the devices of other integrations with the same MAC; actions "Add to rule" / "Remove from rule" for a rule's source networks, e.g. to block a device by its MAC.
+- Writes get up to 60 seconds; if the answer comes too late, the integration reads back before reporting an error.
+- The UI is available in English, German, Spanish, French, Italian, Dutch, Polish and Portuguese; the README is now in English.
 
 **1.2.1**, details in the [release notes](release-notes/v1.2.1.md):
 - Switches report back as soon as the firewall has confirmed the write; the re-read follows in the background. Switching from the Apple Watch previously ran into its time limit (#40).
