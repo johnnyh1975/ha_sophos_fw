@@ -199,13 +199,13 @@ Entity IDs start with the firewall's hostname, here `5heynexg` for the firewall 
 | Entity (example ID) | Name | Default | Note |
 |---|---|---|---|
 | `binary_sensor.5heynexg_iface_porta` | Interface PortA | on | Connected/Disconnected: with SNMP the real link state (IF-MIB `ifOperStatus`), without SNMP only whether the port is enabled; a disabled port is always "Disconnected". Attributes `zone`, `ipv4_assignment`, `speed`, `mtu`, `enabled`, `link_source` (`snmp`/`switch`), `oper_status` |
-| `binary_sensor.5heynexg_fwrule_<regel>` | Rule … | off, Diagnostic | only without write access; attributes `action`, `policy_type`, `ip_family` |
-| `switch.5heynexg_switch_fwrule_<regel>` | Rule … | on, Configuration | only with write access |
-| `switch.5heynexg_switch_webfilter_<richtlinie>` | Web filter … | on, Configuration | only with write access; on = Allow |
+| `binary_sensor.5heynexg_fwrule_<rule>` | Rule … | off, Diagnostic | only without write access; attributes `action`, `policy_type`, `ip_family` |
+| `switch.5heynexg_switch_fwrule_<rule>` | Rule … | on, Configuration | only with write access |
+| `switch.5heynexg_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with write access; on = Allow |
 | `sensor.5heynexg_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
 | `sensor.5heynexg_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `sensor.5heynexg_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" option |
-| `sensor.<host>_mac_address` | MAC address | on, Diagnostic | ⚗️ only with the "MAC hosts" option; on the MAC host's device (e.g. `sensor.kinder_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
+| `sensor.<host>_mac_address` | MAC address | on, Diagnostic | ⚗️ only with the "MAC hosts" option; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | ⚗️ as above, for a MAC list; state = number of addresses |
 | `binary_sensor.5heynexg_wlan_wlnet1` | Wireless … | on | ⚗️ only without write access and with the "Wireless networks" option; attributes `ssid`, `interface` |
 | `switch.5heynexg_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with write access and the "Wireless networks" option; e.g. guest wireless on/off |
@@ -275,7 +275,7 @@ Three pairs of actions change who is in a group or rule on the firewall. They do
 3. `block_device` adds the device to the group by its IPv4 address. If an IP host with this address already exists, it is used; otherwise the action creates one (name "HA" plus the address, e.g. "HA 192.168.1.50", or `host_name`). The response names the host used (`host`). If `host_name` is already taken by a host with a different address, the action stops with a message. `unblock_device` removes every IP host with this address from the group (response `hosts`); the IP hosts themselves remain.
 
 **Add to rule** (`sophos_firewall.add_to_rule` / `remove_from_rule`)
-1. The rule already exists on the firewall, with at least one host object as its source, e.g. a rule "Kinder Internet" with the MAC host "Kinder-Tablet".
+1. The rule already exists on the firewall, with at least one host object as its source, e.g. a rule "Kids internet" with the MAC host "Kids Tablet".
 2. `add_to_rule` adds another host object to the rule's source networks: IP host, host group or MAC host, with the name as on the firewall. `remove_from_rule` takes it out again.
 3. The action rejects two changes, because they would reverse the meaning of the rule:
    - Adding to a rule with the source "Any": the rule would then apply only to this one object.
@@ -284,31 +284,31 @@ Three pairs of actions change who is in a group or rule on the firewall. They do
 **Block a device by MAC** (with `add_to_rule` / `remove_from_rule`)
 
 The IP block above hits the wrong device after a DHCP address change. By MAC address, it stays the same device. Set up once on the firewall:
-1. Under *Hosts and services → MAC host*, create a MAC host for each device to be blocked, e.g. "Kinder-Tablet".
+1. Under *Hosts and services → MAC host*, create a MAC host for each device to be blocked, e.g. "Kids Tablet".
 2. Create a **placeholder**: a MAC host "HA Block Placeholder" with an unused address, e.g. `02:00:00:00:00:00`.
 3. Create a firewall rule "HA Blocked Devices" with the action "Drop" or "Reject" at the top of the rule list, with **only the placeholder** as the source. Use this rule only for blocking.
 
-Then `add_to_rule` blocks a device (rule "HA Blocked Devices", object "Kinder-Tablet"), and `remove_from_rule` unblocks it again.
+Then `add_to_rule` blocks a device (rule "HA Blocked Devices", object "Kids Tablet"), and `remove_from_rule` unblocks it again.
 
 - **Never remove the placeholder.** It is the reason the last real device can be unblocked again. Without it, that device would be the last source object, and the action rejects removing it, because the rule would otherwise apply to everyone and block everything.
 - **Directly connected networks only.** The firewall only sees the MAC address of devices in networks it is directly attached to. Behind another router, everything arrives with that router's MAC.
 
 ```yaml
-# Kinder-Tablet um 21 Uhr sperren
+# block the kids tablet at 9 pm
 triggers:
   - trigger: time
     at: "21:00:00"
 actions:
   - action: sophos_firewall.block_device
     data:
-      config_entry_id: 0123456789abcdef0123456789abcdef  # ID des Eintrags
+      config_entry_id: 0123456789abcdef0123456789abcdef  # the entry's ID
       host_group: HA Blocked Devices
       ip_address: 192.168.1.50
-      host_name: Kinder-Tablet
+      host_name: Kids Tablet
 ```
 
 ```yaml
-# eine Seite sperren
+# block a site
 action: sophos_firewall.block_url
 data:
   config_entry_id: 0123456789abcdef0123456789abcdef
@@ -317,7 +317,7 @@ data:
 ```
 
 ```yaml
-# Shelly für ein Firmware-Update ins Internet lassen
+# let the Shelly reach the internet for a firmware update
 action: sophos_firewall.add_to_rule
 data:
   config_entry_id: 0123456789abcdef0123456789abcdef
@@ -375,7 +375,7 @@ triggers:
 actions:
   - action: notify.notify
     data:
-      message: "Internetverbindung der Firewall ist getrennt."
+      message: "The firewall's internet connection is down."
 ```
 
 **Report when a license becomes invalid:**
@@ -396,8 +396,8 @@ actions:
   - action: notify.notify
     data:
       message: >
-        Sophos: nur noch {{ trigger.to_state.state }} von
-        {{ state_attr(trigger.entity_id, 'total') }} Lizenzen gültig.
+        Sophos: only {{ trigger.to_state.state }} of
+        {{ state_attr(trigger.entity_id, 'total') }} licenses still valid.
 ```
 
 **Warning on sustained high CPU load:**
@@ -411,7 +411,7 @@ triggers:
 actions:
   - action: notify.notify
     data:
-      message: "Firewall-CPU seit 10 Minuten über 90 %."
+      message: "Firewall CPU above 90 % for 10 minutes."
 ```
 
 **Show services that are not running (template):**
