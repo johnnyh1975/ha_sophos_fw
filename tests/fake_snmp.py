@@ -1,14 +1,16 @@
-"""A minimal SNMP v2c agent on a local UDP port, for tests.
+"""A minimal SNMP agent on a local UDP port, for tests (pysnmp responder).
 
-The integration's real SNMPClient (and puresnmp underneath) talk to this
-agent over real UDP sockets, so tests exercise the actual transport, PDU
-encoding, GETBULK walks, timeouts and error handling — nothing in the
-client is mocked.
+The integration's real SNMPClient talks to this agent over real UDP sockets,
+so tests exercise the actual transport, PDU encoding, GETBULK walks,
+timeouts and error handling — nothing in the client is mocked.
 
-Supported: GET, GETNEXT, GETBULK. Missing OIDs answer noSuchObject; walks
-past the end answer endOfMibView — exactly like a real agent.
+The agent is pysnmp's own command responder (GET, GETNEXT, GETBULK), so
+message processing, community checks and — later — SNMPv3 USM run through
+the same code as a real agent. Only the MIB is ours: a static OID → value
+dict served by ``_StaticMib``. Missing OIDs answer noSuchObject; walks past
+the end answer endOfMibView — exactly like a real agent.
 
-Test controls:
+Test controls (applied per request, after the message is decoded):
     agent.drop_all = True        → never answer (timeout)
     agent.answer_limit = n       → answer n more requests, then go silent
                                    (a walk that fails half-way)
@@ -20,173 +22,182 @@ Test controls:
 from __future__ import annotations
 
 import asyncio
+import socket
+from datetime import timedelta
 from typing import Any
 
-from puresnmp.pdu import BulkGetRequest, GetNextRequest, GetRequest, GetResponse, PDUContent
-from puresnmp.types import Counter64, Gauge, TimeTicks
-from puresnmp.varbind import VarBind
-from x690 import decode
-from x690.types import Integer, ObjectIdentifier, OctetString, Sequence
+from pysnmp.carrier.asyncio.dgram import udp
+from pysnmp.entity import config, engine
+from pysnmp.entity.rfc3413 import cmdrsp, context
+from pysnmp.proto import rfc1902
+from pysnmp.proto.api import v2c
+from pysnmp.smi import instrum
 
-__all__ = ["Counter64", "FakeSnmpAgent", "Gauge", "Integer", "OctetString", "TimeTicks"]
+Counter64 = rfc1902.Counter64
+Gauge = rfc1902.Gauge32
+Integer = rfc1902.Integer
+IpAddress = rfc1902.IpAddress
+OctetString = rfc1902.OctetString
+TimeTicks = rfc1902.TimeTicks
+
+__all__ = [
+    "Counter64", "FakeSnmpAgent", "Gauge", "Integer", "IpAddress", "OctetString", "TimeTicks",
+]
+
+# Values built with puresnmp/x690 types (older tests) map to the same SNMP type.
+_FOREIGN_TYPES: dict[str, Any] = {
+    "Integer": rfc1902.Integer, "OctetString": rfc1902.OctetString,
+    "Gauge": rfc1902.Gauge32, "Counter": rfc1902.Counter32,
+    "Counter64": rfc1902.Counter64, "TimeTicks": rfc1902.TimeTicks,
+    "IpAddress": rfc1902.IpAddress,
+}
 
 
-class _Raw:
-    """A pre-encoded value (puresnmp's NoSuchObject cannot encode itself)."""
+def _value(value: Any) -> Any:
+    """Return ``value`` as a pysnmp SNMP value."""
+    if hasattr(value, "tagSet"):
+        return value
+    cls = _FOREIGN_TYPES[type(value).__name__]
+    raw = value.pythonize()
+    if isinstance(raw, timedelta):
+        raw = round(raw.total_seconds() * 100)
+    elif cls is rfc1902.IpAddress:
+        raw = str(raw)
+    return cls(raw)
 
-    def __init__(self, data: bytes) -> None:
-        self._data = data
 
-    def __bytes__(self) -> bytes:
-        return self._data
-
-
-NO_SUCH_OBJECT = _Raw(b"\x80\x00")
-END_OF_MIB_VIEW = _Raw(b"\x82\x00")
-
-
-def _key(oid: str | ObjectIdentifier) -> tuple[int, ...]:
+def _key(oid: Any) -> tuple[int, ...]:
     return tuple(int(part) for part in str(oid).strip(".").split("."))
 
 
-def _oid(key: tuple[int, ...]) -> ObjectIdentifier:
-    return ObjectIdentifier(".".join(map(str, key)))
+class _StaticMib(instrum.AbstractMibInstrumController):
+    """Serves the agent's OID dict to pysnmp's command responders."""
+
+    def __init__(self, agent: FakeSnmpAgent) -> None:
+        self._agent = agent
+
+    def read_variables(self, *var_binds: Any, **_context: Any) -> list[Any]:
+        mib = self._agent.mib
+        return [(name, mib.get(_key(name), v2c.NoSuchObject())) for name, _ in var_binds]
+
+    def read_next_variables(self, *var_binds: Any, **_context: Any) -> list[Any]:
+        out = []
+        for name, _ in var_binds:
+            nxt = self._agent._next(_key(name))
+            if nxt is None:
+                out.append((name, v2c.EndOfMibView()))
+            else:
+                out.append((rfc1902.ObjectName(nxt), self._agent.mib[nxt]))
+        return out
 
 
-class FakeSnmpAgent(asyncio.DatagramProtocol):
+def _controlled(base: type, kind: str) -> type:
+    """A command responder that applies the agent's test controls first."""
+
+    class Responder(base):  # type: ignore[misc, valid-type]
+        def process_pdu(self, snmp_engine: Any, *args: Any) -> None:
+            agent: FakeSnmpAgent = self.cbCtx
+            pdu = args[7]
+            if not agent._admit(kind, [name for name, _ in v2c.apiPDU.get_varbinds(pdu)]):
+                return  # silence, like a lost packet or a busy agent
+            if agent.serial_delay:
+                agent._after_serial_delay(super().process_pdu, snmp_engine, *args)
+            else:
+                super().process_pdu(snmp_engine, *args)
+
+    return Responder
+
+
+class FakeSnmpAgent:
     """UDP SNMP agent serving a static MIB."""
 
     def __init__(self, mib: dict[str, Any], community: str = "public") -> None:
-        self.mib = {_key(oid): value for oid, value in mib.items()}
+        self.mib = {_key(oid): _value(value) for oid, value in mib.items()}
         self.community = community
         self.drop_all = False
         self.answer_limit: int | None = None
         self.drop_next = 0
         self.drop_prefixes: set[str] = set()
         self.serial_delay = 0.0
-        self._queue: asyncio.Queue[tuple[bytes, tuple[str, int]]] | None = None
-        self._worker: asyncio.Task[None] | None = None
         self.requests: list[str] = []
-        self._transport: asyncio.DatagramTransport | None = None
         self.port = 0
+        self._engine: Any = None
+        self._busy_until = 0.0
+        self._pending: set[asyncio.TimerHandle] = set()
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
     async def start(self) -> FakeSnmpAgent:
-        loop = asyncio.get_running_loop()
-        transport, _ = await loop.create_datagram_endpoint(
-            lambda: self, local_addr=("127.0.0.1", 0)
+        snmp_engine = engine.SnmpEngine()
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        sock.setblocking(False)
+        self.port = sock.getsockname()[1]
+        config.add_transport(
+            snmp_engine, udp.DOMAIN_NAME, udp.UdpTransport().open_server_mode(sock=sock)
         )
-        self._transport = transport  # type: ignore[assignment]
-        self.port = transport.get_extra_info("sockname")[1]
+        config.add_v1_system(snmp_engine, "fake-area", self.community)
+        snmp_context = context.SnmpContext(snmp_engine)
+        snmp_context.unregister_context_name(b"")
+        snmp_context.register_context_name(b"", _StaticMib(self))
+        for base, kind in (
+            (cmdrsp.GetCommandResponder, "get"),
+            (cmdrsp.NextCommandResponder, "getnext"),
+            (cmdrsp.BulkCommandResponder, "getbulk"),
+        ):
+            _controlled(base, kind)(snmp_engine, snmp_context, self)
+        snmp_engine.open_dispatcher()
+        self._engine = snmp_engine
         return self
 
     def stop(self) -> None:
-        if self._worker is not None:
-            self._worker.cancel()
-            self._worker = None
-        if self._transport is not None:
-            self._transport.close()
-            self._transport = None
+        for handle in self._pending:
+            handle.cancel()
+        self._pending.clear()
+        if self._engine is not None:
+            self._engine.close_dispatcher()
+            self._engine = None
 
     def set(self, oid: str, value: Any) -> None:
-        self.mib[_key(oid)] = value
+        self.mib[_key(oid)] = _value(value)
 
     def remove_prefix(self, prefix: str) -> None:
         p = _key(prefix)
         for key in [k for k in self.mib if k[: len(p)] == p]:
             del self.mib[key]
 
-    # ── protocol ──────────────────────────────────────────────────────────────
-
-    def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        self._transport = transport  # type: ignore[assignment]
+    # ── controls ──────────────────────────────────────────────────────────────
 
     def _next(self, key: tuple[int, ...]) -> tuple[int, ...] | None:
         candidates = [k for k in self.mib if k > key]
         return min(candidates) if candidates else None
 
-    def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-        if self.serial_delay:
-            if self._queue is None:
-                self._queue = asyncio.Queue()
-                self._worker = asyncio.get_running_loop().create_task(self._serial_worker())
-            self._queue.put_nowait((data, addr))
-            return
-        self._handle(data, addr)
-
-    async def _serial_worker(self) -> None:
-        assert self._queue is not None
-        while True:
-            data, addr = await self._queue.get()
-            await asyncio.sleep(self.serial_delay)
-            self._handle(data, addr)
-
-    def _handle(self, data: bytes, addr: tuple[str, int]) -> None:
+    def _admit(self, kind: str, names: list[Any]) -> bool:
+        """Apply the drop controls; record the request if it gets this far."""
         if self.drop_all:
-            return
+            return False
         if self.drop_next > 0:
             self.drop_next -= 1
-            return
+            return False
         if self.answer_limit is not None:
             if self.answer_limit <= 0:
-                return
+                return False
             self.answer_limit -= 1
-
-        def header(pos: int) -> int:
-            length = data[pos + 1]
-            pos += 2
-            if length & 0x80:
-                pos += length & 0x7F
-            return pos
-
-        pos = header(0)
-        version, pos = decode(data, pos)
-        community, pos = decode(data, pos)
-        if community.pythonize() != self.community.encode():
-            return  # real agents silently drop wrong communities
-
-        if data[pos] == 0xA5:  # GETBULK — puresnmp can't decode it as a type
-            p = header(pos)
-            request_id, p = decode(data, p)
-            _non_repeaters, p = decode(data, p)
-            max_repeaters, p = decode(data, p)
-            varbinds, p = decode(data, p)
-            kind = "getbulk"
-            content = PDUContent(
-                request_id.pythonize(), [VarBind(o, v) for o, v in varbinds]
-            )
-            repeat = max_repeaters.pythonize()
-        else:
-            pdu, _ = decode(data, pos)
-            content = pdu.value
-            kind = {GetRequest: "get", GetNextRequest: "getnext"}.get(type(pdu), "other")
-            repeat = 1
-
         self.requests.append(kind)
         prefixes = [_key(p) for p in self.drop_prefixes]
-        if any(_key(vb.oid)[: len(p)] == p for vb in content.varbinds for p in prefixes):
-            return
-        out: list[VarBind] = []
-        for varbind in content.varbinds:
-            key = _key(varbind.oid)
-            if kind == "get":
-                out.append(VarBind(varbind.oid, self.mib.get(key, NO_SUCH_OBJECT)))
-                continue
-            for _ in range(repeat):
-                nxt = self._next(key)
-                if nxt is None:
-                    out.append(VarBind(_oid(key), END_OF_MIB_VIEW))
-                    break
-                out.append(VarBind(_oid(nxt), self.mib[nxt]))
-                key = nxt
+        return not any(_key(n)[: len(p)] == p for n in names for p in prefixes)
 
-        response = GetResponse(PDUContent(content.request_id, out))
-        packet = Sequence(
-            [Integer(version.pythonize()), OctetString(community.pythonize()), response]
-        )
-        assert self._transport is not None
-        self._transport.sendto(bytes(packet), addr)
+    def _after_serial_delay(self, handler: Any, *args: Any) -> None:
+        """Answer one request at a time, ``serial_delay`` seconds each."""
+        loop = asyncio.get_running_loop()
+        self._busy_until = max(self._busy_until, loop.time()) + self.serial_delay
+
+        def run() -> None:
+            self._pending.discard(handle)
+            handler(*args)
+
+        handle = loop.call_at(self._busy_until, run)
+        self._pending.add(handle)
 
 
 # ── A Sophos appliance MIB ────────────────────────────────────────────────────
@@ -220,7 +231,7 @@ def sophos_mib(*, hardware: bool = False) -> dict[str, Any]:
     """
     mib: dict[str, Any] = {
         # device info
-        f"{SOPHOS}.1.1.0": OctetString(b"5HeyneXG"),
+        f"{SOPHOS}.1.1.0": OctetString(b"MyFirewall"),
         f"{SOPHOS}.1.2.0": OctetString(b"SFVH_KV01_SFOS"),
         f"{SOPHOS}.1.3.0": OctetString(b"22.0.2 MR-2-Build546"),  # no "SFOS " prefix
         f"{SOPHOS}.1.4.0": OctetString(b"C01001D2MQT76C4"),

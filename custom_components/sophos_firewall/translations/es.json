@@ -1,0 +1,647 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar con el Sophos Firewall",
+        "description": "La XML API debe estar activada en el firewall y la dirección IP de este Home Assistant debe estar permitida en la configuración de la API.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto de la API",
+          "username": "Nombre de usuario",
+          "password": "Contraseña",
+          "verify_ssl": "Verificar el certificado TLS"
+        },
+        "data_description": {
+          "host": "Dirección IP o nombre de host del firewall.",
+          "port": "Puerto de la consola de administración web / XML API, normalmente 4444.",
+          "username": "Un administrador del firewall. Se recomienda un administrador de API dedicado con un perfil de solo lectura (lectura/escritura solo si activas el acceso de escritura).",
+          "password": "Contraseña de ese administrador.",
+          "verify_ssl": "Déjalo desactivado con el certificado autofirmado del firewall. Actívalo si el firewall usa un certificado en el que confía Home Assistant."
+        }
+      },
+      "snmp": {
+        "title": "SNMP (opcional)",
+        "description": "SNMP proporciona las métricas que la XML API no ofrece.",
+        "data": {
+          "snmp_enabled": "Usar SNMP",
+          "snmp_community": "Cadena de comunidad"
+        },
+        "data_description": {
+          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere un agente SNMPv2c en el firewall con Home Assistant como gestor permitido.",
+          "snmp_community": "La comunidad SNMPv2c configurada en el firewall."
+        }
+      },
+      "write_access": {
+        "title": "Acceso de escritura (opcional)",
+        "description": "Los interruptores cambian la configuración activa del firewall. Actívalo solo si Home Assistant debe poder hacerlo.",
+        "data": {
+          "write_access": "Permitir cambios"
+        },
+        "data_description": {
+          "write_access": "Crea interruptores para activar/desactivar reglas del firewall y para fijar la acción predeterminada de las políticas del filtro web. Requiere un administrador con permiso de escritura."
+        }
+      },
+      "polling": {
+        "title": "Sondeo",
+        "description": "Con qué frecuencia se lee cada dato. Los valores predeterminados sirven para la mayoría de las instalaciones.",
+        "sections": {
+          "realtime": {
+            "name": "Tiempo real",
+            "description": "Se consulta en cada ciclo: el intervalo base de la integración.",
+            "data": {
+              "interval_realtime": "Intervalo (segundos)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Estadísticas del sistema (SNMP)",
+              "poll_snmp_services": "Servicios (SNMP)",
+              "poll_snmp_traffic": "Tráfico de interfaces (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Todos los demás niveles se comprueban en estos ciclos.",
+              "poll_xml_interfaces": "Estado del enlace, zona y asignación de IP de cada interfaz. También decide en qué interfaces se activan por defecto las tasas de tráfico (solo en las que aparecen aquí).",
+              "poll_snmp_stats": "Uso de CPU, RAM, disco y swap, último arranque, usuarios del portal cautivo y contadores de conexiones por protocolo.",
+              "poll_snmp_services": "Estado de los 21 servicios del firewall (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Tasa de recepción/transmisión y contadores de bytes de cada interfaz (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Rápido",
+            "description": "Datos que cambian de vez en cuando.",
+            "data": {
+              "interval_fast": "Intervalo (segundos)",
+              "poll_snmp_tunnels": "Conexiones VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Clúster de alta disponibilidad (SNMP)",
+              "poll_snmp_wifi": "Puntos de acceso (SNMP)",
+              "poll_snmp_poe": "Potencia PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Un sensor de conectividad por cada conexión IPsec.",
+              "poll_snmp_ha": "Solo tiene sentido si el firewall funciona como par de alta disponibilidad.",
+              "poll_snmp_wifi": "Conexión y número de clientes de los puntos de acceso Sophos que gestiona el firewall. Aún no probado en hardware real.",
+              "poll_snmp_poe": "Potencia por puerto PoE en modelos con PoE. Aún no probado en hardware real."
+            }
+          },
+          "operative": {
+            "name": "Operativo",
+            "description": "Datos que cambian rara vez.",
+            "data": {
+              "interval_operative": "Intervalo (segundos)",
+              "poll_xml_fw_rules": "Reglas del firewall",
+              "poll_snmp_health": "Estado del hardware (SNMP)",
+              "poll_xml_wireless": "Redes inalámbricas"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Un interruptor accionado en Home Assistant se vuelve a leer de inmediato.",
+              "poll_xml_fw_rules": "Estado activado/desactivado de cada regla del firewall.",
+              "poll_snmp_health": "Temperaturas, ventiladores y fuentes de alimentación. Se detiene automáticamente en appliances virtuales.",
+              "poll_xml_wireless": "Encendido/apagado de las redes inalámbricas de los puntos de acceso Sophos (una petición XML más por ciclo). Aún no probado en hardware real."
+            }
+          },
+          "static": {
+            "name": "Estático",
+            "description": "Datos que casi nunca cambian.",
+            "data": {
+              "interval_static": "Intervalo (segundos)",
+              "poll_xml_dhcp": "Servidores DHCP",
+              "poll_xml_webfilter": "Políticas del filtro web",
+              "poll_xml_backup": "Programación de la copia de seguridad",
+              "poll_xml_mac_hosts": "Hosts MAC",
+              "poll_snmp_licenses": "Suscripciones (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. El nombre de host, el modelo y el firmware también se leen con este intervalo.",
+              "poll_xml_dhcp": "Estado de cada servidor DHCP y sus concesiones estáticas.",
+              "poll_xml_webfilter": "Acción predeterminada (permitir/denegar) de cada política del filtro web.",
+              "poll_xml_backup": "Frecuencia de la copia de seguridad programada.",
+              "poll_xml_mac_hosts": "Cada objeto host MAC del firewall se convierte en un dispositivo propio, vinculado a un dispositivo de otra integración con la misma MAC (p. ej., UniFi, Shelly). Una petición XML más por ciclo.",
+              "poll_snmp_licenses": "Estado y fecha de caducidad de cada módulo de suscripción."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticar",
+        "description": "El firewall en {host} ha rechazado la contraseña de **{username}**. Introduce la contraseña actual.",
+        "data": {
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "password": "Contraseña de ese administrador."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar la conexión",
+        "description": "Ajustes de conexión del firewall que está actualmente en {host}. Las entidades y su historial se conservan.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto de la API",
+          "username": "Nombre de usuario",
+          "password": "Contraseña",
+          "verify_ssl": "Verificar el certificado TLS"
+        },
+        "data_description": {
+          "host": "Dirección IP o nombre de host del firewall.",
+          "port": "Puerto de la consola de administración web / XML API, normalmente 4444.",
+          "username": "Un administrador del firewall. Se recomienda un administrador de API dedicado con un perfil de solo lectura (lectura/escritura solo si activas el acceso de escritura).",
+          "password": "Contraseña de ese administrador.",
+          "verify_ssl": "Déjalo desactivado con el certificado autofirmado del firewall. Actívalo si el firewall usa un certificado en el que confía Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "El firewall ha rechazado el nombre de usuario o la contraseña.",
+      "api_access_denied": "El firewall deniega el acceso a la API. Activa la XML API y permite la dirección IP de este Home Assistant en la configuración de la API del firewall.",
+      "cannot_connect": "No se puede acceder al firewall. Comprueba el host y el puerto.",
+      "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
+      "unknown": "Error inesperado: consulta el registro de Home Assistant."
+    },
+    "abort": {
+      "already_configured": "Este firewall ya está configurado.",
+      "reauth_successful": "La reautenticación se realizó correctamente.",
+      "reconfigure_successful": "Conexión actualizada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones",
+        "description": "Al activar SNMP o cambiar la cadena de comunidad, primero se prueba la conexión SNMP. Las fuentes de datos SNMP no tienen efecto mientras SNMP esté desactivado.",
+        "data": {
+          "snmp_enabled": "Usar SNMP",
+          "snmp_community": "Cadena de comunidad",
+          "write_access": "Permitir cambios"
+        },
+        "data_description": {
+          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere un agente SNMPv2c en el firewall con Home Assistant como gestor permitido.",
+          "snmp_community": "La comunidad SNMPv2c configurada en el firewall.",
+          "write_access": "Crea interruptores para activar/desactivar reglas del firewall y para fijar la acción predeterminada de las políticas del filtro web. Requiere un administrador con permiso de escritura."
+        },
+        "sections": {
+          "realtime": {
+            "name": "Tiempo real",
+            "description": "Se consulta en cada ciclo: el intervalo base de la integración.",
+            "data": {
+              "interval_realtime": "Intervalo (segundos)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Estadísticas del sistema (SNMP)",
+              "poll_snmp_services": "Servicios (SNMP)",
+              "poll_snmp_traffic": "Tráfico de interfaces (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Todos los demás niveles se comprueban en estos ciclos.",
+              "poll_xml_interfaces": "Estado del enlace, zona y asignación de IP de cada interfaz. También decide en qué interfaces se activan por defecto las tasas de tráfico (solo en las que aparecen aquí).",
+              "poll_snmp_stats": "Uso de CPU, RAM, disco y swap, último arranque, usuarios del portal cautivo y contadores de conexiones por protocolo.",
+              "poll_snmp_services": "Estado de los 21 servicios del firewall (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Tasa de recepción/transmisión y contadores de bytes de cada interfaz (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Rápido",
+            "description": "Datos que cambian de vez en cuando.",
+            "data": {
+              "interval_fast": "Intervalo (segundos)",
+              "poll_snmp_tunnels": "Conexiones VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Clúster de alta disponibilidad (SNMP)",
+              "poll_snmp_wifi": "Puntos de acceso (SNMP)",
+              "poll_snmp_poe": "Potencia PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Un sensor de conectividad por cada conexión IPsec.",
+              "poll_snmp_ha": "Solo tiene sentido si el firewall funciona como par de alta disponibilidad.",
+              "poll_snmp_wifi": "Conexión y número de clientes de los puntos de acceso Sophos que gestiona el firewall. Aún no probado en hardware real.",
+              "poll_snmp_poe": "Potencia por puerto PoE en modelos con PoE. Aún no probado en hardware real."
+            }
+          },
+          "operative": {
+            "name": "Operativo",
+            "description": "Datos que cambian rara vez.",
+            "data": {
+              "interval_operative": "Intervalo (segundos)",
+              "poll_xml_fw_rules": "Reglas del firewall",
+              "poll_snmp_health": "Estado del hardware (SNMP)",
+              "poll_xml_wireless": "Redes inalámbricas"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Un interruptor accionado en Home Assistant se vuelve a leer de inmediato.",
+              "poll_xml_fw_rules": "Estado activado/desactivado de cada regla del firewall.",
+              "poll_snmp_health": "Temperaturas, ventiladores y fuentes de alimentación. Se detiene automáticamente en appliances virtuales.",
+              "poll_xml_wireless": "Encendido/apagado de las redes inalámbricas de los puntos de acceso Sophos (una petición XML más por ciclo). Aún no probado en hardware real."
+            }
+          },
+          "static": {
+            "name": "Estático",
+            "description": "Datos que casi nunca cambian.",
+            "data": {
+              "interval_static": "Intervalo (segundos)",
+              "poll_xml_dhcp": "Servidores DHCP",
+              "poll_xml_webfilter": "Políticas del filtro web",
+              "poll_xml_backup": "Programación de la copia de seguridad",
+              "poll_xml_mac_hosts": "Hosts MAC",
+              "poll_snmp_licenses": "Suscripciones (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. El nombre de host, el modelo y el firmware también se leen con este intervalo.",
+              "poll_xml_dhcp": "Estado de cada servidor DHCP y sus concesiones estáticas.",
+              "poll_xml_webfilter": "Acción predeterminada (permitir/denegar) de cada política del filtro web.",
+              "poll_xml_backup": "Frecuencia de la copia de seguridad programada.",
+              "poll_xml_mac_hosts": "Cada objeto host MAC del firewall se convierte en un dispositivo propio, vinculado a un dispositivo de otra integración con la misma MAC (p. ej., UniFi, Shelly). Una petición XML más por ciclo.",
+              "poll_snmp_licenses": "Estado y fecha de caducidad de cada módulo de suscripción."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
+      "unknown": "Error inesperado: consulta el registro de Home Assistant."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "interface_status": {
+        "name": "Interfaz {name}"
+      },
+      "firewall_rule_status": {
+        "name": "Regla {name}"
+      },
+      "vpn_tunnel_status": {
+        "name": "VPN {name}"
+      },
+      "ha_enabled": {
+        "name": "Alta disponibilidad · Estado"
+      },
+      "psu_status": {
+        "name": "Sistema · Fuente de alimentación {psu}"
+      },
+      "wireless_network": {
+        "name": "Wi-Fi {name}"
+      },
+      "access_point": {
+        "name": "Punto de acceso {name}"
+      }
+    },
+    "sensor": {
+      "services_summary": {
+        "name": "Servicios"
+      },
+      "licenses_summary": {
+        "name": "Licencias"
+      },
+      "memory_percent": {
+        "name": "Uso de RAM"
+      },
+      "disk_percent": {
+        "name": "Uso de disco"
+      },
+      "swap_percent": {
+        "name": "Uso de swap"
+      },
+      "uptime": {
+        "name": "Último arranque"
+      },
+      "http_hits": {
+        "name": "Conexiones HTTP"
+      },
+      "smtp_hits": {
+        "name": "Conexiones SMTP"
+      },
+      "live_users": {
+        "name": "Usuarios activos del portal cautivo"
+      },
+      "cpu_temperature": {
+        "name": "Temperatura de la CPU"
+      },
+      "npu_temperature": {
+        "name": "Temperatura de la NPU"
+      },
+      "fan_speed": {
+        "name": "Ventilador {fan}"
+      },
+      "dhcp_leases": {
+        "name": "Concesiones DHCP {server}",
+        "state": {
+          "off": "Inactivo",
+          "on": "Activo"
+        }
+      },
+      "web_filter_default_action": {
+        "name": "Acción predeterminada del filtro web",
+        "state": {
+          "allow": "Permitir",
+          "deny": "Denegar"
+        }
+      },
+      "backup_frequency": {
+        "name": "Frecuencia de la copia de seguridad",
+        "state": {
+          "never": "Nunca",
+          "daily": "Diaria",
+          "weekly": "Semanal",
+          "monthly": "Mensual"
+        }
+      },
+      "ftp_hits": {
+        "name": "Conexiones FTP"
+      },
+      "ips_version": {
+        "name": "Versión de firmas IPS"
+      },
+      "webcat_version": {
+        "name": "Versión de categorías web"
+      },
+      "ha_current_state": {
+        "name": "Alta disponibilidad · Rol (este nodo)",
+        "state": {
+          "not_applicable": "No aplicable",
+          "auxiliary": "Auxiliar",
+          "standalone": "Independiente",
+          "primary": "Primario",
+          "faulty": "Con fallo",
+          "ready": "Listo"
+        }
+      },
+      "ha_peer_state": {
+        "name": "Alta disponibilidad · Rol (nodo par)",
+        "state": {
+          "not_applicable": "No aplicable",
+          "auxiliary": "Auxiliar",
+          "standalone": "Independiente",
+          "primary": "Primario",
+          "faulty": "Con fallo",
+          "ready": "Listo"
+        }
+      },
+      "imap_hits": {
+        "name": "Conexiones IMAP"
+      },
+      "pop3_hits": {
+        "name": "Conexiones POP3"
+      },
+      "cpu_usage": {
+        "name": "Uso de CPU"
+      },
+      "cpu_core": {
+        "name": "Núcleo de CPU {core}"
+      },
+      "traffic_rx_rate": {
+        "name": "Interfaz {name} recibido"
+      },
+      "traffic_tx_rate": {
+        "name": "Interfaz {name} enviado"
+      },
+      "traffic_rx_bytes": {
+        "name": "Interfaz {name} recibido total"
+      },
+      "traffic_tx_bytes": {
+        "name": "Interfaz {name} enviado total"
+      },
+      "service": {
+        "name": "Servicio {name}",
+        "state": {
+          "untouched": "Sin iniciar",
+          "stopped": "Detenido",
+          "initializing": "Inicializando",
+          "running": "En ejecución",
+          "exiting": "Finalizando",
+          "dead": "Caído",
+          "frozen": "Congelado",
+          "unregistered": "No registrado"
+        }
+      },
+      "license": {
+        "name": "Licencia {name}",
+        "state": {
+          "none": "Ninguna",
+          "evaluating": "En evaluación",
+          "not_subscribed": "Sin suscripción",
+          "subscribed": "Con suscripción",
+          "expired": "Caducada",
+          "deactivated": "Desactivada"
+        }
+      },
+      "access_point_clients": {
+        "name": "Clientes del punto de acceso {name}"
+      },
+      "poe_power": {
+        "name": "PoE {port}"
+      },
+      "mac_host": {
+        "name": "Dirección MAC"
+      },
+      "mac_host_list": {
+        "name": "Direcciones MAC"
+      }
+    },
+    "switch": {
+      "firewall_rule": {
+        "name": "Regla {name}"
+      },
+      "web_filter_policy": {
+        "name": "Filtro web {name}"
+      },
+      "wireless_network": {
+        "name": "Wi-Fi {name}"
+      },
+      "ipsec_connection": {
+        "name": "IPsec {name}"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Error de autenticación: la integración queda en pausa hasta que se actualicen las credenciales."
+    },
+    "xml_unreachable": {
+      "message": "No se puede acceder a la XML API del Sophos Firewall en {host}: {error}"
+    },
+    "snmp_unreachable": {
+      "message": "El agente SNMP del Sophos Firewall en {host} no responde: {error}"
+    },
+    "api_access_denied": {
+      "message": "El Sophos Firewall en {host} deniega el acceso a la API (código {code}). Activa la XML API y añade la dirección IP de este Home Assistant a las direcciones permitidas en la configuración de la API del firewall."
+    },
+    "write_failed": {
+      "message": "No se ha podido cambiar {name}: {error}"
+    },
+    "no_data": {
+      "message": "El Sophos Firewall en {host} no ha devuelto datos utilizables: {error}"
+    },
+    "entry_not_found": {
+      "message": "No hay ninguna entrada de Sophos Firewall con el ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "{title} no está cargado."
+    },
+    "write_access_disabled": {
+      "message": "{title} no permite cambios. Activa «Permitir cambios» en las opciones de la integración."
+    },
+    "group_not_found": {
+      "message": "{name} no existe en el firewall. Créalo allí primero."
+    },
+    "group_not_editable": {
+      "message": "{name} es un grupo predefinido y no se puede cambiar. Crea un grupo propio."
+    },
+    "group_full": {
+      "message": "{name} está lleno: {error}"
+    },
+    "host_name_taken": {
+      "message": "Ya existe un host IP llamado {name} con otra dirección. Elige otro host_name."
+    },
+    "write_not_applied": {
+      "message": "{name}: el firewall confirmó el cambio, pero al volver a leer el grupo se ve que no se aplicó. Revisa el grupo en la administración web."
+    },
+    "source_any": {
+      "message": "El origen de la regla {name} es «Any». Añadir {network} restringiría la regla solo a ese objeto, así que no se ha cambiado nada."
+    },
+    "last_source": {
+      "message": "{network} es la última red de origen de la regla {name}. Quitarla abriría la regla a «Any», así que no se ha cambiado nada."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} no es un interruptor de regla del firewall de {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "El dispositivo seleccionado no es un host MAC de {title}."
+    }
+  },
+  "issues": {
+    "api_access_denied": {
+      "title": "{title}: acceso a la API denegado",
+      "description": "El Sophos Firewall en {host} rechaza las peticiones a la API de Home Assistant (código de estado {code}).\n\nEn el firewall, abre **Backup & firmware > API**, activa la configuración de la API y añade la dirección IP de Home Assistant a las direcciones IP permitidas.\n\nLa integración sigue reintentándolo; este mensaje desaparece en cuanto el acceso funcione."
+    },
+    "snmp_unreachable": {
+      "title": "{title}: el agente SNMP no responde",
+      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe una comunidad SNMPv1/v2c cuyo nombre coincide con la comunidad configurada en Home Assistant y cuya dirección IP es la de Home Assistant.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nSi no usas SNMP, desactívalo en las opciones de la integración. Este mensaje desaparece en cuanto el agente responda."
+    }
+  },
+  "services": {
+    "block_url": {
+      "name": "Bloquear sitio",
+      "description": "Añade un dominio a un grupo de URL del filtro web. Bloquea el grupo una vez en una política del filtro web del firewall; la acción solo cambia la lista del grupo. Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Grupo de URL",
+          "description": "Nombre de un grupo de URL existente (no uno predefinido)."
+        },
+        "url": {
+          "name": "Dominio",
+          "description": "Nombre de dominio, p. ej., example.com; los subdominios están incluidos. Se descartan la ruta y el esquema."
+        }
+      }
+    },
+    "unblock_url": {
+      "name": "Desbloquear sitio",
+      "description": "Quita un dominio de un grupo de URL del filtro web. Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Grupo de URL",
+          "description": "Nombre del grupo de URL."
+        },
+        "url": {
+          "name": "Dominio",
+          "description": "Nombre de dominio que se va a quitar."
+        }
+      }
+    },
+    "block_device": {
+      "name": "Bloquear dispositivo",
+      "description": "Añade un dispositivo (dirección IPv4) a un grupo de hosts IP. Usa el grupo una vez como origen de una regla Drop o Reject en el firewall; la acción crea el host IP si hace falta y solo cambia los miembros del grupo. Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Grupo de hosts IP",
+          "description": "Nombre de un grupo de hosts IPv4 existente."
+        },
+        "ip_address": {
+          "name": "Dirección IP",
+          "description": "Dirección IPv4 del dispositivo. Se reutiliza un host IP existente con esta dirección."
+        },
+        "host_name": {
+          "name": "Nombre de host",
+          "description": "Nombre para un nuevo host IP (predeterminado: «HA» y la dirección, p. ej., «HA 192.168.1.50»); máx. 50 caracteres, sin comas."
+        }
+      }
+    },
+    "unblock_device": {
+      "name": "Desbloquear dispositivo",
+      "description": "Quita un dispositivo de un grupo de hosts IP. El host IP se mantiene. Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Grupo de hosts IP",
+          "description": "Nombre del grupo de hosts IP."
+        },
+        "ip_address": {
+          "name": "Dirección IP",
+          "description": "Dirección IPv4 del dispositivo."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Añadir a regla",
+      "description": "Añade un objeto host (host IP, grupo de hosts, host MAC…) a las redes de origen de una regla del firewall. Se rechaza si el origen de la regla es «Any», porque entonces la regla solo se aplicaría a este objeto. Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "rule": {
+          "name": "Regla del firewall",
+          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+        },
+        "rule_entity": {
+          "name": "Interruptor de regla del firewall",
+          "description": "Elige la regla por su interruptor en lugar de escribir su nombre. Usa esto o «Regla del firewall»."
+        },
+        "network": {
+          "name": "Objeto host",
+          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Quitar de regla",
+      "description": "Quita un objeto host de las redes de origen de una regla del firewall. Se rechaza para el último, porque entonces la regla se aplicaría a «Any». Requiere la opción «Permitir cambios».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "rule": {
+          "name": "Regla del firewall",
+          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+        },
+        "rule_entity": {
+          "name": "Interruptor de regla del firewall",
+          "description": "Elige la regla por su interruptor en lugar de escribir su nombre. Usa esto o «Regla del firewall»."
+        },
+        "network": {
+          "name": "Objeto host",
+          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+        },
+        "network_device": {
+          "name": "Dispositivo host MAC",
+          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
+        }
+      }
+    }
+  }
+}

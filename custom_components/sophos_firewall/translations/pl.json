@@ -1,0 +1,647 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Połącz z urządzeniem Sophos Firewall",
+        "description": "Na zaporze musi być włączone XML API, a adres IP tej instancji Home Assistant musi być dozwolony w konfiguracji API.",
+        "data": {
+          "host": "Host",
+          "port": "Port API",
+          "username": "Nazwa użytkownika",
+          "password": "Hasło",
+          "verify_ssl": "Weryfikuj certyfikat TLS"
+        },
+        "data_description": {
+          "host": "Adres IP lub nazwa hosta zapory.",
+          "port": "Port konsoli administracyjnej WWW / XML API, zwykle 4444.",
+          "username": "Administrator zapory. Zalecany jest osobny administrator API z profilem tylko do odczytu (odczyt/zapis tylko, jeśli włączysz dostęp do zapisu).",
+          "password": "Hasło tego administratora.",
+          "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
+        }
+      },
+      "snmp": {
+        "title": "SNMP (opcjonalnie)",
+        "description": "SNMP dostarcza metryki, których nie oferuje XML API.",
+        "data": {
+          "snmp_enabled": "Używaj SNMP",
+          "snmp_community": "Nazwa community"
+        },
+        "data_description": {
+          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMPv2c na zaporze z Home Assistant jako dozwolonym menedżerem.",
+          "snmp_community": "Nazwa community SNMPv2c skonfigurowana na zaporze."
+        }
+      },
+      "write_access": {
+        "title": "Dostęp do zapisu (opcjonalnie)",
+        "description": "Przełączniki zmieniają bieżącą konfigurację zapory. Włącz tę opcję tylko, jeśli Home Assistant ma mieć taką możliwość.",
+        "data": {
+          "write_access": "Zezwalaj na zmiany"
+        },
+        "data_description": {
+          "write_access": "Tworzy przełączniki do włączania/wyłączania reguł zapory i ustawiania domyślnej akcji zasad filtra WWW. Wymaga administratora z uprawnieniami do zapisu."
+        }
+      },
+      "polling": {
+        "title": "Odpytywanie",
+        "description": "Jak często odczytywane są poszczególne dane. Wartości domyślne pasują do większości instalacji.",
+        "sections": {
+          "realtime": {
+            "name": "Czas rzeczywisty",
+            "description": "Odpytywane w każdym cyklu — bazowy interwał integracji.",
+            "data": {
+              "interval_realtime": "Interwał (sekundy)",
+              "poll_xml_interfaces": "Interfejsy",
+              "poll_snmp_stats": "Statystyki systemu (SNMP)",
+              "poll_snmp_services": "Usługi (SNMP)",
+              "poll_snmp_traffic": "Ruch na interfejsach (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Wszystkie pozostałe poziomy są sprawdzane w tych cyklach.",
+              "poll_xml_interfaces": "Stan łącza, strefa i przydział IP każdego interfejsu. Decyduje też, dla których interfejsów szybkości ruchu są domyślnie włączone (tylko dla wymienionych tutaj).",
+              "poll_snmp_stats": "Użycie CPU, RAM, dysku i swapu, ostatnie uruchomienie, użytkownicy captive portalu i liczniki trafień protokołów.",
+              "poll_snmp_services": "Stan 21 usług zapory (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Szybkość odbioru/wysyłania i liczniki bajtów każdego interfejsu (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Szybkie",
+            "description": "Dane, które zmieniają się od czasu do czasu.",
+            "data": {
+              "interval_fast": "Interwał (sekundy)",
+              "poll_snmp_tunnels": "Połączenia VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Klaster wysokiej dostępności (SNMP)",
+              "poll_snmp_wifi": "Punkty dostępowe (SNMP)",
+              "poll_snmp_poe": "Moc PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Jeden czujnik łączności na każde połączenie IPsec.",
+              "poll_snmp_ha": "Przydatne tylko, jeśli zapora działa jako para wysokiej dostępności.",
+              "poll_snmp_wifi": "Połączenie i liczba klientów punktów dostępowych Sophos zarządzanych przez zaporę. Jeszcze nie testowane na prawdziwym sprzęcie.",
+              "poll_snmp_poe": "Moc na port PoE w modelach z PoE. Jeszcze nie testowane na prawdziwym sprzęcie."
+            }
+          },
+          "operative": {
+            "name": "Operacyjne",
+            "description": "Dane, które rzadko się zmieniają.",
+            "data": {
+              "interval_operative": "Interwał (sekundy)",
+              "poll_xml_fw_rules": "Reguły zapory",
+              "poll_snmp_health": "Stan sprzętu (SNMP)",
+              "poll_xml_wireless": "Sieci bezprzewodowe"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Przełącznik przełączony w Home Assistant jest od razu odczytywany ponownie.",
+              "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
+              "poll_snmp_health": "Temperatury, wentylatory i zasilacze. Zatrzymuje się automatycznie na urządzeniach wirtualnych.",
+              "poll_xml_wireless": "Włączenie/wyłączenie sieci bezprzewodowych punktów dostępowych Sophos (jedno dodatkowe zapytanie XML na cykl). Jeszcze nie testowane na prawdziwym sprzęcie."
+            }
+          },
+          "static": {
+            "name": "Statyczne",
+            "description": "Dane, które prawie nigdy się nie zmieniają.",
+            "data": {
+              "interval_static": "Interwał (sekundy)",
+              "poll_xml_dhcp": "Serwery DHCP",
+              "poll_xml_webfilter": "Zasady filtra WWW",
+              "poll_xml_backup": "Harmonogram kopii zapasowych",
+              "poll_xml_mac_hosts": "Hosty MAC",
+              "poll_snmp_licenses": "Subskrypcje (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Nazwa hosta, model i firmware są też odczytywane w tym interwale.",
+              "poll_xml_dhcp": "Stan każdego serwera DHCP i jego statyczne dzierżawy.",
+              "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
+              "poll_xml_backup": "Częstotliwość zaplanowanej kopii zapasowej.",
+              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
+              "poll_snmp_licenses": "Stan i data wygaśnięcia każdego modułu subskrypcji."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponowne uwierzytelnienie",
+        "description": "Zapora pod adresem {host} odrzuciła hasło użytkownika **{username}**. Wprowadź aktualne hasło.",
+        "data": {
+          "password": "Hasło"
+        },
+        "data_description": {
+          "password": "Hasło tego administratora."
+        }
+      },
+      "reconfigure": {
+        "title": "Zmień połączenie",
+        "description": "Ustawienia połączenia z zaporą, obecnie pod adresem {host}. Encje i ich historia zostaną zachowane.",
+        "data": {
+          "host": "Host",
+          "port": "Port API",
+          "username": "Nazwa użytkownika",
+          "password": "Hasło",
+          "verify_ssl": "Weryfikuj certyfikat TLS"
+        },
+        "data_description": {
+          "host": "Adres IP lub nazwa hosta zapory.",
+          "port": "Port konsoli administracyjnej WWW / XML API, zwykle 4444.",
+          "username": "Administrator zapory. Zalecany jest osobny administrator API z profilem tylko do odczytu (odczyt/zapis tylko, jeśli włączysz dostęp do zapisu).",
+          "password": "Hasło tego administratora.",
+          "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Zapora odrzuciła nazwę użytkownika lub hasło.",
+      "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
+      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
+      "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
+      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant."
+    },
+    "abort": {
+      "already_configured": "Ta zapora jest już skonfigurowana.",
+      "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
+      "reconfigure_successful": "Połączenie zaktualizowane."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje",
+        "description": "Po włączeniu SNMP lub zmianie nazwy community najpierw testowane jest połączenie SNMP. Źródła danych SNMP nie działają, gdy SNMP jest wyłączone.",
+        "data": {
+          "snmp_enabled": "Używaj SNMP",
+          "snmp_community": "Nazwa community",
+          "write_access": "Zezwalaj na zmiany"
+        },
+        "data_description": {
+          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMPv2c na zaporze z Home Assistant jako dozwolonym menedżerem.",
+          "snmp_community": "Nazwa community SNMPv2c skonfigurowana na zaporze.",
+          "write_access": "Tworzy przełączniki do włączania/wyłączania reguł zapory i ustawiania domyślnej akcji zasad filtra WWW. Wymaga administratora z uprawnieniami do zapisu."
+        },
+        "sections": {
+          "realtime": {
+            "name": "Czas rzeczywisty",
+            "description": "Odpytywane w każdym cyklu — bazowy interwał integracji.",
+            "data": {
+              "interval_realtime": "Interwał (sekundy)",
+              "poll_xml_interfaces": "Interfejsy",
+              "poll_snmp_stats": "Statystyki systemu (SNMP)",
+              "poll_snmp_services": "Usługi (SNMP)",
+              "poll_snmp_traffic": "Ruch na interfejsach (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Wszystkie pozostałe poziomy są sprawdzane w tych cyklach.",
+              "poll_xml_interfaces": "Stan łącza, strefa i przydział IP każdego interfejsu. Decyduje też, dla których interfejsów szybkości ruchu są domyślnie włączone (tylko dla wymienionych tutaj).",
+              "poll_snmp_stats": "Użycie CPU, RAM, dysku i swapu, ostatnie uruchomienie, użytkownicy captive portalu i liczniki trafień protokołów.",
+              "poll_snmp_services": "Stan 21 usług zapory (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Szybkość odbioru/wysyłania i liczniki bajtów każdego interfejsu (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Szybkie",
+            "description": "Dane, które zmieniają się od czasu do czasu.",
+            "data": {
+              "interval_fast": "Interwał (sekundy)",
+              "poll_snmp_tunnels": "Połączenia VPN IPsec (SNMP)",
+              "poll_snmp_ha": "Klaster wysokiej dostępności (SNMP)",
+              "poll_snmp_wifi": "Punkty dostępowe (SNMP)",
+              "poll_snmp_poe": "Moc PoE (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Jeden czujnik łączności na każde połączenie IPsec.",
+              "poll_snmp_ha": "Przydatne tylko, jeśli zapora działa jako para wysokiej dostępności.",
+              "poll_snmp_wifi": "Połączenie i liczba klientów punktów dostępowych Sophos zarządzanych przez zaporę. Jeszcze nie testowane na prawdziwym sprzęcie.",
+              "poll_snmp_poe": "Moc na port PoE w modelach z PoE. Jeszcze nie testowane na prawdziwym sprzęcie."
+            }
+          },
+          "operative": {
+            "name": "Operacyjne",
+            "description": "Dane, które rzadko się zmieniają.",
+            "data": {
+              "interval_operative": "Interwał (sekundy)",
+              "poll_xml_fw_rules": "Reguły zapory",
+              "poll_snmp_health": "Stan sprzętu (SNMP)",
+              "poll_xml_wireless": "Sieci bezprzewodowe"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Przełącznik przełączony w Home Assistant jest od razu odczytywany ponownie.",
+              "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
+              "poll_snmp_health": "Temperatury, wentylatory i zasilacze. Zatrzymuje się automatycznie na urządzeniach wirtualnych.",
+              "poll_xml_wireless": "Włączenie/wyłączenie sieci bezprzewodowych punktów dostępowych Sophos (jedno dodatkowe zapytanie XML na cykl). Jeszcze nie testowane na prawdziwym sprzęcie."
+            }
+          },
+          "static": {
+            "name": "Statyczne",
+            "description": "Dane, które prawie nigdy się nie zmieniają.",
+            "data": {
+              "interval_static": "Interwał (sekundy)",
+              "poll_xml_dhcp": "Serwery DHCP",
+              "poll_xml_webfilter": "Zasady filtra WWW",
+              "poll_xml_backup": "Harmonogram kopii zapasowych",
+              "poll_xml_mac_hosts": "Hosty MAC",
+              "poll_snmp_licenses": "Subskrypcje (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Nazwa hosta, model i firmware są też odczytywane w tym interwale.",
+              "poll_xml_dhcp": "Stan każdego serwera DHCP i jego statyczne dzierżawy.",
+              "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
+              "poll_xml_backup": "Częstotliwość zaplanowanej kopii zapasowej.",
+              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
+              "poll_snmp_licenses": "Stan i data wygaśnięcia każdego modułu subskrypcji."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
+      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "interface_status": {
+        "name": "Interfejs {name}"
+      },
+      "firewall_rule_status": {
+        "name": "Reguła {name}"
+      },
+      "vpn_tunnel_status": {
+        "name": "VPN {name}"
+      },
+      "ha_enabled": {
+        "name": "Wysoka dostępność · Stan"
+      },
+      "psu_status": {
+        "name": "System · Zasilacz {psu}"
+      },
+      "wireless_network": {
+        "name": "Sieć bezprzewodowa {name}"
+      },
+      "access_point": {
+        "name": "Punkt dostępowy {name}"
+      }
+    },
+    "sensor": {
+      "services_summary": {
+        "name": "Usługi"
+      },
+      "licenses_summary": {
+        "name": "Licencje"
+      },
+      "memory_percent": {
+        "name": "Użycie RAM"
+      },
+      "disk_percent": {
+        "name": "Użycie dysku"
+      },
+      "swap_percent": {
+        "name": "Użycie swapu"
+      },
+      "uptime": {
+        "name": "Ostatnie uruchomienie"
+      },
+      "http_hits": {
+        "name": "Połączenia HTTP"
+      },
+      "smtp_hits": {
+        "name": "Połączenia SMTP"
+      },
+      "live_users": {
+        "name": "Aktywni użytkownicy captive portalu"
+      },
+      "cpu_temperature": {
+        "name": "Temperatura CPU"
+      },
+      "npu_temperature": {
+        "name": "Temperatura NPU"
+      },
+      "fan_speed": {
+        "name": "Wentylator {fan}"
+      },
+      "dhcp_leases": {
+        "name": "Dzierżawy DHCP {server}",
+        "state": {
+          "off": "Nieaktywny",
+          "on": "Aktywny"
+        }
+      },
+      "web_filter_default_action": {
+        "name": "Domyślna akcja filtra WWW",
+        "state": {
+          "allow": "Zezwól",
+          "deny": "Odmów"
+        }
+      },
+      "backup_frequency": {
+        "name": "Częstotliwość kopii zapasowych",
+        "state": {
+          "never": "Nigdy",
+          "daily": "Codziennie",
+          "weekly": "Co tydzień",
+          "monthly": "Co miesiąc"
+        }
+      },
+      "ftp_hits": {
+        "name": "Połączenia FTP"
+      },
+      "ips_version": {
+        "name": "Wersja sygnatur IPS"
+      },
+      "webcat_version": {
+        "name": "Wersja kategorii WWW"
+      },
+      "ha_current_state": {
+        "name": "Wysoka dostępność · Rola (ten węzeł)",
+        "state": {
+          "not_applicable": "Nie dotyczy",
+          "auxiliary": "Pomocniczy",
+          "standalone": "Samodzielny",
+          "primary": "Główny",
+          "faulty": "Uszkodzony",
+          "ready": "Gotowy"
+        }
+      },
+      "ha_peer_state": {
+        "name": "Wysoka dostępność · Rola (węzeł partnerski)",
+        "state": {
+          "not_applicable": "Nie dotyczy",
+          "auxiliary": "Pomocniczy",
+          "standalone": "Samodzielny",
+          "primary": "Główny",
+          "faulty": "Uszkodzony",
+          "ready": "Gotowy"
+        }
+      },
+      "imap_hits": {
+        "name": "Połączenia IMAP"
+      },
+      "pop3_hits": {
+        "name": "Połączenia POP3"
+      },
+      "cpu_usage": {
+        "name": "Użycie CPU"
+      },
+      "cpu_core": {
+        "name": "Rdzeń CPU {core}"
+      },
+      "traffic_rx_rate": {
+        "name": "Interfejs {name} – odbiór"
+      },
+      "traffic_tx_rate": {
+        "name": "Interfejs {name} – wysyłanie"
+      },
+      "traffic_rx_bytes": {
+        "name": "Interfejs {name} – odebrano łącznie"
+      },
+      "traffic_tx_bytes": {
+        "name": "Interfejs {name} – wysłano łącznie"
+      },
+      "service": {
+        "name": "Usługa {name}",
+        "state": {
+          "untouched": "Nietknięta",
+          "stopped": "Zatrzymana",
+          "initializing": "Inicjalizacja",
+          "running": "Działa",
+          "exiting": "Kończy działanie",
+          "dead": "Awaria",
+          "frozen": "Zamrożona",
+          "unregistered": "Niezarejestrowana"
+        }
+      },
+      "license": {
+        "name": "Licencja {name}",
+        "state": {
+          "none": "Brak",
+          "evaluating": "Okres próbny",
+          "not_subscribed": "Niesubskrybowana",
+          "subscribed": "Subskrybowana",
+          "expired": "Wygasła",
+          "deactivated": "Dezaktywowana"
+        }
+      },
+      "access_point_clients": {
+        "name": "Klienci punktu dostępowego {name}"
+      },
+      "poe_power": {
+        "name": "PoE {port}"
+      },
+      "mac_host": {
+        "name": "Adres MAC"
+      },
+      "mac_host_list": {
+        "name": "Adresy MAC"
+      }
+    },
+    "switch": {
+      "firewall_rule": {
+        "name": "Reguła {name}"
+      },
+      "web_filter_policy": {
+        "name": "Filtr WWW {name}"
+      },
+      "wireless_network": {
+        "name": "Sieć bezprzewodowa {name}"
+      },
+      "ipsec_connection": {
+        "name": "IPsec {name}"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Uwierzytelnianie nie powiodło się — integracja jest wstrzymana do czasu aktualizacji danych logowania."
+    },
+    "xml_unreachable": {
+      "message": "XML API urządzenia Sophos Firewall pod adresem {host} jest nieosiągalne: {error}"
+    },
+    "snmp_unreachable": {
+      "message": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada: {error}"
+    },
+    "api_access_denied": {
+      "message": "Urządzenie Sophos Firewall pod adresem {host} odmawia dostępu do API (kod {code}). Włącz XML API i dodaj adres IP tej instancji Home Assistant do dozwolonych adresów w konfiguracji API zapory."
+    },
+    "write_failed": {
+      "message": "Nie udało się zmienić {name}: {error}"
+    },
+    "no_data": {
+      "message": "Urządzenie Sophos Firewall pod adresem {host} nie zwróciło użytecznych danych: {error}"
+    },
+    "entry_not_found": {
+      "message": "Brak wpisu Sophos Firewall o identyfikatorze {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "Wpis {title} nie jest załadowany."
+    },
+    "write_access_disabled": {
+      "message": "Wpis {title} nie zezwala na zmiany. Włącz „Zezwalaj na zmiany” w opcjach integracji."
+    },
+    "group_not_found": {
+      "message": "{name} nie istnieje na zaporze. Najpierw utwórz ten obiekt na zaporze."
+    },
+    "group_not_editable": {
+      "message": "{name} to wbudowana grupa, której nie można zmienić. Utwórz własną grupę."
+    },
+    "group_full": {
+      "message": "Grupa {name} jest pełna: {error}"
+    },
+    "host_name_taken": {
+      "message": "Istnieje już host IP o nazwie {name} z innym adresem. Wybierz inną wartość host_name."
+    },
+    "write_not_applied": {
+      "message": "{name}: zapora potwierdziła zmianę, ale ponowny odczyt grupy pokazuje, że nie została zastosowana. Sprawdź grupę w panelu administracyjnym WWW."
+    },
+    "source_any": {
+      "message": "Źródłem reguły {name} jest „Any”. Dodanie {network} ograniczyłoby regułę tylko do tego obiektu, więc niczego nie zmieniono."
+    },
+    "last_source": {
+      "message": "{network} to ostatnia sieć źródłowa reguły {name}. Jej usunięcie otworzyłoby regułę na „Any”, więc niczego nie zmieniono."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} nie jest przełącznikiem reguły zapory we wpisie {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Wybrane urządzenie nie jest hostem MAC we wpisie {title}."
+    }
+  },
+  "issues": {
+    "api_access_denied": {
+      "title": "{title}: odmowa dostępu do API",
+      "description": "Urządzenie Sophos Firewall pod adresem {host} odrzuca zapytania API z Home Assistant (kod stanu {code}).\n\nNa zaporze otwórz **Backup & firmware > API**, włącz konfigurację API i dodaj adres IP Home Assistant do dozwolonych adresów IP.\n\nIntegracja ponawia próby; ten komunikat zniknie, gdy tylko dostęp zacznie działać."
+    },
+    "snmp_unreachable": {
+      "title": "{title}: agent SNMP nie odpowiada",
+      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje community SNMPv1/v2c, którego nazwa odpowiada community ustawionemu w Home Assistant, a adres IP jest adresem Home Assistant.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nJeśli nie używasz SNMP, wyłącz je w opcjach integracji. Ten komunikat zniknie, gdy tylko agent odpowie."
+    }
+  },
+  "services": {
+    "block_url": {
+      "name": "Zablokuj stronę",
+      "description": "Dodaje domenę do grupy URL filtra WWW. Zablokuj tę grupę raz w zasadzie filtra WWW na zaporze; akcja zmienia tylko listę grupy. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Grupa URL",
+          "description": "Nazwa istniejącej grupy URL (nie wbudowanej)."
+        },
+        "url": {
+          "name": "Domena",
+          "description": "Nazwa domeny, np. example.com; obejmuje też subdomeny. Ścieżka lub schemat są pomijane."
+        }
+      }
+    },
+    "unblock_url": {
+      "name": "Odblokuj stronę",
+      "description": "Usuwa domenę z grupy URL filtra WWW. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "url_group": {
+          "name": "Grupa URL",
+          "description": "Nazwa grupy URL."
+        },
+        "url": {
+          "name": "Domena",
+          "description": "Nazwa domeny do usunięcia."
+        }
+      }
+    },
+    "block_device": {
+      "name": "Zablokuj urządzenie",
+      "description": "Dodaje urządzenie (adres IPv4) do grupy hostów IP. Użyj tej grupy raz jako źródła reguły drop lub reject na zaporze; akcja w razie potrzeby tworzy host IP i zmienia tylko członków grupy. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Grupa hostów IP",
+          "description": "Nazwa istniejącej grupy hostów IPv4."
+        },
+        "ip_address": {
+          "name": "Adres IP",
+          "description": "Adres IPv4 urządzenia. Istniejący host IP z tym adresem zostanie użyty ponownie."
+        },
+        "host_name": {
+          "name": "Nazwa hosta",
+          "description": "Nazwa nowego hosta IP (domyślnie: „HA” i adres, np. „HA 192.168.1.50”); maks. 50 znaków, bez przecinka."
+        }
+      }
+    },
+    "unblock_device": {
+      "name": "Odblokuj urządzenie",
+      "description": "Usuwa urządzenie z grupy hostów IP. Sam host IP pozostaje. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "host_group": {
+          "name": "Grupa hostów IP",
+          "description": "Nazwa grupy hostów IP."
+        },
+        "ip_address": {
+          "name": "Adres IP",
+          "description": "Adres IPv4 urządzenia."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Dodaj do reguły",
+      "description": "Dodaje obiekt hosta (host IP, grupa hostów, host MAC …) do sieci źródłowych reguły zapory. Odrzucane, jeśli źródłem reguły jest „Any”, bo reguła dotyczyłaby wtedy tylko tego obiektu. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "rule": {
+          "name": "Reguła zapory",
+          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+        },
+        "rule_entity": {
+          "name": "Przełącznik reguły zapory",
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+        },
+        "network": {
+          "name": "Obiekt hosta",
+          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+        },
+        "network_device": {
+          "name": "Urządzenie hosta MAC",
+          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Usuń z reguły",
+      "description": "Usuwa obiekt hosta z sieci źródłowych reguły zapory. Odrzucane dla ostatniego, bo reguła dotyczyłaby wtedy „Any”. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "rule": {
+          "name": "Reguła zapory",
+          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+        },
+        "rule_entity": {
+          "name": "Przełącznik reguły zapory",
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+        },
+        "network": {
+          "name": "Obiekt hosta",
+          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+        },
+        "network_device": {
+          "name": "Urządzenie hosta MAC",
+          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+        }
+      }
+    }
+  }
+}

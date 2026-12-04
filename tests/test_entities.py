@@ -28,7 +28,7 @@ from .conftest import make_entry, setup_entry
 from .fake_snmp import SOPHOS, FakeSnmpAgent, Integer
 from .fake_sophos import FakeSophosApi
 
-P = "5heynexg"
+P = "myfirewall"
 
 
 def _attrs(hass: HomeAssistant, entity_id: str) -> dict:
@@ -57,7 +57,7 @@ async def test_interface_sensors(hass: HomeAssistant, xml_api: FakeSophosApi) ->
     assert _state(hass, f"binary_sensor.{P}_iface_porta") == STATE_ON
     assert _state(hass, f"binary_sensor.{P}_iface_portb") == STATE_OFF
     attrs = _attrs(hass, f"binary_sensor.{P}_iface_porta")
-    assert attrs["friendly_name"] == "5HeyneXG Interface PortA"
+    assert attrs["friendly_name"] == "MyFirewall Interface PortA"
     assert attrs["device_class"] == "connectivity"
     assert {k: attrs[k] for k in ("zone", "ipv4_assignment", "speed", "mtu")} == {
         "zone": "LAN", "ipv4_assignment": "Static", "speed": "Auto Negotiate", "mtu": "1500",
@@ -195,7 +195,7 @@ async def test_vpn_tunnels(
     # partially-active counts as connected; degradation visible as attribute
     assert _state(hass, f"binary_sensor.{P}_vpn_3") == STATE_ON
     attrs = _attrs(hass, f"binary_sensor.{P}_vpn_3")
-    assert attrs["friendly_name"] == "5HeyneXG VPN DR-Site"
+    assert attrs["friendly_name"] == "MyFirewall VPN DR-Site"
     assert attrs["partially_active"] is True
     assert attrs["conn_status_code"] == 2
     assert attrs["activated"] is True
@@ -923,7 +923,7 @@ async def test_service_sensors(
     assert _state(hass, f"sensor.{P}_service_ssl_vpn") == "unregistered"
     assert _state(hass, f"sensor.{P}_service_tomcat") == "unknown"  # not implemented
     attrs = _attrs(hass, f"sensor.{P}_service_ips")
-    assert attrs["friendly_name"] == "5HeyneXG Service IPS"
+    assert attrs["friendly_name"] == "MyFirewall Service IPS"
     assert attrs["state_code"] == 3
     assert attrs["options"][7] == "unregistered"
 
@@ -949,7 +949,7 @@ async def test_license_sensors(
     entity_id = f"sensor.{P}_license_base_fw"
     assert _state(hass, entity_id) == "subscribed"
     assert _attrs(hass, entity_id)["expiry_date"] == "2999-12-31"
-    assert _attrs(hass, entity_id)["friendly_name"] == "5HeyneXG License Base Firewall"
+    assert _attrs(hass, entity_id)["friendly_name"] == "MyFirewall License Base Firewall"
     assert _state(hass, f"sensor.{P}_license_mail_protect") == "expired"
     assert _state(hass, f"sensor.{P}_license_enh_support") == "none"
     assert _attrs(hass, f"sensor.{P}_license_enh_support")["expiry_date"] is None

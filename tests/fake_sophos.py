@@ -120,7 +120,7 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
         {"ScheduleBackup": {"BackupMode": "Mail", "BackupFrequency": "Monthly"}},
     ],
     "AdminSettings": [
-        {"HostnameSettings": {"HostName": "5HeyneXG"}},
+        {"HostnameSettings": {"HostName": "MyFirewall"}},
     ],
 }
 

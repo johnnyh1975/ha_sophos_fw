@@ -25,7 +25,7 @@ from .fake_snmp import (
 )
 from .fake_sophos import FakeSophosApi
 
-P = "5heynexg"
+P = "myfirewall"
 PORTA_RX = f"sensor.{P}_traffic_rx_rate_porta"
 PORTA_TX = f"sensor.{P}_traffic_tx_rate_porta"
 
@@ -210,7 +210,7 @@ async def test_cpu_usage_and_cores(
     loads = [_state(hass, f"sensor.{P}_sensor_cpu_core_{core}") for core in range(1, 5)]
     assert loads == ["22", "21", "23", "18"]
     attrs = hass.states.get(f"sensor.{P}_sensor_cpu_core_4").attributes
-    assert attrs["friendly_name"] == "5HeyneXG CPU core 4"
+    assert attrs["friendly_name"] == "MyFirewall CPU core 4"
     assert attrs["unit_of_measurement"] == "%"
 
 

@@ -77,7 +77,7 @@ async def test_full_flow_with_snmp(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert result["result"].state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.5heynexg_sensor_memory_percent").state == "33"
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
 
 
 async def test_snmp_step_error_and_recovery(
@@ -346,7 +346,7 @@ async def test_options_flow_writes_options_only(hass: HomeAssistant, xml_api: Fa
     assert entry.options["write_access"] is True
     assert entry.options["interval_realtime"] == 30
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("switch.5heynexg_switch_fwrule_block_guest") is not None
+    assert hass.states.get("switch.myfirewall_switch_fwrule_block_guest") is not None
 
 
 async def test_options_flow_tests_snmp_when_enabled(
@@ -363,7 +363,7 @@ async def test_options_flow_tests_snmp_when_enabled(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert hass.states.get("sensor.5heynexg_sensor_memory_percent").state == "33"
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
 
 
 async def test_options_flow_switches_interface_traffic_off(

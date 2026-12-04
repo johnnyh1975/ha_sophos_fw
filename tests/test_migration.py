@@ -54,9 +54,9 @@ async def test_migration_keeps_entity_ids_and_customisations(
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     memory = _register(hass, entry, "sensor", OLD + "sensor_memory_percent",
-                       suggested_object_id="5heynexg_sensor_memory_percent")
+                       suggested_object_id="myfirewall_sensor_memory_percent")
     iface = _register(hass, entry, "binary_sensor", OLD + "iface_PortA",
-                      suggested_object_id="5heynexg_iface_porta")
+                      suggested_object_id="myfirewall_iface_porta")
     registry.async_update_entity(memory, name="RAM", area_id="server_room")
     registry.async_update_entity(iface, disabled_by=er.RegistryEntryDisabler.USER)
 
@@ -161,7 +161,7 @@ async def test_old_unique_ids_on_a_v2_entry_are_fixed_at_setup(
     entry = make_entry(snmp_enabled=False)
     entry.add_to_hass(hass)
     iface = _register(hass, entry, "binary_sensor", OLD + "iface_PortA",
-                      suggested_object_id="5heynexg_iface_porta")
+                      suggested_object_id="myfirewall_iface_porta")
     await setup_entry(hass, entry)
     registry = er.async_get(hass)
     assert registry.async_get(iface).unique_id == NEW + "iface_PortA"

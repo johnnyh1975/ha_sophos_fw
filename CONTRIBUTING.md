@@ -43,7 +43,9 @@ The tests use realistic fakes of the firewall (`tests/fake_sophos.py`, `tests/fa
 
 ## Translations
 
-Every text a user sees lives in `custom_components/sophos_firewall/strings.json`, `translations/en.json` and `translations/de.json`. `scripts/check_translations.py` fails if a key is missing in one of them. If you don't speak German, add the English text and say so in the pull request; a maintainer will add the German.
+The UI is available in eight languages: English, German, Spanish, French, Italian, Dutch, Polish and Portuguese. Every text a user sees lives in `custom_components/sophos_firewall/strings.json` and in the eight files under `translations/` (`en`, `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt`). `scripts/check_translations.py` fails if a key is missing in one of them.
+
+A new or changed text goes into all eight files. If you can't translate it into a language, put the English text there and say so in the pull request; a maintainer will translate it. Keep placeholders such as `{name}` unchanged.
 
 ## Reporting a problem
 
