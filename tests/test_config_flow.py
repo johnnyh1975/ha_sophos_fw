@@ -38,6 +38,15 @@ V3_USER: dict[str, Any] = {
 }
 
 
+def _suggested(result: Any) -> dict[str, Any]:
+    """The values a re-shown form is pre-filled with."""
+    return {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if (key.description or {}).get("suggested_value") not in (None, "")
+    }
+
+
 @pytest.fixture
 def v3_agent(snmp_agent: FakeSnmpAgent) -> FakeSnmpAgent:
     snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
@@ -135,8 +144,8 @@ async def test_snmp_v3_errors_and_recovery(
         result["flow_id"], {**V3_USER, **change}
     )
     assert result["errors"] == {"base": error}
-    # the passwords are never echoed back into the re-shown form
-    assert "authpass1" not in str(result["data_schema"].schema)
+    # the re-shown form keeps what was typed, passwords included
+    assert _suggested(result) == {k: v for k, v in {**V3_USER, **change}.items() if v}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     assert result["step_id"] == "write_access"
 
@@ -193,6 +202,7 @@ async def test_user_step_errors_and_recovery(
     result = await _user_step(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
+    assert _suggested(result) == CONNECTION  # the typed password too
 
     fresh = FakeSophosApi()
     xml_api.password, xml_api.access_code, xml_api.exc = fresh.password, None, None
@@ -557,6 +567,14 @@ async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
     # later: change an interval only; the passwords stay empty and are kept
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    assert "authpass1" not in str(result["data_schema"]({"snmp_v3_user": "ha"}))
+    # a failed test re-shows what was typed, but never the stored passwords
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_v3_user": "other", "snmp_v3_auth_protocol": "sha256",
+                            "snmp_v3_priv_protocol": "aes"},
+    )
+    assert result["errors"] == {"base": "snmp_auth_failed"}
+    assert "snmp_v3_auth_key" not in _suggested(result)
     assert "authpass1" not in str(result["data_schema"]({"snmp_v3_user": "ha"}))
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_v3_user": "ha", "snmp_v3_auth_protocol": "sha256",

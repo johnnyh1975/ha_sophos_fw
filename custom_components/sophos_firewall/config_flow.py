@@ -398,7 +398,7 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
-                _connection_schema(), _without_password(user_input)
+                _connection_schema(), user_input
             ),
             errors=errors,
         )
@@ -452,10 +452,12 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 self._options.update(settings)
                 return await self.async_step_write_access()
+        # After a failed test the form keeps what the user just typed,
+        # passwords included, so one wrong key needn't mean retyping all (#57).
         return self.async_show_form(
             step_id="snmp_v3",
             data_schema=self.add_suggested_values_to_schema(
-                _snmp_v3_schema(), _without_keys(user_input)
+                _snmp_v3_schema(), user_input
             ),
             errors=errors,
         )
@@ -575,21 +577,6 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         return SophosOptionsFlow()
 
 
-def _without_keys(user_input: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """Pre-fill a re-shown SNMPv3 form, but never echo the passwords back."""
-    if user_input is None:
-        return None
-    hidden = (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY)
-    return {k: v for k, v in user_input.items() if k not in hidden}
-
-
-def _without_password(user_input: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Pre-fill a re-shown form, but never echo the password back."""
-    if user_input is None:
-        return None
-    return {k: v for k, v in user_input.items() if k != CONF_PASSWORD}
-
-
 class SophosOptionsFlow(OptionsFlow):
     """Change SNMP, write access and polling; SNMP credentials in a second step."""
 
@@ -662,7 +649,7 @@ class SophosOptionsFlow(OptionsFlow):
                     lambda key, default: stored.get(key, default),
                     keys_stored=bool(stored.get(CONF_SNMP_V3_AUTH_KEY)),
                 ),
-                _without_keys(user_input),
+                user_input,  # only what was typed; stored keys never go back out
             ),
             errors=errors,
         )
