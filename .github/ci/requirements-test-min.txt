@@ -17,3 +17,8 @@ pycares==4.11.0
 
 # The integration's runtime SNMP dependency (mirrors manifest.json).
 puresnmp==2.0.1
+
+# The fake SNMP agent (tests/fake_snmp.py) is pysnmp's command responder.
+# 7.1.21 is the first pysnmp HA core ships (2025.8, the planned minimum, #57);
+# it is a test-only dependency here, so it doesn't clash with core's 6.2.6.
+pysnmp==7.1.21
