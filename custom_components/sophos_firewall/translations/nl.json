@@ -1,0 +1,647 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbinden met de Sophos Firewall",
+        "description": "De XML API moet op de firewall zijn ingeschakeld en het IP-adres van deze Home Assistant moet in de API-configuratie zijn toegestaan.",
+        "data": {
+          "host": "Host",
+          "port": "API-poort",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "verify_ssl": "TLS-certificaat verifiëren"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de firewall.",
+          "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
+          "username": "Een firewallbeheerder. Een aparte API-beheerder met een alleen-lezenprofiel wordt aanbevolen (lezen/schrijven alleen als je schrijftoegang inschakelt).",
+          "password": "Wachtwoord van die beheerder.",
+          "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
+        }
+      },
+      "snmp": {
+        "title": "SNMP (optioneel)",
+        "description": "SNMP levert de meetwaarden die de XML API niet biedt.",
+        "data": {
+          "snmp_enabled": "SNMP gebruiken",
+          "snmp_community": "Community-string"
+        },
+        "data_description": {
+          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist een SNMPv2c-agent op de firewall met Home Assistant als toegestane manager.",
+          "snmp_community": "De SNMPv2c-community die op de firewall is ingesteld."
+        }
+      },
+      "write_access": {
+        "title": "Schrijftoegang (optioneel)",
+        "description": "Schakelaars wijzigen de actieve configuratie van de firewall. Schakel dit alleen in als Home Assistant dat moet kunnen.",
+        "data": {
+          "write_access": "Wijzigingen toestaan"
+        },
+        "data_description": {
+          "write_access": "Maakt schakelaars om firewallregels in/uit te schakelen en de standaardactie van webfilterbeleid in te stellen. Vereist een beheerder met schrijfrechten."
+        }
+      },
+      "polling": {
+        "title": "Opvragen",
+        "description": "Hoe vaak welke gegevens worden gelezen. De standaardwaarden passen bij de meeste installaties.",
+        "sections": {
+          "realtime": {
+            "name": "Realtime",
+            "description": "Bij elke ronde opgevraagd — het basisinterval van de integratie.",
+            "data": {
+              "interval_realtime": "Interval (seconden)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Systeemstatistieken (SNMP)",
+              "poll_snmp_services": "Diensten (SNMP)",
+              "poll_snmp_traffic": "Interfaceverkeer (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Alle andere niveaus worden bij deze rondes gecontroleerd.",
+              "poll_xml_interfaces": "Linkstatus, zone en IP-toewijzing van elke interface. Bepaalt ook voor welke interfaces de verkeerssnelheden standaard zijn ingeschakeld (alleen de hier vermelde).",
+              "poll_snmp_stats": "CPU-, RAM-, schijf- en swapgebruik, laatste opstart, captive-portalgebruikers en hittellers per protocol.",
+              "poll_snmp_services": "Status van de 21 firewalldiensten (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Ontvang-/verzendsnelheid en bytetellers van elke interface (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Snel",
+            "description": "Gegevens die af en toe veranderen.",
+            "data": {
+              "interval_fast": "Interval (seconden)",
+              "poll_snmp_tunnels": "IPsec-VPN-verbindingen (SNMP)",
+              "poll_snmp_ha": "Cluster voor hoge beschikbaarheid (SNMP)",
+              "poll_snmp_wifi": "Toegangspunten (SNMP)",
+              "poll_snmp_poe": "PoE-vermogen (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Eén verbindingssensor per IPsec-verbinding.",
+              "poll_snmp_ha": "Alleen nuttig als de firewall als paar voor hoge beschikbaarheid draait.",
+              "poll_snmp_wifi": "Verbinding en aantal clients van de Sophos-toegangspunten die de firewall beheert. Nog niet getest op echte hardware.",
+              "poll_snmp_poe": "Vermogen per PoE-poort op modellen met PoE. Nog niet getest op echte hardware."
+            }
+          },
+          "operative": {
+            "name": "Operationeel",
+            "description": "Gegevens die zelden veranderen.",
+            "data": {
+              "interval_operative": "Interval (seconden)",
+              "poll_xml_fw_rules": "Firewallregels",
+              "poll_snmp_health": "Hardwarestatus (SNMP)",
+              "poll_xml_wireless": "Draadloze netwerken"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Een schakelaar die in Home Assistant wordt omgezet, wordt meteen opnieuw gelezen.",
+              "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
+              "poll_snmp_health": "Temperaturen, ventilatoren en voedingen. Stopt automatisch op virtuele apparaten.",
+              "poll_xml_wireless": "Aan/uit van de draadloze netwerken van Sophos-toegangspunten (één XML-verzoek extra per ronde). Nog niet getest op echte hardware."
+            }
+          },
+          "static": {
+            "name": "Statisch",
+            "description": "Gegevens die bijna nooit veranderen.",
+            "data": {
+              "interval_static": "Interval (seconden)",
+              "poll_xml_dhcp": "DHCP-servers",
+              "poll_xml_webfilter": "Webfilterbeleid",
+              "poll_xml_backup": "Back-upschema",
+              "poll_xml_mac_hosts": "MAC-hosts",
+              "poll_snmp_licenses": "Abonnementen (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Hostnaam, model en firmware worden ook met dit interval gelezen.",
+              "poll_xml_dhcp": "Status van elke DHCP-server en zijn statische leases.",
+              "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
+              "poll_xml_backup": "Frequentie van de geplande back-up.",
+              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
+              "poll_snmp_licenses": "Status en vervaldatum van elke abonnementsmodule."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw authenticeren",
+        "description": "De firewall op {host} heeft het wachtwoord van **{username}** geweigerd. Voer het huidige wachtwoord in.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Wachtwoord van die beheerder."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbinding wijzigen",
+        "description": "Verbindingsinstellingen voor de firewall, nu op {host}. Entiteiten en hun geschiedenis blijven behouden.",
+        "data": {
+          "host": "Host",
+          "port": "API-poort",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord",
+          "verify_ssl": "TLS-certificaat verifiëren"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de firewall.",
+          "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
+          "username": "Een firewallbeheerder. Een aparte API-beheerder met een alleen-lezenprofiel wordt aanbevolen (lezen/schrijven alleen als je schrijftoegang inschakelt).",
+          "password": "Wachtwoord van die beheerder.",
+          "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "De firewall heeft de gebruikersnaam of het wachtwoord geweigerd.",
+      "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
+      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort.",
+      "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
+      "unknown": "Onverwachte fout — zie het Home Assistant-logboek."
+    },
+    "abort": {
+      "already_configured": "Deze firewall is al geconfigureerd.",
+      "reauth_successful": "Herauthenticatie geslaagd.",
+      "reconfigure_successful": "Verbinding bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties",
+        "description": "Bij het inschakelen van SNMP of het wijzigen van de community-string wordt eerst de SNMP-verbinding getest. SNMP-gegevensbronnen hebben geen effect zolang SNMP uit staat.",
+        "data": {
+          "snmp_enabled": "SNMP gebruiken",
+          "snmp_community": "Community-string",
+          "write_access": "Wijzigingen toestaan"
+        },
+        "data_description": {
+          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist een SNMPv2c-agent op de firewall met Home Assistant als toegestane manager.",
+          "snmp_community": "De SNMPv2c-community die op de firewall is ingesteld.",
+          "write_access": "Maakt schakelaars om firewallregels in/uit te schakelen en de standaardactie van webfilterbeleid in te stellen. Vereist een beheerder met schrijfrechten."
+        },
+        "sections": {
+          "realtime": {
+            "name": "Realtime",
+            "description": "Bij elke ronde opgevraagd — het basisinterval van de integratie.",
+            "data": {
+              "interval_realtime": "Interval (seconden)",
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_stats": "Systeemstatistieken (SNMP)",
+              "poll_snmp_services": "Diensten (SNMP)",
+              "poll_snmp_traffic": "Interfaceverkeer (SNMP)"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s. Alle andere niveaus worden bij deze rondes gecontroleerd.",
+              "poll_xml_interfaces": "Linkstatus, zone en IP-toewijzing van elke interface. Bepaalt ook voor welke interfaces de verkeerssnelheden standaard zijn ingeschakeld (alleen de hier vermelde).",
+              "poll_snmp_stats": "CPU-, RAM-, schijf- en swapgebruik, laatste opstart, captive-portalgebruikers en hittellers per protocol.",
+              "poll_snmp_services": "Status van de 21 firewalldiensten (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_traffic": "Ontvang-/verzendsnelheid en bytetellers van elke interface (IF-MIB)."
+            }
+          },
+          "fast": {
+            "name": "Snel",
+            "description": "Gegevens die af en toe veranderen.",
+            "data": {
+              "interval_fast": "Interval (seconden)",
+              "poll_snmp_tunnels": "IPsec-VPN-verbindingen (SNMP)",
+              "poll_snmp_ha": "Cluster voor hoge beschikbaarheid (SNMP)",
+              "poll_snmp_wifi": "Toegangspunten (SNMP)",
+              "poll_snmp_poe": "PoE-vermogen (SNMP)"
+            },
+            "data_description": {
+              "interval_fast": "60–600 s.",
+              "poll_snmp_tunnels": "Eén verbindingssensor per IPsec-verbinding.",
+              "poll_snmp_ha": "Alleen nuttig als de firewall als paar voor hoge beschikbaarheid draait.",
+              "poll_snmp_wifi": "Verbinding en aantal clients van de Sophos-toegangspunten die de firewall beheert. Nog niet getest op echte hardware.",
+              "poll_snmp_poe": "Vermogen per PoE-poort op modellen met PoE. Nog niet getest op echte hardware."
+            }
+          },
+          "operative": {
+            "name": "Operationeel",
+            "description": "Gegevens die zelden veranderen.",
+            "data": {
+              "interval_operative": "Interval (seconden)",
+              "poll_xml_fw_rules": "Firewallregels",
+              "poll_snmp_health": "Hardwarestatus (SNMP)",
+              "poll_xml_wireless": "Draadloze netwerken"
+            },
+            "data_description": {
+              "interval_operative": "60–3600 s. Een schakelaar die in Home Assistant wordt omgezet, wordt meteen opnieuw gelezen.",
+              "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
+              "poll_snmp_health": "Temperaturen, ventilatoren en voedingen. Stopt automatisch op virtuele apparaten.",
+              "poll_xml_wireless": "Aan/uit van de draadloze netwerken van Sophos-toegangspunten (één XML-verzoek extra per ronde). Nog niet getest op echte hardware."
+            }
+          },
+          "static": {
+            "name": "Statisch",
+            "description": "Gegevens die bijna nooit veranderen.",
+            "data": {
+              "interval_static": "Interval (seconden)",
+              "poll_xml_dhcp": "DHCP-servers",
+              "poll_xml_webfilter": "Webfilterbeleid",
+              "poll_xml_backup": "Back-upschema",
+              "poll_xml_mac_hosts": "MAC-hosts",
+              "poll_snmp_licenses": "Abonnementen (SNMP)"
+            },
+            "data_description": {
+              "interval_static": "300–86400 s. Hostnaam, model en firmware worden ook met dit interval gelezen.",
+              "poll_xml_dhcp": "Status van elke DHCP-server en zijn statische leases.",
+              "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
+              "poll_xml_backup": "Frequentie van de geplande back-up.",
+              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
+              "poll_snmp_licenses": "Status en vervaldatum van elke abonnementsmodule."
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
+      "unknown": "Onverwachte fout — zie het Home Assistant-logboek."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "interface_status": {
+        "name": "Interface {name}"
+      },
+      "firewall_rule_status": {
+        "name": "Regel {name}"
+      },
+      "vpn_tunnel_status": {
+        "name": "VPN {name}"
+      },
+      "ha_enabled": {
+        "name": "Hoge beschikbaarheid · Status"
+      },
+      "psu_status": {
+        "name": "Systeem · Voeding {psu}"
+      },
+      "wireless_network": {
+        "name": "Draadloos netwerk {name}"
+      },
+      "access_point": {
+        "name": "Toegangspunt {name}"
+      }
+    },
+    "sensor": {
+      "services_summary": {
+        "name": "Diensten"
+      },
+      "licenses_summary": {
+        "name": "Licenties"
+      },
+      "memory_percent": {
+        "name": "RAM-gebruik"
+      },
+      "disk_percent": {
+        "name": "Schijfgebruik"
+      },
+      "swap_percent": {
+        "name": "Swapgebruik"
+      },
+      "uptime": {
+        "name": "Laatste opstart"
+      },
+      "http_hits": {
+        "name": "HTTP-verbindingen"
+      },
+      "smtp_hits": {
+        "name": "SMTP-verbindingen"
+      },
+      "live_users": {
+        "name": "Actieve captive-portalgebruikers"
+      },
+      "cpu_temperature": {
+        "name": "CPU-temperatuur"
+      },
+      "npu_temperature": {
+        "name": "NPU-temperatuur"
+      },
+      "fan_speed": {
+        "name": "Ventilator {fan}"
+      },
+      "dhcp_leases": {
+        "name": "DHCP-leases {server}",
+        "state": {
+          "off": "Inactief",
+          "on": "Actief"
+        }
+      },
+      "web_filter_default_action": {
+        "name": "Standaardactie webfilter",
+        "state": {
+          "allow": "Toestaan",
+          "deny": "Weigeren"
+        }
+      },
+      "backup_frequency": {
+        "name": "Back-upfrequentie",
+        "state": {
+          "never": "Nooit",
+          "daily": "Dagelijks",
+          "weekly": "Wekelijks",
+          "monthly": "Maandelijks"
+        }
+      },
+      "ftp_hits": {
+        "name": "FTP-verbindingen"
+      },
+      "ips_version": {
+        "name": "Versie IPS-handtekeningen"
+      },
+      "webcat_version": {
+        "name": "Versie webcategorieën"
+      },
+      "ha_current_state": {
+        "name": "Hoge beschikbaarheid · Rol (dit knooppunt)",
+        "state": {
+          "not_applicable": "Niet van toepassing",
+          "auxiliary": "Secundair",
+          "standalone": "Zelfstandig",
+          "primary": "Primair",
+          "faulty": "Defect",
+          "ready": "Gereed"
+        }
+      },
+      "ha_peer_state": {
+        "name": "Hoge beschikbaarheid · Rol (partnerknooppunt)",
+        "state": {
+          "not_applicable": "Niet van toepassing",
+          "auxiliary": "Secundair",
+          "standalone": "Zelfstandig",
+          "primary": "Primair",
+          "faulty": "Defect",
+          "ready": "Gereed"
+        }
+      },
+      "imap_hits": {
+        "name": "IMAP-verbindingen"
+      },
+      "pop3_hits": {
+        "name": "POP3-verbindingen"
+      },
+      "cpu_usage": {
+        "name": "CPU-gebruik"
+      },
+      "cpu_core": {
+        "name": "CPU-kern {core}"
+      },
+      "traffic_rx_rate": {
+        "name": "Interface {name} ontvangen"
+      },
+      "traffic_tx_rate": {
+        "name": "Interface {name} verzonden"
+      },
+      "traffic_rx_bytes": {
+        "name": "Interface {name} totaal ontvangen"
+      },
+      "traffic_tx_bytes": {
+        "name": "Interface {name} totaal verzonden"
+      },
+      "service": {
+        "name": "Dienst {name}",
+        "state": {
+          "untouched": "Onaangeroerd",
+          "stopped": "Gestopt",
+          "initializing": "Initialiseren",
+          "running": "Draait",
+          "exiting": "Wordt afgesloten",
+          "dead": "Gecrasht",
+          "frozen": "Bevroren",
+          "unregistered": "Niet geregistreerd"
+        }
+      },
+      "license": {
+        "name": "Licentie {name}",
+        "state": {
+          "none": "Geen",
+          "evaluating": "Evaluatie",
+          "not_subscribed": "Niet geabonneerd",
+          "subscribed": "Geabonneerd",
+          "expired": "Verlopen",
+          "deactivated": "Gedeactiveerd"
+        }
+      },
+      "access_point_clients": {
+        "name": "Clients toegangspunt {name}"
+      },
+      "poe_power": {
+        "name": "PoE {port}"
+      },
+      "mac_host": {
+        "name": "MAC-adres"
+      },
+      "mac_host_list": {
+        "name": "MAC-adressen"
+      }
+    },
+    "switch": {
+      "firewall_rule": {
+        "name": "Regel {name}"
+      },
+      "web_filter_policy": {
+        "name": "Webfilter {name}"
+      },
+      "wireless_network": {
+        "name": "Draadloos netwerk {name}"
+      },
+      "ipsec_connection": {
+        "name": "IPsec {name}"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Authenticatie mislukt — de integratie is gepauzeerd totdat de inloggegevens zijn bijgewerkt."
+    },
+    "xml_unreachable": {
+      "message": "De XML API van de Sophos Firewall op {host} is niet bereikbaar: {error}"
+    },
+    "snmp_unreachable": {
+      "message": "De SNMP-agent van de Sophos Firewall op {host} reageert niet: {error}"
+    },
+    "api_access_denied": {
+      "message": "De Sophos Firewall op {host} weigert API-toegang (code {code}). Schakel de XML API in en voeg het IP-adres van deze Home Assistant toe aan de toegestane adressen in de API-configuratie van de firewall."
+    },
+    "write_failed": {
+      "message": "Kan {name} niet wijzigen: {error}"
+    },
+    "no_data": {
+      "message": "De Sophos Firewall op {host} gaf geen bruikbare gegevens terug: {error}"
+    },
+    "entry_not_found": {
+      "message": "Geen Sophos Firewall-vermelding met de ID {entry_id}."
+    },
+    "entry_not_loaded": {
+      "message": "{title} is niet geladen."
+    },
+    "write_access_disabled": {
+      "message": "{title} staat geen wijzigingen toe. Schakel \"Wijzigingen toestaan\" in bij de opties van de integratie."
+    },
+    "group_not_found": {
+      "message": "{name} bestaat niet op de firewall. Maak het daar eerst aan."
+    },
+    "group_not_editable": {
+      "message": "{name} is een ingebouwde groep en kan niet worden gewijzigd. Maak een eigen groep aan."
+    },
+    "group_full": {
+      "message": "{name} is vol: {error}"
+    },
+    "host_name_taken": {
+      "message": "Er bestaat al een IP-host met de naam {name} en een ander adres. Kies een andere host_name."
+    },
+    "write_not_applied": {
+      "message": "{name}: de firewall heeft de wijziging bevestigd, maar bij het teruglezen van de groep blijkt dat deze niet is doorgevoerd. Controleer de groep in de webbeheerinterface."
+    },
+    "source_any": {
+      "message": "De bron van regel {name} is \"Any\". Door {network} toe te voegen zou de regel alleen nog voor dat object gelden, dus er is niets gewijzigd."
+    },
+    "last_source": {
+      "message": "{network} is het laatste bronnetwerk van regel {name}. Door het te verwijderen zou de regel voor \"Any\" gaan gelden, dus er is niets gewijzigd."
+    },
+    "not_a_rule_switch": {
+      "message": "{entity_id} is geen firewallregelschakelaar van {title}."
+    },
+    "not_a_mac_host_device": {
+      "message": "Het gekozen apparaat is geen MAC-host van {title}."
+    }
+  },
+  "issues": {
+    "api_access_denied": {
+      "title": "{title}: API-toegang geweigerd",
+      "description": "De Sophos Firewall op {host} weigert de API-verzoeken van Home Assistant (statuscode {code}).\n\nOpen op de firewall **Backup & firmware > API**, schakel de API-configuratie in en voeg het IP-adres van Home Assistant toe aan de toegestane IP-adressen.\n\nDe integratie blijft het opnieuw proberen; deze melding verdwijnt zodra de toegang werkt."
+    },
+    "snmp_unreachable": {
+      "title": "{title}: SNMP-agent reageert niet",
+      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv1/v2c-community waarvan de naam overeenkomt met de community die in Home Assistant is ingesteld en waarvan het IP-adres dat van Home Assistant is.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nGebruik je geen SNMP, schakel het dan uit in de opties van de integratie. Deze melding verdwijnt zodra de agent reageert."
+    }
+  },
+  "services": {
+    "block_url": {
+      "name": "Website blokkeren",
+      "description": "Voegt een domein toe aan een URL-groep van het webfilter. Blokkeer de groep eenmalig in een webfilterbeleid op de firewall; de actie wijzigt alleen de lijst van de groep. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "url_group": {
+          "name": "URL-groep",
+          "description": "Naam van een bestaande URL-groep (geen ingebouwde)."
+        },
+        "url": {
+          "name": "Domein",
+          "description": "Domeinnaam, bijv. example.com; subdomeinen vallen eronder. Een pad of schema wordt weggelaten."
+        }
+      }
+    },
+    "unblock_url": {
+      "name": "Website deblokkeren",
+      "description": "Verwijdert een domein uit een URL-groep van het webfilter. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "url_group": {
+          "name": "URL-groep",
+          "description": "Naam van de URL-groep."
+        },
+        "url": {
+          "name": "Domein",
+          "description": "Te verwijderen domeinnaam."
+        }
+      }
+    },
+    "block_device": {
+      "name": "Apparaat blokkeren",
+      "description": "Voegt een apparaat (IPv4-adres) toe aan een IP-hostgroep. Gebruik de groep eenmalig als bron van een drop- of reject-regel op de firewall; de actie maakt zo nodig de IP-host aan en wijzigt alleen de leden van de groep. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "host_group": {
+          "name": "IP-hostgroep",
+          "description": "Naam van een bestaande IPv4-hostgroep."
+        },
+        "ip_address": {
+          "name": "IP-adres",
+          "description": "IPv4-adres van het apparaat. Een bestaande IP-host met dit adres wordt hergebruikt."
+        },
+        "host_name": {
+          "name": "Hostnaam",
+          "description": "Naam voor een nieuwe IP-host (standaard: \"HA\" en het adres, bijv. \"HA 192.168.1.50\"); max. 50 tekens, geen komma."
+        }
+      }
+    },
+    "unblock_device": {
+      "name": "Apparaat deblokkeren",
+      "description": "Verwijdert een apparaat uit een IP-hostgroep. De IP-host zelf blijft bestaan. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "host_group": {
+          "name": "IP-hostgroep",
+          "description": "Naam van de IP-hostgroep."
+        },
+        "ip_address": {
+          "name": "IP-adres",
+          "description": "IPv4-adres van het apparaat."
+        }
+      }
+    },
+    "add_to_rule": {
+      "name": "Aan regel toevoegen",
+      "description": "Voegt een hostobject (IP-host, hostgroep, MAC-host …) toe aan de bronnetwerken van een firewallregel. Wordt geweigerd als de bron van de regel \"Any\" is, omdat de regel dan alleen nog voor dit object zou gelden. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "rule": {
+          "name": "Firewallregel",
+          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+        },
+        "rule_entity": {
+          "name": "Firewallregelschakelaar",
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+        },
+        "network": {
+          "name": "Hostobject",
+          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+        },
+        "network_device": {
+          "name": "MAC-host-apparaat",
+          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
+        }
+      }
+    },
+    "remove_from_rule": {
+      "name": "Uit regel verwijderen",
+      "description": "Verwijdert een hostobject uit de bronnetwerken van een firewallregel. Wordt geweigerd voor het laatste, omdat de regel dan voor \"Any\" zou gelden. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "rule": {
+          "name": "Firewallregel",
+          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+        },
+        "rule_entity": {
+          "name": "Firewallregelschakelaar",
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+        },
+        "network": {
+          "name": "Hostobject",
+          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+        },
+        "network_device": {
+          "name": "MAC-host-apparaat",
+          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
+        }
+      }
+    }
+  }
+}
