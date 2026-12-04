@@ -87,10 +87,14 @@ The menu paths are those of the English SFOS 22 interface.
 
 ### SNMP (optional, recommended)
 
-1. **Administration → SNMP:** enable the SNMP agent and create a community under "SNMPv1/v2c". The community name is the community string. Enter the Home Assistant IP as the authorized host and allow queries.
+The integration speaks **SNMPv3** (recommended) or SNMPv2c. SNMPv3 checks a user and password and encrypts the traffic; SNMPv2c sends the community name in clear text, so anyone on the network path can read it.
+
+1. **Administration → SNMP:** enable the SNMP agent, then either
+   - **SNMPv3:** create an SNMPv3 user. The firewall offers the authentication algorithms MD5, SHA256 and SHA512 and the encryption algorithms AES, DES and None; SHA256 or SHA512 with AES is the safe choice. Enter the Home Assistant IP as the authorized host and allow queries; or
+   - **SNMPv2c:** create a community under "SNMPv1/v2c". The community name is the community string. Enter the Home Assistant IP as the authorized host and allow queries.
 2. **Administration → Device access:** allow SNMP for the Home Assistant zone.
 
-The integration speaks SNMP v2c. The community name must be entered exactly the same in Home Assistant; it is case-sensitive.
+User names, passwords and the community name must be entered exactly as on the firewall; they are case-sensitive.
 
 ---
 
@@ -130,9 +134,17 @@ The connection is checked immediately. Wrong credentials, an unreachable firewal
 | Field | Meaning |
 |---|---|
 | Use SNMP | turns on all SNMP values (system, traffic, services, licenses, VPN, hardware, cluster) |
-| Community string | the name of the SNMPv2c community on the firewall |
+| SNMP version | SNMPv3 (preselected) or SNMPv2c, as set up on the firewall |
 
-With SNMP turned on, the agent is queried before saving.
+With SNMP turned on, a second form asks for the credentials of that version:
+
+| Field | Meaning |
+|---|---|
+| User name, authentication algorithm and password | SNMPv3: the user as set up on the firewall (default algorithm SHA256) |
+| Encryption algorithm and password | SNMPv3: AES (default), DES or None; with None there is no encryption password |
+| Community string | SNMPv2c: the name of the community on the firewall |
+
+The agent is queried before the next step. A wrong SNMPv3 user name or authentication password or algorithm is reported as such. A wrong encryption password or algorithm is not: the firewall does not answer at all, which looks like an agent that cannot be reached, so that message names both causes.
 
 ### Step 3: Write access (optional)
 
@@ -159,7 +171,7 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 | Option | Default | Range / meaning |
 |---|---|---|
 | Use SNMP | off | as in step 2 |
-| Community string | `public` | as in step 2; a changed community is tested before saving |
+| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in step 2; with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
 | Allow changes | off | as in step 3 |
 | **Realtime**: Interval | 30 s | 10–300 s; base interval of the integration |
 | Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
@@ -448,7 +460,8 @@ Further reading: [Top 25 blocked connections as a dashboard](docs/top25_blocked_
 ## Known limitations
 
 - **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and it handles them one after the other. The XML intervals are therefore deliberately long, and after startup it takes about 35 seconds until all data is there.
-- **SNMP v2c only:** SNMPv3 is not supported. The former "SNMP version 1" setting was never used anyway and was removed in 1.1.
+- **SNMPv3 encryption errors look like a timeout:** the firewall does not answer a request it cannot decrypt, so a wrong encryption password or algorithm can't be told apart from an unreachable agent (see [Troubleshooting](#troubleshooting)). A host without an SNMP agent is also only reported after the timeout (about 10 seconds).
+- **Switching an existing install to SNMPv3:** installs from before 1.4 stay on SNMPv2c. To switch, create the SNMPv3 user on the firewall, then choose SNMPv3 under *Configure*.
 - **No utilization as a percentage of the line:** The integration only shows traffic in Mbit/s. The port speed is in the `speed` attribute on the interface; the SFVH reports 0 there.
 - **"Last boot" after 497 days:** The firewall's uptime counter is a 32-bit value and overflows after about 497 days. "Last boot" then jumps forward as if the firewall had restarted.
 - **Web category version:** SFOS 22 sometimes does not report it ("not available"). The entity is then not created, or removed after three queries without a value.
@@ -472,7 +485,10 @@ Further reading: [Top 25 blocked connections as a dashboard](docs/top25_blocked_
 The API is off, or the Home Assistant IP is missing under *Backup & firmware → API → Allowed IP address*. After the fix, the notice disappears by itself on the next attempt.
 
 **Repair notice "SNMP agent not answering"**
-Appears when the agent has not answered for over 10 minutes since the integration started. Check: agent enabled, community name exactly the same, Home Assistant IP as authorized host, SNMP allowed for the zone under *Device access*. The firewall ignores a wrong community without an error message; this looks like a timeout. If you don't use SNMP, turn it off in the options.
+Appears when the agent has not answered for over 10 minutes since the integration started. Check: agent enabled, Home Assistant IP as authorized host, SNMP allowed for the zone under *Device access*, and the credentials: the SNMPv2c community name, or the SNMPv3 encryption password and algorithm. The firewall ignores a wrong community or an SNMPv3 request it cannot decrypt without an error message; this looks like a timeout. If you don't use SNMP, turn it off in the options.
+
+**"The firewall rejected the SNMPv3 user"**
+The user name, the authentication password or the authentication algorithm does not match the SNMPv3 user on the firewall.
 
 **"Password rejected" / re-authentication**
 Home Assistant asks for the new password in the *Re-authenticate* dialog. The XML queries pause until then; SNMP keeps running.
@@ -500,7 +516,7 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
        custom_components.sophos_firewall: debug
    ```
    Restart Home Assistant. For each XML request, the debug log contains the wait time and the firewall's response time, as well as the duration of the setup.
-2. Diagnostics: *Settings → Devices & services → Sophos Firewall → ⋮ → Download diagnostics*. Password, username, community, host and serial number are redacted; of the static DHCP leases, only the count and the field names are included.
+2. Diagnostics: *Settings → Devices & services → Sophos Firewall → ⋮ → Download diagnostics*. Password, username, community, the SNMPv3 user and passwords, host, the firewall's hostname and serial number are redacted; of the static DHCP leases, only the count and the field names are included. Names of rules, policies, DHCP servers and interfaces stay, because a report needs them: check the file before posting it, in case a name gives away more than you want to share.
 3. Attach both to an [issue](https://github.com/johnnyh1975/ha_sophos_fw/issues).
 
 ---
@@ -518,7 +534,7 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 
 - **Two coordinators:** one for the XML API, one for SNMP. If SNMP fails, the XML entities stay available, and vice versa.
 - **XML API:** a dedicated HTTP session whose connections are never reused, because SFOS hangs on reused keep-alive connections. In addition, at most one request at a time, see above.
-- **SNMP:** puresnmp 2.x over asyncio. puresnmp's plugin discovery loads modules, so it runs once at startup in the import executor and never in the event loop. Tables are read column by column with GETBULK, with a time budget per query.
+- **SNMP:** pysnmp 7.x over asyncio, the library Home Assistant's own SNMP integration uses (until 1.3: puresnmp, which cannot authenticate with SHA-2 and so cannot do SNMPv3 with SFOS). Creating the SNMP engine loads modules, so it happens once at startup in the import executor and never in the event loop; one engine per firewall, closed on unload. Tables are read column by column with GETBULK, with a time budget per query.
 - **Values:** Sophos's own MIB (`1.3.6.1.4.1.2604.5.1`) plus standard MIBs for CPU (HOST-RESOURCES-MIB) and interfaces (IF-MIB, 64-bit counters).
 - **unique_id:** `{Config-Entry-ID}_{Objekt}`, independent of host and IP. Up to 1.0.x it was `{Host}_{Port}_{Objekt}`; the update migrates automatically.
 - **Tests:** over 350 tests with the Home Assistant test framework, a real UDP SNMP agent and a simulated XML API. At least 95 % coverage in every module, `mypy --strict`; both checked in CI.
