@@ -268,8 +268,8 @@ async def test_briefly_missing_interface_keeps_its_customised_entity(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
     """A VLAN missing from the agent for a walk or two (firewall booting) must
-    not lose its registry entry — HA 2025.5 would re-create it disabled and
-    without the user's name."""
+    not lose its registry entry: the entity would vanish from dashboards and
+    automations until the VLAN is back."""
     entry = make_entry()
     await setup_entry(hass, entry)
     registry = er.async_get(hass)
