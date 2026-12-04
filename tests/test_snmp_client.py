@@ -478,3 +478,53 @@ async def test_walk_stops_on_empty_answer_and_refuses_loops(
     monkeypatch.setattr(client, "_request", same_oid)
     with pytest.raises(SophosSNMPError, match="not increasing"):
         await client._walk_column(root)
+
+
+# ── SNMPv3 ────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("auth", "priv"),
+    [("sha256", "aes"), ("sha512", "aes"), ("sha512", "des"), ("md5", "none")],
+)
+async def test_snmp_v3_combinations(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent, auth: str, priv: str
+) -> None:
+    """Every authentication/encryption pair SFOS offers (field data, #57)."""
+    from custom_components.sophos_firewall.snmp_client import SnmpV3Credentials
+
+    priv_key = None if priv == "none" else "privpass1"
+    snmp_agent.add_v3_user("ha", auth, "authpass1", priv, priv_key)
+    client = SNMPClient(
+        "127.0.0.1",
+        v3=SnmpV3Credentials("ha", auth, "authpass1", priv, priv_key),
+    )
+    await client.preload(hass)
+    assert await client.test_connection() == "MyFirewall"
+    assert (await client.get_vpn_tunnels())["1"].name == "Azure-VPN"  # GETBULK too
+
+
+async def test_snmp_v3_wrong_user_is_an_auth_error(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent
+) -> None:
+    from custom_components.sophos_firewall.snmp_client import (
+        SnmpV3Credentials,
+        SophosSNMPAuthError,
+    )
+
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
+    client = SNMPClient(
+        "127.0.0.1", v3=SnmpV3Credentials("nobody", "sha256", "authpass1", "aes", "privpass1")
+    )
+    await client.preload(hass)
+    with pytest.raises(SophosSNMPAuthError, match="Unknown USM user"):
+        await client.test_connection()
+
+
+def test_options_without_protocol_mean_v2c() -> None:
+    """Entries set up before 1.4 store no snmp_protocol: they stay on v2c."""
+    from custom_components.sophos_firewall.snmp_client import snmp_client_from_options
+
+    client = snmp_client_from_options("fw", {"snmp_enabled": True, "snmp_community": "c"})
+    assert client._v3 is None
+    assert client._community == "c"

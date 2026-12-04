@@ -437,6 +437,36 @@ async def test_diagnostics_redacts_secrets(
     }
 
 
+async def test_diagnostics_redact_the_hostname(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    """The hostname often names the owner or household (#63); it was in the
+    XML admin settings and in the SNMP device info. Object names stay."""
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert "MyFirewall" not in str(diag)
+    assert diag["xml"]["data"]["admin"]["hostname"] == "**REDACTED**"
+    assert diag["snmp"]["data"]["device"]["name"] == "**REDACTED**"
+    assert diag["snmp"]["data"]["device"]["model"] == "SFVH_KV01_SFOS"
+    assert "Main_DHCP" in diag["xml"]["data"]["dhcp_servers"]
+
+
+async def test_diagnostics_redact_snmp_v3_credentials(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry(
+        snmp_protocol="v3", snmp_v3_user="ha-user", snmp_v3_auth_protocol="sha256",
+        snmp_v3_auth_key="auth-secret", snmp_v3_priv_protocol="aes",
+        snmp_v3_priv_key="priv-secret",
+    )
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    for secret in ("ha-user", "auth-secret", "priv-secret"):
+        assert secret not in str(diag), secret
+    assert diag["entry"]["options"]["snmp_v3_auth_protocol"] == "sha256"
+
+
 # ── Missing values are unknown, never invented ────────────────────────────────
 
 

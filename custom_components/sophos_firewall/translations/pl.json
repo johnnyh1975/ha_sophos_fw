@@ -24,11 +24,35 @@
         "description": "SNMP dostarcza metryki, których nie oferuje XML API.",
         "data": {
           "snmp_enabled": "Używaj SNMP",
+          "snmp_protocol": "Wersja SNMP"
+        },
+        "data_description": {
+          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMP na zaporze z Home Assistant jako dozwolonym menedżerem.",
+          "snmp_protocol": "SNMPv3 uwierzytelnia i szyfruje; SNMPv2c przesyła nazwę community jawnym tekstem. Wybierz wersję skonfigurowaną na zaporze."
+        }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "Nazwa community akceptowana przez agenta SNMP zapory.",
+        "data": {
           "snmp_community": "Nazwa community"
         },
         "data_description": {
-          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMPv2c na zaporze z Home Assistant jako dozwolonym menedżerem.",
           "snmp_community": "Nazwa community SNMPv2c skonfigurowana na zaporze."
+        }
+      },
+      "snmp_v3": {
+        "title": "Użytkownik SNMPv3",
+        "description": "Użytkownik SNMPv3 skonfigurowany w ustawieniach SNMP zapory.",
+        "data": {
+          "snmp_v3_user": "Nazwa użytkownika",
+          "snmp_v3_auth_protocol": "Algorytm uwierzytelniania",
+          "snmp_v3_auth_key": "Hasło uwierzytelniania",
+          "snmp_v3_priv_protocol": "Algorytm szyfrowania",
+          "snmp_v3_priv_key": "Hasło szyfrowania"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Niepotrzebne przy szyfrowaniu Brak."
         }
       },
       "write_access": {
@@ -153,7 +177,10 @@
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
       "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
-      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant."
+      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant.",
+      "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
+      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze i czy Home Assistant jest dozwolonym menedżerem, albo hasło i algorytm szyfrowania: jeśli są błędne, zapora w ogóle nie odpowiada.",
+      "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -165,15 +192,15 @@
     "step": {
       "init": {
         "title": "Opcje",
-        "description": "Po włączeniu SNMP lub zmianie nazwy community najpierw testowane jest połączenie SNMP. Źródła danych SNMP nie działają, gdy SNMP jest wyłączone.",
+        "description": "Przy włączonym SNMP następny krok pyta o dane logowania i testuje je, jeśli się zmieniły. Źródła danych SNMP nie działają, gdy SNMP jest wyłączone.",
         "data": {
           "snmp_enabled": "Używaj SNMP",
-          "snmp_community": "Nazwa community",
+          "snmp_protocol": "Wersja SNMP",
           "write_access": "Zezwalaj na zmiany"
         },
         "data_description": {
-          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMPv2c na zaporze z Home Assistant jako dozwolonym menedżerem.",
-          "snmp_community": "Nazwa community SNMPv2c skonfigurowana na zaporze.",
+          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMP na zaporze z Home Assistant jako dozwolonym menedżerem.",
+          "snmp_protocol": "SNMPv3 uwierzytelnia i szyfruje; SNMPv2c przesyła nazwę community jawnym tekstem. Wybierz wersję skonfigurowaną na zaporze.",
           "write_access": "Tworzy przełączniki do włączania/wyłączania reguł zapory i ustawiania domyślnej akcji zasad filtra WWW. Wymaga administratora z uprawnieniami do zapisu."
         },
         "sections": {
@@ -250,11 +277,38 @@
             }
           }
         }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "Nazwa community akceptowana przez agenta SNMP zapory.",
+        "data": {
+          "snmp_community": "Nazwa community"
+        },
+        "data_description": {
+          "snmp_community": "Nazwa community SNMPv2c skonfigurowana na zaporze."
+        }
+      },
+      "snmp_v3": {
+        "title": "Użytkownik SNMPv3",
+        "description": "Użytkownik SNMPv3 skonfigurowany w ustawieniach SNMP zapory. Pozostaw hasło puste, aby zachować zapisane.",
+        "data": {
+          "snmp_v3_user": "Nazwa użytkownika",
+          "snmp_v3_auth_protocol": "Algorytm uwierzytelniania",
+          "snmp_v3_auth_key": "Hasło uwierzytelniania",
+          "snmp_v3_priv_protocol": "Algorytm szyfrowania",
+          "snmp_v3_priv_key": "Hasło szyfrowania"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Niepotrzebne przy szyfrowaniu Brak."
+        }
       }
     },
     "error": {
       "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
-      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant."
+      "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant.",
+      "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
+      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze i czy Home Assistant jest dozwolonym menedżerem, albo hasło i algorytm szyfrowania: jeśli są błędne, zapora w ogóle nie odpowiada.",
+      "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania."
     }
   },
   "entity": {
@@ -641,6 +695,28 @@
           "name": "Urządzenie hosta MAC",
           "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
         }
+      }
+    }
+  },
+  "selector": {
+    "snmp_protocol": {
+      "options": {
+        "v3": "SNMPv3 (zalecane)",
+        "v2c": "SNMPv2c"
+      }
+    },
+    "snmp_auth_protocol": {
+      "options": {
+        "sha256": "SHA256",
+        "sha512": "SHA512",
+        "md5": "MD5"
+      }
+    },
+    "snmp_priv_protocol": {
+      "options": {
+        "aes": "AES",
+        "des": "DES",
+        "none": "Brak"
       }
     }
   }

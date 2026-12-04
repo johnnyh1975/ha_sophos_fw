@@ -10,6 +10,12 @@ the same code as a real agent. Only the MIB is ours: a static OID → value
 dict served by ``_StaticMib``. Missing OIDs answer noSuchObject; walks past
 the end answer endOfMibView — exactly like a real agent.
 
+SNMPv3: ``agent.add_v3_user(name, auth, auth_key, priv, priv_key)`` adds a
+USM user (protocols as in const.SNMP_*_PROTOCOLS: "sha256", "aes", …).
+Like SFOS, the agent does not answer a request it cannot decrypt (wrong
+encryption password or algorithm: a timeout; field data SFVH SFOS 22.0.1
+MR-1, #57). pysnmp's agent would send a usmStatsDecryptionErrors report.
+
 Test controls (applied per request, after the message is decoded):
     agent.drop_all = True        → never answer (timeout)
     agent.answer_limit = n       → answer n more requests, then go silent
@@ -92,6 +98,32 @@ def _controlled(base: type, kind: str) -> type:
     return Responder
 
 
+# BER encoding of usmStatsDecryptionErrors.0 (1.3.6.1.6.3.15.1.1.6.0, RFC 3414),
+# the var-bind of the report SFOS does not send.
+_DECRYPTION_ERRORS_OID = bytes.fromhex("060a2b060106030f01010600")
+
+_AUTH = {
+    "sha256": config.USM_AUTH_HMAC192_SHA256,
+    "sha512": config.USM_AUTH_HMAC384_SHA512,
+    "md5": config.USM_AUTH_HMAC96_MD5,
+}
+_PRIV = {
+    "aes": config.USM_PRIV_CFB128_AES,
+    "des": config.USM_PRIV_CBC56_DES,
+    "none": config.USM_PRIV_NONE,
+}
+
+
+def _add_v3_user(
+    snmp_engine: Any, name: str, auth: str, auth_key: str, priv: str, priv_key: str | None
+) -> None:
+    config.add_v3_user(
+        snmp_engine, name,
+        _AUTH[auth], auth_key,
+        _PRIV[priv], priv_key if priv != "none" else None,
+    )
+
+
 class FakeSnmpAgent:
     """UDP SNMP agent serving a static MIB."""
 
@@ -106,6 +138,7 @@ class FakeSnmpAgent:
         self.requests: list[str] = []
         self.port = 0
         self._engine: Any = None
+        self._v3_users: list[tuple[str, str, str, str, str | None]] = []
         self._busy_until = 0.0
         self._pending: set[asyncio.TimerHandle] = set()
 
@@ -117,10 +150,18 @@ class FakeSnmpAgent:
         sock.bind(("127.0.0.1", 0))
         sock.setblocking(False)
         self.port = sock.getsockname()[1]
-        config.add_transport(
-            snmp_engine, udp.DOMAIN_NAME, udp.UdpTransport().open_server_mode(sock=sock)
-        )
+        transport = udp.UdpTransport().open_server_mode(sock=sock)
+        send = transport.send_message
+
+        def send_unless_decryption_report(message: Any, address: Any) -> None:
+            if _DECRYPTION_ERRORS_OID not in bytes(message):
+                send(message, address)
+
+        transport.send_message = send_unless_decryption_report
+        config.add_transport(snmp_engine, udp.DOMAIN_NAME, transport)
         config.add_v1_system(snmp_engine, "fake-area", self.community)
+        for user in self._v3_users:
+            _add_v3_user(snmp_engine, *user)
         snmp_context = context.SnmpContext(snmp_engine)
         snmp_context.unregister_context_name(b"")
         snmp_context.register_context_name(b"", _StaticMib(self))
@@ -141,6 +182,14 @@ class FakeSnmpAgent:
         if self._engine is not None:
             self._engine.close_dispatcher()
             self._engine = None
+
+    def add_v3_user(
+        self, name: str, auth: str, auth_key: str, priv: str = "none", priv_key: str | None = None
+    ) -> None:
+        """Add an SNMPv3 (USM) user; works before and after start()."""
+        self._v3_users.append((name, auth, auth_key, priv, priv_key))
+        if self._engine is not None:
+            _add_v3_user(self._engine, name, auth, auth_key, priv, priv_key)
 
     def set(self, oid: str, value: Any) -> None:
         self.mib[_key(oid)] = _value(value)

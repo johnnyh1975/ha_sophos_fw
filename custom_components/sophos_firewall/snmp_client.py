@@ -1,4 +1,4 @@
-"""SNMP client for Sophos Firewall system metrics (pysnmp 7.x, SNMP v2c).
+"""SNMP client for Sophos Firewall system metrics (pysnmp 7.x, SNMP v2c/v3).
 
 Key implementation notes
 ------------------------
@@ -35,12 +35,25 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .const import (
+    CONF_SNMP_COMMUNITY,
+    CONF_SNMP_PROTOCOL,
+    CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_AUTH_PROTOCOL,
+    CONF_SNMP_V3_PRIV_KEY,
+    CONF_SNMP_V3_PRIV_PROTOCOL,
+    CONF_SNMP_V3_USER,
+    DEFAULT_SNMP_AUTH_PROTOCOL,
+    DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PORT,
+    DEFAULT_SNMP_PRIV_PROTOCOL,
+    SNMP_PRIV_NONE,
+    SNMP_V3,
     HEALTH_COL_VALUE,
     HR_COL_PROCESSOR_LOAD,
     INTERNAL_INTERFACE_RE,
@@ -128,6 +141,31 @@ _LOGGER = logging.getLogger(__name__)
 
 class SophosSNMPError(Exception):
     """The SNMP agent did not answer, or answered with a protocol error."""
+
+
+class SophosSNMPAuthError(SophosSNMPError):
+    """The agent rejected the SNMPv3 user or its authentication."""
+
+
+# pysnmp error indications that are the agent's answer to wrong SNMPv3
+# credentials. Field data (SFVH, SFOS 22.0.1 MR-1, pysnmp 7.x, #57): a wrong
+# user answers "Unknown USM user" (UnknownUserName) at once, a wrong auth
+# password or algorithm "Wrong SNMP PDU digest" (WrongDigest). A wrong
+# encryption password or algorithm gets no answer at all — a timeout, like an
+# unreachable agent. UnsupportedSecurityLevel (a user that needs encryption,
+# asked without) is the same kind of mistake (RFC 3414, 3.2 step 5).
+_AUTH_ERRORS = frozenset({"UnknownUserName", "WrongDigest", "UnsupportedSecurityLevel"})
+
+
+@dataclass(frozen=True)
+class SnmpV3Credentials:
+    """An SNMPv3 USM user; protocols as in const.SNMP_*_PROTOCOLS."""
+
+    user: str
+    auth_protocol: str
+    auth_key: str
+    priv_protocol: str
+    priv_key: str | None = None
 
 
 # ── Value conversion ──────────────────────────────────────────────────────────
@@ -297,8 +335,50 @@ class _Session(NamedTuple):
 # ── Client ────────────────────────────────────────────────────────────────────
 
 
+def _usm_user(cred: SnmpV3Credentials) -> Any:
+    """pysnmp's UsmUserData for the credentials (runs in the executor).
+
+    AES and DES use the ``cryptography`` package, which Home Assistant
+    itself depends on; pysnmp lists it only as an optional extra.
+    """
+    from pysnmp.hlapi.v3arch import asyncio as hlapi
+
+    auth = {
+        "sha256": hlapi.USM_AUTH_HMAC192_SHA256,
+        "sha512": hlapi.USM_AUTH_HMAC384_SHA512,
+        "md5": hlapi.USM_AUTH_HMAC96_MD5,
+    }[cred.auth_protocol]
+    priv = {
+        # SFOS calls it "AES"; AES-128 (CFB) is what ha-sophos used live (#57).
+        "aes": hlapi.USM_PRIV_CFB128_AES,
+        "des": hlapi.USM_PRIV_CBC56_DES,
+        SNMP_PRIV_NONE: hlapi.USM_PRIV_NONE,
+    }[cred.priv_protocol]
+    priv_key = cred.priv_key if cred.priv_protocol != SNMP_PRIV_NONE else None
+    return hlapi.UsmUserData(
+        cred.user, authKey=cred.auth_key, privKey=priv_key,
+        authProtocol=auth, privProtocol=priv,
+    )
+
+
+def snmp_client_from_options(host: str, options: Mapping[str, Any]) -> SNMPClient:
+    """The SNMP client an entry's options describe (no protocol stored: v2c)."""
+    if options.get(CONF_SNMP_PROTOCOL) == SNMP_V3:
+        return SNMPClient(
+            host,
+            v3=SnmpV3Credentials(
+                user=options[CONF_SNMP_V3_USER],
+                auth_protocol=options.get(CONF_SNMP_V3_AUTH_PROTOCOL, DEFAULT_SNMP_AUTH_PROTOCOL),
+                auth_key=options[CONF_SNMP_V3_AUTH_KEY],
+                priv_protocol=options.get(CONF_SNMP_V3_PRIV_PROTOCOL, DEFAULT_SNMP_PRIV_PROTOCOL),
+                priv_key=options.get(CONF_SNMP_V3_PRIV_KEY),
+            ),
+        )
+    return SNMPClient(host, community=options.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY))
+
+
 class SNMPClient:
-    """Async SNMP v2c client for one firewall.
+    """Async SNMP client (v2c, or v3 with ``v3`` credentials) for one firewall.
 
     Call ``await client.preload(hass)`` once during setup before any request,
     and ``client.close()`` when the client is no longer needed.
@@ -307,11 +387,14 @@ class SNMPClient:
     def __init__(
         self,
         host: str,
-        community: str,
+        community: str = DEFAULT_SNMP_COMMUNITY,
         port: int | None = None,
+        *,
+        v3: SnmpV3Credentials | None = None,
     ) -> None:
         self._host = host
         self._community = community
+        self._v3 = v3
         self._port = DEFAULT_SNMP_PORT if port is None else port
         self._session: _Session | None = None
         self._in_flight = asyncio.Semaphore(SNMP_MAX_CONCURRENT)
@@ -329,7 +412,8 @@ class SNMPClient:
         def _load() -> tuple[Any, Any, Any]:
             from pysnmp.hlapi.v3arch.asyncio import CommunityData, ContextData, SnmpEngine
 
-            return SnmpEngine(), CommunityData(self._community, mpModel=1), ContextData()
+            auth = _usm_user(self._v3) if self._v3 else CommunityData(self._community, mpModel=1)
+            return SnmpEngine(), auth, ContextData()
 
         engine, auth, context = await hass.async_add_import_executor_job(_load)
         from pysnmp.hlapi.v3arch.asyncio import UdpTransportTarget
@@ -384,7 +468,12 @@ class SNMPClient:
                 )
         error_indication, error_status, error_index, answer = result
         if error_indication:
-            raise SophosSNMPError(f"SNMP {kind} to {self._host} failed: {error_indication}")
+            error = (
+                SophosSNMPAuthError
+                if type(error_indication).__name__ in _AUTH_ERRORS
+                else SophosSNMPError
+            )
+            raise error(f"SNMP {kind} to {self._host} failed: {error_indication}")
         if error_status:
             raise SophosSNMPError(
                 f"SNMP {kind} to {self._host} failed: {error_status} at index {error_index}"

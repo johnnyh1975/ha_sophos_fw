@@ -24,11 +24,35 @@
         "description": "SNMP fournit les mesures que la XML API ne propose pas.",
         "data": {
           "snmp_enabled": "Utiliser SNMP",
+          "snmp_protocol": "Version SNMP"
+        },
+        "data_description": {
+          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite l'agent SNMP sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
+          "snmp_protocol": "SNMPv3 authentifie et chiffre ; SNMPv2c envoie la chaîne de communauté en clair. Choisissez la version configurée sur le pare-feu."
+        }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "La chaîne de communauté acceptée par l'agent SNMP du pare-feu.",
+        "data": {
           "snmp_community": "Chaîne de communauté"
         },
         "data_description": {
-          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite un agent SNMPv2c sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
           "snmp_community": "La communauté SNMPv2c configurée sur le pare-feu."
+        }
+      },
+      "snmp_v3": {
+        "title": "Utilisateur SNMPv3",
+        "description": "L'utilisateur SNMPv3 tel que configuré dans les paramètres SNMP du pare-feu.",
+        "data": {
+          "snmp_v3_user": "Nom d'utilisateur",
+          "snmp_v3_auth_protocol": "Algorithme d'authentification",
+          "snmp_v3_auth_key": "Mot de passe d'authentification",
+          "snmp_v3_priv_protocol": "Algorithme de chiffrement",
+          "snmp_v3_priv_key": "Mot de passe de chiffrement"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Inutile avec le chiffrement Aucun."
         }
       },
       "write_access": {
@@ -153,7 +177,10 @@
       "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
       "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port.",
       "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
-      "unknown": "Erreur inattendue – consultez le journal de Home Assistant."
+      "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
+      "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
+      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu et que Home Assistant est un gestionnaire autorisé, ou le mot de passe et l'algorithme de chiffrement : s'ils sont faux, le pare-feu ne répond pas du tout.",
+      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -165,15 +192,15 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "L'activation de SNMP ou la modification de la chaîne de communauté teste d'abord la connexion SNMP. Les sources de données SNMP n'ont aucun effet tant que SNMP est désactivé.",
+        "description": "Avec SNMP activé, l'étape suivante demande ses identifiants et les teste s'ils ont changé. Les sources de données SNMP n'ont aucun effet tant que SNMP est désactivé.",
         "data": {
           "snmp_enabled": "Utiliser SNMP",
-          "snmp_community": "Chaîne de communauté",
+          "snmp_protocol": "Version SNMP",
           "write_access": "Autoriser les modifications"
         },
         "data_description": {
-          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite un agent SNMPv2c sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
-          "snmp_community": "La communauté SNMPv2c configurée sur le pare-feu.",
+          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite l'agent SNMP sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
+          "snmp_protocol": "SNMPv3 authentifie et chiffre ; SNMPv2c envoie la chaîne de communauté en clair. Choisissez la version configurée sur le pare-feu.",
           "write_access": "Crée des interrupteurs pour activer/désactiver les règles de pare-feu et définir l'action par défaut des politiques de filtrage web. Nécessite un administrateur disposant du droit d'écriture."
         },
         "sections": {
@@ -250,11 +277,38 @@
             }
           }
         }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "La chaîne de communauté acceptée par l'agent SNMP du pare-feu.",
+        "data": {
+          "snmp_community": "Chaîne de communauté"
+        },
+        "data_description": {
+          "snmp_community": "La communauté SNMPv2c configurée sur le pare-feu."
+        }
+      },
+      "snmp_v3": {
+        "title": "Utilisateur SNMPv3",
+        "description": "L'utilisateur SNMPv3 tel que configuré dans les paramètres SNMP du pare-feu. Laissez un mot de passe vide pour conserver celui enregistré.",
+        "data": {
+          "snmp_v3_user": "Nom d'utilisateur",
+          "snmp_v3_auth_protocol": "Algorithme d'authentification",
+          "snmp_v3_auth_key": "Mot de passe d'authentification",
+          "snmp_v3_priv_protocol": "Algorithme de chiffrement",
+          "snmp_v3_priv_key": "Mot de passe de chiffrement"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Inutile avec le chiffrement Aucun."
+        }
       }
     },
     "error": {
       "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
-      "unknown": "Erreur inattendue – consultez le journal de Home Assistant."
+      "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
+      "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
+      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu et que Home Assistant est un gestionnaire autorisé, ou le mot de passe et l'algorithme de chiffrement : s'ils sont faux, le pare-feu ne répond pas du tout.",
+      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
     }
   },
   "entity": {
@@ -641,6 +695,28 @@
           "name": "Appareil hôte MAC",
           "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
         }
+      }
+    }
+  },
+  "selector": {
+    "snmp_protocol": {
+      "options": {
+        "v3": "SNMPv3 (recommandé)",
+        "v2c": "SNMPv2c"
+      }
+    },
+    "snmp_auth_protocol": {
+      "options": {
+        "sha256": "SHA256",
+        "sha512": "SHA512",
+        "md5": "MD5"
+      }
+    },
+    "snmp_priv_protocol": {
+      "options": {
+        "aes": "AES",
+        "des": "DES",
+        "none": "Aucun"
       }
     }
   }

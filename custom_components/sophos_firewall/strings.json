@@ -24,11 +24,35 @@
         "description": "SNMP provides the metrics the XML API does not offer.",
         "data": {
           "snmp_enabled": "Use SNMP",
+          "snmp_protocol": "SNMP version"
+        },
+        "data_description": {
+          "snmp_enabled": "Adds system statistics, services, VPN connections, hardware health and licenses. Requires the SNMP agent on the firewall with Home Assistant as allowed manager.",
+          "snmp_protocol": "SNMPv3 authenticates and encrypts; SNMPv2c sends the community string in clear text. Choose the version set up on the firewall."
+        }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "The community string the firewall's SNMP agent accepts.",
+        "data": {
           "snmp_community": "Community string"
         },
         "data_description": {
-          "snmp_enabled": "Adds system statistics, services, VPN connections, hardware health and licenses. Requires an SNMPv2c agent on the firewall with Home Assistant as allowed manager.",
           "snmp_community": "The SNMPv2c community configured on the firewall."
+        }
+      },
+      "snmp_v3": {
+        "title": "SNMPv3 user",
+        "description": "The SNMPv3 user as set up in the firewall's SNMP settings.",
+        "data": {
+          "snmp_v3_user": "User name",
+          "snmp_v3_auth_protocol": "Authentication algorithm",
+          "snmp_v3_auth_key": "Authentication password",
+          "snmp_v3_priv_protocol": "Encryption algorithm",
+          "snmp_v3_priv_key": "Encryption password"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Not needed with encryption None."
         }
       },
       "write_access": {
@@ -153,7 +177,10 @@
       "api_access_denied": "The firewall denies API access. Enable the XML API and allow this Home Assistant's IP address in the firewall's API configuration.",
       "cannot_connect": "Cannot reach the firewall. Check host and port.",
       "snmp_cannot_connect": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall, the community string and that Home Assistant is an allowed manager.",
-      "unknown": "Unexpected error — see the Home Assistant log."
+      "unknown": "Unexpected error — see the Home Assistant log.",
+      "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
+      "snmp_v3_no_answer": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall and Home Assistant is an allowed manager, or the encryption password and algorithm: the firewall does not answer at all if they are wrong.",
+      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -165,15 +192,15 @@
     "step": {
       "init": {
         "title": "Options",
-        "description": "Enabling SNMP or changing the community string tests the SNMP connection first. SNMP data sources have no effect while SNMP is off.",
+        "description": "With SNMP on, the next step asks for its credentials and tests them if they changed. SNMP data sources have no effect while SNMP is off.",
         "data": {
           "snmp_enabled": "Use SNMP",
-          "snmp_community": "Community string",
+          "snmp_protocol": "SNMP version",
           "write_access": "Allow changes"
         },
         "data_description": {
-          "snmp_enabled": "Adds system statistics, services, VPN connections, hardware health and licenses. Requires an SNMPv2c agent on the firewall with Home Assistant as allowed manager.",
-          "snmp_community": "The SNMPv2c community configured on the firewall.",
+          "snmp_enabled": "Adds system statistics, services, VPN connections, hardware health and licenses. Requires the SNMP agent on the firewall with Home Assistant as allowed manager.",
+          "snmp_protocol": "SNMPv3 authenticates and encrypts; SNMPv2c sends the community string in clear text. Choose the version set up on the firewall.",
           "write_access": "Creates switches to enable/disable firewall rules and to set the default action of web filter policies. Requires an administrator with write permission."
         },
         "sections": {
@@ -250,11 +277,38 @@
             }
           }
         }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "The community string the firewall's SNMP agent accepts.",
+        "data": {
+          "snmp_community": "Community string"
+        },
+        "data_description": {
+          "snmp_community": "The SNMPv2c community configured on the firewall."
+        }
+      },
+      "snmp_v3": {
+        "title": "SNMPv3 user",
+        "description": "The SNMPv3 user as set up in the firewall's SNMP settings. Leave a password empty to keep the stored one.",
+        "data": {
+          "snmp_v3_user": "User name",
+          "snmp_v3_auth_protocol": "Authentication algorithm",
+          "snmp_v3_auth_key": "Authentication password",
+          "snmp_v3_priv_protocol": "Encryption algorithm",
+          "snmp_v3_priv_key": "Encryption password"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Not needed with encryption None."
+        }
       }
     },
     "error": {
       "snmp_cannot_connect": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall, the community string and that Home Assistant is an allowed manager.",
-      "unknown": "Unexpected error — see the Home Assistant log."
+      "unknown": "Unexpected error — see the Home Assistant log.",
+      "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
+      "snmp_v3_no_answer": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall and Home Assistant is an allowed manager, or the encryption password and algorithm: the firewall does not answer at all if they are wrong.",
+      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
     }
   },
   "entity": {
@@ -641,6 +695,28 @@
           "name": "MAC host device",
           "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
         }
+      }
+    }
+  },
+  "selector": {
+    "snmp_protocol": {
+      "options": {
+        "v3": "SNMPv3 (recommended)",
+        "v2c": "SNMPv2c"
+      }
+    },
+    "snmp_auth_protocol": {
+      "options": {
+        "sha256": "SHA256",
+        "sha512": "SHA512",
+        "md5": "MD5"
+      }
+    },
+    "snmp_priv_protocol": {
+      "options": {
+        "aes": "AES",
+        "des": "DES",
+        "none": "None"
       }
     }
   }

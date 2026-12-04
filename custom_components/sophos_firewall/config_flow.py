@@ -2,7 +2,9 @@
 
 Setup (user flow)
     1. connection   host, port, credentials, certificate check  → entry.data
-    2. snmp         optional SNMP (community string, v2c)         → entry.options
+    2. snmp         optional SNMP and its version                 → entry.options
+       snmp_v3 /    the credentials for that version, tested
+       snmp_v2c     before the next step
     3. write_access optional switches for rules / web filter      → entry.options
     4. polling      intervals and data sources, grouped by tier   → entry.options
 
@@ -28,6 +30,14 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
     CONF_INTERVAL_FAST,
@@ -52,6 +62,12 @@ from .const import (
     CONF_POLL_XML_WEBFILTER,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_ENABLED,
+    CONF_SNMP_PROTOCOL,
+    CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_AUTH_PROTOCOL,
+    CONF_SNMP_V3_PRIV_KEY,
+    CONF_SNMP_V3_PRIV_PROTOCOL,
+    CONF_SNMP_V3_USER,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     CONFIG_ENTRY_VERSION,
@@ -76,12 +92,21 @@ from .const import (
     DEFAULT_POLL_XML_INTERFACES,
     DEFAULT_POLL_XML_WEBFILTER,
     DEFAULT_PORT,
+    DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
+    DEFAULT_SNMP_PRIV_PROTOCOL,
+    DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
     DOMAIN,
+    SNMP_AUTH_PROTOCOLS,
+    SNMP_PRIV_NONE,
+    SNMP_PRIV_PROTOCOLS,
+    SNMP_V2C,
+    SNMP_V3,
+    SNMP_V3_KEYS,
 )
 from . import session as xml_session
-from .snmp_client import SNMPClient, SophosSNMPError
+from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
     SophosAuthError,
@@ -120,13 +145,90 @@ def _connection_schema(get: Getter = _defaults) -> vol.Schema:
     )
 
 
-def _snmp_fields(get: Getter = _defaults) -> dict[vol.Marker, Any]:
+def _select(options: tuple[str, ...], translation_key: str) -> SelectSelector:
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=list(options), translation_key=translation_key,
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+_PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+
+def _snmp_fields(get: Getter, default_protocol: str) -> dict[vol.Marker, Any]:
+    """Use SNMP, and which version (the credentials follow in their own step)."""
     return {
         vol.Required(CONF_SNMP_ENABLED, default=get(CONF_SNMP_ENABLED, False)): bool,
         vol.Required(
+            CONF_SNMP_PROTOCOL, default=get(CONF_SNMP_PROTOCOL, default_protocol)
+        ): _select((SNMP_V3, SNMP_V2C), "snmp_protocol"),
+    }
+
+
+def _snmp_v2c_schema(get: Getter = _defaults) -> vol.Schema:
+    return vol.Schema({
+        vol.Required(
             CONF_SNMP_COMMUNITY, default=get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY)
         ): str,
+    })
+
+
+def _snmp_v3_schema(get: Getter = _defaults, *, keys_stored: bool = False) -> vol.Schema:
+    """SNMPv3 user; stored passwords are never shown, empty keeps them."""
+    auth_key = vol.Optional if keys_stored else vol.Required
+    return vol.Schema({
+        vol.Required(CONF_SNMP_V3_USER, default=get(CONF_SNMP_V3_USER, "")): str,
+        vol.Required(
+            CONF_SNMP_V3_AUTH_PROTOCOL,
+            default=get(CONF_SNMP_V3_AUTH_PROTOCOL, DEFAULT_SNMP_AUTH_PROTOCOL),
+        ): _select(SNMP_AUTH_PROTOCOLS, "snmp_auth_protocol"),
+        auth_key(CONF_SNMP_V3_AUTH_KEY): _PASSWORD,
+        vol.Required(
+            CONF_SNMP_V3_PRIV_PROTOCOL,
+            default=get(CONF_SNMP_V3_PRIV_PROTOCOL, DEFAULT_SNMP_PRIV_PROTOCOL),
+        ): _select(SNMP_PRIV_PROTOCOLS, "snmp_priv_protocol"),
+        vol.Optional(CONF_SNMP_V3_PRIV_KEY): _PASSWORD,
+    })
+
+
+def _snmp_v3_settings(
+    user_input: Mapping[str, Any], stored: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """The SNMPv3 options from a submitted form, or an error.
+
+    An empty password keeps the stored one, but only if v3 was in use.
+    """
+    keep = stored if stored.get(CONF_SNMP_PROTOCOL) == SNMP_V3 else {}
+    priv_protocol = user_input[CONF_SNMP_V3_PRIV_PROTOCOL]
+    settings: dict[str, Any] = {
+        CONF_SNMP_PROTOCOL: SNMP_V3,
+        CONF_SNMP_V3_USER: user_input[CONF_SNMP_V3_USER].strip(),
+        CONF_SNMP_V3_AUTH_PROTOCOL: user_input[CONF_SNMP_V3_AUTH_PROTOCOL],
+        CONF_SNMP_V3_AUTH_KEY: user_input.get(CONF_SNMP_V3_AUTH_KEY)
+        or keep.get(CONF_SNMP_V3_AUTH_KEY),
+        CONF_SNMP_V3_PRIV_PROTOCOL: priv_protocol,
     }
+    if priv_protocol != SNMP_PRIV_NONE:
+        settings[CONF_SNMP_V3_PRIV_KEY] = user_input.get(CONF_SNMP_V3_PRIV_KEY) or keep.get(
+            CONF_SNMP_V3_PRIV_KEY
+        )
+    if not settings[CONF_SNMP_V3_USER] or not all(
+        settings.get(key) for key in (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY)
+        if key in settings
+    ):
+        return settings, {"base": "snmp_v3_key_missing"}
+    return settings, {}
+
+
+def _with_snmp_settings(options: Mapping[str, Any], settings: Mapping[str, Any]) -> dict[str, Any]:
+    """Options with the SNMP credentials replaced: only the active version's stay."""
+    kept = {
+        k: v for k, v in options.items()
+        if k not in SNMP_V3_KEYS and k not in (CONF_SNMP_COMMUNITY, CONF_SNMP_PROTOCOL)
+    }
+    return {**kept, **settings}
 
 
 def _write_fields(get: Getter = _defaults) -> dict[vol.Marker, Any]:
@@ -240,14 +342,20 @@ async def async_test_xml_connection(
 
 
 async def async_test_snmp_connection(
-    hass: HomeAssistant, host: str, community: str
+    hass: HomeAssistant, host: str, options: Mapping[str, Any]
 ) -> dict[str, str]:
-    """Try SNMP with the given settings; return an error dict."""
-    client = SNMPClient(host, community=community)
+    """Try SNMP with the given options; return an error dict."""
+    client = snmp_client_from_options(host, options)
     try:
         await client.preload(hass)
         await client.test_connection()
+    except SophosSNMPAuthError:
+        return {"base": "snmp_auth_failed"}
     except SophosSNMPError:
+        # A wrong v3 encryption password or algorithm is not answered at all:
+        # it looks exactly like an unreachable agent (field data, #57).
+        if options.get(CONF_SNMP_PROTOCOL) == SNMP_V3:
+            return {"base": "snmp_v3_no_answer"}
         return {"base": "snmp_cannot_connect"}
     except Exception:
         _LOGGER.exception("Unexpected error during SNMP connection test")
@@ -298,21 +406,56 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Step 2: optional SNMP."""
-        errors: dict[str, str] = {}
+        """Step 2: optional SNMP, and which version (v3 preselected)."""
         if user_input is not None:
-            if user_input[CONF_SNMP_ENABLED]:
-                errors = await async_test_snmp_connection(
-                    self.hass, self._connection[CONF_HOST], user_input[CONF_SNMP_COMMUNITY]
-                )
-            if not errors:
-                self._options.update(user_input)
+            self._options.update(user_input)
+            if not user_input[CONF_SNMP_ENABLED]:
                 return await self.async_step_write_access()
-
+            if user_input[CONF_SNMP_PROTOCOL] == SNMP_V3:
+                return await self.async_step_snmp_v3()
+            return await self.async_step_snmp_v2c()
         return self.async_show_form(
             step_id="snmp",
+            data_schema=vol.Schema(_snmp_fields(_defaults, DEFAULT_SNMP_PROTOCOL_NEW)),
+        )
+
+    async def async_step_snmp_v2c(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Step 2b: the SNMPv2c community, tested."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {CONF_SNMP_PROTOCOL: SNMP_V2C, **user_input}
+            errors = await async_test_snmp_connection(
+                self.hass, self._connection[CONF_HOST], settings
+            )
+            if not errors:
+                self._options.update(settings)
+                return await self.async_step_write_access()
+        return self.async_show_form(
+            step_id="snmp_v2c",
+            data_schema=self.add_suggested_values_to_schema(_snmp_v2c_schema(), user_input),
+            errors=errors,
+        )
+
+    async def async_step_snmp_v3(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Step 2b: the SNMPv3 user, tested."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings, errors = _snmp_v3_settings(user_input, {})
+            if not errors:
+                errors = await async_test_snmp_connection(
+                    self.hass, self._connection[CONF_HOST], settings
+                )
+            if not errors:
+                self._options.update(settings)
+                return await self.async_step_write_access()
+        return self.async_show_form(
+            step_id="snmp_v3",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(_snmp_fields()), user_input
+                _snmp_v3_schema(), _without_keys(user_input)
             ),
             errors=errors,
         )
@@ -432,6 +575,14 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         return SophosOptionsFlow()
 
 
+def _without_keys(user_input: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Pre-fill a re-shown SNMPv3 form, but never echo the passwords back."""
+    if user_input is None:
+        return None
+    hidden = (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY)
+    return {k: v for k, v in user_input.items() if k not in hidden}
+
+
 def _without_password(user_input: dict[str, Any] | None) -> dict[str, Any] | None:
     """Pre-fill a re-shown form, but never echo the password back."""
     if user_input is None:
@@ -440,43 +591,93 @@ def _without_password(user_input: dict[str, Any] | None) -> dict[str, Any] | Non
 
 
 class SophosOptionsFlow(OptionsFlow):
-    """Change SNMP, write access and polling — one form."""
+    """Change SNMP, write access and polling; SNMP credentials in a second step."""
+
+    def __init__(self) -> None:
+        self._flat: dict[str, Any] = {}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and store the options."""
-        errors: dict[str, str] = {}
+        """Show and store the options; with SNMP on, continue to its credentials."""
         options = self.config_entry.options
-        flat: dict[str, Any] = {}
+        if user_input is not None:
+            self._flat = _flatten(user_input)
+            if not self._flat[CONF_SNMP_ENABLED]:
+                return self.async_create_entry(data={**options, **self._flat})
+            if self._flat[CONF_SNMP_PROTOCOL] == SNMP_V3:
+                return await self.async_step_snmp_v3()
+            return await self.async_step_snmp_v2c()
 
         def get(key: str, default: Any) -> Any:
-            # Entered values first, so a form re-shown after an error keeps
-            # them (HA 2025.x does not apply suggested values inside sections).
-            return flat.get(key, options.get(key, default))
-
-        if user_input is not None:
-            flat = _flatten(user_input)
-            snmp_changed = not options.get(CONF_SNMP_ENABLED) or flat[
-                CONF_SNMP_COMMUNITY
-            ] != options.get(CONF_SNMP_COMMUNITY)
-            if flat[CONF_SNMP_ENABLED] and snmp_changed:
-                errors = await async_test_snmp_connection(
-                    self.hass, self.config_entry.data[CONF_HOST], flat[CONF_SNMP_COMMUNITY]
-                )
-            if not errors:
-                return self.async_create_entry(data={**options, **flat})
+            return options.get(key, default)
 
         fields: dict[Any, Any] = {
-            **_snmp_fields(get),
+            # Entries set up before 1.4 have no protocol stored: they use v2c.
+            **_snmp_fields(get, SNMP_V2C),
             **_write_fields(get),
             # All sources are shown, so SNMP sources can be chosen in the
             # same step that enables SNMP. They have no effect without SNMP.
             **_polling_sections(True, get),
         }
-        schema = vol.Schema(fields)
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+
+    async def async_step_snmp_v2c(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The SNMPv2c community; tested when SNMP or the community changed."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {CONF_SNMP_PROTOCOL: SNMP_V2C, **user_input}
+            errors = await self._test_if_changed(settings)
+            if not errors:
+                return self._save(settings)
+        stored = options if options.get(CONF_SNMP_PROTOCOL, SNMP_V2C) == SNMP_V2C else {}
         return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            step_id="snmp_v2c",
+            data_schema=self.add_suggested_values_to_schema(
+                _snmp_v2c_schema(lambda key, default: stored.get(key, default)), user_input
+            ),
             errors=errors,
         )
+
+    async def async_step_snmp_v3(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The SNMPv3 user; empty passwords keep the stored ones."""
+        options = self.config_entry.options
+        stored = options if options.get(CONF_SNMP_PROTOCOL) == SNMP_V3 else {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings, errors = _snmp_v3_settings(user_input, options)
+            if not errors:
+                errors = await self._test_if_changed(settings)
+            if not errors:
+                return self._save(settings)
+        return self.async_show_form(
+            step_id="snmp_v3",
+            data_schema=self.add_suggested_values_to_schema(
+                _snmp_v3_schema(
+                    lambda key, default: stored.get(key, default),
+                    keys_stored=bool(stored.get(CONF_SNMP_V3_AUTH_KEY)),
+                ),
+                _without_keys(user_input),
+            ),
+            errors=errors,
+        )
+
+    async def _test_if_changed(self, settings: Mapping[str, Any]) -> dict[str, str]:
+        """Test the SNMP settings unless they are the ones already in use."""
+        options = self.config_entry.options
+        in_use = {CONF_SNMP_PROTOCOL: options.get(CONF_SNMP_PROTOCOL, SNMP_V2C)}
+        in_use.update({k: options.get(k) for k in settings if k != CONF_SNMP_PROTOCOL})
+        if options.get(CONF_SNMP_ENABLED) and dict(settings) == in_use:
+            return {}
+        return await async_test_snmp_connection(
+            self.hass, self.config_entry.data[CONF_HOST], settings
+        )
+
+    def _save(self, settings: Mapping[str, Any]) -> ConfigFlowResult:
+        options = _with_snmp_settings(self.config_entry.options, settings)
+        return self.async_create_entry(data={**options, **self._flat, **settings})

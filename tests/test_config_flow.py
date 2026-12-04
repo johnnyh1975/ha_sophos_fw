@@ -32,6 +32,18 @@ SNMP_POLLING: dict[str, Any] = {
 }
 
 
+V3_USER: dict[str, Any] = {
+    "snmp_v3_user": "ha", "snmp_v3_auth_protocol": "sha256", "snmp_v3_auth_key": "authpass1",
+    "snmp_v3_priv_protocol": "aes", "snmp_v3_priv_key": "privpass1",
+}
+
+
+@pytest.fixture
+def v3_agent(snmp_agent: FakeSnmpAgent) -> FakeSnmpAgent:
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
+    return snmp_agent
+
+
 async def _user_step(hass: HomeAssistant, user_input: dict[str, Any] = CONNECTION) -> dict[str, Any]:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
@@ -46,7 +58,7 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
     result = await _user_step(hass)
     assert result["step_id"] == "snmp"
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": False, "snmp_community": "public"}
+        result["flow_id"], {"snmp_enabled": False, "snmp_protocol": "v3"}
     )
     assert result["step_id"] == "write_access"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": True})
@@ -65,12 +77,80 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
     assert "snmp_version" not in entry.options
 
 
+async def test_snmp_v3_is_preselected_for_new_setups(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await _user_step(hass)
+    defaults = {str(key): key.default() for key in result["data_schema"].schema}
+    assert defaults["snmp_protocol"] == "v3"
+
+
+async def test_full_flow_with_snmp_v3(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent
+) -> None:
+    result = await _user_step(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v3"}
+    )
+    assert result["step_id"] == "snmp_v3"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
+    assert result["step_id"] == "write_access"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": False})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], SNMP_POLLING)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert {k: entry.options[k] for k in V3_USER} == V3_USER
+    assert entry.options["snmp_protocol"] == "v3"
+    assert "snmp_community" not in entry.options
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ({"snmp_v3_user": "other"}, "snmp_auth_failed"),            # Unknown USM user
+        ({"snmp_v3_auth_key": "wrongpass"}, "snmp_auth_failed"),    # Wrong SNMP PDU digest
+        ({"snmp_v3_auth_protocol": "sha512"}, "snmp_auth_failed"),
+        ({"snmp_v3_priv_key": "wrongpass"}, "snmp_v3_no_answer"),   # silence, as on SFOS
+        ({"snmp_v3_priv_protocol": "des"}, "snmp_v3_no_answer"),
+        ({"snmp_v3_priv_protocol": "none"}, "snmp_auth_failed"),    # unsupportedSecLevel
+        ({"snmp_v3_auth_key": ""}, "snmp_v3_key_missing"),
+        ({"snmp_v3_priv_key": ""}, "snmp_v3_key_missing"),
+    ],
+)
+async def test_snmp_v3_errors_and_recovery(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent,
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, str], error: str,
+) -> None:
+    from custom_components.sophos_firewall import snmp_client
+
+    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)  # the silent cases time out
+    result = await _user_step(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v3"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**V3_USER, **change}
+    )
+    assert result["errors"] == {"base": error}
+    # the passwords are never echoed back into the re-shown form
+    assert "authpass1" not in str(result["data_schema"].schema)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
+    assert result["step_id"] == "write_access"
+
+
 async def test_full_flow_with_snmp(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
     result = await _user_step(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_community": "public"}
+        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v2c"}
+    )
+    assert result["step_id"] == "snmp_v2c"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
     )
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": False})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], SNMP_POLLING)
@@ -85,11 +165,14 @@ async def test_snmp_step_error_and_recovery(
 ) -> None:
     result = await _user_step(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_community": "wrong"}
+        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v2c"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"snmp_community": "wrong"}
     )
     assert result["errors"] == {"base": "snmp_cannot_connect"}
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_community": "public"}
+        result["flow_id"], {"snmp_community": "public"}
     )
     assert result["step_id"] == "write_access"
 
@@ -338,7 +421,7 @@ async def test_options_flow_writes_options_only(hass: HomeAssistant, xml_api: Fa
     assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"snmp_enabled": False, "snmp_community": "public", "write_access": True, **SNMP_POLLING},
+        {"snmp_enabled": False, "snmp_protocol": "v2c", "write_access": True, **SNMP_POLLING},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -355,11 +438,15 @@ async def test_options_flow_tests_snmp_when_enabled(
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    user_input = {"snmp_enabled": True, "snmp_community": "wrong", "write_access": False, **SNMP_POLLING}
+    user_input = {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING}
     result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    assert result["step_id"] == "snmp_v2c"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "wrong"}
+    )
     assert result["errors"] == {"base": "snmp_cannot_connect"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**user_input, "snmp_community": "public"}
+        result["flow_id"], {"snmp_community": "public"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -377,7 +464,10 @@ async def test_options_flow_switches_interface_traffic_off(
     polling = {**SNMP_POLLING, "realtime": {**SNMP_POLLING["realtime"], "poll_snmp_traffic": False}}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"snmp_enabled": True, "snmp_community": "public", "write_access": False, **polling},
+        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **polling},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -392,9 +482,15 @@ async def test_options_flow_skips_snmp_test_when_unchanged(
     await setup_entry(hass, entry)
     snmp_agent.drop_all = True  # a test would fail now
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    # an entry from before 1.4 (no snmp_protocol stored) shows v2c
+    defaults = {str(key): key.default() for key in result["data_schema"].schema if hasattr(key, "default")}
+    assert defaults["snmp_protocol"] == "v2c"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"snmp_enabled": True, "snmp_community": "public", "write_access": False, **SNMP_POLLING},
+        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)  # reload with dead agent
@@ -410,25 +506,83 @@ async def test_interval_out_of_range_is_rejected(hass: HomeAssistant, xml_api: F
     with pytest.raises(InvalidData):
         await hass.config_entries.options.async_configure(
             result["flow_id"],
-            {"snmp_enabled": False, "snmp_community": "public", "write_access": False, **bad},
+            {"snmp_enabled": False, "snmp_protocol": "v2c", "write_access": False, **bad},
         )
 
 
-async def test_options_form_keeps_entered_values_after_error(
+async def test_options_keep_entered_values_after_an_snmp_error(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
+    """The first form's values survive an error in the credentials step."""
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     changed = {**SNMP_POLLING, "realtime": {**SNMP_POLLING["realtime"], "interval_realtime": 77}}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"snmp_enabled": True, "snmp_community": "wrong", "write_access": False, **changed},
+        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **changed},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "wrong"}
     )
     assert result["errors"] == {"base": "snmp_cannot_connect"}
-    realtime = result["data_schema"].schema["realtime"].schema.schema
-    defaults = {str(key): key.default() for key in realtime}
-    assert defaults["interval_realtime"] == 77
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["interval_realtime"] == 77
+
+
+async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry()  # v2c, as set up before 1.4
+    await setup_entry(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    form = {"snmp_enabled": True, "snmp_protocol": "v3", "write_access": False, **SNMP_POLLING}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    assert result["step_id"] == "snmp_v3"
+    # no v3 keys stored yet: leaving them empty is an error
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**V3_USER, "snmp_v3_auth_key": "", "snmp_v3_priv_key": ""}
+    )
+    assert result["errors"] == {"base": "snmp_v3_key_missing"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], V3_USER)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["snmp_protocol"] == "v3"
+    assert "snmp_community" not in entry.options
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
+
+    # later: change an interval only; the passwords stay empty and are kept
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    assert "authpass1" not in str(result["data_schema"]({"snmp_v3_user": "ha"}))
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_v3_user": "ha", "snmp_v3_auth_protocol": "sha256",
+                            "snmp_v3_priv_protocol": "aes"},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["snmp_v3_auth_key"] == "authpass1"
+    assert entry.options["snmp_v3_priv_key"] == "privpass1"
+
+
+async def test_options_switch_from_v3_back_to_v2c(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry(snmp_protocol="v3", **V3_USER)
+    await setup_entry(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["snmp_protocol"] == "v2c"
+    assert not any(key.startswith("snmp_v3_") for key in entry.options)
 
 
 async def test_unexpected_snmp_error_is_reported_as_unknown(
@@ -437,7 +591,7 @@ async def test_unexpected_snmp_error_is_reported_as_unknown(
 ) -> None:
     """The flow's safety net for a bug in the SNMP path. Only reachable by
     injecting an unexpected exception: every real transport, protocol and
-    decoding error is a SophosSNMPError (snmp_cannot_connect)."""
+    decoding error is a SophosSNMPError."""
     from custom_components.sophos_firewall.snmp_client import SNMPClient
 
     async def _bug(self: SNMPClient) -> None:
@@ -449,6 +603,9 @@ async def test_unexpected_snmp_error_is_reported_as_unknown(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"snmp_enabled": True, "snmp_community": "public", "write_access": False, **SNMP_POLLING},
+        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"snmp_community": "public"}
     )
     assert result["errors"] == {"base": "unknown"}

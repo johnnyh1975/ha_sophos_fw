@@ -42,12 +42,10 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
-    CONF_SNMP_COMMUNITY,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
     CONFIG_ENTRY_VERSION,
     DEFAULT_PORT,
-    DEFAULT_SNMP_COMMUNITY,
     DOMAIN,
     EP_ADMIN,
     MANUFACTURER,
@@ -59,7 +57,8 @@ from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .issues import ISSUE_SNMP_UNREACHABLE, async_clear_all_issues, async_clear_issue
 from .mac_hosts import device_removable
 from .services import async_setup_services
-from .snmp_client import SNMPClient
+from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
+from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,10 +121,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
 
     snmp: SophosSnmpCoordinator | None = None
     if entry.options.get(CONF_SNMP_ENABLED, False):
-        snmp_client = SNMPClient(
-            host,
-            community=entry.options.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY),
-        )
+        snmp_client = snmp_client_from_options(host, entry.options)
         try:
             await snmp_client.preload(hass)
         except Exception:  # SNMP is optional — never let it break setup
