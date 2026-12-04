@@ -33,8 +33,8 @@ async def test_setup_and_unload(
     entry = make_entry()
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("binary_sensor.5heynexg_iface_porta").state == "on"
-    assert hass.states.get("sensor.5heynexg_sensor_memory_percent").state == "33"
+    assert hass.states.get("binary_sensor.myfirewall_iface_porta").state == "on"
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -47,7 +47,7 @@ async def test_device_registry_combines_xml_and_snmp(
     await setup_entry(hass, make_entry())
     device = _device(hass)
     assert device.identifiers == {(DOMAIN, ENTRY_ID)}
-    assert device.name == "5HeyneXG"
+    assert device.name == "MyFirewall"
     assert device.manufacturer == "Sophos"
     assert device.model == "SFVH_KV01_SFOS"
     assert device.sw_version == "22.0.2 MR-2-Build546"
@@ -60,9 +60,9 @@ async def test_setup_without_snmp(hass: HomeAssistant, xml_api: FakeSophosApi) -
     await setup_entry(hass, entry)
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.snmp is None
-    assert hass.states.get("sensor.5heynexg_sensor_memory_percent") is None
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent") is None
     device = _device(hass)
-    assert device.name == "5HeyneXG"
+    assert device.name == "MyFirewall"
     assert device.model is None
 
 
@@ -76,10 +76,10 @@ async def test_unreachable_snmp_does_not_block_setup(
     assert entry.state is ConfigEntryState.LOADED
     # XML entities stay; the link state comes from SNMP and is unknown, not
     # guessed from the port's on/off switch
-    iface = hass.states.get("binary_sensor.5heynexg_iface_porta")
+    iface = hass.states.get("binary_sensor.myfirewall_iface_porta")
     assert iface.state == "unknown"
     assert iface.attributes["enabled"] is True and iface.attributes["link_source"] == "snmp"
-    assert hass.states.get("sensor.5heynexg_sensor_memory_percent").state == "unavailable"
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "unavailable"
 
 
 async def test_snmp_preload_failure_continues_without_snmp(
@@ -135,14 +135,14 @@ async def test_failed_hostname_fetch_does_not_rename_device(
     """Regression: a missing hostname renamed the device to its IP address."""
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    assert _device(hass).name == "5HeyneXG"
+    assert _device(hass).name == "MyFirewall"
 
     await hass.config_entries.async_unload(entry.entry_id)
     xml_api.broken_tags.add("AdminSettings")
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
-    assert _device(hass).name == "5HeyneXG"
+    assert _device(hass).name == "MyFirewall"
 
 
 async def test_new_device_without_hostname_is_named_after_host(
@@ -193,11 +193,11 @@ async def test_setup_waits_only_for_the_admin_settings(
     assert xml_api.requests == [("get", "AdminSettings")]
     # async_entries_for_config_entry: async_get_device is deprecated from HA 2026.9
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID)
-    assert [(d.identifiers, d.name) for d in devices] == [({(DOMAIN, ENTRY_ID)}, "5HeyneXG")]
-    assert hass.states.get("binary_sensor.5heynexg_iface_porta") is None  # not yet
+    assert [(d.identifiers, d.name) for d in devices] == [({(DOMAIN, ENTRY_ID)}, "MyFirewall")]
+    assert hass.states.get("binary_sensor.myfirewall_iface_porta") is None  # not yet
 
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert hass.states.get("binary_sensor.5heynexg_iface_porta").state == "on"
+    assert hass.states.get("binary_sensor.myfirewall_iface_porta").state == "on"
     assert sorted(xml_api.requests[1:]) == [
         ("get", tag) for tag in ("DHCPServer", "FirewallRule", "Interface", "WebFilterPolicy")
     ]  # each once — the background refresh does not fetch the admin settings again
@@ -298,8 +298,8 @@ async def test_backup_button_of_older_versions_is_removed(
     registry = er.async_get(hass)
     registry.async_get_or_create(
         "button", DOMAIN, f"{ENTRY_ID}_button_backup", config_entry=entry,
-        suggested_object_id="5heynexg_button_backup",
+        suggested_object_id="myfirewall_button_backup",
     )
     await setup_entry(hass, entry)
-    assert registry.async_get("button.5heynexg_button_backup") is None
+    assert registry.async_get("button.myfirewall_button_backup") is None
     assert not [e for e in er.async_entries_for_config_entry(registry, ENTRY_ID) if e.domain == "button"]

@@ -19,11 +19,11 @@ from .conftest import make_entry, setup_entry
 from .fake_snmp import SOPHOS, FakeSnmpAgent, Integer, sophos_mib
 from .fake_sophos import FakeSophosApi
 
-IFACE = "binary_sensor.5heynexg_iface_porta"
-RULE = "binary_sensor.5heynexg_fwrule_allow_lan_to_iot"
-MEMORY = "sensor.5heynexg_sensor_memory_percent"
-HTTP_HITS = "sensor.5heynexg_sensor_http_hits"
-VPN = "binary_sensor.5heynexg_vpn_1"
+IFACE = "binary_sensor.myfirewall_iface_porta"
+RULE = "binary_sensor.myfirewall_fwrule_allow_lan_to_iot"
+MEMORY = "sensor.myfirewall_sensor_memory_percent"
+HTTP_HITS = "sensor.myfirewall_sensor_http_hits"
+VPN = "binary_sensor.myfirewall_vpn_1"
 
 
 @pytest.fixture(autouse=True)
@@ -279,7 +279,7 @@ async def test_booting_hardware_appliance_is_not_marked_virtual(
         snmp_agent.set(oid, value)
     await _refresh_snmp(hass, entry, "health")
     assert snmp.is_virtual is False
-    assert _state(hass, "sensor.5heynexg_sensor_cpu_temperature") == "42.0"
+    assert _state(hass, "sensor.myfirewall_sensor_cpu_temperature") == "42.0"
 
 
 async def test_hardware_appliance_keeps_health_polling(
@@ -303,7 +303,7 @@ async def test_failed_first_health_fetch_does_not_mark_virtual(
     hardware_agent.drop_all = False
     await _refresh_snmp(hass, entry)
     assert entry.runtime_data.snmp.is_virtual is False
-    assert _state(hass, "sensor.5heynexg_sensor_cpu_temperature") == "42.0"
+    assert _state(hass, "sensor.myfirewall_sensor_cpu_temperature") == "42.0"
 
 
 async def test_hit_counter_reset_on_agent_is_passed_through(
