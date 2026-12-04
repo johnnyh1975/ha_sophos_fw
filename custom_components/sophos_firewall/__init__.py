@@ -131,6 +131,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         except Exception:  # SNMP is optional — never let it break setup
             _LOGGER.exception("SNMP could not be initialised for %s; continuing without SNMP", host)
         else:
+            # The engine's UDP transport and timer must go with the entry,
+            # also when a later setup step fails.
+            entry.async_on_unload(snmp_client.close)
             snmp = SophosSnmpCoordinator(hass, entry, snmp_client)
     snmp_done = time.monotonic()
 

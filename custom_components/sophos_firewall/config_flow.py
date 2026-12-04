@@ -252,6 +252,8 @@ async def async_test_snmp_connection(
     except Exception:
         _LOGGER.exception("Unexpected error during SNMP connection test")
         return {"base": "unknown"}
+    finally:
+        client.close()
     return {}
 
 

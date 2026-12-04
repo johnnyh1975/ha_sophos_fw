@@ -1032,18 +1032,14 @@ def _ap_index(name: str) -> str:
 async def test_access_points_and_poe(
     hass: HomeAssistant, xml_api: FakeSnmpAgent, snmp_agent: FakeSnmpAgent
 ) -> None:
-    import ipaddress
-
-    from puresnmp.types import Gauge, IpAddress
-
-    from .fake_snmp import OctetString
+    from .fake_snmp import Gauge, IpAddress, OctetString
 
     ap = f"{SOPHOS}.7.1.1"
     for name, status, clients, ip in (("AP-Garden", 0, 5, "10.10.0.21"), ("AP-Loft", 1, 0, "10.10.0.22")):
         idx = _ap_index(name)
         snmp_agent.set(f"{ap}.1.{idx}", OctetString(name.encode()))
         snmp_agent.set(f"{ap}.2.{idx}", OctetString(b"APX 120"))
-        snmp_agent.set(f"{ap}.3.{idx}", IpAddress(ipaddress.IPv4Address(ip)))
+        snmp_agent.set(f"{ap}.3.{idx}", IpAddress(ip))
         snmp_agent.set(f"{ap}.5.{idx}", Integer(status))
         snmp_agent.set(f"{ap}.6.{idx}", Integer(clients))
     poe = f"{SOPHOS}.9.5.1"

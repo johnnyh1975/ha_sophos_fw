@@ -1,11 +1,12 @@
 """SNMPClient against a real UDP SNMP agent (tests/fake_snmp.py).
 
-Every test drives the real puresnmp stack over a real socket — encoding,
+Every test drives the real pysnmp stack over a real socket — encoding,
 GETBULK walks, timeouts and error mapping are all exercised for real.
 """
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from datetime import timedelta
 
 import pytest
@@ -44,6 +45,22 @@ async def _client(hass: HomeAssistant, community: str = "public") -> SNMPClient:
     client = SNMPClient("127.0.0.1", community=community)
     await client.preload(hass)
     return client
+
+
+@pytest.fixture(autouse=True)
+def _close_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Close every client a test preloads (in the integration, the entry does)."""
+    clients: list[SNMPClient] = []
+    preload = SNMPClient.preload
+
+    async def tracked(self: SNMPClient, hass: HomeAssistant) -> None:
+        clients.append(self)
+        await preload(self, hass)
+
+    monkeypatch.setattr(SNMPClient, "preload", tracked)
+    yield
+    for client in clients:
+        client.close()
 
 
 # ── Value helpers ─────────────────────────────────────────────────────────────
@@ -85,17 +102,27 @@ def test_table_column_reads_index_not_column() -> None:
 
 def test_client_requires_preload() -> None:
     with pytest.raises(RuntimeError, match="preload"):
-        SNMPClient("127.0.0.1", community="public")._get_client()
+        SNMPClient("127.0.0.1", community="public")._get_session()
 
 
-async def test_concurrent_preloads_patch_once(hass: HomeAssistant, snmp_agent: FakeSnmpAgent) -> None:
+async def test_concurrent_preloads_get_their_own_engine(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent
+) -> None:
+    """Several entries set up in parallel: one engine each, all usable."""
     clients = [SNMPClient("127.0.0.1", community="public") for _ in range(3)]
     await asyncio.gather(*(c.preload(hass) for c in clients))
-    from puresnmp.plugins import security
-
-    assert security._sophos_ha_patched is True
+    assert len({id(c._get_session().engine) for c in clients}) == 3
     for client in clients:
         assert await client.test_connection() == "MyFirewall"
+
+
+async def test_close_releases_the_engine(hass: HomeAssistant, snmp_agent: FakeSnmpAgent) -> None:
+    client = await _client(hass)
+    assert await client.test_connection() == "MyFirewall"
+    client.close()
+    client.close()  # idempotent
+    with pytest.raises(RuntimeError, match="preload"):
+        await client.test_connection()
 
 
 # ── Data ──────────────────────────────────────────────────────────────────────
@@ -255,41 +282,55 @@ async def test_unexpected_errors_are_not_masked(hass: HomeAssistant, snmp_agent:
     async def broken(*args, **kwargs):
         raise KeyError("bug")
 
-    monkeypatch.setattr(client._get_client(), "multiget", broken)
+    monkeypatch.setattr(client, "_request", broken)
     with pytest.raises(KeyError):
         await client.get_stats()
 
 
-# ── UDP transport (replacement for puresnmp's send_udp) ───────────────────────
+# ── UDP transport ─────────────────────────────────────────────────────────────
 
 
-async def test_cancelled_request_closes_its_socket(
+async def test_cancelled_requests_do_not_leak_sockets(
     hass: HomeAssistant, snmp_agent: FakeSnmpAgent, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """puresnmp's own sender leaked the socket when the request was cancelled."""
+    """puresnmp leaked a socket per cancelled request (hence our old sender).
+
+    pysnmp sends every request of an engine through one UDP transport; a
+    request cancelled by the operation budget must not open more, and
+    close() must close it.
+    """
+    from pysnmp.carrier.asyncio.dgram.base import DgramAsyncioProtocol
+
     from custom_components.sophos_firewall import snmp_client as module
 
-    transports: list[asyncio.DatagramTransport] = []
-    original = module._UDPRequest.connection_made
+    transports: list[asyncio.BaseTransport] = []
+    original = DgramAsyncioProtocol.connection_made
 
     def track(self, transport):
         transports.append(transport)
         original(self, transport)
 
-    monkeypatch.setattr(module._UDPRequest, "connection_made", track)
+    monkeypatch.setattr(DgramAsyncioProtocol, "connection_made", track)
     monkeypatch.setattr(module, "SNMP_OPERATION_BUDGET", 0.2)  # cancels mid-attempt
     client = await _client(hass)
     snmp_agent.drop_all = True
-    with pytest.raises(SophosSNMPError):
-        await client.get_stats()
-    assert transports
-    assert all(t.is_closing() for t in transports)
+    for _ in range(3):
+        with pytest.raises(SophosSNMPError):
+            await client.get_stats()
+    client.close()
+    # the fake agent's own server transport was opened before the patch
+    assert len(transports) == 1
+    assert transports[0].is_closing()
 
 
-async def test_icmp_port_unreachable_fails_fast(
+async def test_closed_port_raises_within_the_budget(
     hass: HomeAssistant, socket_enabled: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A host without SNMP answers with ICMP port-unreachable → immediate error."""
+    """A host without SNMP: an error within the time limits, never a hang.
+
+    puresnmp failed at once on the ICMP port-unreachable; pysnmp ignores
+    ICMP errors, so this now takes SNMP_TIMEOUT × SNMP_RETRIES.
+    """
     import socket
 
     from custom_components.sophos_firewall import snmp_client as module
@@ -298,14 +339,14 @@ async def test_icmp_port_unreachable_fails_fast(
     sock.bind(("127.0.0.1", 0))
     closed_port = sock.getsockname()[1]
     sock.close()
-    monkeypatch.setattr(module, "SNMP_TIMEOUT", 5)  # would take 5 s if not fast
+    monkeypatch.setattr(module, "SNMP_TIMEOUT", 0.2)
     client = SNMPClient("127.0.0.1", community="public", port=closed_port)
     await client.preload(hass)
     loop = asyncio.get_running_loop()
     start = loop.time()
     with pytest.raises(SophosSNMPError):
         await client.get_stats()
-    assert loop.time() - start < 1
+    assert loop.time() - start < 2
 
 
 async def test_lost_packets_are_retried(
@@ -376,3 +417,64 @@ async def test_placeholder_texts_are_missing_values(
     client = await _client(hass)
     assert (await client.get_device_info()).webcat_version is None
     assert (await client.get_licenses())["enh_plus"].expiry_date is None
+
+
+# ── pysnmp edge cases ─────────────────────────────────────────────────────────
+
+
+def test_value_helpers_read_pysnmp_types() -> None:
+    from pysnmp.proto.rfc1902 import IpAddress, ObjectName
+
+    assert to_str(IpAddress("10.0.0.1")) == "10.0.0.1"
+    assert to_str(ObjectName("1.3.6.1")) == "1.3.6.1"
+
+
+async def test_unusable_target_raises(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unresolvable host fails preload with SophosSNMPError, engine closed."""
+    from pysnmp.hlapi.v3arch import asyncio as hlapi
+
+    async def unresolvable(*args, **kwargs):
+        raise OSError("name resolution failed")
+
+    monkeypatch.setattr(hlapi.UdpTransportTarget, "create", unresolvable)
+    client = SNMPClient("firewall.invalid", community="public")
+    with pytest.raises(SophosSNMPError, match="unusable"):
+        await client.preload(hass)
+    with pytest.raises(RuntimeError, match="preload"):
+        client._get_session()
+
+
+async def test_error_status_raises(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An agent's error-status (e.g. genErr) is a failure, not a value."""
+    from pysnmp.hlapi.v3arch import asyncio as hlapi
+
+    client = await _client(hass)
+
+    async def gen_err(*args, **kwargs):
+        return None, 5, 1, ()
+
+    monkeypatch.setattr(hlapi, "get_cmd", gen_err)
+    with pytest.raises(SophosSNMPError, match="at index 1"):
+        await client.get_stats()
+
+
+async def test_walk_stops_on_empty_answer_and_refuses_loops(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = await _client(hass)
+    root = f"{VPN_ENTRY}.2"
+
+    async def empty(kind, oids):
+        return []
+
+    monkeypatch.setattr(client, "_request", empty)
+    assert await client._walk_column(root) == []
+
+    async def same_oid(kind, oids):
+        return [(f"{root}.1", OctetString(b"a")), (f"{root}.1", OctetString(b"a"))]
+
+    monkeypatch.setattr(client, "_request", same_oid)
+    with pytest.raises(SophosSNMPError, match="not increasing"):
+        await client._walk_column(root)

@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import asyncio
 import socket
-from datetime import timedelta
 from typing import Any
 
 from pysnmp.carrier.asyncio.dgram import udp
@@ -44,26 +43,11 @@ __all__ = [
     "Counter64", "FakeSnmpAgent", "Gauge", "Integer", "IpAddress", "OctetString", "TimeTicks",
 ]
 
-# Values built with puresnmp/x690 types (older tests) map to the same SNMP type.
-_FOREIGN_TYPES: dict[str, Any] = {
-    "Integer": rfc1902.Integer, "OctetString": rfc1902.OctetString,
-    "Gauge": rfc1902.Gauge32, "Counter": rfc1902.Counter32,
-    "Counter64": rfc1902.Counter64, "TimeTicks": rfc1902.TimeTicks,
-    "IpAddress": rfc1902.IpAddress,
-}
-
-
 def _value(value: Any) -> Any:
-    """Return ``value`` as a pysnmp SNMP value."""
-    if hasattr(value, "tagSet"):
-        return value
-    cls = _FOREIGN_TYPES[type(value).__name__]
-    raw = value.pythonize()
-    if isinstance(raw, timedelta):
-        raw = round(raw.total_seconds() * 100)
-    elif cls is rfc1902.IpAddress:
-        raw = str(raw)
-    return cls(raw)
+    """Return ``value`` if it is an SNMP value (catches plain ints/strings)."""
+    if not hasattr(value, "tagSet"):
+        raise TypeError(f"not an SNMP value: {value!r} — use the types from fake_snmp")
+    return value
 
 
 def _key(oid: Any) -> tuple[int, ...]:

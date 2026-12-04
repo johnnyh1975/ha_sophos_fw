@@ -76,7 +76,7 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 WRITE_READBACK_ATTEMPTS = 6
 WRITE_READBACK_INTERVAL = 5.0  # seconds
 
-# SNMP timing. puresnmp retries each PDU itself; the per-operation budget
+# SNMP timing. pysnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll
 # cycle for more than SNMP_OPERATION_BUDGET seconds.
 # The SFOS agent answers requests one after another: a burst of parallel
