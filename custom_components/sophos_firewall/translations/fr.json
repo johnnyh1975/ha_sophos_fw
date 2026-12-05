@@ -179,7 +179,7 @@
       "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
       "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
-      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu et que Home Assistant est un gestionnaire autorisé, ou le mot de passe et l'algorithme de chiffrement : s'ils sont faux, le pare-feu ne répond pas du tout.",
+      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
     },
     "abort": {
@@ -307,7 +307,7 @@
       "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
       "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
-      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu et que Home Assistant est un gestionnaire autorisé, ou le mot de passe et l'algorithme de chiffrement : s'ils sont faux, le pare-feu ne répond pas du tout.",
+      "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
     }
   },

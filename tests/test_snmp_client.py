@@ -8,6 +8,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from datetime import timedelta
+from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -20,6 +22,7 @@ from custom_components.sophos_firewall.models import (
     VpnTunnel,
 )
 from custom_components.sophos_firewall.snmp_client import (
+    SnmpV3Credentials,
     SNMPClient,
     SophosSNMPError,
     table_column,
@@ -321,6 +324,48 @@ async def test_cancelled_requests_do_not_leak_sockets(
     # the fake agent's own server transport was opened before the patch
     assert len(transports) == 1
     assert transports[0].is_closing()
+
+
+@pytest.mark.parametrize("v3", [False, True], ids=["v2c", "v3"])
+async def test_no_file_io_in_the_event_loop_after_preload(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent, v3: bool
+) -> None:
+    """preload() loads every MIB module; requests never touch the disk in the loop.
+
+    pysnmp loads MIB modules lazily: on the first request (var-binds) and the
+    first received packet (rfc3412 imports snmpInPkts). Field test on SFOS
+    22.0.3 MR-3 / HA 2026.12 logged "Detected blocking call" for both (#65).
+    HA's detector skips open/listdir under tests, so count them here.
+    """
+    import builtins
+    import os
+    import threading
+
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
+    cred = SnmpV3Credentials("ha", "sha256", "authpass1", "aes", "privpass1") if v3 else None
+    # Warm up the fake agent, which shares the loop, so only the client's I/O counts.
+    warm = SNMPClient("127.0.0.1", v3=cred)
+    await warm.preload(hass)
+    await warm.test_connection()
+
+    client = SNMPClient("127.0.0.1", v3=cred)
+    await client.preload(hass)
+    loop_thread = threading.get_ident()
+    calls: list[str] = []
+
+    def recorder(name: str, real: Any) -> Any:
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            if threading.get_ident() == loop_thread:
+                calls.append(f"{name}{args[:1]}")
+            return real(*args, **kwargs)
+        return wrapped
+
+    with (
+        patch.object(builtins, "open", recorder("open", builtins.open)),
+        patch.object(os, "listdir", recorder("listdir", os.listdir)),
+    ):
+        assert await client.test_connection()
+    assert calls == []
 
 
 async def test_closed_port_raises_within_the_budget(

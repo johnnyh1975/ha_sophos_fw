@@ -179,7 +179,7 @@
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
       "unknown": "Onverwachte fout — zie het Home Assistant-logboek.",
       "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
-      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld en Home Assistant een toegestane manager is, of het versleutelingswachtwoord en -algoritme: als die fout zijn, antwoordt de firewall helemaal niet.",
+      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in."
     },
     "abort": {
@@ -307,7 +307,7 @@
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
       "unknown": "Onverwachte fout — zie het Home Assistant-logboek.",
       "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
-      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld en Home Assistant een toegestane manager is, of het versleutelingswachtwoord en -algoritme: als die fout zijn, antwoordt de firewall helemaal niet.",
+      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in."
     }
   },

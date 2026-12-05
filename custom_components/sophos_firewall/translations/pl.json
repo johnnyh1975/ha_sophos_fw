@@ -179,7 +179,7 @@
       "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
       "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant.",
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
-      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze i czy Home Assistant jest dozwolonym menedżerem, albo hasło i algorytm szyfrowania: jeśli są błędne, zapora w ogóle nie odpowiada.",
+      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania."
     },
     "abort": {
@@ -307,7 +307,7 @@
       "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",
       "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant.",
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
-      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze i czy Home Assistant jest dozwolonym menedżerem, albo hasło i algorytm szyfrowania: jeśli są błędne, zapora w ogóle nie odpowiada.",
+      "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania."
     }
   },

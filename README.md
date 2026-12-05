@@ -90,7 +90,7 @@ The menu paths are those of the English SFOS 22 interface.
 The integration speaks **SNMPv3** (recommended) or SNMPv2c. SNMPv3 checks a user and password and encrypts the traffic; SNMPv2c sends the community name in clear text, so anyone on the network path can read it.
 
 1. **Administration → SNMP:** enable the SNMP agent, then either
-   - **SNMPv3:** create an SNMPv3 user. The firewall offers the authentication algorithms MD5, SHA256 and SHA512 and the encryption algorithms AES, DES and None; SHA256 or SHA512 with AES is the safe choice. Enter the Home Assistant IP as the authorized host and allow queries; or
+   - **SNMPv3:** create an SNMPv3 user. The firewall offers the authentication algorithms MD5, SHA256 and SHA512 and the encryption algorithms AES, DES and None; SHA256 or SHA512 with AES is the safe choice. There is no authorized host to enter: SFOS keeps that field inactive for SNMPv3 users, and the Sophos online-help correction says the list applies to traps only ([Sophos Community](https://community.sophos.com/product-documentation/i/feedback/snmpv3-online-help-correction); seen on SFOS 22.0.3 MR-3). Access is limited by the user's credentials and by *Device access* (step 2); or
    - **SNMPv2c:** create a community under "SNMPv1/v2c". The community name is the community string. Enter the Home Assistant IP as the authorized host and allow queries.
 2. **Administration → Device access:** allow SNMP for the Home Assistant zone.
 
@@ -485,7 +485,7 @@ Further reading: [Top 25 blocked connections as a dashboard](docs/top25_blocked_
 The API is off, or the Home Assistant IP is missing under *Backup & firmware → API → Allowed IP address*. After the fix, the notice disappears by itself on the next attempt.
 
 **Repair notice "SNMP agent not answering"**
-Appears when the agent has not answered for over 10 minutes since the integration started. Check: agent enabled, Home Assistant IP as authorized host, SNMP allowed for the zone under *Device access*, and the credentials: the SNMPv2c community name, or the SNMPv3 encryption password and algorithm. The firewall ignores a wrong community or an SNMPv3 request it cannot decrypt without an error message; this looks like a timeout. If you don't use SNMP, turn it off in the options.
+Appears when the agent has not answered for over 10 minutes since the integration started. Check: agent enabled, Home Assistant IP as authorized host (SNMPv2c only), SNMP allowed for the zone under *Device access*, and the credentials: the SNMPv2c community name, or the SNMPv3 encryption password and algorithm. The firewall ignores a wrong community or an SNMPv3 request it cannot decrypt without an error message; this looks like a timeout. If you don't use SNMP, turn it off in the options.
 
 **"The firewall rejected the SNMPv3 user"**
 The user name, the authentication password or the authentication algorithm does not match the SNMPv3 user on the firewall.

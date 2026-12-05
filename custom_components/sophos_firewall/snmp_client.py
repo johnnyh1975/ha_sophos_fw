@@ -404,16 +404,29 @@ class SNMPClient:
     async def preload(self, hass: HomeAssistant) -> None:
         """Create the pysnmp engine in the import executor and the target.
 
-        ``SnmpEngine()`` loads MIB modules from disk; HA core's ``snmp``
-        integration creates it in the executor for the same reason.
-        ``UdpTransportTarget.create`` resolves the host (asynchronously).
+        ``SnmpEngine()`` loads MIB modules from disk, and pysnmp loads more
+        lazily: on the first request (var-binds) and the first received
+        packet (rfc3412 imports ``snmpInPkts``). Field test on SFOS 22.0.3
+        MR-3 / HA 2026.12 logged "Detected blocking call" for both (#65).
+        So everything is loaded here, in the executor, exactly as HA core's
+        ``snmp`` integration does (``homeassistant/components/snmp/util.py``,
+        ``_get_snmp_engine``). The hlapi reuses ``engine.cache["mibViewController"]``
+        (``pysnmp/hlapi/varbinds.py``). ``UdpTransportTarget.create``
+        resolves the host (asynchronously).
         """
 
         def _load() -> tuple[Any, Any, Any]:
             from pysnmp.hlapi.v3arch.asyncio import CommunityData, ContextData, SnmpEngine
+            from pysnmp.smi import view
 
+            engine = SnmpEngine()
+            mib_view_controller = view.MibViewController(
+                engine.message_dispatcher.mib_instrum_controller.get_mib_builder()
+            )
+            engine.cache["mibViewController"] = mib_view_controller
+            mib_view_controller.mibBuilder.load_modules()
             auth = _usm_user(self._v3) if self._v3 else CommunityData(self._community, mpModel=1)
-            return SnmpEngine(), auth, ContextData()
+            return engine, auth, ContextData()
 
         engine, auth, context = await hass.async_add_import_executor_job(_load)
         from pysnmp.hlapi.v3arch.asyncio import UdpTransportTarget

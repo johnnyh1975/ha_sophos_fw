@@ -179,7 +179,7 @@
       "snmp_cannot_connect": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall, the community string and that Home Assistant is an allowed manager.",
       "unknown": "Unexpected error — see the Home Assistant log.",
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
-      "snmp_v3_no_answer": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall and Home Assistant is an allowed manager, or the encryption password and algorithm: the firewall does not answer at all if they are wrong.",
+      "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
     },
     "abort": {
@@ -307,7 +307,7 @@
       "snmp_cannot_connect": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall, the community string and that Home Assistant is an allowed manager.",
       "unknown": "Unexpected error — see the Home Assistant log.",
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
-      "snmp_v3_no_answer": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall and Home Assistant is an allowed manager, or the encryption password and algorithm: the firewall does not answer at all if they are wrong.",
+      "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
     }
   },

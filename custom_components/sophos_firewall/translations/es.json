@@ -179,7 +179,7 @@
       "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
       "unknown": "Error inesperado: consulta el registro de Home Assistant.",
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
-      "snmp_v3_no_answer": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall y que Home Assistant sea un gestor permitido, o la contraseña y el algoritmo de cifrado: si son incorrectos, el firewall no responde en absoluto.",
+      "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
     },
     "abort": {
@@ -307,7 +307,7 @@
       "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
       "unknown": "Error inesperado: consulta el registro de Home Assistant.",
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
-      "snmp_v3_no_answer": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall y que Home Assistant sea un gestor permitido, o la contraseña y el algoritmo de cifrado: si son incorrectos, el firewall no responde en absoluto.",
+      "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
     }
   },
