@@ -102,7 +102,7 @@ async def test_parses_all_record_types(client: SophosClient) -> None:
     dhcp = await client.get_dhcp_servers()
     assert dhcp["Main_DHCP"].running is True
     assert dhcp["Main_DHCP"].static_leases[0] == {
-        "MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "10.10.0.50", "HostName": "nas"
+        "MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "192.0.2.50", "HostName": "nas"
     }
     assert dhcp["Main_DHCP"].default_lease_time == 1440
     assert dhcp["Main_DHCP"].max_lease_time == 2880
@@ -613,7 +613,7 @@ async def test_timed_out_host_creation_is_read_back(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
     xml_api.timeout_sets.add("IPHost")
-    assert await client.block_ip_in_group("Empty Devices", "10.10.0.77", "Tablet") == (True, "Tablet")
+    assert await client.block_ip_in_group("Empty Devices", "192.0.2.77", "Tablet") == (True, "Tablet")
     assert xml_api.count("set", "IPHost") == 1
 
 
