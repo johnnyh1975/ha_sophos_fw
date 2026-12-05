@@ -28,6 +28,12 @@ env/
 *.swp
 *.swo
 
+# Secrets that must never be committed
+.env
+.env.*
+*.pem
+*.key
+
 # OS
 .DS_Store
 Thumbs.db

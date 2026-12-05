@@ -19,10 +19,21 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    # Wait a week before proposing a new version, so that a compromised or
+    # broken release has time to be noticed and pulled first.
+    cooldown:
+      default-days: 7
 
-  # The workflow files themselves (actions/checkout, actions/setup-python,
-  # hacs/action, home-assistant/actions, softprops/action-gh-release, ...).
+  # The workflow files themselves. The actions are pinned to commit SHAs with
+  # the version as a comment; Dependabot updates both together.
+  # hacs/action and home-assistant/actions/hassfest have no releases and are
+  # pinned to a commit of their default branch: Dependabot does not move
+  # those, so bump them by hand now and then (git ls-remote <repo> HEAD).
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait a week before proposing a new version, so that a compromised or
+    # broken release has time to be noticed and pulled first.
+    cooldown:
+      default-days: 7
