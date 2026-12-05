@@ -38,11 +38,14 @@ rules:
   dependency-transparency:
     status: done
     comment: >
-      pysnmp>=7.1.21,<8 (BSD-2-Clause, github.com/lextudio/pysnmp), the
-      library Home Assistant core's snmp integration uses. Its workflows
-      (build-test.yml) test on CI; a PyPI publishing job was not found in
-      the repository (checked 2026-12-04), so "published by CI" is not
-      verified. The XML API client is part of this repository.
+      pysnmp>=7.1.21,<8: BSD-2-Clause, on PyPI, and each version matches a
+      tag in github.com/lextudio/pysnmp (v7.1.21, v7.1.27). The rule's
+      "should" for publishing from a public CI pipeline is not met:
+      releases are published by semantic-release (.releaserc →
+      .github/workflows/sr-release.sh, "poetry publish" with a token), and
+      no workflow runs it (checked 2026-12-05). It is the library Home
+      Assistant core's own snmp integration requires. The XML API client
+      is part of this repository.
   docs-actions:
     status: done
     comment: README "Aktionen", services.yaml and translated field descriptions.
