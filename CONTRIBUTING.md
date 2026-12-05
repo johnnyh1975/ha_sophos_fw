@@ -15,29 +15,25 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 - **Root cause, not symptom.** For a bug, explain what actually goes wrong, and add a test that fails without your fix.
 - **Safe writes.** Changes to the firewall only happen when the user has turned on "Allow changes", and always as read → change → write the whole object back → confirm.
 - **Small steps.** One topic per pull request.
+- **No private data.** Test data often starts as someone's diagnostics or log. Before it goes into a test, replace addresses with `192.0.2.x` or `198.51.100.x` (RFC 5737), MACs with `aa:bb:cc:xx:xx:xx`, and names, serial numbers and accounts with invented ones. The CI checks addresses, MACs, e-mail addresses and tokens in every added line (`scripts/check_private_data.py`); names and serial numbers it cannot recognise.
 
 ## Testing on your own machine
 
 You need Python 3.13 (oldest supported Home Assistant, 2025.5) and Python 3.14 (current Home Assistant).
 
 ```bash
-# oldest supported Home Assistant
-python3.13 -m venv .venv-min
-.venv-min/bin/pip install -r .github/ci/requirements-test-min.txt "mypy==2.3.1" ruff
-.venv-min/bin/python -m pytest tests/ -n auto -q
-.venv-min/bin/mypy
-.venv-min/bin/ruff check custom_components/
-
-# current Home Assistant
+# current Home Assistant: every check, the tests with coverage
 python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-test.txt
-.venv/bin/python -m pytest tests/ -n auto -q
+PYTHON=.venv/bin/python bash scripts/check_all.sh
 
-# repository checks (plain Python)
-python3 scripts/check_translations.py
-python3 scripts/check_version_badge.py
-python3 scripts/check_markdown_links.py
+# oldest supported Home Assistant: every check, mypy, the tests
+python3.13 -m venv .venv-min
+.venv-min/bin/pip install -r .github/ci/requirements-test-min.txt "mypy==2.3.1" "$(grep -E '^ruff==' requirements-test.txt)"
+PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick
 ```
+
+`scripts/check_all.sh` runs what the CI runs, except hassfest, the HACS validation and CodeQL. It stops at the first failing step.
 
 The tests use realistic fakes of the firewall (`tests/fake_sophos.py`, `tests/fake_snmp.py`), so no firewall is needed. Testing on a real firewall is still very welcome. Please describe in the pull request what you tried and on which model and SFOS version.
 
