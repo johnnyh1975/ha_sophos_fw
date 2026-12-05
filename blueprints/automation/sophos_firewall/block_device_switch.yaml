@@ -1,0 +1,92 @@
+blueprint:
+  name: Sophos Firewall – block a device with a switch
+  description: >
+    A helper switch (toggle) blocks or unblocks a device: on means blocked.
+    Put the helper on a dashboard, and anyone in the household can block a
+    device without the Sophos web interface. It adds the device's MAC host
+    to a blocking rule on the firewall and takes it out again.
+
+
+    **Set up once on the firewall** (README, "Block a device by MAC"): a MAC
+    host for the device, a placeholder MAC host, and a "Drop" rule at the top
+    with only the placeholder as its source.
+
+
+    **In Home Assistant:** a toggle helper (Settings → Devices & services →
+    Helpers), and in the integration "Allow changes" and "MAC hosts"
+    switched on (version 1.3.0 or later).
+
+
+    When Home Assistant starts, the blueprint sets the firewall to the
+    helper's state.
+  domain: automation
+  author: johnnyh1975
+  source_url: https://github.com/johnnyh1975/ha_sophos_fw/blob/main/blueprints/automation/sophos_firewall/block_device_switch.yaml
+  homeassistant:
+    min_version: "2025.5.0"
+  input:
+    firewall:
+      name: Firewall
+      description: The Sophos Firewall entry.
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    rule:
+      name: Block rule
+      description: The switch of the firewall rule that blocks (action "Drop" or "Reject").
+      selector:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain: switch
+    device:
+      name: Device
+      description: The device's MAC host (or a MAC host list).
+      selector:
+        device:
+          filter:
+            - integration: sophos_firewall
+              model: MAC host
+            - integration: sophos_firewall
+              model: MAC host list
+    helper:
+      name: Helper switch
+      description: A toggle helper; on means blocked.
+      selector:
+        entity:
+          filter:
+            domain: input_boolean
+
+# A firewall write takes 10 to 60 seconds; queue rather than run in parallel,
+# so quick toggling is applied in order.
+mode: queued
+
+triggers:
+  - trigger: state
+    entity_id: !input helper
+    to: ["on", "off"]
+  - trigger: homeassistant
+    event: start
+
+variables:
+  helper: !input helper
+
+conditions:
+  # Unavailable or unknown helper (e.g. just after a restart): do nothing.
+  - "{{ states(helper) in ['on', 'off'] }}"
+
+actions:
+  # Both actions change nothing if the device is already in the wanted state.
+  - if: "{{ is_state(helper, 'on') }}"
+    then:
+      - action: sophos_firewall.add_to_rule
+        data:
+          config_entry_id: !input firewall
+          rule_entity: !input rule
+          network_device: !input device
+    else:
+      - action: sophos_firewall.remove_from_rule
+        data:
+          config_entry_id: !input firewall
+          rule_entity: !input rule
+          network_device: !input device

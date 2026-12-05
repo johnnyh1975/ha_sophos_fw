@@ -1,0 +1,124 @@
+blueprint:
+  name: Sophos Firewall – block a device on a schedule
+  description: >
+    Blocks a device at a set time on chosen weekdays and unblocks it again,
+    also across midnight (e.g. 21:00 to 07:00). It adds the device's MAC host
+    to a blocking rule on the firewall and takes it out again.
+
+
+    **Set up once on the firewall** (README, "Block a device by MAC"): a MAC
+    host for the device, a placeholder MAC host, and a "Drop" rule at the top
+    with only the placeholder as its source.
+
+
+    **In the integration:** "Allow changes" and "MAC hosts" switched on
+    (version 1.3.0 or later).
+
+
+    When Home Assistant starts, the blueprint sets the state that should
+    apply right now, so a missed unblock time does not leave the device
+    blocked.
+  domain: automation
+  author: johnnyh1975
+  source_url: https://github.com/johnnyh1975/ha_sophos_fw/blob/main/blueprints/automation/sophos_firewall/block_device_schedule.yaml
+  homeassistant:
+    min_version: "2025.5.0"
+  input:
+    firewall:
+      name: Firewall
+      description: The Sophos Firewall entry.
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    rule:
+      name: Block rule
+      description: The switch of the firewall rule that blocks (action "Drop" or "Reject").
+      selector:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain: switch
+    device:
+      name: Device
+      description: The device's MAC host (or a MAC host list).
+      selector:
+        device:
+          filter:
+            - integration: sophos_firewall
+              model: MAC host
+            - integration: sophos_firewall
+              model: MAC host list
+    block_from:
+      name: Block from
+      default: "21:00:00"
+      selector:
+        time: {}
+    block_until:
+      name: Block until
+      description: If earlier than "Block from", the block ends the next day.
+      default: "07:00:00"
+      selector:
+        time: {}
+    weekdays:
+      name: Weekdays
+      description: Days on which the block starts. A block across midnight ends the next morning, whatever day that is.
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          mode: list
+          options:
+            - { label: Monday, value: mon }
+            - { label: Tuesday, value: tue }
+            - { label: Wednesday, value: wed }
+            - { label: Thursday, value: thu }
+            - { label: Friday, value: fri }
+            - { label: Saturday, value: sat }
+            - { label: Sunday, value: sun }
+
+# A firewall write takes 10 to 60 seconds; queue rather than run in parallel.
+mode: queued
+
+triggers:
+  - trigger: time
+    at: !input block_from
+  - trigger: time
+    at: !input block_until
+  - trigger: homeassistant
+    event: start
+
+variables:
+  block_from: !input block_from
+  block_until: !input block_until
+  weekdays: !input weekdays
+  # Whether the device should be blocked right now. Every trigger runs the
+  # same check, so the start trigger restores the state a missed time
+  # trigger would have set. Times compare as "HH:MM:SS" strings.
+  blocked: >-
+    {% set days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}
+    {% set t = now().strftime('%H:%M:%S') %}
+    {% set today = days[now().weekday()] %}
+    {% set yesterday = days[(now().weekday() + 6) % 7] %}
+    {% if block_from == block_until %}
+      false
+    {% elif block_from < block_until %}
+      {{ today in weekdays and block_from <= t < block_until }}
+    {% else %}
+      {{ (today in weekdays and t >= block_from) or (yesterday in weekdays and t < block_until) }}
+    {% endif %}
+
+actions:
+  # Both actions change nothing if the device is already in the wanted state.
+  - if: "{{ blocked }}"
+    then:
+      - action: sophos_firewall.add_to_rule
+        data:
+          config_entry_id: !input firewall
+          rule_entity: !input rule
+          network_device: !input device
+    else:
+      - action: sophos_firewall.remove_from_rule
+        data:
+          config_entry_id: !input firewall
+          rule_entity: !input rule
+          network_device: !input device
