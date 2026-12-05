@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something the integration should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [roadmap](https://github.com/johnnyh1975/ha_sophos_fw/issues/66) first; your idea may already be there.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to achieve
+      description: The situation and the goal, e.g. "block my children's devices in the evening". The goal helps more than a proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: Optional. Which entity, action or option you imagine.
+  - type: textarea
+    id: firewall_side
+    attributes:
+      label: Where it lives on the firewall
+      description: |
+        Optional, but very helpful: the menu path in the SFOS web admin, and if you have it, an XML API answer or SNMP output for the data. We build only on real firewall data, never on guesses.
