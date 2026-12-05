@@ -133,8 +133,9 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      # The version comes from requirements-test.txt, where Dependabot sees it.
       - name: Install ruff
-        run: pip install ruff
+        run: pip install "$(grep -E '^ruff==' requirements-test.txt)"
 
       # Rule selection and the deliberate exclusion of `ruff format` are
       # documented in pyproject.toml's [tool.ruff] section — read that
@@ -201,3 +202,56 @@ jobs:
       # before assuming the link is genuinely broken.
       - name: Check relative markdown links
         run: python3 scripts/check_markdown_links.py
+
+  # Nothing private in what a change adds: addresses and MACs from someone's
+  # network, e-mail addresses, tokens. Test data comes from field data,
+  # which carries all of these. Only added lines are read, so what is
+  # already in the history does not fail every run.
+  private-data:
+    name: No Private Data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Check the lines this change adds
+        env:
+          # A pull request against its base, a push against what was there
+          # before it. A schedule or a manual run has neither and checks
+          # nothing new.
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE="HEAD"
+          fi
+          python3 scripts/check_private_data.py --base "$BASE"
+
+  # What the repository holds and what CI installs: no bytecode or compiled
+  # code, and no test pin outside what manifest.json gives users.
+  repository:
+    name: Repository Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: No bytecode or compiled code in the repository
+        run: python3 scripts/check_no_bytecode.py
+
+      - name: CI pins satisfy manifest.json
+        run: python3 scripts/check_ci_pins_match_manifest.py
