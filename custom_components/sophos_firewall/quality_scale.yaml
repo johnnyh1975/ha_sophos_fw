@@ -38,9 +38,11 @@ rules:
   dependency-transparency:
     status: done
     comment: >
-      puresnmp==2.0.1 (MIT) is built and published to PyPI by a GitHub
-      Actions job on the v2.0.1 tag (exhuma/puresnmp, pythonpackage.yml).
-      The XML API client is part of this repository.
+      pysnmp>=7.1.21,<8 (BSD-2-Clause, github.com/lextudio/pysnmp), the
+      library Home Assistant core's snmp integration uses. Its workflows
+      (build-test.yml) test on CI; a PyPI publishing job was not found in
+      the repository (checked 2026-12-04), so "published by CI" is not
+      verified. The XML API client is part of this repository.
   docs-actions:
     status: done
     comment: README "Aktionen", services.yaml and translated field descriptions.
@@ -186,9 +188,10 @@ rules:
   async-dependency:
     status: done
     comment: >
-      puresnmp is asyncio-based; the XML client uses aiohttp. puresnmp's
-      plugin discovery imports modules, so it runs once in the import
-      executor during setup (SNMPClient.preload), never in the event loop.
+      pysnmp's hlapi is asyncio-based; the XML client uses aiohttp.
+      Creating pysnmp's SnmpEngine loads MIB modules, so it runs once in the
+      import executor during setup (SNMPClient.preload), never in the event
+      loop; requests pass lookupMib=False and load nothing.
   inject-websession:
     status: done
     comment: >

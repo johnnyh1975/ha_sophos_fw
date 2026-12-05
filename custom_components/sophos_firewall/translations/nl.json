@@ -24,11 +24,35 @@
         "description": "SNMP levert de meetwaarden die de XML API niet biedt.",
         "data": {
           "snmp_enabled": "SNMP gebruiken",
+          "snmp_protocol": "SNMP-versie"
+        },
+        "data_description": {
+          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist de SNMP-agent op de firewall met Home Assistant als toegestane manager.",
+          "snmp_protocol": "SNMPv3 authenticeert en versleutelt; SNMPv2c verstuurt de community-string onversleuteld. Kies de versie die op de firewall is ingesteld."
+        }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "De community-string die de SNMP-agent van de firewall accepteert.",
+        "data": {
           "snmp_community": "Community-string"
         },
         "data_description": {
-          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist een SNMPv2c-agent op de firewall met Home Assistant als toegestane manager.",
           "snmp_community": "De SNMPv2c-community die op de firewall is ingesteld."
+        }
+      },
+      "snmp_v3": {
+        "title": "SNMPv3-gebruiker",
+        "description": "De SNMPv3-gebruiker zoals ingesteld in de SNMP-instellingen van de firewall.",
+        "data": {
+          "snmp_v3_user": "Gebruikersnaam",
+          "snmp_v3_auth_protocol": "Authenticatie-algoritme",
+          "snmp_v3_auth_key": "Authenticatiewachtwoord",
+          "snmp_v3_priv_protocol": "Versleutelingsalgoritme",
+          "snmp_v3_priv_key": "Versleutelingswachtwoord"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Niet nodig bij versleuteling Geen."
         }
       },
       "write_access": {
@@ -153,7 +177,10 @@
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort.",
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
-      "unknown": "Onverwachte fout — zie het Home Assistant-logboek."
+      "unknown": "Onverwachte fout — zie het Home Assistant-logboek.",
+      "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
+      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
+      "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -165,15 +192,15 @@
     "step": {
       "init": {
         "title": "Opties",
-        "description": "Bij het inschakelen van SNMP of het wijzigen van de community-string wordt eerst de SNMP-verbinding getest. SNMP-gegevensbronnen hebben geen effect zolang SNMP uit staat.",
+        "description": "Met SNMP aan vraagt de volgende stap de inloggegevens en test ze als ze zijn gewijzigd. SNMP-gegevensbronnen hebben geen effect zolang SNMP uit staat.",
         "data": {
           "snmp_enabled": "SNMP gebruiken",
-          "snmp_community": "Community-string",
+          "snmp_protocol": "SNMP-versie",
           "write_access": "Wijzigingen toestaan"
         },
         "data_description": {
-          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist een SNMPv2c-agent op de firewall met Home Assistant als toegestane manager.",
-          "snmp_community": "De SNMPv2c-community die op de firewall is ingesteld.",
+          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist de SNMP-agent op de firewall met Home Assistant als toegestane manager.",
+          "snmp_protocol": "SNMPv3 authenticeert en versleutelt; SNMPv2c verstuurt de community-string onversleuteld. Kies de versie die op de firewall is ingesteld.",
           "write_access": "Maakt schakelaars om firewallregels in/uit te schakelen en de standaardactie van webfilterbeleid in te stellen. Vereist een beheerder met schrijfrechten."
         },
         "sections": {
@@ -250,11 +277,38 @@
             }
           }
         }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "De community-string die de SNMP-agent van de firewall accepteert.",
+        "data": {
+          "snmp_community": "Community-string"
+        },
+        "data_description": {
+          "snmp_community": "De SNMPv2c-community die op de firewall is ingesteld."
+        }
+      },
+      "snmp_v3": {
+        "title": "SNMPv3-gebruiker",
+        "description": "De SNMPv3-gebruiker zoals ingesteld in de SNMP-instellingen van de firewall. Laat een wachtwoord leeg om het opgeslagen wachtwoord te behouden.",
+        "data": {
+          "snmp_v3_user": "Gebruikersnaam",
+          "snmp_v3_auth_protocol": "Authenticatie-algoritme",
+          "snmp_v3_auth_key": "Authenticatiewachtwoord",
+          "snmp_v3_priv_protocol": "Versleutelingsalgoritme",
+          "snmp_v3_priv_key": "Versleutelingswachtwoord"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "Niet nodig bij versleuteling Geen."
+        }
       }
     },
     "error": {
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
-      "unknown": "Onverwachte fout — zie het Home Assistant-logboek."
+      "unknown": "Onverwachte fout — zie het Home Assistant-logboek.",
+      "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
+      "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
+      "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in."
     }
   },
   "entity": {
@@ -641,6 +695,28 @@
           "name": "MAC-host-apparaat",
           "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
         }
+      }
+    }
+  },
+  "selector": {
+    "snmp_protocol": {
+      "options": {
+        "v3": "SNMPv3 (aanbevolen)",
+        "v2c": "SNMPv2c"
+      }
+    },
+    "snmp_auth_protocol": {
+      "options": {
+        "sha256": "SHA256",
+        "sha512": "SHA512",
+        "md5": "MD5"
+      }
+    },
+    "snmp_priv_protocol": {
+      "options": {
+        "aes": "AES",
+        "des": "DES",
+        "none": "Geen"
       }
     }
   }
