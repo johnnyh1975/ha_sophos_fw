@@ -51,7 +51,7 @@ async def test_device_registry_combines_xml_and_snmp(
     assert device.manufacturer == "Sophos"
     assert device.model == "SFVH_KV01_SFOS"
     assert device.sw_version == "22.0.2 MR-2-Build546"
-    assert device.serial_number == "C01001D2MQT76C4"
+    assert device.serial_number == "C0100TESTSERIAL"
     assert device.configuration_url == "https://127.0.0.1:4444"
 
 

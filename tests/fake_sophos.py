@@ -77,8 +77,8 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
         {"Name": "Main_DHCP", "Status": "1", "Interface": "PortA",
          "DefaultLeaseTime": "1440", "MaxLeaseTime": "2880",
          "StaticLease": {"Lease": [
-             {"HostName": "nas", "MACAddress": "AA:BB:CC:00:11:22", "IPAddress": "10.10.0.50"},
-             {"HostName": "tv", "MACAddress": "AA:BB:CC:00:11:33", "IPAddress": "10.10.0.51"},
+             {"HostName": "nas", "MACAddress": "AA:BB:CC:00:11:22", "IPAddress": "192.0.2.50"},
+             {"HostName": "tv", "MACAddress": "AA:BB:CC:00:11:33", "IPAddress": "192.0.2.51"},
          ]}},
         {"Name": "Guest_DHCP", "Status": "0", "Interface": "PortC",
          "DefaultLeaseTime": "60", "MaxLeaseTime": "120", "StaticLease": ""},
@@ -105,7 +105,7 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
     ],
     "IPHost": [
         {"Name": "##ALL_RW", "IPFamily": "IPv4", "HostType": "System Host"},
-        {"Name": "nas", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": "10.10.0.50",
+        {"Name": "nas", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": "192.0.2.50",
          "HostGroupList": {"HostGroup": "HA Blocked Devices"}},
         {"Name": "lab-net", "IPFamily": "IPv4", "HostType": "Network",
          "IPAddress": "10.20.0.0", "Subnet": "255.255.255.0"},

@@ -107,7 +107,7 @@ async def test_device_info(hass: HomeAssistant, snmp_agent: FakeSnmpAgent) -> No
         name="MyFirewall",
         model="SFVH_KV01_SFOS",
         firmware="22.0.2 MR-2-Build546",
-        serial="C01001D2MQT76C4",
+        serial="C0100TESTSERIAL",
         webcat_version="1.0.1.1207",
         ips_version="18.25.61",
     )

@@ -234,7 +234,7 @@ def sophos_mib(*, hardware: bool = False) -> dict[str, Any]:
         f"{SOPHOS}.1.1.0": OctetString(b"MyFirewall"),
         f"{SOPHOS}.1.2.0": OctetString(b"SFVH_KV01_SFOS"),
         f"{SOPHOS}.1.3.0": OctetString(b"22.0.2 MR-2-Build546"),  # no "SFOS " prefix
-        f"{SOPHOS}.1.4.0": OctetString(b"C01001D2MQT76C4"),
+        f"{SOPHOS}.1.4.0": OctetString(b"C0100TESTSERIAL"),
         f"{SOPHOS}.1.5.0": OctetString(b"1.0.1.1207"),
         f"{SOPHOS}.1.6.0": OctetString(b"18.25.61"),
         # stats
