@@ -14,7 +14,8 @@ from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -64,6 +65,47 @@ async def detach_automation(hass: HomeAssistant) -> AsyncGenerator[None]:
         await hass.services.async_call(
             "automation", "turn_off", {"entity_id": AUTOMATION}, blocking=True
         )
+
+
+def _put_host_in_rule(xml_api: FakeSophosApi) -> None:
+    """As if something else (a person, the other blueprint) had blocked the host."""
+    rule = next(r for r in xml_api.records["FirewallRule"] if r["Name"] == RULE)
+    rule["NetworkPolicy"]["SourceNetworks"]["Network"].append(HOST)
+
+
+async def _start_home_assistant(hass: HomeAssistant) -> None:
+    """Finish a start that _setup ran with hass not yet running.
+
+    The real start sequence: how automations arm the "homeassistant: start"
+    trigger differs between HA versions (2025.5 on EVENT_HOMEASSISTANT_STARTED,
+    newer ones through a startup job), and hass.async_start() covers both.
+    """
+    await hass.async_start()
+    await hass.async_block_till_done()
+
+
+async def _firewall_unreachable(hass: HomeAssistant) -> None:
+    """The entry is not loaded, as when HA started before the firewall."""
+    assert await hass.config_entries.async_unload(ENTRY_ID)
+    await hass.async_block_till_done()
+    state = hass.states.get(_rule_switch(hass))
+    assert state is not None and state.state == "unavailable"
+
+
+async def _firewall_back(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """The entry loads; the blueprints act once the rule switch has been back 30 s."""
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    # the first fetch runs in the background; the entities follow it
+    await hass.async_block_till_done(wait_background_tasks=True)
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None and entry.state is ConfigEntryState.LOADED
+    await _thirty_seconds_later(hass, freezer)
+
+
+async def _thirty_seconds_later(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.tick(31)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
 
 
 def _local(day: tuple[int, int, int], hour: int, minute: int = 0) -> datetime:
@@ -150,6 +192,62 @@ async def test_switch_reconciles_when_run_without_a_change(
     assert HOST in _sources(xml_api)
 
 
+async def test_switch_sets_the_helper_state_when_home_assistant_starts(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The "homeassistant: start" trigger, fired by a real start."""
+    hass.set_state(CoreState.not_running)
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": True}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    assert HOST not in _sources(xml_api)
+
+    await _start_home_assistant(hass)
+    assert HOST in _sources(xml_api)
+
+
+async def test_switch_does_nothing_while_the_helper_is_unavailable(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """An unknown or unavailable helper is no reason to unblock."""
+    _put_host_in_rule(xml_api)
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": True}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    hass.states.async_set(HELPER, "unavailable")
+
+    await hass.services.async_call(
+        "automation", "trigger",
+        {"entity_id": AUTOMATION, "skip_condition": False}, blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert HOST in _sources(xml_api)
+
+
+async def test_switch_catches_up_when_the_firewall_comes_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """A change while the entry isn't loaded fails; the comeback applies it.
+
+    The actions raise "not loaded" until the entry is loaded (services.py),
+    as after a power cut when HA starts before the firewall.
+    """
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": False}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    await _firewall_unreachable(hass)
+
+    await hass.services.async_call("input_boolean", "turn_on", {"entity_id": HELPER}, blocking=True)
+    await hass.async_block_till_done()
+    assert HOST not in _sources(xml_api)  # the action failed: entry not loaded
+
+    await _firewall_back(hass, freezer)
+    assert HOST in _sources(xml_api)
+
+
 # ── Block on a schedule ──────────────────────────────────────────────────────
 
 
@@ -219,3 +317,62 @@ async def test_schedule_reconciles_the_current_state(
     await hass.services.async_call("automation", "trigger", {"entity_id": AUTOMATION}, blocking=True)
     await hass.async_block_till_done()
     assert (HOST in _sources(xml_api)) is blocked
+
+
+async def test_schedule_sets_the_current_state_when_home_assistant_starts(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """HA was off at 21:00; the start at 22:00 blocks."""
+    freezer.move_to(_local(MONDAY, 22))
+    hass.set_state(CoreState.not_running)
+    await _setup(
+        hass, "block_device_schedule.yaml",
+        block_from="21:00:00", block_until="07:00:00", weekdays=["mon"],
+    )
+    assert HOST not in _sources(xml_api)
+
+    await _start_home_assistant(hass)
+    assert HOST in _sources(xml_api)
+
+
+async def test_schedule_catches_up_when_the_firewall_comes_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """The 21:00 block fails while the entry isn't loaded; the comeback blocks."""
+    freezer.move_to(_local(MONDAY, 20, 59))
+    await _setup(
+        hass, "block_device_schedule.yaml",
+        block_from="21:00:00", block_until="07:00:00", weekdays=["mon"],
+    )
+    await _firewall_unreachable(hass)
+
+    freezer.move_to(_local(MONDAY, 21))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert HOST not in _sources(xml_api)  # the action failed: entry not loaded
+
+    await _firewall_back(hass, freezer)
+    assert HOST in _sources(xml_api)
+
+
+async def test_schedule_leaves_a_block_alone_on_other_days(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """Only Monday is selected: Tuesday's 21:00 and Wednesday's 07:00 change nothing.
+
+    The device is in the rule for another reason (blocked by hand), which the
+    schedule must not undo on a day it has no window.
+    """
+    _put_host_in_rule(xml_api)
+    tuesday = (MONDAY[0], MONDAY[1], MONDAY[2] + 1)
+    wednesday = (MONDAY[0], MONDAY[1], MONDAY[2] + 2)
+    freezer.move_to(_local(tuesday, 20, 59))
+    await _setup(
+        hass, "block_device_schedule.yaml",
+        block_from="21:00:00", block_until="07:00:00", weekdays=["mon"],
+    )
+    for moment in (_local(tuesday, 21), _local(wednesday, 7)):
+        freezer.move_to(moment)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert HOST in _sources(xml_api)

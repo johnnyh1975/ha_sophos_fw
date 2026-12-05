@@ -15,9 +15,15 @@ blueprint:
     (version 1.3.0 or later).
 
 
-    When Home Assistant starts, the blueprint sets the state that should
-    apply right now, so a missed unblock time does not leave the device
-    blocked.
+    When Home Assistant starts, and when the firewall becomes reachable
+    again, the blueprint sets the state that should apply right now, so a
+    missed unblock time does not leave the device blocked.
+
+
+    **Use a block rule of its own for this schedule.** At the end of the
+    window, and when it sets the current state, the blueprint takes the
+    device out of the rule, even if something else (the switch blueprint, a
+    person) put it there.
   domain: automation
   author: johnnyh1975
   source_url: https://github.com/johnnyh1975/ha_sophos_fw/blob/main/blueprints/automation/sophos_firewall/block_device_schedule.yaml
@@ -32,7 +38,9 @@ blueprint:
           integration: sophos_firewall
     rule:
       name: Block rule
-      description: The switch of the firewall rule that blocks (action "Drop" or "Reject").
+      description: >-
+        The switch of the firewall rule that blocks (action "Drop" or
+        "Reject"). Use a rule only this schedule changes.
       selector:
         entity:
           filter:
@@ -61,7 +69,10 @@ blueprint:
         time: {}
     weekdays:
       name: Weekdays
-      description: Days on which the block starts. A block across midnight ends the next morning, whatever day that is.
+      description: >-
+        Days on which the block starts. A block across midnight ends the next
+        morning, whatever day that is. On other days the blueprint changes
+        nothing.
       default: [mon, tue, wed, thu, fri, sat, sun]
       selector:
         select:
@@ -77,22 +88,39 @@ blueprint:
             - { label: Sunday, value: sun }
 
 # A firewall write takes 10 to 60 seconds; queue rather than run in parallel.
+# More than 10 queued runs only happen when the firewall hangs; the runs that
+# are dropped then would repeat the same check anyway.
 mode: queued
+max_exceeded: silent
 
 triggers:
   - trigger: time
     at: !input block_from
+    id: window_start
   - trigger: time
     at: !input block_until
+    id: window_end
   - trigger: homeassistant
     event: start
+    id: current_state
+  # After a power cut Home Assistant often starts before the firewall; the
+  # actions then fail (the entry is not loaded yet) and the start trigger has
+  # nothing left to retry. The rule switch leaving "unavailable" means the
+  # integration reaches the firewall again. Held for 30 seconds, so a brief
+  # drop of the connection does not cause a write every time.
+  - trigger: state
+    entity_id: !input rule
+    from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
+    for: "00:00:30"
+    id: current_state
 
 variables:
   block_from: !input block_from
   block_until: !input block_until
   weekdays: !input weekdays
-  # Whether the device should be blocked right now. Every trigger runs the
-  # same check, so the start trigger restores the state a missed time
+  # Whether the device should be blocked right now. The "current_state"
+  # triggers (and a manual run) use it to restore the state a missed time
   # trigger would have set. Times compare as "HH:MM:SS" strings.
   blocked: >-
     {% set days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}
@@ -107,9 +135,31 @@ variables:
       {{ (today in weekdays and t >= block_from) or (yesterday in weekdays and t < block_until) }}
     {% endif %}
 
+  # What this run does: "block", "unblock" or nothing. The time triggers act
+  # only for a window that starts on a selected day, so on other days a
+  # block set elsewhere stays.
+  step: >-
+    {% set id = trigger.id if trigger is defined and trigger.id is defined else 'current_state' %}
+    {% set days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}
+    {% set today = days[now().weekday()] %}
+    {% set yesterday = days[(now().weekday() + 6) % 7] %}
+    {% if block_from == block_until %}
+      {{ 'none' if id != 'current_state' else 'unblock' }}
+    {% elif id == 'window_start' %}
+      {{ 'block' if today in weekdays else 'none' }}
+    {% elif id == 'window_end' %}
+      {% set started = today if block_from < block_until else yesterday %}
+      {{ 'unblock' if started in weekdays else 'none' }}
+    {% else %}
+      {{ 'block' if blocked else 'unblock' }}
+    {% endif %}
+
+conditions:
+  - "{{ step != 'none' }}"
+
 actions:
   # Both actions change nothing if the device is already in the wanted state.
-  - if: "{{ blocked }}"
+  - if: "{{ step == 'block' }}"
     then:
       - action: sophos_firewall.add_to_rule
         data:
