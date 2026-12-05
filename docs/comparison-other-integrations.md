@@ -13,7 +13,7 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
   | [ha-openwrt](https://github.com/FaserF/ha-openwrt) | 2.5.7-dev0, 2026-12-04 |
   | [firewalla-local-ha](https://github.com/ccpk1/firewalla-local-ha) | 2.5.5, 2026-11-08 |
   | [homeassistant-mikrotik_router](https://www.github.com/tomaae/homeassistant-mikrotik_router) | 2026-09-11 |
-  | [hass-pfsense](https://github.com/travisghansen/hass-pfsense) | v0.6.7, December 2025 |
+  | [hass-pfsense](https://github.com/travisghansen/hass-pfsense) | v0.6.7 (latest tag), last commit 2026-07-25 |
 
 - **Three passes:**
   1. Eight criteria across all eight integrations: write path, identity, defaults, permissions, polling, presence, diagnostics, quality.
@@ -22,15 +22,15 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 - **Only the files and sections named were read.** Statements about "the code" refer to those places, not to whole code bases (OpenWrt alone has about 37,000 lines).
 - **Not checked:**
   - runtime behaviour on real hardware;
-  - test coverage of the core integrations (their tests live in `home-assistant/core/tests`, which was not cloned);
-  - whether hass-pfsense is formally archived (the GitHub API was not available for that repository).
+  - test coverage of the core integrations (their tests live in `home-assistant/core/tests`, which was not cloned).
+- **Lines of code** count every line of the integration's `.py` files, blank lines and comments included, tests excluded (`wc -l`): `custom_components/<domain>/` for HACS integrations, `homeassistant/components/<domain>/` for core.
 
 ## Summary
 
-1. **Our write path is the most careful one.** We read the record, change it, write the whole record back, require a 2xx answer, read back after a timeout instead of resending, and report failures as translated errors. Several others only log a failed write. The user sees nothing:
-   - OPNsense, for its rule switches;
-   - pfSense, through an `_log_errors` decorator;
-   - MikroTik, which does not check the result.
+1. **Our write path is the most careful one.** We read the record, change it, write the whole record back, require a 2xx answer, read back after a timeout instead of resending, and report failures as translated errors. The others fall short in different places:
+   - OPNsense only logs a failed write for its rule switches; the user sees nothing.
+   - pfSense logs the error and passes it on untranslated, and ignores the response of the write itself.
+   - MikroTik checks the command's result and raises a translated error, but does not read the value back.
 2. **Our tests are the only realistic ones.** OpenWrt, OPNsense and Firewalla test almost entirely with `MagicMock`/`AsyncMock` (about 2,000, 2,100 and 500 uses). Our fakes behave like SFOS: `update` replaces the whole record and the error codes are the real ones. A mock only confirms what it was told.
 3. **The others are ahead on everyday features:** presence detection, a block switch per device, firmware update entities, Wi-Fi QR codes. Our biggest gap is **a source for presence** (an ARP or active-lease table).
 4. **Stable IDs are the norm.** OPNsense (rule UUID), pfSense ("tracker"), OpenWrt (UCI section or MAC) and UniFi (object ID) attach entities to stable IDs. We attach rules to their **name**, so a rule renamed on the firewall becomes a new entity.
@@ -48,7 +48,7 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 
 | Integration | Type | Python LOC (no tests) | Test files | Languages | Library | Quality scale | Updates |
 |---|---|---|---|---|---|---|---|
-| **sophos_firewall** | HACS default | ~6,600 | 12 (376 tests) | 8 | XML client in repo, puresnmp (pysnmp with #65) | Platinum (self-assessed) | polling, tiers 30 s–30 min |
+| **sophos_firewall** | HACS default | ~6,600 | 13 (376 tests) | 8 | XML client in repo; SNMP: puresnmp on `main` as of this writing, pysnmp from #65 | Platinum (self-assessed) | polling, tiers 30 s–30 min |
 | UniFi Network | core | ~6,500 | in core | core | aiounifi (PyPI) | Silver | **push** (`local_push`) |
 | FRITZ!Box Tools | core | ~4,100 | in core | core | fritzconnection (sync) | Gold | polling 30 s |
 | Pi-hole | core | ~1,200 | in core | core | hole (PyPI) | – | polling |
@@ -67,8 +67,8 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 | **sophos_firewall** | read, change, write the whole record, in one request slot | explicit 2xx; group changes read back; after a timeout up to 6 read-backs, never a resend | translated error |
 | OPNsense | API call `toggle_firewall_rule` | return value, then ignores poll updates for 10 s | **log only** (rule switches) |
 | OpenWrt | its own UCI rule `ha_acl_<MAC>`, `uci commit`, firewall reload, checks the reload's return code | reload return code; a code comment records an earlier bug where the rule was saved but never applied | error, English only |
-| MikroTik | set value, then `async_refresh` | none of its own | permission errors translated, little else |
-| pfSense | reads the whole config, writes back the **whole `filter` section** | none | **log only** (`_log_errors`) |
+| MikroTik | set value (`async_run_routeros`), then `async_refresh` | the command's result; no read-back | translated: `routeros_command_failed`, `missing_permissions` |
+| pfSense | reads the whole config, writes back the **whole `filter` section** | none: the restore response is ignored | logged and re-raised **untranslated** (`_log_errors`) |
 | UniFi | request to the controller (`ClientBlockRequest`) | via push data | exception translations still `todo` in its quality scale |
 | FRITZ | TR-064 `DisallowWANAccessByIP` | – | not checked in detail |
 
@@ -237,8 +237,8 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 ### UniFi
 
 - **Declarative entity descriptions** (`entity.py`, `UnifiEntityDescription`): every entity type is described by functions (`allowed_fn`, `supported_fn`, `control_fn`, `unique_id_fn`, `device_info_fn`, `available_fn`). Our `DynamicFamily` does something similar.
-- **System policies excluded** (`async_firewall_policy_supported_fn`): predefined and unnamed policies get no switch.
-- **Child devices with `ChildDeviceInfo`** (`async_firewall_policy_device_info_fn`): each policy is a lightweight child device with `parent_device_id`. `ChildDeviceInfo` exists in HA 2026.10 but not in HA 2025.8 (both checked).
+- **System policies excluded** (`entity.py`, `async_firewall_policy_supported_fn`, used by `switch.py`): predefined and unnamed policies get no switch.
+- **Child devices with `ChildDeviceInfo`** (`async_firewall_policy_device_info_fn`): each policy is a lightweight child device with `parent_device_id`. `ChildDeviceInfo` first appears in HA 2026.9.0; HA 2026.8.3 does not have it (both tags checked).
 - **Schedule as a select** (`select.py`, entity category *config*):
   - unsupported modes raise a translated error (`schedule_mode_not_supported`);
   - per a code comment, the controller's clock is the one the schedule runs on.
@@ -279,10 +279,10 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 
 | | OpenWrt | OPNsense | Firewalla | MikroTik | **sophos_firewall** |
 |---|---|---|---|---|---|
-| Issue forms | bug, feature | bug, feature | bug, feature | bug, feature, question | **none** |
-| `SECURITY.md` | yes | no | yes | no | **no** |
+| Issue forms | bug, feature | bug, feature | bug, feature | bug, feature, question | **none** (#72 adds bug and feature) |
+| `SECURITY.md` | yes | no | yes | no | **no** (#72 adds it) |
 | `CONTRIBUTING.md` | no | yes | yes | no | yes |
-| Docs | 14 files, MkDocs site | 3 (incl. permissions) | 9 (architecture, release checklist, reverse engineering) | 1 | 1 |
+| Docs | 14 files, MkDocs site | 3 (incl. permissions) | 9 (architecture, release checklist, reverse engineering) | 1 | 1 (`top25_blocked_connections.md`) |
 | AI agent rules | `AGENTS.MD` | `docs/agents` | `AGENTS.md` | – | `CLAUDE.md` |
 
 ## What we should keep
@@ -316,7 +316,7 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 | An `undo` field in normal action responses | Firewalla | **new**, small |
 | Consider admin-only registration for writing actions (the block switch stays for everyone) | Firewalla | **new**, decision |
 | Delete only with `confirm: true` | Firewalla | refines 9 |
-| Child devices via `ChildDeviceInfo` (HA 2026.10+, needs a version switch) | UniFi | makes 15 concrete |
+| Child devices via `ChildDeviceInfo` (HA 2026.9+, needs a version switch) | UniFi | makes 15 concrete |
 | Exclude system and auto-created NAT rules | UniFi | answer for #67 |
 | Update with a backup first | OpenWrt, pfSense | confirms 20 |
 | An event for new devices, `via_device` per access point | OpenWrt | for 8, once presence exists |
@@ -331,9 +331,9 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 ## Sources
 
 - [UniFi Network docs](https://www.home-assistant.io/integrations/unifi), [FRITZ!Box Tools docs](https://www.home-assistant.io/integrations/fritz/), [pi_hole.disable](https://www.home-assistant.io/actions/pi_hole.disable/), and `home-assistant/core` tag 2026.12.0: `homeassistant/components/unifi/` (`entity.py`, `switch.py`, `select.py`, `quality_scale.yaml`), `fritz/` (`coordinator.py`, `switch.py`, `quality_scale.yaml`), `pi_hole/switch.py`
-- `ChildDeviceInfo`: `homeassistant/helpers/device_registry.py`, present in HA 2026.10, absent in HA 2025.8
+- `ChildDeviceInfo`: `homeassistant/helpers/device_registry.py`, present from tag 2026.9.0, absent in tag 2026.8.3
 - [hass-opnsense](https://github.com/travisghansen/hass-opnsense/): `custom_components/opnsense/__init__.py`, `switch.py`, `services.py`, `diagnostics.py`, `repair_reconciliation.py`, `.github/workflows/`; [granular permissions](https://raw.githubusercontent.com/travisghansen/hass-opnsense/main/docs/granular_permissions.md)
 - [ha-openwrt](https://github.com/FaserF/ha-openwrt): `README.md`, `AGENTS.MD`, `SECURITY.md`, `custom_components/openwrt/` (`flows/discovery.py`, `flows/features.py`, `repairs.py`, `update.py`, `event.py`, `image.py`, `switches/security.py`, `api/ubus/features.py`, `api/ssh/client.py`, `coordinator/`, `diagnostics.py`), `www/`, `.github/`
 - [firewalla-local-ha](https://github.com/ccpk1/firewalla-local-ha): `AGENTS.md`, `docs/`, `custom_components/firewalla_local/` (`llm_api.py`, `llm_tools_common.py`, `const.py`, `services.py`, `config_flow.py`, `diagnostics.py`); [community thread](https://community.home-assistant.io/t/firewalla-local-native-local-zero-latency-home-assistant-control/999223?page=2)
-- [homeassistant-mikrotik_router](https://www.github.com/tomaae/homeassistant-mikrotik_router): `custom_components/mikrotik_router/` (`switch.py`, `entity.py`, `coordinator.py`, `manifest.json`)
-- [hass-pfsense](https://github.com/travisghansen/hass-pfsense): `README.md`, `CHANGELOG.md`, `custom_components/pfsense/` (`switch.py`, `pypfsense/__init__.py`, `update.py`)
+- [homeassistant-mikrotik_router](https://www.github.com/tomaae/homeassistant-mikrotik_router): `custom_components/mikrotik_router/` (`switch.py`, `entity.py` with `async_run_routeros`, `mikrotikapi.py` with `set_value`, `coordinator.py`, `manifest.json`)
+- [hass-pfsense](https://github.com/travisghansen/hass-pfsense): `README.md`, `CHANGELOG.md`, `custom_components/pfsense/` (`switch.py`, `pypfsense/__init__.py` with `_log_errors` and `enable_filter_rule_by_tracker`, `update.py`); not archived (repository page, 2026-12-06)
