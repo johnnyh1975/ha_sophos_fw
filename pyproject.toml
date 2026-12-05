@@ -66,3 +66,8 @@ exclude_lines = [
 [tool.mypy]
 strict = true
 files = ["custom_components/sophos_firewall"]
+
+# pysnmp and pyasn1 ship without type information (no py.typed, no stubs).
+[[tool.mypy.overrides]]
+module = ["pysnmp.*", "pyasn1.*"]
+ignore_missing_imports = true

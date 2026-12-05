@@ -1,26 +1,32 @@
-"""SNMP client for Sophos Firewall system metrics (puresnmp 2.x, SNMP v2c).
+"""SNMP client for Sophos Firewall system metrics (pysnmp 7.x, SNMP v2c/v3).
 
 Key implementation notes
 ------------------------
-1. **Blocking plugin discovery.** puresnmp discovers its plugins with
-   ``pkgutil``/``importlib`` (filesystem I/O) the first time a message is
-   encoded. ``preload()`` runs that discovery once in the import executor and
-   patches the loader so no call inside the event loop touches the disk.
+1. **Blocking engine setup.** Creating pysnmp's ``SnmpEngine`` loads MIB
+   modules from disk. ``preload()`` creates it once in the import executor,
+   together with the transport target; nothing in the event loop touches the
+   disk afterwards. Requests pass ``lookupMib=False``: we only use numeric
+   OIDs, and MIB lookups would load more modules (#57).
 
-2. **Failures raise.** Any transport or protocol failure raises
+2. **One engine per firewall, closed on unload** (``close()``): the engine's
+   dispatcher owns a UDP transport and a timer task.
+
+3. **Failures raise.** Any transport or protocol failure raises
    ``SophosSNMPError``. An OID the agent does not implement
    (noSuchObject/noSuchInstance) is *not* a failure: that single value
    becomes None. Up to v1.0.x every failure was swallowed and turned into 0,
    which showed plausible but false values and reset TOTAL_INCREASING
    statistics.
 
-3. **Bounded time.** Every PDU uses ``SNMP_TIMEOUT`` × ``SNMP_RETRIES``, and
-   every complete operation (GET or table walk) is bounded by
+4. **Bounded time.** Every PDU uses ``SNMP_TIMEOUT`` × ``SNMP_RETRIES``
+   attempts, at most ``SNMP_MAX_CONCURRENT`` PDUs are in flight, and every
+   complete operation (GET or table walk) is bounded by
    ``SNMP_OPERATION_BUDGET``. A walk that fails half-way raises instead of
    returning a partial table — a partial table would make rows disappear
    and their entities be removed from the registry.
 
-4. **Walks use GETBULK** and fetch only the columns that are needed.
+5. **Walks use GETBULK**, one column at a time, and fetch only the columns
+   that are needed.
 
 OID source: SOPHOS-XG-MIB / SFOS-FIREWALL-MIB, base 1.3.6.1.4.1.2604.5.1.
 """
@@ -28,14 +34,26 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 import time
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .const import (
+    CONF_SNMP_COMMUNITY,
+    CONF_SNMP_PROTOCOL,
+    CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_AUTH_PROTOCOL,
+    CONF_SNMP_V3_PRIV_KEY,
+    CONF_SNMP_V3_PRIV_PROTOCOL,
+    CONF_SNMP_V3_USER,
+    DEFAULT_SNMP_AUTH_PROTOCOL,
+    DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PORT,
+    DEFAULT_SNMP_PRIV_PROTOCOL,
+    SNMP_PRIV_NONE,
+    SNMP_V3,
     HEALTH_COL_VALUE,
     HR_COL_PROCESSOR_LOAD,
     INTERNAL_INTERFACE_RE,
@@ -117,35 +135,69 @@ from .models import (
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from puresnmp import Client
 
 _LOGGER = logging.getLogger(__name__)
-
-# Serialises the one-time puresnmp loader patch across concurrent preload()
-# calls (several firewall entries set up in parallel, each in its own thread).
-_PATCH_LOCK = threading.Lock()
 
 
 class SophosSNMPError(Exception):
     """The SNMP agent did not answer, or answered with a protocol error."""
 
 
+class SophosSNMPAuthError(SophosSNMPError):
+    """The agent rejected the SNMPv3 user or its authentication."""
+
+
+# pysnmp error indications that are the agent's answer to wrong SNMPv3
+# credentials. Field data (SFVH, SFOS 22.0.1 MR-1, pysnmp 7.x, #57): a wrong
+# user answers "Unknown USM user" (UnknownUserName) at once, a wrong auth
+# password or algorithm "Wrong SNMP PDU digest" (WrongDigest). A wrong
+# encryption password or algorithm gets no answer at all — a timeout, like an
+# unreachable agent. UnsupportedSecurityLevel (a user that needs encryption,
+# asked without) is the same kind of mistake (RFC 3414, 3.2 step 5).
+_AUTH_ERRORS = frozenset({"UnknownUserName", "WrongDigest", "UnsupportedSecurityLevel"})
+
+
+@dataclass(frozen=True)
+class SnmpV3Credentials:
+    """An SNMPv3 USM user; protocols as in const.SNMP_*_PROTOCOLS."""
+
+    user: str
+    auth_protocol: str
+    auth_key: str
+    priv_protocol: str
+    priv_key: str | None = None
+
+
 # ── Value conversion ──────────────────────────────────────────────────────────
 
 
 def _py(value: Any) -> Any:
-    """Convert a puresnmp/x690 value to a plain Python value.
+    """Convert a pysnmp value to a plain Python value.
 
-    noSuchObject / noSuchInstance / endOfMibView pythonize to None.
-    OctetStrings are decoded as UTF-8.
+    noSuchObject / noSuchInstance / endOfMibView / NULL become None.
+    OctetStrings are decoded as UTF-8; numbers become int. Plain Python
+    values pass through unchanged.
     """
     if value is None:
         return None
-    if hasattr(value, "pythonize"):
-        value = value.pythonize()
+    kind = type(value).__name__
+    if kind in _NO_VALUE:
+        return None
+    if kind == "IpAddress":
+        return _ip_str(value)
+    if hasattr(value, "asOctets"):
+        value = value.asOctets()
+    elif kind in ("ObjectIdentifier", "ObjectName"):
+        return str(value)
+    elif hasattr(value, "tagSet"):  # INTEGER, Gauge32, Counter64, TimeTicks …
+        return int(value)
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
     return value
+
+
+# pysnmp's classes for "no value" (rfc1905 exceptions and rfc1902 Null).
+_NO_VALUE = frozenset({"NoSuchObject", "NoSuchInstance", "EndOfMibView", "Null"})
 
 
 def to_int(value: Any) -> int | None:
@@ -183,7 +235,7 @@ def to_value_str(value: Any) -> str | None:
 
 
 def timeticks_to_seconds(value: Any) -> int | None:
-    """Convert TimeTicks (timedelta from puresnmp, or hundredths) to seconds."""
+    """Convert TimeTicks (hundredths of a second, or a timedelta) to seconds."""
     v = _py(value)
     if v is None:
         return None
@@ -200,8 +252,8 @@ def tenths_to_celsius(value: Any) -> float | None:
 
 
 def _ip_str(value: Any) -> str | None:
-    """An IpAddress value as dotted string (puresnmp pythonizes to IPv4Address)."""
-    v = value.pythonize() if hasattr(value, "pythonize") else value
+    """An IpAddress value as dotted string (pysnmp keeps the 4 raw octets)."""
+    v = value.asOctets() if hasattr(value, "asOctets") else value
     if isinstance(v, bytes):
         return ".".join(str(b) for b in v) if len(v) == 4 else None
     return str(v) if v not in (None, "") else None
@@ -241,65 +293,8 @@ def table_column(
     return rows
 
 
-def _oid(dotted: str) -> Any:
-    """Convert a dotted OID string to a puresnmp ObjectIdentifier."""
-    from x690.types import ObjectIdentifier
-
-    return ObjectIdentifier(dotted)
-
-
-class _UDPRequest(asyncio.DatagramProtocol):
-    """One request/response exchange on its own UDP socket."""
-
-    def __init__(self, packet: bytes) -> None:
-        self._packet = packet
-        self.response: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
-
-    def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        transport.sendto(self._packet)  # type: ignore[attr-defined]
-
-    def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-        if not self.response.done():
-            self.response.set_result(data)
-
-    def error_received(self, exc: Exception) -> None:
-        if not self.response.done():
-            self.response.set_exception(exc)
-
-    def connection_lost(self, exc: Exception | None) -> None:
-        if exc is not None and not self.response.done():
-            self.response.set_exception(exc)
-
-
-async def _send_udp(
-    endpoint: Any,
-    packet: bytes,
-    timeout: int = 1,
-    loop: asyncio.AbstractEventLoop | None = None,
-    retries: int = 10,
-) -> bytes:
-    """Send one SNMP packet and return the raw reply (puresnmp ``sender``).
-
-    Replaces puresnmp's send_udp, which leaks the UDP socket when the
-    request is cancelled (our operation budget) or when the host answers
-    with an ICMP error: it only closes the transport on success and on its
-    own timeout. Here every attempt's socket is closed in ``finally``.
-    """
-    from puresnmp.exc import Timeout
-
-    running_loop = asyncio.get_running_loop()
-    for _ in range(max(retries, 1)):
-        transport, protocol = await running_loop.create_datagram_endpoint(
-            lambda: _UDPRequest(packet), remote_addr=(str(endpoint.ip), endpoint.port)
-        )
-        try:
-            async with asyncio.timeout(timeout):
-                return await protocol.response
-        except TimeoutError:
-            continue
-        finally:
-            transport.close()
-    raise Timeout(f"No SNMP response from {endpoint.ip}:{endpoint.port} after {retries} attempt(s)")
+def _key(oid: Any) -> tuple[int, ...]:
+    return tuple(int(part) for part in str(oid).strip(".").split("."))
 
 
 async def _all_or_nothing[T](*aws: Awaitable[T]) -> list[T]:
@@ -320,166 +315,231 @@ async def _all_or_nothing[T](*aws: Awaitable[T]) -> list[T]:
 
 def _is_transport_error(exc: BaseException) -> bool:
     """Return True for exceptions that mean 'no usable answer'."""
-    from puresnmp.exc import SnmpError
-    from x690.exc import X690Error
+    from pysnmp.error import PySnmpError
+    from pyasn1.error import PyAsn1Error
 
     # TimeoutError: operation budget exceeded; OSError: socket-level failure;
-    # SnmpError: puresnmp timeout or error response; X690Error: undecodable reply.
-    return isinstance(exc, (TimeoutError, OSError, SnmpError, X690Error))
+    # PySnmpError/PyAsn1Error: pysnmp could not send or decode.
+    return isinstance(exc, (TimeoutError, OSError, PySnmpError, PyAsn1Error))
+
+
+class _Session(NamedTuple):
+    """pysnmp objects for one firewall (created in preload)."""
+
+    engine: Any
+    auth: Any
+    target: Any
+    context: Any
 
 
 # ── Client ────────────────────────────────────────────────────────────────────
 
 
-class SNMPClient:
-    """Async SNMP v2c client for one firewall.
+def _usm_user(cred: SnmpV3Credentials) -> Any:
+    """pysnmp's UsmUserData for the credentials (runs in the executor).
 
-    Call ``await client.preload(hass)`` once during setup before any request.
+    AES and DES use the ``cryptography`` package, which Home Assistant
+    itself depends on; pysnmp lists it only as an optional extra.
+    """
+    from pysnmp.hlapi.v3arch import asyncio as hlapi
+
+    auth = {
+        "sha256": hlapi.USM_AUTH_HMAC192_SHA256,
+        "sha512": hlapi.USM_AUTH_HMAC384_SHA512,
+        "md5": hlapi.USM_AUTH_HMAC96_MD5,
+    }[cred.auth_protocol]
+    priv = {
+        # SFOS calls it "AES"; AES-128 (CFB) is what ha-sophos used live (#57).
+        "aes": hlapi.USM_PRIV_CFB128_AES,
+        "des": hlapi.USM_PRIV_CBC56_DES,
+        SNMP_PRIV_NONE: hlapi.USM_PRIV_NONE,
+    }[cred.priv_protocol]
+    priv_key = cred.priv_key if cred.priv_protocol != SNMP_PRIV_NONE else None
+    return hlapi.UsmUserData(
+        cred.user, authKey=cred.auth_key, privKey=priv_key,
+        authProtocol=auth, privProtocol=priv,
+    )
+
+
+def snmp_client_from_options(host: str, options: Mapping[str, Any]) -> SNMPClient:
+    """The SNMP client an entry's options describe (no protocol stored: v2c)."""
+    if options.get(CONF_SNMP_PROTOCOL) == SNMP_V3:
+        return SNMPClient(
+            host,
+            v3=SnmpV3Credentials(
+                user=options[CONF_SNMP_V3_USER],
+                auth_protocol=options.get(CONF_SNMP_V3_AUTH_PROTOCOL, DEFAULT_SNMP_AUTH_PROTOCOL),
+                auth_key=options[CONF_SNMP_V3_AUTH_KEY],
+                priv_protocol=options.get(CONF_SNMP_V3_PRIV_PROTOCOL, DEFAULT_SNMP_PRIV_PROTOCOL),
+                priv_key=options.get(CONF_SNMP_V3_PRIV_KEY),
+            ),
+        )
+    return SNMPClient(host, community=options.get(CONF_SNMP_COMMUNITY, DEFAULT_SNMP_COMMUNITY))
+
+
+class SNMPClient:
+    """Async SNMP client (v2c, or v3 with ``v3`` credentials) for one firewall.
+
+    Call ``await client.preload(hass)`` once during setup before any request,
+    and ``client.close()`` when the client is no longer needed.
     """
 
     def __init__(
         self,
         host: str,
-        community: str,
+        community: str = DEFAULT_SNMP_COMMUNITY,
         port: int | None = None,
+        *,
+        v3: SnmpV3Credentials | None = None,
     ) -> None:
         self._host = host
         self._community = community
+        self._v3 = v3
         self._port = DEFAULT_SNMP_PORT if port is None else port
-        self._client: Client | None = None
+        self._session: _Session | None = None
         self._in_flight = asyncio.Semaphore(SNMP_MAX_CONCURRENT)
 
     # ── Setup ─────────────────────────────────────────────────────────────────
 
     async def preload(self, hass: HomeAssistant) -> None:
-        """Load puresnmp's plugins in the import executor and create the client.
+        """Create the pysnmp engine in the import executor and the target.
 
-        puresnmp.plugins.security.create() builds a new Loader on every call,
-        and the first use of a Loader walks the plugin package on disk. We
-        populate one Loader in a worker thread and route every create() call
-        (including the references the MPM plugins imported) to it. The patch
-        is global, idempotent and serialised by _PATCH_LOCK.
-
-        Hostname resolution (puresnmp resolves the host in Client.__init__)
-        also happens here, off the event loop. Home Assistant's import
-        executor is used because the work is dominated by module imports.
+        ``SnmpEngine()`` loads MIB modules from disk, and pysnmp loads more
+        lazily: on the first request (var-binds) and the first received
+        packet (rfc3412 imports ``snmpInPkts``). Field test on SFOS 22.0.3
+        MR-3 / HA 2026.12 logged "Detected blocking call" for both (#65).
+        So everything is loaded here, in the executor, exactly as HA core's
+        ``snmp`` integration does (``homeassistant/components/snmp/util.py``,
+        ``_get_snmp_engine``). The hlapi reuses ``engine.cache["mibViewController"]``
+        (``pysnmp/hlapi/varbinds.py``). ``UdpTransportTarget.create``
+        resolves the host (asynchronously).
         """
 
-        def _load() -> Client:
-            from puresnmp import V2C, Client
-            from puresnmp.plugins import security as sec_plugin
-            from puresnmp.plugins.pluginbase import (
-                Loader,
-                discover_plugins,
+        def _load() -> tuple[Any, Any, Any]:
+            from pysnmp.hlapi.v3arch.asyncio import CommunityData, ContextData, SnmpEngine
+            from pysnmp.smi import view
+
+            engine = SnmpEngine()
+            mib_view_controller = view.MibViewController(
+                engine.message_dispatcher.mib_instrum_controller.get_mib_builder()
             )
+            engine.cache["mibViewController"] = mib_view_controller
+            mib_view_controller.mibBuilder.load_modules()
+            auth = _usm_user(self._v3) if self._v3 else CommunityData(self._community, mpModel=1)
+            return engine, auth, ContextData()
 
-            with _PATCH_LOCK:
-                if not getattr(sec_plugin, "_sophos_ha_patched", False):
-                    cached_loader = Loader(
-                        "puresnmp_plugins.security", sec_plugin.is_valid_sec_plugin
-                    )
-                    cached_loader.discovered_plugins = discover_plugins(
-                        "puresnmp_plugins.security", sec_plugin.is_valid_sec_plugin
-                    )
+        engine, auth, context = await hass.async_add_import_executor_job(_load)
+        from pysnmp.hlapi.v3arch.asyncio import UdpTransportTarget
 
-                    def _cached_create(identifier: int) -> Any:
-                        # loader.create() returns the plugin MODULE; the
-                        # original security.create() calls module.create().
-                        mod = cached_loader.create(identifier)
-                        if mod is None:
-                            from puresnmp.exc import UnknownSecurityModel
-
-                            raise UnknownSecurityModel(
-                                "puresnmp_plugins.security",
-                                identifier,
-                                sorted(cached_loader.discovered_plugins.keys()),
-                            )
-                        return mod.create()
-
-                    sec_plugin.create = _cached_create
-                    sec_plugin._sophos_ha_patched = True  # type: ignore[attr-defined]
-
-                    # puresnmp_plugins ships without type information.
-                    import puresnmp_plugins.mpm.v1 as _v1  # type: ignore[import-untyped]
-                    import puresnmp_plugins.mpm.v2c as _v2c  # type: ignore[import-untyped]
-
-                    _v1.create_sm = _cached_create
-                    _v2c.create_sm = _cached_create
-                    try:
-                        import puresnmp_plugins.mpm.v3 as _v3  # type: ignore[import-untyped]
-
-                        _v3.create_sm = _cached_create
-                    except ImportError:
-                        pass
-
-            client = Client(
-                ip=self._host,
-                credentials=V2C(self._community),
-                port=self._port,
-                sender=self._send,
+        try:
+            # pysnmp counts retries after the first attempt; SNMP_RETRIES counts attempts.
+            target = await UdpTransportTarget.create(
+                (self._host, self._port), timeout=SNMP_TIMEOUT, retries=max(SNMP_RETRIES - 1, 0)
             )
-            client.configure(timeout=SNMP_TIMEOUT, retries=SNMP_RETRIES)
-            return client
-
-        self._client = await hass.async_add_import_executor_job(_load)
+        except Exception as exc:
+            engine.close_dispatcher()
+            if _is_transport_error(exc):
+                raise SophosSNMPError(
+                    f"SNMP target {self._host} unusable: {type(exc).__name__}: {exc}"
+                ) from exc
+            raise
+        self._session = _Session(engine, auth, target, context)
         _LOGGER.debug("SNMP client for %s preloaded", self._host)
 
-    async def _send(
-        self,
-        endpoint: Any,
-        packet: bytes,
-        timeout: int = 1,
-        loop: asyncio.AbstractEventLoop | None = None,
-        retries: int = 10,
-    ) -> bytes:
-        """puresnmp sender: at most SNMP_MAX_CONCURRENT requests in flight."""
-        async with self._in_flight:
-            return await _send_udp(endpoint, packet, timeout, loop, retries)
+    def close(self) -> None:
+        """Release the engine's UDP transport and timer (idempotent)."""
+        if self._session is not None:
+            self._session.engine.close_dispatcher()
+            self._session = None
 
-    def _get_client(self) -> Client:
-        """Return the puresnmp client; preload() must have run."""
-        if self._client is None:
+    def _get_session(self) -> _Session:
+        """Return the pysnmp session; preload() must have run."""
+        if self._session is None:
             raise RuntimeError(
                 "SNMPClient used before preload() — this would block the event loop"
             )
-        return self._client
+        return self._session
 
     # ── Low-level operations ──────────────────────────────────────────────────
 
+    async def _request(self, kind: str, oids: Sequence[str]) -> list[tuple[str, Any]]:
+        """Send one GET or GETBULK PDU; return its var-binds or raise."""
+        from pysnmp.hlapi.v3arch.asyncio import ObjectIdentity, ObjectType, bulk_cmd, get_cmd
+
+        session = self._get_session()
+        var_binds = [ObjectType(ObjectIdentity(oid)) for oid in oids]
+        async with self._in_flight:
+            if kind == "get":
+                result = await get_cmd(
+                    session.engine, session.auth, session.target, session.context,
+                    *var_binds, lookupMib=False,
+                )
+            else:
+                result = await bulk_cmd(
+                    session.engine, session.auth, session.target, session.context,
+                    0, SNMP_BULK_SIZE, *var_binds, lookupMib=False,
+                )
+        error_indication, error_status, error_index, answer = result
+        if error_indication:
+            error = (
+                SophosSNMPAuthError
+                if type(error_indication).__name__ in _AUTH_ERRORS
+                else SophosSNMPError
+            )
+            raise error(f"SNMP {kind} to {self._host} failed: {error_indication}")
+        if error_status:
+            raise SophosSNMPError(
+                f"SNMP {kind} to {self._host} failed: {error_status} at index {error_index}"
+            )
+        return [(str(vb[0]), vb[1]) for vb in answer]
+
     async def _multiget(self, oids: Sequence[str]) -> dict[str, Any]:
         """GET several scalar OIDs in one PDU; unimplemented OIDs map to None."""
-        client = self._get_client()
         try:
             async with asyncio.timeout(SNMP_OPERATION_BUDGET):
-                values = await client.multiget([_oid(o) for o in oids])
+                answer = await self._request("get", oids)
         except Exception as exc:
             if _is_transport_error(exc):
                 raise SophosSNMPError(
                     f"SNMP GET to {self._host} failed: {type(exc).__name__}: {exc}"
                 ) from exc
             raise
-        return {oid: _py(value) for oid, value in zip(oids, values, strict=True)}
+        if len(answer) != len(oids):
+            raise SophosSNMPError(
+                f"SNMP GET to {self._host}: {len(answer)} values for {len(oids)} OIDs"
+            )
+        return {oid: _py(value) for oid, (_name, value) in zip(oids, answer, strict=True)}
+
+    async def _walk_column(self, root: str) -> list[tuple[str, Any]]:
+        """GETBULK through one column until it leaves the subtree."""
+        prefix = _key(root)
+        rows: list[tuple[str, Any]] = []
+        last = prefix
+        while True:
+            answer = await self._request("bulk", [".".join(map(str, last))])
+            if not answer:
+                return rows
+            for name, value in answer:
+                key = _key(name)
+                if key[: len(prefix)] != prefix or type(value).__name__ in _NO_VALUE:
+                    return rows
+                if key <= last:  # a broken agent would make us loop forever
+                    raise SophosSNMPError(
+                        f"SNMP walk of {root} on {self._host}: OID {name} not increasing"
+                    )
+                rows.append((name, value))
+                last = key
 
     async def _walk_columns(self, table: str, columns: Sequence[str]) -> dict[str, Any]:
         """Walk selected columns of a table with GETBULK; all-or-nothing.
 
-        Each column is walked separately (concurrently): puresnmp 2.0.1's
-        multi-root bulkwalk stops early once one root leaves its subtree and
-        silently drops the remaining rows of the others (verified against a
-        real agent: 84 of 118 rows for two 59-row columns).
+        Each column is walked separately (concurrently) and stops at the end
+        of its own subtree.
         """
-        client = self._get_client()
-
-        async def _walk(root: str) -> list[tuple[str, Any]]:
-            return [
-                (str(varbind.oid), varbind.value)
-                async for varbind in client.bulkwalk([_oid(root)], bulk_size=SNMP_BULK_SIZE)
-            ]
-
         try:
             async with asyncio.timeout(SNMP_OPERATION_BUDGET):
                 columns_data = await _all_or_nothing(
-                    *(_walk(f"{table}.1.{col}") for col in columns)
+                    *(self._walk_column(f"{table}.1.{col}") for col in columns)
                 )
         except Exception as exc:
             if _is_transport_error(exc):

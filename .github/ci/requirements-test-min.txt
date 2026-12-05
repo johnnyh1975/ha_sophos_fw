@@ -20,10 +20,9 @@ pytest-homeassistant-custom-component==0.13.272  # homeassistant==2025.8.3
 # supports pycares 5.
 pycares==4.11.0
 
-# The integration's runtime SNMP dependency (mirrors manifest.json).
-puresnmp==2.0.1
 
-# The fake SNMP agent (tests/fake_snmp.py) is pysnmp's command responder.
+# The integration's runtime SNMP dependency (manifest.json: pysnmp>=7.1.21,<8)
+# and the fake SNMP agent (tests/fake_snmp.py, pysnmp's command responder).
 # 7.1.21 is the version HA core's snmp integration requires in 2025.8, the
 # minimum (#57).
 pysnmp==7.1.21
