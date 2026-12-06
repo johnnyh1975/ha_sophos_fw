@@ -7,10 +7,8 @@ updates:
   # Weekly (not daily): this is test tooling, not runtime code shipped to
   # users — no urgency that would justify daily PR noise.
   #
-  # No `labels:` here, deliberately: Dependabot requires a label to already
-  # exist in the repo before it can apply it, and it errors out if it doesn't.
-  # If you want categorisation, create "dependencies" and "ci" under
-  # Settings → Labels first, then add `labels: ["dependencies"]` here.
+  # No `labels:` here: Dependabot applies its defaults, "dependencies" plus
+  # "python" or "github_actions", which exist in the repository (#75).
   #
   # .github/ci/requirements-test-min.txt (minimum supported HA) is outside
   # this directory on purpose and is never bumped automatically.
@@ -19,6 +17,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Follows the pin in Home Assistant core's snmp manifest and is
+      # bumped by hand with it; closing #75 only skipped one version.
+      - dependency-name: "pysnmp"
     # Wait a week before proposing a new version, so that a compromised or
     # broken release has time to be noticed and pulled first.
     cooldown:
