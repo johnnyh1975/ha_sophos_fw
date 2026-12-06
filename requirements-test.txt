@@ -18,4 +18,4 @@ pytest-homeassistant-custom-component==0.13.375  # pins homeassistant==2026.10.2
 # and the fake SNMP agent (tests/fake_snmp.py, pysnmp's command responder).
 # Same version as HA core's snmp integration in the HA pinned above
 # (homeassistant/components/snmp/manifest.json at 2026.10.2), #57.
-pysnmp==7.1.27
+pysnmp==7.1.34
