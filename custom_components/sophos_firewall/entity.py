@@ -196,9 +196,11 @@ class DynamicFamily[CoordinatorT: SophosCoordinator[Any, Any], ItemT]:
     until it was absent for EMPTY_CONFIRMATIONS consecutive successful
     fetches — for objects the agent derives from runtime state (kernel
     network devices) rather than configuration: a VLAN or bridge can be
-    missing briefly while the firewall boots, and removing its registry
-    entry loses the user's customisations (HA 2025.5 restores neither the
-    name nor the enabled state when the entity is re-created).
+    missing briefly while the firewall boots, and removing it would make
+    the entity vanish from dashboards and automations until it returns.
+    (Since HA 2025.8, the oldest supported version, the registry restores a
+    re-created entity's name and enabled state from the deleted entry;
+    HA 2025.5 lost both.)
     """
 
     prefix: str

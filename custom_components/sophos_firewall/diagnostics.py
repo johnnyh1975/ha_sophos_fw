@@ -1,6 +1,8 @@
 """Diagnostics for the Sophos Firewall integration.
 
-Credentials, the SNMP community, the appliance serial number, all
+Credentials, the SNMP community and SNMPv3 user and keys, the firewall's
+hostname (it often names the owner or household, #63), the appliance serial
+number, all
 DHCP lease details (MAC, IP, hostname), MAC host names and addresses
 (only counts remain), wireless SSIDs (findable on public
 Wi-Fi maps) and access-point IP addresses are redacted. For the static leases
@@ -13,18 +15,26 @@ import time
 from dataclasses import asdict
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import SophosConfigEntry
-from .const import CONF_SNMP_COMMUNITY
+from .const import (
+    CONF_SNMP_COMMUNITY,
+    CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_PRIV_KEY,
+    CONF_SNMP_V3_USER,
+)
 from .coordinator import SophosCoordinator
 
 TO_REDACT = {
     CONF_PASSWORD,
     CONF_USERNAME,
     CONF_SNMP_COMMUNITY,
+    CONF_SNMP_V3_USER,
+    CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_PRIV_KEY,
     CONF_HOST,
     "serial",
     "ssid",
@@ -50,6 +60,18 @@ def _mac_host_shape(data: dict[str, Any]) -> None:
         "lists": sum(1 for host in hosts if host.get("is_list")),
         "without_address": sum(1 for host in hosts if not host.get("macs")),
     }
+
+
+def _hostname_shape(data: dict[str, Any]) -> None:
+    """Redact the firewall's hostname: XML admin settings and SNMP sysName.
+
+    Blanked field by field: async_redact_data works by key, and "name"
+    would also hit every rule, policy and interface name, which a bug
+    report needs (#63).
+    """
+    for block, field in (("admin", "hostname"), ("device", "name")):
+        if isinstance(data.get(block), dict) and data[block].get(field) is not None:
+            data[block][field] = REDACTED
 
 
 def _coordinator_diagnostics(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any]:
@@ -80,6 +102,7 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
         _lease_shape(data)
     if data.get("mac_hosts") is not None:
         _mac_host_shape(data)
+    _hostname_shape(data)
     return data
 
 
