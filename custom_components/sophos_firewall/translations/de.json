@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Mit der Sophos Firewall verbinden",
-        "description": "Auf der Firewall muss die XML-API aktiviert und die IP-Adresse dieses Home Assistant in der API-Konfiguration erlaubt sein.",
+        "description": "Auf der Firewall muss die XML-API aktiviert und die IP-Adresse dieses Home Assistant in der API-Konfiguration erlaubt sein. Die [Einrichtungsanleitung]({docs_url}) erklärt beides.",
         "data": {
           "host": "Host",
           "port": "API-Port",
@@ -52,6 +52,10 @@
           "snmp_v3_priv_key": "Verschlüsselungspasswort"
         },
         "data_description": {
+          "snmp_v3_user": "Wie auf der Firewall unter Verwaltung → SNMP eingerichtet; Groß- und Kleinschreibung zählt.",
+          "snmp_v3_auth_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. SHA256 oder SHA512 ist die sichere Wahl.",
+          "snmp_v3_auth_key": "Das Authentifizierungspasswort des Benutzers.",
+          "snmp_v3_priv_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. AES ist die sichere Wahl; mit „Keine“ wird nicht verschlüsselt.",
           "snmp_v3_priv_key": "Bei Verschlüsselung „Keine“ nicht nötig."
         }
       },
@@ -180,7 +184,8 @@
       "unknown": "Unerwarteter Fehler — siehe Home-Assistant-Log.",
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
-      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben."
+      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
+      "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -299,6 +304,10 @@
           "snmp_v3_priv_key": "Verschlüsselungspasswort"
         },
         "data_description": {
+          "snmp_v3_user": "Wie auf der Firewall unter Verwaltung → SNMP eingerichtet; Groß- und Kleinschreibung zählt.",
+          "snmp_v3_auth_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. SHA256 oder SHA512 ist die sichere Wahl.",
+          "snmp_v3_auth_key": "Das Authentifizierungspasswort des Benutzers.",
+          "snmp_v3_priv_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. AES ist die sichere Wahl; mit „Keine“ wird nicht verschlüsselt.",
           "snmp_v3_priv_key": "Bei Verschlüsselung „Keine“ nicht nötig."
         }
       }

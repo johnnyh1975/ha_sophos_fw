@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to the Sophos Firewall",
-        "description": "The XML API must be enabled on the firewall and this Home Assistant's IP address must be allowed in the API configuration.",
+        "description": "The XML API must be enabled on the firewall and this Home Assistant's IP address must be allowed in the API configuration. The [setup guide]({docs_url}) explains both.",
         "data": {
           "host": "Host",
           "port": "API port",
@@ -52,6 +52,10 @@
           "snmp_v3_priv_key": "Encryption password"
         },
         "data_description": {
+          "snmp_v3_user": "As set up on the firewall under Administration → SNMP; case-sensitive.",
+          "snmp_v3_auth_protocol": "As chosen for this user on the firewall. SHA256 or SHA512 is the safe choice.",
+          "snmp_v3_auth_key": "The user's authentication password.",
+          "snmp_v3_priv_protocol": "As chosen for this user on the firewall. AES is the safe choice; with None, the traffic is not encrypted.",
           "snmp_v3_priv_key": "Not needed with encryption None."
         }
       },
@@ -180,7 +184,8 @@
       "unknown": "Unexpected error — see the Home Assistant log.",
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
-      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
+      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
+      "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\"."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -299,6 +304,10 @@
           "snmp_v3_priv_key": "Encryption password"
         },
         "data_description": {
+          "snmp_v3_user": "As set up on the firewall under Administration → SNMP; case-sensitive.",
+          "snmp_v3_auth_protocol": "As chosen for this user on the firewall. SHA256 or SHA512 is the safe choice.",
+          "snmp_v3_auth_key": "The user's authentication password.",
+          "snmp_v3_priv_protocol": "As chosen for this user on the firewall. AES is the safe choice; with None, the traffic is not encrypted.",
           "snmp_v3_priv_key": "Not needed with encryption None."
         }
       }
