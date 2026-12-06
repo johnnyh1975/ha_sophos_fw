@@ -46,7 +46,7 @@ block_device:
         text:
     ip_address:
       required: true
-      example: "192.168.1.50"
+      example: "192.0.2.50"
       selector:
         text:
     host_name:
@@ -68,7 +68,7 @@ unblock_device:
         text:
     ip_address:
       required: true
-      example: "192.168.1.50"
+      example: "192.0.2.50"
       selector:
         text:
 add_to_rule:

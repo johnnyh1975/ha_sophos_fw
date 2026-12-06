@@ -108,7 +108,7 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
         {"Name": "nas", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": "192.0.2.50",
          "HostGroupList": {"HostGroup": "HA Blocked Devices"}},
         {"Name": "lab-net", "IPFamily": "IPv4", "HostType": "Network",
-         "IPAddress": "10.20.0.0", "Subnet": "255.255.255.0"},
+         "IPAddress": "198.51.100.0", "Subnet": "255.255.255.0"},
     ],
     "IPHostGroup": [
         {"Name": "HA Blocked Devices", "Description": "used by rule Block HA",

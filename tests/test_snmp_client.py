@@ -470,7 +470,7 @@ async def test_placeholder_texts_are_missing_values(
 def test_value_helpers_read_pysnmp_types() -> None:
     from pysnmp.proto.rfc1902 import IpAddress, ObjectName
 
-    assert to_str(IpAddress("10.0.0.1")) == "10.0.0.1"
+    assert to_str(IpAddress("192.0.2.1")) == "192.0.2.1"
     assert to_str(ObjectName("1.3.6.1")) == "1.3.6.1"
 
 
