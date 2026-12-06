@@ -1,12 +1,14 @@
 """Config flow for the Sophos Firewall integration.
 
 Setup (user flow)
-    1. connection   host, port, credentials, certificate check  → entry.data
-    2. snmp         optional SNMP and its version                 → entry.options
+    1. user         host, port, credentials, certificate check  → entry.data
+    2. snmp         a menu: SNMPv3 / SNMPv2c / without SNMP     → entry.options
        snmp_v3 /    the credentials for that version, tested
-       snmp_v2c     before the next step
-    3. write_access optional switches for rules / web filter      → entry.options
-    4. polling      intervals and data sources, grouped by tier   → entry.options
+       snmp_v2c     before the entry is created
+
+Write access and polling are not asked during setup (#71): the entry gets
+their defaults (write access off), the same values the old setup steps
+preselected, and they are changed with the options flow.
 
 Only the connection settings live in entry.data; they are changed with the
 reconfigure flow (or the reauth flow for the password). Everything else is an
@@ -301,6 +303,15 @@ def _polling_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, 
     }
 
 
+def _polling_defaults(snmp_enabled: bool) -> dict[str, Any]:
+    """The polling options a new entry starts with: the defaults of the form."""
+    return {
+        str(key): key.default()
+        for tier in _polling_sections(snmp_enabled).values()
+        for key in tier.schema.schema
+    }
+
+
 def _flatten(user_input: Mapping[str, Any]) -> dict[str, Any]:
     """Flatten section input ({"realtime": {...}, ...}) into one dict."""
     flat: dict[str, Any] = {}
@@ -345,6 +356,30 @@ async def async_test_xml_connection(
     return {}
 
 
+async def async_read_hostname(hass: HomeAssistant, data: Mapping[str, Any]) -> str | None:
+    """The firewall's hostname, for the entry title; None if it can't be read.
+
+    The same <AdminSettings> record the coordinator reads for the device name
+    (field data: HostnameSettings/HostName). Only a nicer title, so a failure
+    never stops the setup.
+    """
+    session = xml_session.create_xml_session(data.get(CONF_VERIFY_SSL, False))
+    client = SophosClient(
+        session,
+        host=data[CONF_HOST],
+        port=data[CONF_PORT],
+        username=data[CONF_USERNAME],
+        password=data[CONF_PASSWORD],
+    )
+    try:
+        return (await client.get_admin_settings()).hostname or None
+    except SophosError as err:
+        _LOGGER.debug("Hostname not readable, the entry is titled with the host: %s", err)
+        return None
+    finally:
+        await session.close()
+
+
 async def async_test_snmp_connection(
     hass: HomeAssistant, host: str, options: Mapping[str, Any]
 ) -> dict[str, str]:
@@ -380,6 +415,7 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._connection: dict[str, Any] = {}
         self._options: dict[str, Any] = {}
+        self._title = ""
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -397,6 +433,7 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 self._abort_if_unique_id_configured()
                 self._connection = user_input
+                self._title = await async_read_hostname(self.hass, user_input) or user_input[CONF_HOST]
                 return await self.async_step_snmp()
 
         return self.async_show_form(
@@ -412,18 +449,21 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Step 2: optional SNMP, and which version (v3 preselected)."""
-        if user_input is not None:
-            self._options.update(user_input)
-            if not user_input[CONF_SNMP_ENABLED]:
-                return await self.async_step_write_access()
-            if user_input[CONF_SNMP_PROTOCOL] == SNMP_V3:
-                return await self.async_step_snmp_v3()
-            return await self.async_step_snmp_v2c()
-        return self.async_show_form(
-            step_id="snmp",
-            data_schema=vol.Schema(_snmp_fields(_defaults, DEFAULT_SNMP_PROTOCOL_NEW)),
+        """Step 2: SNMP version or none, one click (v3 first, recommended)."""
+        return self.async_show_menu(
+            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp"]
         )
+
+    async def async_step_no_snmp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Without SNMP: create the entry right away."""
+        # v3 stays stored as the version, as the old setup form preselected
+        # it, so turning SNMP on later in the options offers v3 first.
+        self._options.update(
+            {CONF_SNMP_ENABLED: False, CONF_SNMP_PROTOCOL: DEFAULT_SNMP_PROTOCOL_NEW}
+        )
+        return self._async_finish()
 
     async def async_step_snmp_v2c(
         self, user_input: dict[str, Any] | None = None
@@ -436,8 +476,8 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
                 self.hass, self._connection[CONF_HOST], settings
             )
             if not errors:
-                self._options.update(settings)
-                return await self.async_step_write_access()
+                self._options.update({CONF_SNMP_ENABLED: True, **settings})
+                return self._async_finish()
         return self.async_show_form(
             step_id="snmp_v2c",
             data_schema=self.add_suggested_values_to_schema(_snmp_v2c_schema(), user_input),
@@ -456,8 +496,8 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
                     self.hass, self._connection[CONF_HOST], settings
                 )
             if not errors:
-                self._options.update(settings)
-                return await self.async_step_write_access()
+                self._options.update({CONF_SNMP_ENABLED: True, **settings})
+                return self._async_finish()
         # After a failed test the form keeps what the user just typed,
         # passwords included, so one wrong key needn't mean retyping all (#57).
         return self.async_show_form(
@@ -468,29 +508,27 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_write_access(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Step 3: optional write access."""
-        if user_input is not None:
-            self._options.update(user_input)
-            return await self.async_step_polling()
-        return self.async_show_form(step_id="write_access", data_schema=vol.Schema(_write_fields()))
+    def _async_finish(self) -> ConfigFlowResult:
+        """Create the entry, with defaults for write access and polling.
 
-    async def async_step_polling(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Step 4: polling intervals and data sources."""
-        if user_input is not None:
-            self._options.update(_flatten(user_input))
-            return self.async_create_entry(
-                title=self._connection[CONF_HOST],
-                data=self._connection,
-                options=self._options,
-            )
-        return self.async_show_form(
-            step_id="polling",
-            data_schema=vol.Schema(_polling_sections(self._options[CONF_SNMP_ENABLED])),
+        The message after setup names the firewall and says where write
+        access and polling went (strings.json: config.create_entry).
+        """
+        snmp_enabled = self._options[CONF_SNMP_ENABLED]
+        options = {
+            CONF_WRITE_ACCESS: False,
+            **_polling_defaults(snmp_enabled),
+            **self._options,
+        }
+        placeholders = {"name": self._title}
+        if snmp_enabled:
+            placeholders["snmp"] = "SNMPv3" if options[CONF_SNMP_PROTOCOL] == SNMP_V3 else "SNMPv2c"
+        return self.async_create_entry(
+            title=self._title,
+            data=self._connection,
+            options=options,
+            description="with_snmp" if snmp_enabled else "without_snmp",
+            description_placeholders=placeholders,
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
