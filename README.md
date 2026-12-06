@@ -306,6 +306,8 @@ Then `add_to_rule` blocks a device (rule "HA Blocked Devices", object "Kids Tabl
 - **Never remove the placeholder.** It is the reason the last real device can be unblocked again. Without it, that device would be the last source object, and the action rejects removing it, because the rule would otherwise apply to everyone and block everything.
 - **Directly connected networks only.** The firewall only sees the MAC address of devices in networks it is directly attached to. Behind another router, everything arrives with that router's MAC.
 
+**Examples**
+
 ```yaml
 # block the kids tablet at 9 pm
 triggers:
@@ -340,6 +342,20 @@ data:
 
 You select the entry ID in the action editor with the "Firewall" field. A device on DHCP needs a fixed address (static mapping); otherwise the rule blocks the wrong device after an address change.
 
+**Blueprints for blocking by MAC**
+
+Two ready-made automations build on this setup. Import one with its button, then pick the firewall, the blocking rule's switch and the device's MAC host. They need "Allow changes" and "MAC hosts".
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| [Block a device on a schedule](blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). On other days it changes nothing. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
+| [Block a device with a switch](blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the device while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
+
+- **Catching up:** when Home Assistant starts, and when the firewall is reachable again after an outage (30 seconds after its rule switch is back), both set the state that should apply right now. A device stays blocked or unblocked as the schedule or the helper says, even if Home Assistant or the firewall was down at the switching time, as after a power cut.
+- **One rule per blueprint:** when a blueprint unblocks, it takes the device out of its rule, even if something else put it there. If you use both for the same device, give each its own blocking rule, e.g. "HA Blocked by schedule" and "HA Blocked by switch", both with the placeholder as their source.
+- **Not instant:** a write to the firewall takes 10 to 60 seconds.
+- **⚗️ Untested:** both blueprints are tested against the test fakes, not yet on a real firewall.
+
 ---
 
 ## How and when data is updated
@@ -369,6 +385,7 @@ The integration polls (*local polling*); the firewall reports nothing on its own
 - **Keep an eye on bandwidth:** download and upload on the WAN port in the dashboard or in long-term statistics.
 - **Don't miss licenses:** notice when a license module expires or is no longer valid.
 - **Scheduled rules:** allow guest internet only during the day, tighten the children's web filter in the evening (write access needed).
+- **Parental control:** block a child's tablet at bedtime, or with a switch on the dashboard (blueprints, write access needed).
 - **Firewall health:** warning on high CPU load, a full disk or a stopped service.
 
 ---
