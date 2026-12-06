@@ -117,12 +117,12 @@ async def test_block_device_creates_the_host_and_joins_the_group(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
     response = await _call(
-        hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.77",
+        hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.77",
         host_name="Kids tablet",
     )
     assert response == {"changed": True, "host": "Kids tablet"}
     host = _group(xml_api, "IPHost", "Kids tablet")
-    assert host["HostType"] == "IP" and host["IPAddress"] == "10.10.0.77"
+    assert host["HostType"] == "IP" and host["IPAddress"] == "192.0.2.77"
     group = _group(xml_api, "IPHostGroup", "Empty Devices")
     assert group == {"Name": "Empty Devices", "Description": "", "HostList": {"Host": "Kids tablet"},
                      "IPFamily": "IPv4"}
@@ -133,25 +133,25 @@ async def test_block_device_reuses_an_existing_host(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
     hosts = len(xml_api.records["IPHost"])
-    response = await _call(hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.50")
+    response = await _call(hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.50")
     assert response == {"changed": True, "host": "nas"}
     assert len(xml_api.records["IPHost"]) == hosts
     # already a member: nothing to write
     assert (await _call(hass, "block_device", host_group="HA Blocked Devices",
-                        ip_address="10.10.0.50"))["changed"] is False
+                        ip_address="192.0.2.50"))["changed"] is False
 
 
 @pytest.mark.usefixtures("writable")
 async def test_default_host_name(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    response = await _call(hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.9")
-    assert response["host"] == "HA 10.10.0.9"
+    response = await _call(hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.9")
+    assert response["host"] == "HA 192.0.2.9"
 
 
 @pytest.mark.usefixtures("writable")
 async def test_unblock_device_keeps_the_host(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     before = copy.deepcopy(_group(xml_api, "IPHostGroup", "HA Blocked Devices"))
     response = await _call(
-        hass, "unblock_device", host_group="HA Blocked Devices", ip_address="10.10.0.50"
+        hass, "unblock_device", host_group="HA Blocked Devices", ip_address="192.0.2.50"
     )
     assert response == {"changed": True, "hosts": ["nas"]}
     group = _group(xml_api, "IPHostGroup", "HA Blocked Devices")
@@ -164,7 +164,7 @@ async def test_unblock_device_keeps_the_host(hass: HomeAssistant, xml_api: FakeS
 @pytest.mark.usefixtures("writable")
 async def test_ipv6_group_is_refused(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "block_device", host_group="V6 Devices", ip_address="10.10.0.50")
+        await _call(hass, "block_device", host_group="V6 Devices", ip_address="192.0.2.50")
     assert err.value.translation_key == "write_failed"
     assert ("set", "IPHostGroup") not in xml_api.requests
 
@@ -255,11 +255,11 @@ async def test_parallel_block_device_creates_one_host(
     the same address both added the host and the second failed with 502."""
     xml_api.delay = 0.01
     results = await asyncio.gather(
-        _call(hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.88"),
-        _call(hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.88"),
+        _call(hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.88"),
+        _call(hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.88"),
     )
     assert sorted(r["changed"] for r in results) == [False, True]
-    assert {r["host"] for r in results} == {"HA 10.10.0.88"}
+    assert {r["host"] for r in results} == {"HA 192.0.2.88"}
     assert xml_api.count("set", "IPHost") == 1
 
 
@@ -270,7 +270,7 @@ async def test_unknown_group_leaves_no_new_host(
     """Review: the host was created before the group was checked."""
     hosts = copy.deepcopy(xml_api.records["IPHost"])
     with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "block_device", host_group="Nope", ip_address="10.10.0.99")
+        await _call(hass, "block_device", host_group="Nope", ip_address="192.0.2.99")
     assert err.value.translation_key == "group_not_found"
     assert xml_api.records["IPHost"] == hosts
 
@@ -279,10 +279,10 @@ async def test_unknown_group_leaves_no_new_host(
 async def test_host_name_taken_names_the_host(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
-    """"nas" is used by 10.10.0.50: SFOS answers 502 (same name exists)."""
+    """"nas" is used by 192.0.2.50: SFOS answers 502 (same name exists)."""
     with pytest.raises(HomeAssistantError) as err:
         await _call(
-            hass, "block_device", host_group="Empty Devices", ip_address="10.10.0.99",
+            hass, "block_device", host_group="Empty Devices", ip_address="192.0.2.99",
             host_name="nas",
         )
     assert err.value.translation_key == "host_name_taken"
@@ -296,11 +296,11 @@ async def test_unblock_removes_every_host_with_the_address(
 ) -> None:
     """Review: only the first host with that address was looked at."""
     xml_api.records["IPHost"].insert(
-        0, {"Name": "nas-old", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": "10.10.0.50"}
+        0, {"Name": "nas-old", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": "192.0.2.50"}
     )
     _group(xml_api, "IPHostGroup", "HA Blocked Devices")["HostList"] = {"Host": ["nas", "nas-old"]}
     response = await _call(
-        hass, "unblock_device", host_group="HA Blocked Devices", ip_address="10.10.0.50"
+        hass, "unblock_device", host_group="HA Blocked Devices", ip_address="192.0.2.50"
     )
     assert response == {"changed": True, "hosts": ["nas", "nas-old"]}
     assert "HostList" not in _group(xml_api, "IPHostGroup", "HA Blocked Devices")
@@ -310,8 +310,8 @@ async def test_unblock_removes_every_host_with_the_address(
 @pytest.mark.parametrize(
     ("service", "tag", "data"),
     [
-        ("unblock_device", "IPHostGroup", {"host_group": "HA Blocked Devices", "ip_address": "10.10.0.50"}),
-        ("block_device", "IPHostGroup", {"host_group": "Empty Devices", "ip_address": "10.10.0.50"}),
+        ("unblock_device", "IPHostGroup", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.50"}),
+        ("block_device", "IPHostGroup", {"host_group": "Empty Devices", "ip_address": "192.0.2.50"}),
         ("unblock_url", "WebFilterURLGroup", {"url_group": "HA Blocked Sites", "url": "games.example"}),
         ("block_url", "WebFilterURLGroup", {"url_group": "HA Blocked Sites", "url": "new.example"}),
     ],

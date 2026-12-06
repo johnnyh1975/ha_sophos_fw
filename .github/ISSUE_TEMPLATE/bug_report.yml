@@ -19,13 +19,14 @@ body:
     id: version
     attributes:
       label: Integration version
-      placeholder: "1.3.0"
+      placeholder: "1.4.0b1"
     validations:
       required: true
   - type: input
     id: ha_version
     attributes:
       label: Home Assistant version
+      description: "From 1.4 on, Home Assistant 2025.8 or newer is required."
       placeholder: "2026.12.0"
     validations:
       required: true
