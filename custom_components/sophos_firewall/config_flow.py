@@ -98,6 +98,7 @@ from .const import (
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
     DOMAIN,
+    SETUP_GUIDE_URL,
     SNMP_AUTH_PROTOCOLS,
     SNMP_PRIV_NONE,
     SNMP_PRIV_PROTOCOLS,
@@ -110,6 +111,7 @@ from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_
 from .sophos_client import (
     SophosAccessError,
     SophosAuthError,
+    SophosCertificateError,
     SophosClient,
     SophosError,
 )
@@ -331,6 +333,8 @@ async def async_test_xml_connection(
         return {"base": "invalid_auth"}
     except SophosAccessError:
         return {"base": "api_access_denied"}
+    except SophosCertificateError:
+        return {"base": "certificate_not_trusted"}
     except SophosError:
         return {"base": "cannot_connect"}
     except Exception:
@@ -401,6 +405,8 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
                 _connection_schema(), user_input
             ),
             errors=errors,
+            # The URL stays out of the eight translated texts.
+            description_placeholders={"docs_url": SETUP_GUIDE_URL},
         )
 
     async def async_step_snmp(

@@ -94,6 +94,16 @@ class SophosConnectionError(SophosError):
     """The firewall could not be reached or did not answer in time."""
 
 
+class SophosCertificateError(SophosConnectionError):
+    """The firewall's TLS certificate failed verification.
+
+    Only possible with "Verify TLS certificate" on; the firewall's own
+    certificate is self-signed. A connection error like any other for the
+    coordinator, but setup names the cause, because "not reachable" would
+    send the user looking at the network.
+    """
+
+
 class SophosTimeoutError(SophosConnectionError):
     """The firewall did not answer in time.
 
@@ -447,6 +457,10 @@ class SophosClient:
             # the total timeout expires — it must not escape as a raw exception.
             raise SophosTimeoutError(
                 f"Timeout talking to {self._host}:{self._port}"
+            ) from exc
+        except aiohttp.ClientConnectorCertificateError as exc:
+            raise SophosCertificateError(
+                f"Certificate of {self._host}:{self._port} not trusted: {exc}"
             ) from exc
         except aiohttp.ClientError as exc:
             raise SophosConnectionError(

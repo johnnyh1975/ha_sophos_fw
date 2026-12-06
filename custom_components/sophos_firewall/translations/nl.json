@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Verbinden met de Sophos Firewall",
-        "description": "De XML API moet op de firewall zijn ingeschakeld en het IP-adres van deze Home Assistant moet in de API-configuratie zijn toegestaan.",
+        "description": "De XML API moet op de firewall zijn ingeschakeld en het IP-adres van deze Home Assistant moet in de API-configuratie zijn toegestaan. De [installatiehandleiding]({docs_url}) legt beide uit.",
         "data": {
           "host": "Host",
           "port": "API-poort",
@@ -52,6 +52,10 @@
           "snmp_v3_priv_key": "Versleutelingswachtwoord"
         },
         "data_description": {
+          "snmp_v3_user": "Zoals ingesteld op de firewall onder Administration → SNMP; hoofdlettergevoelig.",
+          "snmp_v3_auth_protocol": "Zoals voor deze gebruiker op de firewall gekozen. SHA256 of SHA512 is de veilige keuze.",
+          "snmp_v3_auth_key": "Het authenticatiewachtwoord van de gebruiker.",
+          "snmp_v3_priv_protocol": "Zoals voor deze gebruiker op de firewall gekozen. AES is de veilige keuze; met Geen wordt het verkeer niet versleuteld.",
           "snmp_v3_priv_key": "Niet nodig bij versleuteling Geen."
         }
       },
@@ -180,7 +184,8 @@
       "unknown": "Onverwachte fout — zie het Home Assistant-logboek.",
       "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
-      "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in."
+      "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
+      "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -299,6 +304,10 @@
           "snmp_v3_priv_key": "Versleutelingswachtwoord"
         },
         "data_description": {
+          "snmp_v3_user": "Zoals ingesteld op de firewall onder Administration → SNMP; hoofdlettergevoelig.",
+          "snmp_v3_auth_protocol": "Zoals voor deze gebruiker op de firewall gekozen. SHA256 of SHA512 is de veilige keuze.",
+          "snmp_v3_auth_key": "Het authenticatiewachtwoord van de gebruiker.",
+          "snmp_v3_priv_protocol": "Zoals voor deze gebruiker op de firewall gekozen. AES is de veilige keuze; met Geen wordt het verkeer niet versleuteld.",
           "snmp_v3_priv_key": "Niet nodig bij versleuteling Geen."
         }
       }
