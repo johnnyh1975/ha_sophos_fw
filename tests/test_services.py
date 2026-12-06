@@ -158,7 +158,7 @@ async def test_unblock_device_keeps_the_host(hass: HomeAssistant, xml_api: FakeS
     assert group == {k: v for k, v in before.items() if k != "HostList"}  # empty: no HostList
     assert any(h["Name"] == "nas" for h in xml_api.records["IPHost"])
     assert (await _call(hass, "unblock_device", host_group="HA Blocked Devices",
-                        ip_address="10.99.0.1")) == {"changed": False, "hosts": []}
+                        ip_address="192.0.2.199")) == {"changed": False, "hosts": []}
 
 
 @pytest.mark.usefixtures("writable")
@@ -214,10 +214,10 @@ async def test_full_group_is_reported(hass: HomeAssistant, xml_api: FakeSophosAp
     [
         {"ip_address": "not-an-ip"},
         {"ip_address": "fe80::1"},
-        {"ip_address": "10.0.0.1", "host_name": "#bad"},
-        {"ip_address": "10.0.0.1", "host_name": "a,b"},
-        {"ip_address": "10.0.0.1", "host_name": "a\nb"},
-        {"ip_address": "10.0.0.1", "host_name": "a\x00b"},
+        {"ip_address": "192.0.2.1", "host_name": "#bad"},
+        {"ip_address": "192.0.2.1", "host_name": "a,b"},
+        {"ip_address": "192.0.2.1", "host_name": "a\nb"},
+        {"ip_address": "192.0.2.1", "host_name": "a\x00b"},
     ],
 )
 async def test_invalid_device_input(hass: HomeAssistant, data: dict[str, str]) -> None:

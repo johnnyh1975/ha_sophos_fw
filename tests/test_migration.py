@@ -95,8 +95,8 @@ async def test_orphans_from_an_old_address_are_restored_or_removed(
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     current = _register(hass, entry, "sensor", OLD + "sensor_uptime")
-    orphan_twin = _register(hass, entry, "sensor", "10.0.0.9_4444_sensor_uptime")
-    orphan_only = _register(hass, entry, "sensor", "10.0.0.9_4444_sensor_disk_percent")
+    orphan_twin = _register(hass, entry, "sensor", "192.0.2.9_4444_sensor_uptime")
+    orphan_only = _register(hass, entry, "sensor", "192.0.2.9_4444_sensor_disk_percent")
 
     await setup_entry(hass, entry)
 
@@ -136,7 +136,7 @@ async def test_stale_entry_unique_id_is_corrected(
 ) -> None:
     """v1.0.x reconfigure kept the unique_id of the previous address."""
     entry = _v1_entry(data={**V1_DATA, "snmp_enabled": False}, options={},
-                      unique_id="10.0.0.9:4444")
+                      unique_id="192.0.2.9:4444")
     await setup_entry(hass, entry)
     assert entry.unique_id == f"{HOST}:{PORT}"
 
@@ -147,9 +147,9 @@ async def test_entry_unique_id_kept_when_address_taken(
     MockConfigEntry(domain=DOMAIN, version=2, data={**CONNECTION, "host": "other"},
                     unique_id=f"{HOST}:{PORT}").add_to_hass(hass)
     entry = _v1_entry(data={**V1_DATA, "snmp_enabled": False}, options={},
-                      unique_id="10.0.0.9:4444")
+                      unique_id="192.0.2.9:4444")
     await setup_entry(hass, entry)
-    assert entry.unique_id == "10.0.0.9:4444"
+    assert entry.unique_id == "192.0.2.9:4444"
 
 
 async def test_old_unique_ids_on_a_v2_entry_are_fixed_at_setup(

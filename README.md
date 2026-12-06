@@ -284,7 +284,7 @@ Three pairs of actions change who is in a group or rule on the firewall. They do
 **Block device** (`sophos_firewall.block_device` / `unblock_device`)
 1. On the firewall, under *Hosts and services → IP host group*, create an IPv4 group, e.g. "HA Blocked Devices".
 2. Create a firewall rule with this group as the source and the action "Drop" or "Reject", at the top of the rule list.
-3. `block_device` adds the device to the group by its IPv4 address. If an IP host with this address already exists, it is used; otherwise the action creates one (name "HA" plus the address, e.g. "HA 192.168.1.50", or `host_name`). The response names the host used (`host`). If `host_name` is already taken by a host with a different address, the action stops with a message. `unblock_device` removes every IP host with this address from the group (response `hosts`); the IP hosts themselves remain.
+3. `block_device` adds the device to the group by its IPv4 address. If an IP host with this address already exists, it is used; otherwise the action creates one (name "HA" plus the address, e.g. "HA 192.0.2.50", or `host_name`). The response names the host used (`host`). If `host_name` is already taken by a host with a different address, the action stops with a message. `unblock_device` removes every IP host with this address from the group (response `hosts`); the IP hosts themselves remain.
 
 **Add to rule** (`sophos_firewall.add_to_rule` / `remove_from_rule`)
 1. The rule already exists on the firewall, with at least one host object as its source, e.g. a rule "Kids internet" with the MAC host "Kids Tablet".
@@ -316,7 +316,7 @@ actions:
     data:
       config_entry_id: 0123456789abcdef0123456789abcdef  # the entry's ID
       host_group: HA Blocked Devices
-      ip_address: 192.168.1.50
+      ip_address: 192.0.2.50
       host_name: Kids Tablet
 ```
 
