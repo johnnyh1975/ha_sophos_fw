@@ -23,7 +23,10 @@ history does not fail every run, and a new leak cannot hide behind it:
 
 WHAT IT CANNOT SEE. Host names, rule and object names, serial numbers
 and SNMP communities have no shape that tells a real one from an
-invented one. Those stay a reviewer's job.
+invented one. Nor does it look for IPv6 addresses (ULA, link-local),
+CGNAT addresses (100.64.0.0/10), a firewall's public WAN address, or
+MACs without separators or in Cisco's dotted form. Those stay a
+reviewer's job.
 
 WHICH LINES. `--base REV` compares against REV (CI passes the pushed
 range or the pull request's base); `--staged` checks what is about to
@@ -37,6 +40,8 @@ a marker is one copy-paste away from a real leak.
 
 Exit 0: nothing found. Exit 1: findings, printed as path:line and the
 category -- never the value itself, so the CI log does not republish it.
+Exit 2: the base revision is not in the clone, so nothing could be
+checked; that must not pass as "nothing found".
 """
 
 from __future__ import annotations
@@ -56,7 +61,9 @@ ALLOWED_PATHS: tuple[str, ...] = ()
 #: Binary files are skipped; git reports them without lines anyway.
 _BINARY_SUFFIXES = (".png", ".jpg", ".gif", ".ico", ".ttf", ".zip", ".woff", ".woff2")
 
-_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+#: The lookahead lets a full stop end the address ("… 192.0.2.1."), but
+#: not a fifth group of digits.
+_IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)")
 #: Written in pieces so this file does not fail its own check.
 _PRIVATE_NETS = tuple(
     ipaddress.ip_network(".".join(parts))
@@ -123,23 +130,45 @@ def categories(text: str) -> list[str]:
     return found
 
 
+def _target(name: str) -> str | None:
+    """The file a `+++ ` header names; None for a deleted file.
+
+    Git appends a tab to a name with a space, and quotes a name with
+    special characters in C style (octal escapes of the UTF-8 bytes).
+    """
+    name = name.rstrip("\t")
+    if name.startswith('"') and name.endswith('"'):
+        name = (
+            name[1:-1].encode("latin-1").decode("unicode_escape")
+            .encode("latin-1").decode("utf-8")
+        )
+    return name[2:] if name.startswith("b/") else None
+
+
 def added_lines(diff: str) -> Iterator[tuple[str, int, str]]:
-    """(path, line number, text) for every line a unified diff adds."""
+    """(path, line number, text) for every line a unified diff adds.
+
+    A `+++ ` line is a file header only between `diff --git` and the first
+    `@@`; inside a hunk it is an added line that starts with `++`.
+    """
     path: str | None = None
+    in_header = False
     line = 0
     for row in diff.splitlines():
-        if row.startswith("+++ "):
-            target = row[4:]
-            path = target[2:] if target.startswith("b/") else None
+        if row.startswith("diff --git "):
+            path, in_header = None, True
+        elif in_header and row.startswith("+++ "):
+            path = _target(row[4:])
         elif row.startswith("@@"):
+            in_header = False
             match = re.search(r"\+(\d+)", row)
             line = int(match.group(1)) if match else 0
-        elif path is None:
+        elif in_header or path is None:
             continue
         elif row.startswith("+"):
             yield path, line, row[1:]
             line += 1
-        elif not row.startswith("-"):
+        elif not row.startswith(("-", "\\")):
             line += 1
 
 
@@ -154,8 +183,10 @@ def find(lines: Iterable[tuple[str, int, str]]) -> list[Finding]:
 
 
 def _git(*args: str) -> str:
+    # quotePath off: non-ASCII names come as they are, not octal-escaped.
     return subprocess.run(
-        ["git", *args], capture_output=True, text=True, check=True
+        ["git", "-c", "core.quotePath=false", *args],
+        capture_output=True, text=True, check=True,
     ).stdout
 
 
@@ -190,8 +221,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             diff = _git("diff", "--unified=0", "--no-color", f"{base}...HEAD")
         except subprocess.CalledProcessError:
-            print(f"::warning::{base} is not available; nothing was checked")
-            return 0
+            print(f"::error::{base} is not in this clone; nothing was checked")
+            return 2
         lines = added_lines(diff)
         what = f"lines added since {base}"
 

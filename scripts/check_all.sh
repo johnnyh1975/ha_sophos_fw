@@ -51,10 +51,16 @@ step "ruff"
 "$PY" -m ruff check custom_components/
 
 step "mypy (strict)"
-if "$PY" -m mypy --version > /dev/null 2>&1; then
-  "$PY" -m mypy
+# Strict typing is clean on the oldest Home Assistant only, as in CI
+# (typing.yml); newer releases change stubs and signatures.
+min_ha="$(sed -n 's/.*# homeassistant==\([0-9.]*\).*/\1/p' .github/ci/requirements-test-min.txt)"
+ha="$("$PY" -c 'from homeassistant.const import __version__; print(__version__)' 2>/dev/null || true)"
+if ! "$PY" -m mypy --version > /dev/null 2>&1; then
+  echo "mypy is not installed here; CI runs it on Home Assistant $min_ha."
+elif [ "$ha" != "$min_ha" ]; then
+  echo "Skipped: this is Home Assistant ${ha:-?}; CI runs mypy on $min_ha."
 else
-  echo "mypy is not installed here; CI runs it on the oldest Home Assistant."
+  "$PY" -m mypy
 fi
 
 if [ "$quick" = 1 ]; then

@@ -227,12 +227,18 @@ jobs:
       - name: Check the lines this change adds
         env:
           # A pull request against its base, a push against what was there
-          # before it. A schedule or a manual run has neither and checks
-          # nothing new.
+          # before it. A schedule or a manual run checks every file.
+          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: |
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            BASE="HEAD"
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            exec python3 scripts/check_private_data.py --all
+          fi
+          # A new branch has no "before"; after a force-push it is not in the
+          # clone. Then the pushed commit itself is checked, against its parent.
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE="HEAD~1"
           fi
           python3 scripts/check_private_data.py --base "$BASE"
 

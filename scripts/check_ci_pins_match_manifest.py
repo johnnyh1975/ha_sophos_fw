@@ -14,6 +14,7 @@ library users never got, through two releases.
 WHAT. Every `name==version` pin in the test requirement files and the
 workflows, for a package the manifest names, must satisfy the manifest's
 specifier: equal to an `==` pin, inside a range such as `>=7.1.21,<8`.
+A package the manifest names without a version accepts every pin.
 """
 
 from __future__ import annotations
@@ -38,7 +39,10 @@ SOURCES = (
     *sorted((ROOT / ".github" / "workflows").glob("*.yml")),
 )
 
-_PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?==([0-9][\w.]*)")
+#: pip accepts spaces around `==` (`pysnmp == 8.0.0`).
+_PIN = re.compile(
+    r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]]*\])?\s*==\s*([0-9][\w.]*)"
+)
 
 
 def _normalise(name: str) -> str:

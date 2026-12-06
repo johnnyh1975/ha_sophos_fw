@@ -44,6 +44,7 @@ _VENDOR_MAC = ":".join(("7c", "5a", "1c", "12", "34", "56"))
     [
         (f'"IPAddress": "{_PRIVATE_IP}"', "private IPv4 address"),
         (f"host: {_HOME_IP}", "private IPv4 address"),
+        (f"for example {_HOME_IP}.", "private IPv4 address"),  # end of a sentence
         (f'"MACAddress": "{_PHONE_MAC}"', "MAC address"),
         (f'"MACAddress": "{_VENDOR_MAC.upper()}"', "MAC address"),
         ("contact: " + "jane.doe" + "@" + "gmail.com", "e-mail address"),
@@ -65,6 +66,8 @@ def test_private_data_is_found(line: str, category: str) -> None:
         "user@example.com",
         "Co-Authored-By: noreply@anthropic.com",
         "127.0.0.1 and 8.8.8.8",
+        "for example 192.0.2.1.",
+        "ipNetToPhysicalState 1.3.6.1.2.1.4.35.1.7",
     ],
 )
 def test_placeholders_pass(line: str) -> None:
@@ -73,6 +76,8 @@ def test_placeholders_pass(line: str) -> None:
 
 def test_private_data_reports_added_lines_only() -> None:
     diff = (
+        "diff --git a/tests/test_x.py b/tests/test_x.py\n"
+        "--- a/tests/test_x.py\n"
         "+++ b/tests/test_x.py\n"
         "@@ -1,2 +1,2 @@\n"
         f'-    host = "{_HOME_IP}"\n'
@@ -87,6 +92,40 @@ def test_private_data_reports_added_lines_only() -> None:
     ]
 
 
+def test_added_line_that_starts_with_plus_plus_is_read() -> None:
+    """`+++ ` inside a hunk is content, not a header: the rest of the file
+    must still be checked."""
+    diff = (
+        "diff --git a/notes.md b/notes.md\n"
+        "--- a/notes.md\n"
+        "+++ b/notes.md\n"
+        "@@ -0,0 +1,2 @@\n"
+        "+++ counter\n"
+        f"+host {_HOME_IP}\n"
+    )
+    findings = private.find(private.added_lines(diff))
+    assert [(f.path, f.line) for f in findings] == [("notes.md", 2)]
+
+
+@pytest.mark.parametrize(
+    ("header", "path"),
+    [
+        ('+++ "b/uni\\303\\251.txt"', "unié.txt"),  # quoted, as with core.quotePath on
+        ("+++ b/with space.txt\t", "with space.txt"),
+    ],
+)
+def test_file_names_git_quotes_or_pads(header: str, path: str) -> None:
+    diff = f"diff --git a/x b/x\n--- a/x\n{header}\n@@ -0,0 +1 @@\n+{_PRIVATE_IP}\n"
+    assert [f.path for f in private.find(private.added_lines(diff))] == [path]
+
+
+def test_unknown_base_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A base missing from the clone (after a force-push) must not pass as
+    "nothing found"."""
+    monkeypatch.chdir(SCRIPTS.parent)
+    assert private.main(["--base", "no-such-revision"]) == 2
+
+
 def test_pin_outside_an_exact_manifest_pin_fails() -> None:
     """The drift that happened: Dependabot raised the test pin, not the manifest."""
     problems = pins.violations(
@@ -98,9 +137,10 @@ def test_pin_outside_an_exact_manifest_pin_fails() -> None:
 
 
 @pytest.mark.parametrize(("pinned", "ok"), [("7.1.21", True), ("7.1.27", True), ("8.0.0", False), ("7.1.20", False)])
-def test_pin_inside_a_manifest_range(pinned: str, ok: bool) -> None:
+@pytest.mark.parametrize("op", ["==", " == "])  # pip accepts both
+def test_pin_inside_a_manifest_range(pinned: str, ok: bool, op: str) -> None:
     problems = pins.violations(
-        ["pysnmp>=7.1.21,<8"], {"ci.txt": f"pysnmp=={pinned}  # the agent\n"}
+        ["pysnmp>=7.1.21,<8"], {"ci.txt": f"pysnmp{op}{pinned}  # the agent\n"}
     )
     assert (problems == []) is ok
 
