@@ -171,7 +171,8 @@ def _picked_network(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> 
 
     The identifier ("<entry_id>_machost_<name>") names the entry, so it also
     proves the device belongs to it (DeviceEntry.config_entries is deprecated
-    since HA 2026.10; its replacement config_entry_id is missing in 2025.5).
+    since HA 2026.10; its replacement config_entry_id is missing in 2025.8,
+    the oldest supported version).
     """
     device = dr.async_get(hass).async_get(device_id)
     name = mac_host_name(entry, device) if device is not None else None

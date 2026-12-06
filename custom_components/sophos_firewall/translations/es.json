@@ -24,11 +24,35 @@
         "description": "SNMP proporciona las métricas que la XML API no ofrece.",
         "data": {
           "snmp_enabled": "Usar SNMP",
+          "snmp_protocol": "Versión de SNMP"
+        },
+        "data_description": {
+          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere el agente SNMP en el firewall con Home Assistant como gestor permitido.",
+          "snmp_protocol": "SNMPv3 autentica y cifra; SNMPv2c envía la cadena de comunidad en texto claro. Elige la versión configurada en el firewall."
+        }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "La cadena de comunidad que acepta el agente SNMP del firewall.",
+        "data": {
           "snmp_community": "Cadena de comunidad"
         },
         "data_description": {
-          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere un agente SNMPv2c en el firewall con Home Assistant como gestor permitido.",
           "snmp_community": "La comunidad SNMPv2c configurada en el firewall."
+        }
+      },
+      "snmp_v3": {
+        "title": "Usuario SNMPv3",
+        "description": "El usuario SNMPv3 tal como está configurado en los ajustes SNMP del firewall.",
+        "data": {
+          "snmp_v3_user": "Nombre de usuario",
+          "snmp_v3_auth_protocol": "Algoritmo de autenticación",
+          "snmp_v3_auth_key": "Contraseña de autenticación",
+          "snmp_v3_priv_protocol": "Algoritmo de cifrado",
+          "snmp_v3_priv_key": "Contraseña de cifrado"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "No es necesaria con el cifrado Ninguno."
         }
       },
       "write_access": {
@@ -153,7 +177,10 @@
       "api_access_denied": "El firewall deniega el acceso a la API. Activa la XML API y permite la dirección IP de este Home Assistant en la configuración de la API del firewall.",
       "cannot_connect": "No se puede acceder al firewall. Comprueba el host y el puerto.",
       "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
-      "unknown": "Error inesperado: consulta el registro de Home Assistant."
+      "unknown": "Error inesperado: consulta el registro de Home Assistant.",
+      "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
+      "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
+      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -165,15 +192,15 @@
     "step": {
       "init": {
         "title": "Opciones",
-        "description": "Al activar SNMP o cambiar la cadena de comunidad, primero se prueba la conexión SNMP. Las fuentes de datos SNMP no tienen efecto mientras SNMP esté desactivado.",
+        "description": "Con SNMP activado, el siguiente paso pide sus credenciales y las prueba si han cambiado. Las fuentes de datos SNMP no tienen efecto mientras SNMP esté desactivado.",
         "data": {
           "snmp_enabled": "Usar SNMP",
-          "snmp_community": "Cadena de comunidad",
+          "snmp_protocol": "Versión de SNMP",
           "write_access": "Permitir cambios"
         },
         "data_description": {
-          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere un agente SNMPv2c en el firewall con Home Assistant como gestor permitido.",
-          "snmp_community": "La comunidad SNMPv2c configurada en el firewall.",
+          "snmp_enabled": "Añade estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Requiere el agente SNMP en el firewall con Home Assistant como gestor permitido.",
+          "snmp_protocol": "SNMPv3 autentica y cifra; SNMPv2c envía la cadena de comunidad en texto claro. Elige la versión configurada en el firewall.",
           "write_access": "Crea interruptores para activar/desactivar reglas del firewall y para fijar la acción predeterminada de las políticas del filtro web. Requiere un administrador con permiso de escritura."
         },
         "sections": {
@@ -250,11 +277,38 @@
             }
           }
         }
+      },
+      "snmp_v2c": {
+        "title": "SNMPv2c",
+        "description": "La cadena de comunidad que acepta el agente SNMP del firewall.",
+        "data": {
+          "snmp_community": "Cadena de comunidad"
+        },
+        "data_description": {
+          "snmp_community": "La comunidad SNMPv2c configurada en el firewall."
+        }
+      },
+      "snmp_v3": {
+        "title": "Usuario SNMPv3",
+        "description": "El usuario SNMPv3 tal como está configurado en los ajustes SNMP del firewall. Deja una contraseña vacía para conservar la guardada.",
+        "data": {
+          "snmp_v3_user": "Nombre de usuario",
+          "snmp_v3_auth_protocol": "Algoritmo de autenticación",
+          "snmp_v3_auth_key": "Contraseña de autenticación",
+          "snmp_v3_priv_protocol": "Algoritmo de cifrado",
+          "snmp_v3_priv_key": "Contraseña de cifrado"
+        },
+        "data_description": {
+          "snmp_v3_priv_key": "No es necesaria con el cifrado Ninguno."
+        }
       }
     },
     "error": {
       "snmp_cannot_connect": "El agente SNMP no responde. Comprueba que SNMP esté activado en el firewall, la cadena de comunidad y que Home Assistant sea un gestor permitido.",
-      "unknown": "Error inesperado: consulta el registro de Home Assistant."
+      "unknown": "Error inesperado: consulta el registro de Home Assistant.",
+      "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
+      "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
+      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
     }
   },
   "entity": {
@@ -641,6 +695,28 @@
           "name": "Dispositivo host MAC",
           "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
         }
+      }
+    }
+  },
+  "selector": {
+    "snmp_protocol": {
+      "options": {
+        "v3": "SNMPv3 (recomendado)",
+        "v2c": "SNMPv2c"
+      }
+    },
+    "snmp_auth_protocol": {
+      "options": {
+        "sha256": "SHA256",
+        "sha512": "SHA512",
+        "md5": "MD5"
+      }
+    },
+    "snmp_priv_protocol": {
+      "options": {
+        "aes": "AES",
+        "des": "DES",
+        "none": "Ninguno"
       }
     }
   }

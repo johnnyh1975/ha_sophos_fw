@@ -32,7 +32,7 @@ from .models import MacHost
 _LOGGER = logging.getLogger(__name__)
 
 # HA 2026.8 deprecates DeviceInfo["via_device"] in favour of "via_device_id"
-# (removal in 2027.8); HA 2025.5, the oldest supported version, only knows
+# (removal in 2027.8); HA 2025.8, the oldest supported version, only knows
 # the former.
 _HAS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 
@@ -68,7 +68,8 @@ def entry_device(hass: HomeAssistant, entry: ConfigEntry, identifier: str) -> dr
 
     Searched among the entry's own devices: HA 2026.10 deprecates the global
     async_get_device (identifiers are only unique per config entry since
-    2026.8), and its replacements do not exist in HA 2025.5.
+    2026.8), and its replacements do not exist in HA 2025.8, the oldest
+    supported version.
     """
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         if (DOMAIN, identifier) in device.identifiers:
