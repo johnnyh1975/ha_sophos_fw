@@ -26,7 +26,27 @@ CONFIG_ENTRY_VERSION = 2
 CONF_VERIFY_SSL     = "verify_ssl"
 CONF_SNMP_ENABLED   = "snmp_enabled"
 CONF_SNMP_COMMUNITY = "snmp_community"
-CONF_SNMP_VERSION   = "snmp_version"
+CONF_SNMP_VERSION   = "snmp_version"  # 1.0.x only, see OBSOLETE_KEYS
+# SNMP protocol and SNMPv3 credentials (#57). A new key rather than
+# "snmp_version", which 1.0.x stored with another meaning. Entries without it
+# (set up before 1.4) use v2c.
+CONF_SNMP_PROTOCOL         = "snmp_protocol"
+CONF_SNMP_V3_USER          = "snmp_v3_user"
+CONF_SNMP_V3_AUTH_PROTOCOL = "snmp_v3_auth_protocol"
+CONF_SNMP_V3_AUTH_KEY      = "snmp_v3_auth_key"
+CONF_SNMP_V3_PRIV_PROTOCOL = "snmp_v3_priv_protocol"
+CONF_SNMP_V3_PRIV_KEY      = "snmp_v3_priv_key"
+SNMP_V2C = "v2c"
+SNMP_V3  = "v3"
+SNMP_V3_KEYS: Final = (
+    CONF_SNMP_V3_USER, CONF_SNMP_V3_AUTH_PROTOCOL, CONF_SNMP_V3_AUTH_KEY,
+    CONF_SNMP_V3_PRIV_PROTOCOL, CONF_SNMP_V3_PRIV_KEY,
+)
+# What the SFOS SNMPv3 settings offer (field data, SFVH SFOS 22.0.1 MR-1,
+# 2026-12-03, #57): authentication MD5/SHA256/SHA512, encryption AES/DES/None.
+SNMP_AUTH_PROTOCOLS: Final = ("sha256", "sha512", "md5")
+SNMP_PRIV_PROTOCOLS: Final = ("aes", "des", "none")
+SNMP_PRIV_NONE = "none"
 CONF_WRITE_ACCESS   = "write_access"
 
 # Polling tier intervals (seconds)
@@ -64,6 +84,9 @@ DEFAULT_PORT           = 4444
 DEFAULT_USERNAME       = "admin"
 DEFAULT_SNMP_PORT      = 161
 DEFAULT_SNMP_COMMUNITY = "public"
+DEFAULT_SNMP_PROTOCOL_NEW = SNMP_V3   # preselected for new setups only
+DEFAULT_SNMP_AUTH_PROTOCOL = "sha256"
+DEFAULT_SNMP_PRIV_PROTOCOL = "aes"
 DEFAULT_TIMEOUT        = 20   # seconds for one XML API read
 # Writes take longer: the firewall answers a <Set> only after it has applied
 # the change. Field data (SFVH, SFOS 22.0.1 MR-1, #46): rule status and
@@ -76,7 +99,7 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 WRITE_READBACK_ATTEMPTS = 6
 WRITE_READBACK_INTERVAL = 5.0  # seconds
 
-# SNMP timing. puresnmp retries each PDU itself; the per-operation budget
+# SNMP timing. pysnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll
 # cycle for more than SNMP_OPERATION_BUDGET seconds.
 # The SFOS agent answers requests one after another: a burst of parallel

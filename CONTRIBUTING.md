@@ -19,7 +19,7 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 
 ## Testing on your own machine
 
-You need Python 3.13 (oldest supported Home Assistant, 2025.5) and Python 3.14 (current Home Assistant).
+You need Python 3.13 (oldest supported Home Assistant, 2025.8) and Python 3.14 (current Home Assistant).
 
 ```bash
 # current Home Assistant: every check, the tests with coverage

@@ -31,7 +31,7 @@ Instructions for AI coding agents (Claude and others) working in this repository
 
 - pytest is mandatory. Every fix comes with a regression test that **fails on the old code** and passes on the new code. Check this.
 - Use the realistic fakes, `tests/fake_sophos.py` (XML API) and `tests/fake_snmp.py` (SNMP agent), not `MagicMock` of the client. The fakes behave like SFOS: `update` replaces the whole record, missing mandatory fields answer 501 with `<Params>`, empty results use the real "Number of records Zero." marker. When a new object type needs faking, give it the real shape from a cited source.
-- Tests run on the oldest supported Home Assistant (2025.5, Python 3.13) and the current one (Python 3.14).
+- Tests run on the oldest supported Home Assistant (2025.8, Python 3.13) and the current one (Python 3.14).
 
 ## Gates: all must pass before a PR
 

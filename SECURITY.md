@@ -19,14 +19,14 @@ The integration talks **only to the firewall you configure**, from Home Assistan
 | Connection | Purpose |
 |---|---|
 | XML API over HTTPS, port 4444 by default | reads the firewall's state; writes only with "Allow changes" turned on |
-| SNMP over UDP port 161, if turned on | reads system data, traffic, VPN and hardware status |
+| SNMP over UDP port 161 (v2c or v3), if turned on | reads system data, traffic, VPN and hardware status |
 
 There is no cloud service, no Sophos Central, no telemetry and no update check of its own. Home Assistant and HACS download the integration and its Python requirements (listed in `manifest.json`); the integration itself downloads nothing.
 
 ## What you should know
 
-- **Credentials.** The API user name and password and the SNMP credentials are stored in Home Assistant's configuration storage, like those of every other integration. Diagnostics files leave them out, along with the firewall's address, serial numbers, SSIDs, access-point addresses and DHCP lease details.
+- **Credentials.** The API user name and password, the SNMP community and the SNMPv3 keys are stored in Home Assistant's configuration storage, like those of every other integration. Diagnostics files leave them out, along with the firewall's address and host name, serial numbers, SSIDs, access-point addresses and DHCP lease details.
 - **Least privilege.** Use a dedicated firewall administrator for Home Assistant with a read-only profile. Give it write permission only for the areas you want Home Assistant to change, and turn on "Allow changes" only then. Without that option, no switch or action changes the firewall.
 - **API access.** Allow only Home Assistant's IP address under *Backup & firmware → API → Allowed IP address*.
-- **SNMP.** SNMPv2c sends the community in clear text, and anyone who knows it can read the firewall's SNMP data. Don't use the default `public`, enter only Home Assistant's IP address as the community's authorized host, and allow SNMP only for the zones that need it under *Administration → Device access*.
+- **SNMP.** Prefer SNMPv3 with SHA256 or SHA512 and AES: SNMPv2c sends the community in clear text, and anyone who knows it can read the firewall's SNMP data. SFOS cannot restrict an SNMPv3 user to certain hosts (seen on SFOS 22.0.3), so allow SNMP only for the zones that need it under *Administration → Device access*. If you stay on SNMPv2c, don't use the default `public` and enter only Home Assistant's IP address as the community's authorized host.
 - **TLS verification.** With "Verify TLS certificate" off, which the firewall's self-signed certificate requires, Home Assistant cannot tell the firewall from an impostor on the network path. If you give the firewall a certificate that Home Assistant trusts, turn verification on.

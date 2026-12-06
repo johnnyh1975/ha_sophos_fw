@@ -54,10 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The same two Home Assistant versions Roomba+ tests.
+          # The job names ("Tests (HA minimum)", "Tests (HA current)") are
+          # required checks in the ruleset on main. They carry no version
+          # number, so a version bump does not need a ruleset change.
           # Oldest supported (hacs.json):
-          - name: "HA 2025.5 minimum"
-            id: ha2025.5
+          - name: "HA minimum"
+            id: ha-minimum
             python: "3.13"
             requirements: .github/ci/requirements-test-min.txt
             coverage: false
@@ -65,8 +67,8 @@ jobs:
           # measured here only: on Python 3.14 coverage.py uses
           # sys.monitoring (COVERAGE_CORE=sysmon), so branch coverage costs
           # little instead of doubling the run time.
-          - name: "HA 2026.8"
-            id: ha2026.8
+          - name: "HA current"
+            id: ha-current
             python: "3.14"
             requirements: requirements-test.txt
             coverage: true
