@@ -530,6 +530,9 @@
     "write_access_disabled": {
       "message": "{title} no permite cambios. Activa «Permitir cambios» en las opciones de la integración."
     },
+    "admin_required": {
+      "message": "Solo un administrador de Home Assistant puede cambiar el firewall. Las automatizaciones no se ven afectadas."
+    },
     "group_not_found": {
       "message": "{name} no existe en el firewall. Créalo allí primero."
     },
