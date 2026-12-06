@@ -21,14 +21,16 @@
       },
       "snmp": {
         "title": "SNMP (optioneel)",
-        "description": "SNMP levert de meetwaarden die de XML API niet biedt.",
-        "data": {
-          "snmp_enabled": "SNMP gebruiken",
-          "snmp_protocol": "SNMP-versie"
+        "description": "SNMP voegt toe wat de XML API niet biedt: systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties. Kies de versie die op de firewall is ingesteld. Je kunt dit later wijzigen in de opties van de integratie.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (aanbevolen)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Zonder SNMP"
         },
-        "data_description": {
-          "snmp_enabled": "Voegt systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties toe. Vereist de SNMP-agent op de firewall met Home Assistant als toegestane manager.",
-          "snmp_protocol": "SNMPv3 authenticeert en versleutelt; SNMPv2c verstuurt de community-string onversleuteld. Kies de versie die op de firewall is ingesteld."
+        "menu_option_descriptions": {
+          "snmp_v3": "Controleert gebruiker en wachtwoord en versleutelt het verkeer.",
+          "snmp_v2c": "Verstuurt de communitynaam onversleuteld.",
+          "no_snmp": "Alleen de gegevens van de XML API."
         }
       },
       "snmp_v2c": {
@@ -57,94 +59,6 @@
           "snmp_v3_auth_key": "Het authenticatiewachtwoord van de gebruiker.",
           "snmp_v3_priv_protocol": "Zoals voor deze gebruiker op de firewall gekozen. AES is de veilige keuze; met Geen wordt het verkeer niet versleuteld.",
           "snmp_v3_priv_key": "Niet nodig bij versleuteling Geen."
-        }
-      },
-      "write_access": {
-        "title": "Schrijftoegang (optioneel)",
-        "description": "Schakelaars wijzigen de actieve configuratie van de firewall. Schakel dit alleen in als Home Assistant dat moet kunnen.",
-        "data": {
-          "write_access": "Wijzigingen toestaan"
-        },
-        "data_description": {
-          "write_access": "Maakt schakelaars om firewallregels in/uit te schakelen en de standaardactie van webfilterbeleid in te stellen. Vereist een beheerder met schrijfrechten."
-        }
-      },
-      "polling": {
-        "title": "Opvragen",
-        "description": "Hoe vaak welke gegevens worden gelezen. De standaardwaarden passen bij de meeste installaties.",
-        "sections": {
-          "realtime": {
-            "name": "Realtime",
-            "description": "Bij elke ronde opgevraagd — het basisinterval van de integratie.",
-            "data": {
-              "interval_realtime": "Interval (seconden)",
-              "poll_xml_interfaces": "Interfaces",
-              "poll_snmp_stats": "Systeemstatistieken (SNMP)",
-              "poll_snmp_services": "Diensten (SNMP)",
-              "poll_snmp_traffic": "Interfaceverkeer (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. Alle andere niveaus worden bij deze rondes gecontroleerd.",
-              "poll_xml_interfaces": "Linkstatus, zone en IP-toewijzing van elke interface. Bepaalt ook voor welke interfaces de verkeerssnelheden standaard zijn ingeschakeld (alleen de hier vermelde).",
-              "poll_snmp_stats": "CPU-, RAM-, schijf- en swapgebruik, laatste opstart, captive-portalgebruikers en hittellers per protocol.",
-              "poll_snmp_services": "Status van de 21 firewalldiensten (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Ontvang-/verzendsnelheid en bytetellers van elke interface (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Snel",
-            "description": "Gegevens die af en toe veranderen.",
-            "data": {
-              "interval_fast": "Interval (seconden)",
-              "poll_snmp_tunnels": "IPsec-VPN-verbindingen (SNMP)",
-              "poll_snmp_ha": "Cluster voor hoge beschikbaarheid (SNMP)",
-              "poll_snmp_wifi": "Toegangspunten (SNMP)",
-              "poll_snmp_poe": "PoE-vermogen (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "Eén verbindingssensor per IPsec-verbinding.",
-              "poll_snmp_ha": "Alleen nuttig als de firewall als paar voor hoge beschikbaarheid draait.",
-              "poll_snmp_wifi": "Verbinding en aantal clients van de Sophos-toegangspunten die de firewall beheert. Nog niet getest op echte hardware.",
-              "poll_snmp_poe": "Vermogen per PoE-poort op modellen met PoE. Nog niet getest op echte hardware."
-            }
-          },
-          "operative": {
-            "name": "Operationeel",
-            "description": "Gegevens die zelden veranderen.",
-            "data": {
-              "interval_operative": "Interval (seconden)",
-              "poll_xml_fw_rules": "Firewallregels",
-              "poll_snmp_health": "Hardwarestatus (SNMP)",
-              "poll_xml_wireless": "Draadloze netwerken"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. Een schakelaar die in Home Assistant wordt omgezet, wordt meteen opnieuw gelezen.",
-              "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
-              "poll_snmp_health": "Temperaturen, ventilatoren en voedingen. Stopt automatisch op virtuele apparaten.",
-              "poll_xml_wireless": "Aan/uit van de draadloze netwerken van Sophos-toegangspunten (één XML-verzoek extra per ronde). Nog niet getest op echte hardware."
-            }
-          },
-          "static": {
-            "name": "Statisch",
-            "description": "Gegevens die bijna nooit veranderen.",
-            "data": {
-              "interval_static": "Interval (seconden)",
-              "poll_xml_dhcp": "DHCP-servers",
-              "poll_xml_webfilter": "Webfilterbeleid",
-              "poll_xml_backup": "Back-upschema",
-              "poll_xml_mac_hosts": "MAC-hosts",
-              "poll_snmp_licenses": "Abonnementen (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Hostnaam, model en firmware worden ook met dit interval gelezen.",
-              "poll_xml_dhcp": "Status van elke DHCP-server en zijn statische leases.",
-              "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
-              "poll_xml_backup": "Frequentie van de geplande back-up.",
-              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
-              "poll_snmp_licenses": "Status en vervaldatum van elke abonnementsmodule."
-            }
-          }
         }
       },
       "reauth_confirm": {
@@ -191,6 +105,10 @@
       "already_configured": "Deze firewall is al geconfigureerd.",
       "reauth_successful": "Herauthenticatie geslaagd.",
       "reconfigure_successful": "Verbinding bijgewerkt."
+    },
+    "create_entry": {
+      "with_snmp": "Verbonden met {name} via {snmp}.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "without_snmp": "Verbonden met {name}, zonder SNMP.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
     }
   },
   "options": {

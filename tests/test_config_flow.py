@@ -11,7 +11,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.sophos_firewall.const import DOMAIN, SETUP_GUIDE_URL
+from custom_components.sophos_firewall.const import (
+    DEFAULT_INTERVAL_OPERATIVE,
+    DEFAULT_POLL_SNMP_STATS,
+    DEFAULT_POLL_XML_FW_RULES,
+    DOMAIN,
+    SETUP_GUIDE_URL,
+)
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import CONNECTION, make_entry, setup_entry
@@ -62,6 +68,15 @@ async def _user_step(hass: HomeAssistant, user_input: dict[str, Any] = CONNECTIO
     return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
 
 
+async def _pick(hass: HomeAssistant, result: dict[str, Any], option: str) -> dict[str, Any]:
+    """Choose an entry of the SNMP menu."""
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "snmp"
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": option}
+    )
+
+
 # ── User flow ─────────────────────────────────────────────────────────────────
 
 
@@ -85,52 +100,80 @@ async def test_user_step_links_the_setup_guide(hass: HomeAssistant) -> None:
 
 
 async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    result = await _user_step(hass)
-    assert result["step_id"] == "snmp"
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": False, "snmp_protocol": "v3"}
-    )
-    assert result["step_id"] == "write_access"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": True})
-    assert result["step_id"] == "polling"
-    schema_sections = set(result["data_schema"].schema)
-    assert schema_sections == {"realtime", "fast", "operative", "static"}
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], POLLING)
+    """#71: connection, one click, done. Write access and polling are not
+    asked; the entry gets the defaults the old setup forms preselected."""
+    result = await _pick(hass, await _user_step(hass), "no_snmp")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
-    assert entry.title == HOST
+    assert entry.title == "MyFirewall"  # the firewall's hostname, not the IP
     assert entry.unique_id == f"{HOST}:{PORT}"
     assert entry.version == 2
     assert dict(entry.data) == CONNECTION  # only connection settings in data
-    assert entry.options["write_access"] is True
-    assert entry.options["interval_operative"] == 600
-    assert "snmp_version" not in entry.options
+    assert result["description"] == "without_snmp"
+    assert result["description_placeholders"] == {"name": "MyFirewall"}
+    assert entry.options["write_access"] is False
+    assert entry.options["snmp_enabled"] is False
+    assert entry.options["snmp_protocol"] == "v3"  # offered first if SNMP is turned on later
+    assert entry.options["interval_operative"] == DEFAULT_INTERVAL_OPERATIVE
+    assert entry.options["poll_xml_fw_rules"] is DEFAULT_POLL_XML_FW_RULES
+    assert not [key for key in entry.options if key.startswith("poll_snmp_")]
 
 
-async def test_snmp_v3_is_preselected_for_new_setups(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
+async def test_setup_stores_every_polling_option(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """The entry holds the same option keys the options form edits, so
+    nothing depends on a default that only the form knows."""
+    result = await _pick(hass, await _user_step(hass), "no_snmp")
+    options = result["result"].options
+    form = await hass.config_entries.options.async_init(result["result"].entry_id)
+    form_keys = {
+        str(key)
+        for marker in form["data_schema"].schema.values()
+        if hasattr(marker, "schema")
+        for key in marker.schema.schema
+        if not str(key).startswith("poll_snmp_")
+    }
+    assert form_keys <= set(options)
+
+
+async def test_snmp_menu_offers_v3_first(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     result = await _user_step(hass)
-    defaults = {str(key): key.default() for key in result["data_schema"].schema}
-    assert defaults["snmp_protocol"] == "v3"
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp"]
+
+
+@pytest.mark.parametrize(
+    "break_it",
+    [
+        lambda api: api.records.__setitem__("AdminSettings", []),   # "Number of records Zero."
+        lambda api: api.broken_gets.add("AdminSettings"),           # error answer
+    ],
+)
+async def test_title_falls_back_to_the_host(
+    hass: HomeAssistant, xml_api: FakeSophosApi, break_it
+) -> None:
+    """The hostname is only for the title: without it, setup goes on."""
+    break_it(xml_api)
+    result = await _pick(hass, await _user_step(hass), "no_snmp")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].title == HOST
+    assert result["description_placeholders"] == {"name": HOST}
 
 
 async def test_full_flow_with_snmp_v3(
     hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent
 ) -> None:
-    result = await _user_step(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v3"}
-    )
+    result = await _pick(hass, await _user_step(hass), "snmp_v3")
     assert result["step_id"] == "snmp_v3"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
-    assert result["step_id"] == "write_access"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": False})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], SNMP_POLLING)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["description"] == "with_snmp"
+    assert result["description_placeholders"] == {"name": "MyFirewall", "snmp": "SNMPv3"}
     entry = result["result"]
     assert {k: entry.options[k] for k in V3_USER} == V3_USER
+    assert entry.options["snmp_enabled"] is True
     assert entry.options["snmp_protocol"] == "v3"
+    assert entry.options["poll_snmp_stats"] is DEFAULT_POLL_SNMP_STATS
+    assert entry.options["write_access"] is False
     assert "snmp_community" not in entry.options
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.LOADED
@@ -157,10 +200,7 @@ async def test_snmp_v3_errors_and_recovery(
     from custom_components.sophos_firewall import snmp_client
 
     monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)  # the silent cases time out
-    result = await _user_step(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v3"}
-    )
+    result = await _pick(hass, await _user_step(hass), "snmp_v3")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**V3_USER, **change}
     )
@@ -168,23 +208,20 @@ async def test_snmp_v3_errors_and_recovery(
     # the re-shown form keeps what was typed, passwords included
     assert _suggested(result) == {k: v for k, v in {**V3_USER, **change}.items() if v}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
-    assert result["step_id"] == "write_access"
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_full_flow_with_snmp(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
-    result = await _user_step(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v2c"}
-    )
+    result = await _pick(hass, await _user_step(hass), "snmp_v2c")
     assert result["step_id"] == "snmp_v2c"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"write_access": False})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], SNMP_POLLING)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["description_placeholders"] == {"name": "MyFirewall", "snmp": "SNMPv2c"}
+    assert result["result"].options["snmp_protocol"] == "v2c"
     await hass.async_block_till_done(wait_background_tasks=True)
     assert result["result"].state is ConfigEntryState.LOADED
     assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
@@ -193,10 +230,7 @@ async def test_full_flow_with_snmp(
 async def test_snmp_step_error_and_recovery(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
-    result = await _user_step(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"snmp_enabled": True, "snmp_protocol": "v2c"}
-    )
+    result = await _pick(hass, await _user_step(hass), "snmp_v2c")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"snmp_community": "wrong"}
     )
@@ -204,7 +238,7 @@ async def test_snmp_step_error_and_recovery(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
-    assert result["step_id"] == "write_access"
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 @pytest.mark.parametrize(

@@ -131,12 +131,13 @@ The connection is checked immediately. Wrong credentials, an unreachable firewal
 
 ### Step 2: SNMP (optional)
 
-| Field | Meaning |
-|---|---|
-| Use SNMP | turns on all SNMP values (system, traffic, services, licenses, VPN, hardware, cluster) |
-| SNMP version | SNMPv3 (preselected) or SNMPv2c, as set up on the firewall |
+SNMP adds system values, traffic, services, licenses, VPN, hardware and cluster data. Pick one:
 
-With SNMP turned on, a second form asks for the credentials of that version:
+- **SNMPv3 (recommended)**: checks a user and password and encrypts the traffic.
+- **SNMPv2c**: sends the community name in clear text.
+- **Without SNMP**: only the XML API. You can add SNMP later under *Configure*.
+
+SNMPv3 and SNMPv2c ask for the credentials of that version:
 
 | Field | Meaning |
 |---|---|
@@ -144,17 +145,13 @@ With SNMP turned on, a second form asks for the credentials of that version:
 | Encryption algorithm and password | SNMPv3: AES (default), DES or None; with None there is no encryption password |
 | Community string | SNMPv2c: the name of the community on the firewall |
 
-The agent is queried before the next step. A wrong SNMPv3 user name or authentication password or algorithm is reported as such. A wrong encryption password or algorithm is not: the firewall does not answer at all, which looks like an agent that cannot be reached, so that message names both causes.
+The agent is queried before the entry is created. A wrong SNMPv3 user name or authentication password or algorithm is reported as such. A wrong encryption password or algorithm is not: the firewall does not answer at all, which looks like an agent that cannot be reached, so that message names both causes.
 
-### Step 3: Write access (optional)
+### After setup
 
-| Field | Meaning |
-|---|---|
-| Allow changes | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without write access, read-only sensors show the state of the rules and wireless networks instead |
+The entry is named after the firewall's hostname (the IP address if the hostname can't be read). A short message confirms the connection and the SNMP version.
 
-### Step 4: Polling
-
-Intervals and data sources as under [Options](#options). The defaults suit most installations.
+Setup does not ask about write access and polling. A new firewall starts with **changes off** and the default intervals and data sources, which suit most installations. Change both under *Configure* (see [Options](#options)).
 
 ### Changing settings later
 
@@ -170,9 +167,9 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 
 | Option | Default | Range / meaning |
 |---|---|---|
-| Use SNMP | off | as in step 2 |
-| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in step 2; with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
-| Allow changes | off | as in step 3 |
+| Use SNMP | as set up | as in [step 2](#step-2-snmp-optional) |
+| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in [step 2](#step-2-snmp-optional); with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
+| Allow changes | off | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without it, read-only sensors show the state of the rules and wireless networks instead |
 | **Realtime**: Interval | 30 s | 10–300 s; base interval of the integration |
 | Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
 | System statistics (SNMP) | on | CPU, RAM, disk, swap, last boot, counters, captive portal users |
@@ -194,7 +191,7 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 | MAC hosts | off | each MAC host object as its own device; one more XML request per run |
 | Subscriptions (SNMP) | on | Status and expiry date of the license modules |
 
-During setup (step 4), the SNMP data sources only appear when SNMP is turned on. In the options they are always visible, but only take effect with SNMP turned on.
+The SNMP data sources are always visible in the options, but only take effect with SNMP turned on.
 
 If you turn off a data source or SNMP as a whole, the related entities disappear; if you turn it back on, they are created again. If SNMP is only temporarily unavailable at startup, the entities are kept.
 
