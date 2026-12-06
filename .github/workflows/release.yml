@@ -218,14 +218,49 @@ jobs:
             sophos_firewall.zip
             ha_sophos_fw-${{ steps.version.outputs.tag }}-full.zip
 
-      - name: Create GitHub Release with assets
+      # Created as a draft first and published only after both assets are in.
+      # With draft: false, this action keeps a final release as a draft until
+      # its uploads are done, but publishes a pre-release (our betas) at once
+      # and uploads afterwards (src/github.ts at the pinned commit). A failed
+      # upload would leave a beta that HACS offers without sophos_firewall.zip,
+      # so every install from it would fail. Immutable releases also need
+      # their assets before publishing.
+      #
+      # target_commitish: a manual run for a tag that doesn't exist yet
+      # creates it on the commit this run built and tested, not on whatever
+      # the default branch points to at publish time. For a pushed tag it
+      # has no effect.
+      #
+      # If a later step fails, the release stays a draft and nothing is
+      # offered to users. A new run for the same tag finds that draft and
+      # uploads to it again (overwrite_files defaults to true).
+      - name: Create GitHub Release as a draft, with assets
+        id: release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           body_path: ${{ steps.notes.outputs.found == 'true' && steps.notes.outputs.path || '' }}
-          draft: false
+          draft: true
           prerelease: ${{ steps.version.outputs.prerelease }}
+          fail_on_unmatched_files: true
           files: |
             sophos_firewall.zip
             ha_sophos_fw-${{ steps.version.outputs.tag }}-full.zip
+
+      # The draft is addressed by its id: drafts have no public tag yet.
+      - name: Check the assets, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          ASSETS=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" --jq '[.assets[] | select(.state == "uploaded") | .name] | join(" ")')
+          for NAME in sophos_firewall.zip "ha_sophos_fw-${TAG}-full.zip"; do
+            case " $ASSETS " in
+              *" $NAME "*) ;;
+              *) echo "::error::$NAME is missing from the draft release; it stays a draft."; exit 1 ;;
+            esac
+          done
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" -F draft=false --jq '"Published: " + .html_url'
