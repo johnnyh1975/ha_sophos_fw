@@ -77,7 +77,7 @@ async def _start_home_assistant(hass: HomeAssistant) -> None:
     """Finish a start that _setup ran with hass not yet running.
 
     The real start sequence: how automations arm the "homeassistant: start"
-    trigger differs between HA versions (2025.5 on EVENT_HOMEASSISTANT_STARTED,
+    trigger differs between HA versions (2025.8 on EVENT_HOMEASSISTANT_STARTED,
     newer ones through a startup job), and hass.async_start() covers both.
     """
     await hass.async_start()
