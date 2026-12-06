@@ -191,6 +191,8 @@ Setup does not ask about write access and polling. A new firewall starts with **
 | MAC hosts | off | each MAC host object as its own device; one more XML request per run |
 | Subscriptions (SNMP) | on | Status and expiry date of the license modules |
 
+**Who can make changes:** Only Home Assistant administrators can use these switches and actions. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall", so a child cannot lift a block on their own device. Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it. Calls that carry no Home Assistant user, such as from Apple Home through the HomeKit Bridge, are not checked; leave the switches out of such bridges if that matters to you.
+
 The SNMP data sources are always visible in the options, but only take effect with SNMP turned on.
 
 If you turn off a data source or SNMP as a whole, the related entities disappear; if you turn it back on, they are created again. If SNMP is only temporarily unavailable at startup, the entities are kept.
@@ -271,7 +273,7 @@ Temperature, fan and power supply entities are only created once the firewall re
 
 ## Actions: block a site or device, change rules
 
-Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
+Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option, can be called only by an administrator or an automation (see [Options](#options)), and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
 
 **Block site** (`sophos_firewall.block_url` / `unblock_url`)
 1. On the firewall, under *Web → URL groups*, create your own URL group, e.g. "HA Blocked Sites". Built-in groups cannot be changed.

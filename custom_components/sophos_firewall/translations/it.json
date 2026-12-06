@@ -457,6 +457,9 @@
     "write_access_disabled": {
       "message": "{title} non consente modifiche. Attiva «Consenti modifiche» nelle opzioni dell'integrazione."
     },
+    "admin_required": {
+      "message": "Solo un amministratore di Home Assistant può modificare il firewall. Le automazioni non sono interessate."
+    },
     "group_not_found": {
       "message": "{name} non esiste sul firewall. Crealo prima lì."
     },
