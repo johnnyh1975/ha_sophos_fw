@@ -237,7 +237,7 @@ async def test_setup_retries_when_firewall_is_unreachable(
 async def test_updates_never_overlap(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     """The background refresh after setup and a requested one run one after
     the other — otherwise both would fetch the same objects. HA 2026.x locks
-    async_refresh itself; HA 2025.5 (the minimum) does not."""
+    async_refresh itself; HA 2025.8 (the minimum) does not."""
     import asyncio
 
     xml_api.delay = 0.1
