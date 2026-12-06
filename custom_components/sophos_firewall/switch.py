@@ -30,6 +30,7 @@ from .entity import (
     DynamicFamily,
     SophosEntity,
     async_remove_stale_entities,
+    async_require_admin,
     async_setup_dynamic_entities,
 )
 from .models import FirewallRule, SnmpData, VpnTunnel, WebFilterPolicy, WirelessNetwork, XmlData
@@ -150,6 +151,8 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         await self._set(False)
 
     async def _set(self, on: bool) -> None:
+        # HA sets the caller's context on the entity before calling turn_on/off.
+        await async_require_admin(self.hass, self._context)
         try:
             await self._write(on)
         except SophosError as exc:

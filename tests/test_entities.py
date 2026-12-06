@@ -16,8 +16,9 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
 )
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -318,6 +319,45 @@ async def test_firewall_rule_switch(hass: HomeAssistant, xml_api: FakeSophosApi)
     await hass.async_block_till_done()
     assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
     assert _state(hass, entity_id) == STATE_ON
+
+
+# hass_owner_user: Home Assistant makes its first user the owner, and an
+# owner is always an admin; a real install has one before anyone else.
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_switch_needs_an_admin(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """A user without admin rights must not switch a rule, for instance the
+    one that blocks their own device. Shared by all firewall switches."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    user = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: entity_id},
+            blocking=True, context=Context(user_id=user.id),
+        )
+    assert err.value.translation_key == "admin_required"
+    assert not [r for r in xml_api.requests if r[0] == "set"]
+    assert _state(hass, entity_id) == STATE_OFF
+
+
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_admin_and_automation_may_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    admin = await hass.auth.async_create_user("Parent", group_ids=[GROUP_ID_ADMIN])
+    await hass.services.async_call(
+        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: entity_id},
+        blocking=True, context=Context(user_id=admin.id),
+    )
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+    # An automation's context carries no user.
+    await hass.services.async_call(
+        SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: entity_id},
+        blocking=True, context=Context(parent_id="automation-run"),
+    )
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Disable"
 
 
 async def test_switch_reports_back_before_the_reread(

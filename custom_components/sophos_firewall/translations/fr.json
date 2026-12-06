@@ -530,6 +530,9 @@
     "write_access_disabled": {
       "message": "{title} n'autorise pas les modifications. Activez « Autoriser les modifications » dans les options de l'intégration."
     },
+    "admin_required": {
+      "message": "Seul un administrateur de Home Assistant peut modifier le pare-feu. Les automatisations ne sont pas concernées."
+    },
     "group_not_found": {
       "message": "{name} n'existe pas sur le pare-feu. Créez-le d'abord sur le pare-feu."
     },

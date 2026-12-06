@@ -530,6 +530,9 @@
     "write_access_disabled": {
       "message": "{title} erlaubt keine Änderungen. „Änderungen erlauben“ in den Optionen der Integration einschalten."
     },
+    "admin_required": {
+      "message": "Nur ein Administrator von Home Assistant kann die Firewall ändern. Automatisierungen sind davon nicht betroffen."
+    },
     "group_not_found": {
       "message": "{name} gibt es auf der Firewall nicht. Bitte dort zuerst anlegen."
     },

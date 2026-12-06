@@ -530,6 +530,9 @@
     "write_access_disabled": {
       "message": "Wpis {title} nie zezwala na zmiany. Włącz „Zezwalaj na zmiany” w opcjach integracji."
     },
+    "admin_required": {
+      "message": "Tylko administrator Home Assistant może zmieniać zaporę. Nie dotyczy to automatyzacji."
+    },
     "group_not_found": {
       "message": "{name} nie istnieje na zaporze. Najpierw utwórz ten obiekt na zaporze."
     },
