@@ -437,6 +437,36 @@ async def test_diagnostics_redacts_secrets(
     }
 
 
+async def test_diagnostics_redact_the_hostname(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    """The hostname often names the owner or household (#63); it was in the
+    XML admin settings and in the SNMP device info. Object names stay."""
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert "MyFirewall" not in str(diag)
+    assert diag["xml"]["data"]["admin"]["hostname"] == "**REDACTED**"
+    assert diag["snmp"]["data"]["device"]["name"] == "**REDACTED**"
+    assert diag["snmp"]["data"]["device"]["model"] == "SFVH_KV01_SFOS"
+    assert "Main_DHCP" in diag["xml"]["data"]["dhcp_servers"]
+
+
+async def test_diagnostics_redact_snmp_v3_credentials(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry(
+        snmp_protocol="v3", snmp_v3_user="ha-user", snmp_v3_auth_protocol="sha256",
+        snmp_v3_auth_key="auth-secret", snmp_v3_priv_protocol="aes",
+        snmp_v3_priv_key="priv-secret",
+    )
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    for secret in ("ha-user", "auth-secret", "priv-secret"):
+        assert secret not in str(diag), secret
+    assert diag["entry"]["options"]["snmp_v3_auth_protocol"] == "sha256"
+
+
 # ── Missing values are unknown, never invented ────────────────────────────────
 
 
@@ -1032,18 +1062,14 @@ def _ap_index(name: str) -> str:
 async def test_access_points_and_poe(
     hass: HomeAssistant, xml_api: FakeSnmpAgent, snmp_agent: FakeSnmpAgent
 ) -> None:
-    import ipaddress
-
-    from puresnmp.types import Gauge, IpAddress
-
-    from .fake_snmp import OctetString
+    from .fake_snmp import Gauge, IpAddress, OctetString
 
     ap = f"{SOPHOS}.7.1.1"
     for name, status, clients, ip in (("AP-Garden", 0, 5, "10.10.0.21"), ("AP-Loft", 1, 0, "10.10.0.22")):
         idx = _ap_index(name)
         snmp_agent.set(f"{ap}.1.{idx}", OctetString(name.encode()))
         snmp_agent.set(f"{ap}.2.{idx}", OctetString(b"APX 120"))
-        snmp_agent.set(f"{ap}.3.{idx}", IpAddress(ipaddress.IPv4Address(ip)))
+        snmp_agent.set(f"{ap}.3.{idx}", IpAddress(ip))
         snmp_agent.set(f"{ap}.5.{idx}", Integer(status))
         snmp_agent.set(f"{ap}.6.{idx}", Integer(clients))
     poe = f"{SOPHOS}.9.5.1"
