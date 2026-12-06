@@ -1,7 +1,7 @@
 # Sophos Firewall — Home Assistant Integration
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.3.0-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
+[![Version](https://img.shields.io/badge/Version-1.4.0b1-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
 [![HA Version](https://img.shields.io/badge/HA-2025.8%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
 [![Validate](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml)
@@ -544,6 +544,11 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 ## Changes
 
 All versions with details: [Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases) and [`release-notes/`](release-notes/).
+
+**1.4.0b1** (beta), the main points; details in the [release notes](release-notes/v1.4.0b1.md):
+- New: SNMPv3 (SHA256, SHA512 or MD5; AES, DES or none). Existing setups stay on SNMPv2c until you switch under *Configure*.
+- Needs Home Assistant 2025.8 or newer; the SNMP library is now pysnmp 7.x, as in Home Assistant's own SNMP integration.
+- Diagnostics also hide the firewall's host name.
 
 **1.3.0**, the main points; details in the [release notes](release-notes/v1.3.0.md):
 - New: MAC host objects as devices of their own, linked to the devices of other integrations with the same MAC; actions "Add to rule" / "Remove from rule" for a rule's source networks, e.g. to block a device by its MAC.
