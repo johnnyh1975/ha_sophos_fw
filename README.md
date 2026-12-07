@@ -152,7 +152,19 @@ The agent is queried before the next step. A wrong SNMPv3 user name or authentic
 |---|---|
 | Allow changes | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without write access, read-only sensors show the state of the rules and wireless networks instead |
 
-Only Home Assistant administrators can use these switches and actions. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall", so a child cannot lift a block on their own device. Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it. Calls that carry no Home Assistant user, such as from Apple Home through the HomeKit Bridge, are not checked; leave the switches out of such bridges if that matters to you.
+Only Home Assistant administrators can use these switches and actions. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall". Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it.
+
+What this does not cover:
+
+- **Any user can run any automation** (`automation.trigger`, also from the automation's page), and Home Assistant then skips its conditions. So a non-admin can run an automation that lifts a block, and the firewall change goes through. An automation that lifts a block should either work out the state it sets, as the [blueprints for blocking by MAC](blueprints/automation/sophos_firewall/) do, or refuse manual runs with a check at the top of its actions. A manual run has no trigger platform:
+  ```yaml
+  actions:
+    - condition: template   # refuse manual runs (automation.trigger)
+      value_template: "{{ trigger.platform is not none }}"
+    - action: sophos_firewall.remove_from_rule
+      # ...
+  ```
+- **Calls that carry no Home Assistant user are not checked**, such as from Apple Home through the HomeKit Bridge, or from most voice satellites. Leave the switches out of such bridges if that matters to you. Voice over IP calls run as a user without admin rights and are refused.
 
 ### Step 4: Polling
 

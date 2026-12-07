@@ -41,7 +41,6 @@ def build_unique_id(entry: ConfigEntry, unique_suffix: str) -> str:
     return f"{entry.entry_id}_{unique_suffix}"
 
 
-@callback
 async def async_require_admin(hass: HomeAssistant, context: Context | None) -> None:
     """Refuse a firewall change that a signed-in user without admin rights asks for.
 
@@ -61,6 +60,7 @@ async def async_require_admin(hass: HomeAssistant, context: Context | None) -> N
         )
 
 
+@callback
 def async_remove_stale_entities(
     hass: HomeAssistant,
     entry: ConfigEntry,
