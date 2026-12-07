@@ -46,9 +46,10 @@ CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is pr
 
 The maintainers are about nine hours apart, so a review round costs a day. Pull requests fall into two groups; `.github/CODEOWNERS` encodes them, and the ruleset requires a code-owner review.
 
-- **First group, approval before the merge:** everything under `custom_components/` except texts and translations (firewall reads and writes, credentials and `config_flow.py`, entities and `unique_id`, config entries and migrations, `diagnostics.py`, `manifest.json`), `hacs.json`, `.github/workflows/release.yml`, `.github/CODEOWNERS`, and **any change to `permissions:` in a workflow**. CODEOWNERS can't see the last one: ask the other maintainer for a review yourself.
+- **First group, approval before the merge:** everything under `custom_components/` except texts and translations (firewall reads and writes, credentials and `config_flow.py`, entities and `unique_id`, config entries and migrations, `diagnostics.py`, `manifest.json`), `hacs.json`, `.github/workflows/release.yml`, `.github/CODEOWNERS`, and **any change to a workflow's `permissions:`, to triggers such as `pull_request_target` or `workflow_run`, or to its use of secrets**. CODEOWNERS can't see the last one: ask the other maintainer for a review yourself.
 - **Second group, merge on green checks, reviewed afterwards:** docs, tests, other CI and repository checks, `strings.json` and translations, blueprints marked ⚗️, release-notes drafts. Findings from the later review go into a follow-up pull request.
-- **"Approve after 1 and 2"** counts as an approval once 1 and 2 are done and the checks are green. "Re-review needed" means it doesn't.
+- **"Approve after 1 and 2"** is a promise, not an approval. For the first group, the author pushes 1 and 2 and asks for a fresh approval: the ruleset dismisses the earlier one on every push ("Dismiss stale approvals", "Require approval of the most recent push"), and both settings stay on because they protect exactly this group. For the second group it means: merge once 1 and 2 are done and the checks are green.
+- **Keep a first-group approval intact:** what can go in its own second-group PR afterwards (release notes, docs) does.
 - **No admin bypass** for the first group.
 - **Daily rhythm:** what should be reviewed in the other maintainer's night is ready by the European evening.
 - Don't bundle the two groups in one pull request to get the second group's speed.
