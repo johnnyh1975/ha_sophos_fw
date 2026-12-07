@@ -71,9 +71,10 @@ blueprint:
       name: Weekdays
       description: >-
         Days on which the block starts. A block across midnight ends the next
-        morning, whatever day that is. On other days the start and end times
-        change nothing. A Home Assistant start, the firewall coming back, or a
-        manual run still set the scheduled state, which is "unblocked" then.
+        morning, whatever day that is. Outside the chosen days' windows the
+        start and end times change nothing. A Home Assistant start, the firewall
+        coming back, or a manual run set the scheduled state: unblocked, unless
+        an overnight block from the day before is still running.
       default: [mon, tue, wed, thu, fri, sat, sun]
       selector:
         select:
