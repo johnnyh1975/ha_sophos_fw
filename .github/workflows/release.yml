@@ -85,7 +85,12 @@ jobs:
       # An annotated tag lists its commit as "<tag>^{}"; a lightweight tag
       # only as "<tag>". A tag that doesn't exist yet is created later, at
       # this commit (target_commitish).
+      # shell: bash runs the script with -eo pipefail. Without it, a failing
+      # `git ls-remote` in the pipelines below is masked by `cut`, both
+      # variables come back empty, and the step would wave the run through
+      # as "tag doesn't exist yet" (review of #85).
       - name: Check that an existing tag points at this commit
+        shell: bash
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
