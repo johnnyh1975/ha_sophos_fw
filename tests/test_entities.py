@@ -1242,3 +1242,14 @@ async def test_wireless_switch_write_error_names_the_network(
             blocking=True,
         )
     assert err.value.translation_placeholders["name"] == "Guest WiFi"
+
+
+def test_callback_decorates_the_sync_helper_only() -> None:
+    """@callback belongs to the sync helper; on an async function it would
+    claim it may run in the event loop without being awaited."""
+    from homeassistant.core import is_callback
+
+    from custom_components.sophos_firewall import entity
+
+    assert is_callback(entity.async_remove_stale_entities)
+    assert not is_callback(entity.async_require_admin)

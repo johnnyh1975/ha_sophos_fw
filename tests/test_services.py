@@ -230,6 +230,18 @@ async def test_actions_need_an_admin(
     assert not [r for r in xml_api.requests if r[0] == "set"]
 
 
+@pytest.mark.usefixtures("hass_owner_user", "writable")
+async def test_automation_may_call_actions(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """An automation's context carries no user, even when a non-admin
+    started it (automation.trigger makes a new Context with only a parent)."""
+    response = await hass.services.async_call(
+        DOMAIN, "block_url",
+        {"config_entry_id": ENTRY_ID, "url_group": "HA Blocked Sites", "url": "a.example"},
+        blocking=True, return_response=True, context=Context(parent_id="automation-run"),
+    )
+    assert response == {"changed": True}
+
+
 @pytest.mark.usefixtures("writable")
 async def test_unknown_user_is_refused(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     with pytest.raises(ServiceValidationError) as err:
