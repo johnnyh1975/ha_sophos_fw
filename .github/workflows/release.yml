@@ -3,6 +3,8 @@ name: Release
 # Two ways to run this:
 # 1. Push a tag matching v*.*.* (e.g. `git tag v1.0.3 && git push --tags`) — runs automatically.
 # 2. Actions tab → Release → "Run workflow" → enter the tag (e.g. v1.4.0b1).
+#    For a tag that already exists, pick that tag under "Use workflow from";
+#    the run refuses to build a commit other than the tag's.
 #
 # Either way the tag must look like a version (v1.2.3, v1.2.3a1, v1.2.3b1,
 # v1.2.3rc1) and match manifest.json; anything else stops the run before it
@@ -72,6 +74,31 @@ jobs:
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A manual run checks out the commit it was started from (main's HEAD
+      # by default). For a tag that already exists, that may not be the
+      # tag's commit, and the run would test, package and attest one commit
+      # and upload it to another commit's release (review of #83). So an
+      # existing tag must point at this commit. To rebuild an older tag, start
+      # the run from the tag itself: "Use workflow from" -> Tags.
+      # An annotated tag lists its commit as "<tag>^{}"; a lightweight tag
+      # only as "<tag>". A tag that doesn't exist yet is created later, at
+      # this commit (target_commitish).
+      - name: Check that an existing tag points at this commit
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          PEELED=$(git ls-remote origin "refs/tags/${TAG}^{}" | cut -f1)
+          PLAIN=$(git ls-remote origin "refs/tags/${TAG}" | cut -f1)
+          TAG_COMMIT="${PEELED:-$PLAIN}"
+          if [ -z "$TAG_COMMIT" ]; then
+            echo "Tag ${TAG} doesn't exist yet; it will be created at ${GITHUB_SHA}."
+          elif [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag ${TAG} points at ${TAG_COMMIT}, but this run checked out ${GITHUB_SHA}. Start the run from the tag (Use workflow from -> Tags -> ${TAG})."
+            exit 1
+          else
+            echo "Tag ${TAG} points at this commit."
           fi
 
       - name: Validate manifest.json version matches tag
