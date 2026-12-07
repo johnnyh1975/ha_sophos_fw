@@ -71,8 +71,10 @@ blueprint:
       name: Weekdays
       description: >-
         Days on which the block starts. A block across midnight ends the next
-        morning, whatever day that is. On other days the blueprint changes
-        nothing.
+        morning, whatever day that is. Outside the chosen days' windows the
+        start and end times change nothing. A Home Assistant start, the firewall
+        coming back, or a manual run set the scheduled state: unblocked, unless
+        an overnight block from the day before is still running.
       default: [mon, tue, wed, thu, fri, sat, sun]
       selector:
         select:
@@ -107,11 +109,14 @@ triggers:
   # actions then fail (the entry is not loaded yet) and the start trigger has
   # nothing left to retry. The rule switch leaving "unavailable" means the
   # integration reaches the firewall again. Held for 30 seconds, so a brief
-  # drop of the connection does not cause a write every time.
+  # drop of the connection does not cause a write every time. `to`, not
+  # `not_to`: during the hold, HA only checks the state still differs from
+  # `from` (triggers/state.py), so with `not_to` a drop back to
+  # "unavailable" within the 30 s would still fire (review of #69).
   - trigger: state
     entity_id: !input rule
     from: ["unavailable", "unknown"]
-    not_to: ["unavailable", "unknown"]
+    to: ["on", "off"]
     for: "00:00:30"
     id: current_state
 
@@ -137,7 +142,7 @@ variables:
 
   # What this run does: "block", "unblock" or nothing. The time triggers act
   # only for a window that starts on a selected day, so on other days a
-  # block set elsewhere stays.
+  # block set elsewhere stays. The other triggers set the scheduled state.
   step: >-
     {% set id = trigger.id if trigger is defined and trigger.id is defined else 'current_state' %}
     {% set days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}

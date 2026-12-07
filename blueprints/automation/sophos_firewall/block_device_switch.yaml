@@ -78,11 +78,14 @@ triggers:
   # actions then fail (the entry is not loaded yet) and the start trigger has
   # nothing left to retry. The rule switch leaving "unavailable" means the
   # integration reaches the firewall again. Held for 30 seconds, so a brief
-  # drop of the connection does not cause a write every time.
+  # drop of the connection does not cause a write every time. `to`, not
+  # `not_to`: during the hold, HA only checks the state still differs from
+  # `from` (triggers/state.py), so with `not_to` a drop back to
+  # "unavailable" within the 30 s would still fire (review of #69).
   - trigger: state
     entity_id: !input rule
     from: ["unavailable", "unknown"]
-    not_to: ["unavailable", "unknown"]
+    to: ["on", "off"]
     for: "00:00:30"
 
 variables:

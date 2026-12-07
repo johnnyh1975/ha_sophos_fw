@@ -6,6 +6,7 @@ automation schemas) and then drives the actions against the fake firewall.
 """
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import AsyncGenerator
 from datetime import datetime
@@ -120,7 +121,14 @@ async def _setup(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
     )
     target = Path(hass.config.path("blueprints", "automation", "sophos_firewall"))
     target.mkdir(parents=True, exist_ok=True)
-    shutil.copy(BLUEPRINTS / blueprint, target / blueprint)
+    # Every test shares one config directory, and pytest-xdist runs them in
+    # parallel. A plain copy truncates the file while another worker may be
+    # reading it, which fails as "Invalid blueprint: required key not provided
+    # at 'blueprint'. Got None". os.replace is atomic: a reader sees either
+    # the old or the new file, both complete.
+    staging = target / f".{blueprint}.{os.getpid()}.tmp"
+    shutil.copyfile(BLUEPRINTS / blueprint, staging)
+    os.replace(staging, target / blueprint)
     assert await async_setup_component(
         hass,
         "automation",
@@ -246,6 +254,62 @@ async def test_switch_catches_up_when_the_firewall_comes_back(
 
     await _firewall_back(hass, freezer)
     assert HOST in _sources(xml_api)
+
+
+def _last_triggered(hass: HomeAssistant) -> Any:
+    state = hass.states.get(AUTOMATION)
+    assert state is not None
+    return state.attributes.get("last_triggered")
+
+
+async def _seconds_later(hass: HomeAssistant, freezer: FrozenDateTimeFactory, seconds: int) -> None:
+    freezer.tick(seconds)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("down", ["unavailable", "unknown"])
+async def test_comeback_waits_30_seconds(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory, down: str
+) -> None:
+    """Both "down" states count, and only after the switch has been back 30 s.
+
+    The rule switch's state is set directly: the trigger only sees states.
+    """
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": True}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    rule = _rule_switch(hass)
+    hass.states.async_set(rule, down)
+    await hass.async_block_till_done()
+    hass.states.async_set(rule, "off")
+    await hass.async_block_till_done()
+
+    await _seconds_later(hass, freezer, 20)
+    assert _last_triggered(hass) is None
+    await _seconds_later(hass, freezer, 11)
+    assert _last_triggered(hass) is not None
+
+
+async def test_comeback_does_not_fire_when_the_switch_drops_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """unknown → on → unavailable within 30 s: the firewall is gone again."""
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": True}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    rule = _rule_switch(hass)
+    for state in ("unknown", "on"):
+        hass.states.async_set(rule, state)
+        await hass.async_block_till_done()
+    await _seconds_later(hass, freezer, 10)
+    hass.states.async_set(rule, "unavailable")
+    await hass.async_block_till_done()
+
+    await _seconds_later(hass, freezer, 31)
+    assert _last_triggered(hass) is None
 
 
 # ── Block on a schedule ──────────────────────────────────────────────────────
@@ -376,3 +440,23 @@ async def test_schedule_leaves_a_block_alone_on_other_days(
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
         assert HOST in _sources(xml_api)
+
+
+async def test_schedule_from_sunday_ends_on_monday(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """The week wraps: Sunday's 21:00 window still applies on Monday night,
+    and Monday's 07:00 ends it, though Monday is not selected."""
+    freezer.move_to(_local(MONDAY, 3))
+    await _setup(
+        hass, "block_device_schedule.yaml",
+        block_from="21:00:00", block_until="07:00:00", weekdays=["sun"],
+    )
+    await hass.services.async_call("automation", "trigger", {"entity_id": AUTOMATION}, blocking=True)
+    await hass.async_block_till_done()
+    assert HOST in _sources(xml_api)
+
+    freezer.move_to(_local(MONDAY, 7))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert HOST not in _sources(xml_api)
