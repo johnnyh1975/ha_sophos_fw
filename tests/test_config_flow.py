@@ -119,20 +119,39 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
     assert not [key for key in entry.options if key.startswith("poll_snmp_")]
 
 
-async def test_setup_stores_every_polling_option(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+@pytest.mark.parametrize("snmp", ["no_snmp", "snmp_v3"])
+async def test_setup_stores_every_polling_option(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent, snmp: str
+) -> None:
     """The entry holds the same option keys the options form edits, so
-    nothing depends on a default that only the form knows."""
-    result = await _pick(hass, await _user_step(hass), "no_snmp")
+    nothing depends on a default that only the form knows. With SNMP, that
+    includes the SNMP sources; without, they stay out (as before #80)."""
+    result = await _pick(hass, await _user_step(hass), snmp)
+    if snmp == "snmp_v3":
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     options = result["result"].options
+    await hass.async_block_till_done(wait_background_tasks=True)
     form = await hass.config_entries.options.async_init(result["result"].entry_id)
     form_keys = {
         str(key)
         for marker in form["data_schema"].schema.values()
         if hasattr(marker, "schema")
         for key in marker.schema.schema
-        if not str(key).startswith("poll_snmp_")
     }
-    assert form_keys <= set(options)
+    snmp_keys = {key for key in form_keys if key.startswith("poll_snmp_")}
+    assert snmp_keys, "the options form lists SNMP sources"
+    if snmp == "snmp_v3":
+        assert form_keys <= set(options)
+    else:
+        assert form_keys - snmp_keys <= set(options)
+        assert not snmp_keys & set(options)
+
+
+async def test_setup_logs_in_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """Step 1 is one request: the hostname read is the connection test."""
+    result = await _user_step(hass)
+    assert result["type"] is FlowResultType.MENU
+    assert xml_api.requests == [("get", "AdminSettings")]
 
 
 async def test_snmp_menu_offers_v3_first(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
