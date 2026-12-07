@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
@@ -38,6 +39,25 @@ def build_unique_id(entry: ConfigEntry, unique_suffix: str) -> str:
     v1.1.0 this was "{host}_{port}_{suffix}"; async_migrate_entry() converts it.
     """
     return f"{entry.entry_id}_{unique_suffix}"
+
+
+async def async_require_admin(hass: HomeAssistant, context: Context | None) -> None:
+    """Refuse a firewall change that a signed-in user without admin rights asks for.
+
+    The same rule as Home Assistant's own admin-only actions
+    (helpers/service.py, _async_admin_handler): a call that carries no user
+    (an automation, HomeKit) may write; a call that carries one needs an
+    administrator. A script runs with the context of whoever started it, so
+    it is checked like that user. HA's own check raises Unauthorized, which
+    the frontend shows only as "Unauthorized"; this error is translated.
+    """
+    if context is None or context.user_id is None:
+        return
+    user = await hass.auth.async_get_user(context.user_id)
+    if user is None or not user.is_admin:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="admin_required"
+        )
 
 
 @callback

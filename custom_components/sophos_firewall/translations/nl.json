@@ -457,6 +457,9 @@
     "write_access_disabled": {
       "message": "{title} staat geen wijzigingen toe. Schakel \"Wijzigingen toestaan\" in bij de opties van de integratie."
     },
+    "admin_required": {
+      "message": "Alleen een beheerder van Home Assistant kan de firewall wijzigen. Automatiseringen vallen hier niet onder."
+    },
     "group_not_found": {
       "message": "{name} bestaat niet op de firewall. Maak het daar eerst aan."
     },
