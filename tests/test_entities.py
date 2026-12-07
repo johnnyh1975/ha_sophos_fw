@@ -87,7 +87,7 @@ async def test_dhcp_sensors(hass: HomeAssistant, xml_api: FakeSophosApi) -> None
     assert attrs["interface"] == "PortA"
     assert attrs["leases"][0]["MACAddress"] == "aa:bb:cc:00:11:22"
     assert attrs["leases"][1] == {
-        "HostName": "tv", "MACAddress": "aa:bb:cc:00:11:33", "IPAddress": "10.10.0.51"
+        "HostName": "tv", "MACAddress": "aa:bb:cc:00:11:33", "IPAddress": "192.0.2.51"
     }
     assert (attrs["default_lease_time"], attrs["max_lease_time"]) == (1440, 2880)
     assert "lease_range" not in attrs
@@ -466,7 +466,7 @@ async def test_diagnostics_redacts_secrets(
     await setup_entry(hass, entry)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     text = str(diag)
-    for secret in ("secret", "C01001D2MQT76C4", "aa:bb:cc:00:11:22", "10.10.0.50", "127.0.0.1"):
+    for secret in ("secret", "C0100TESTSERIAL", "aa:bb:cc:00:11:22", "192.0.2.50", "127.0.0.1"):
         assert secret not in text, secret
     assert diag["xml"]["endpoints"]["interfaces"]["available"] is True
     assert diag["snmp"]["is_virtual"] is None  # decided after three empty health reads
@@ -1105,7 +1105,7 @@ async def test_access_points_and_poe(
     from .fake_snmp import Gauge, IpAddress, OctetString
 
     ap = f"{SOPHOS}.7.1.1"
-    for name, status, clients, ip in (("AP-Garden", 0, 5, "10.10.0.21"), ("AP-Loft", 1, 0, "10.10.0.22")):
+    for name, status, clients, ip in (("AP-Garden", 0, 5, "192.0.2.21"), ("AP-Loft", 1, 0, "192.0.2.22")):
         idx = _ap_index(name)
         snmp_agent.set(f"{ap}.1.{idx}", OctetString(name.encode()))
         snmp_agent.set(f"{ap}.2.{idx}", OctetString(b"APX 120"))
@@ -1120,7 +1120,7 @@ async def test_access_points_and_poe(
     await setup_entry(hass, make_entry())
     assert _state(hass, f"binary_sensor.{P}_ap_ap_garden") == STATE_ON
     assert _state(hass, f"binary_sensor.{P}_ap_ap_loft") == STATE_OFF
-    assert _attrs(hass, f"binary_sensor.{P}_ap_ap_garden")["ip_address"] == "10.10.0.21"
+    assert _attrs(hass, f"binary_sensor.{P}_ap_ap_garden")["ip_address"] == "192.0.2.21"
     assert _state(hass, f"sensor.{P}_ap_clients_ap_garden") == "5"
     assert _state(hass, f"sensor.{P}_poe_port1") == "6.5"
     assert _attrs(hass, f"sensor.{P}_poe_port1")["limit_w"] == 30.0

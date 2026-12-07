@@ -626,7 +626,7 @@
         },
         "host_name": {
           "name": "Nom d'hôte",
-          "description": "Nom d'un nouvel hôte IP (par défaut : « HA » suivi de l'adresse, par ex. « HA 192.168.1.50 ») ; 50 caractères max., sans virgule."
+          "description": "Nom d'un nouvel hôte IP (par défaut : « HA » suivi de l'adresse, par ex. « HA 192.0.2.50 ») ; 50 caractères max., sans virgule."
         }
       }
     },

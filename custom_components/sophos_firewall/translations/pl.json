@@ -626,7 +626,7 @@
         },
         "host_name": {
           "name": "Nazwa hosta",
-          "description": "Nazwa nowego hosta IP (domyślnie: „HA” i adres, np. „HA 192.168.1.50”); maks. 50 znaków, bez przecinka."
+          "description": "Nazwa nowego hosta IP (domyślnie: „HA” i adres, np. „HA 192.0.2.50”); maks. 50 znaków, bez przecinka."
         }
       }
     },

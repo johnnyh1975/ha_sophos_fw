@@ -626,7 +626,7 @@
         },
         "host_name": {
           "name": "Nombre de host",
-          "description": "Nombre para un nuevo host IP (predeterminado: «HA» y la dirección, p. ej., «HA 192.168.1.50»); máx. 50 caracteres, sin comas."
+          "description": "Nombre para un nuevo host IP (predeterminado: «HA» y la dirección, p. ej., «HA 192.0.2.50»); máx. 50 caracteres, sin comas."
         }
       }
     },
