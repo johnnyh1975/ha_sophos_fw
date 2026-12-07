@@ -1,7 +1,7 @@
 # Sophos Firewall — Home Assistant Integration
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.4.0b1-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
+[![Version](https://img.shields.io/badge/Version-1.4.0b2-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
 [![HA Version](https://img.shields.io/badge/HA-2025.8%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
 [![Validate](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml)
@@ -576,6 +576,11 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 ## Changes
 
 All versions with details: [Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases) and [`release-notes/`](release-notes/).
+
+**1.4.0b2** (beta), the main points; details in the [release notes](release-notes/v1.4.0b2.md):
+- Only Home Assistant administrators can change the firewall; automations still can.
+- Setup in two steps: the connection, then a menu for SNMPv3, SNMPv2c or no SNMP. Write access and polling are set under *Configure*; new entries are named after the firewall's hostname.
+- ⚗️ Blueprints to block a device on a schedule or with a switch.
 
 **1.4.0b1** (beta), the main points; details in the [release notes](release-notes/v1.4.0b1.md):
 - New: SNMPv3 (SHA256, SHA512 or MD5; AES, DES or none). Existing setups stay on SNMPv2c until you switch under *Configure*.

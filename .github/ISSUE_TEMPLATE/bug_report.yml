@@ -19,7 +19,7 @@ body:
     id: version
     attributes:
       label: Integration version
-      placeholder: "1.4.0b1"
+      placeholder: "1.4.0b2"
     validations:
       required: true
   - type: input
