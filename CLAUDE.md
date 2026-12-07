@@ -40,7 +40,18 @@ PYTHON=.venv/bin/python bash scripts/check_all.sh              # current HA: eve
 PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick  # oldest HA: every check, mypy --strict, tests
 ```
 
-CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green and one approval from the other maintainer.
+CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green.
+
+### Who reviews before the merge (#66)
+
+The maintainers are about nine hours apart, so a review round costs a day. Pull requests fall into two groups; `.github/CODEOWNERS` encodes them, and the ruleset requires a code-owner review.
+
+- **First group, approval before the merge:** everything under `custom_components/` except texts and translations (firewall reads and writes, credentials and `config_flow.py`, entities and `unique_id`, config entries and migrations, `diagnostics.py`, `manifest.json`), `hacs.json`, `.github/workflows/release.yml`, `.github/CODEOWNERS`, and **any change to `permissions:` in a workflow**. CODEOWNERS can't see the last one: ask the other maintainer for a review yourself.
+- **Second group, merge on green checks, reviewed afterwards:** docs, tests, other CI and repository checks, `strings.json` and translations, blueprints marked ⚗️, release-notes drafts. Findings from the later review go into a follow-up pull request.
+- **"Approve after 1 and 2"** counts as an approval once 1 and 2 are done and the checks are green. "Re-review needed" means it doesn't.
+- **No admin bypass** for the first group.
+- **Daily rhythm:** what should be reviewed in the other maintainer's night is ready by the European evening.
+- Don't bundle the two groups in one pull request to get the second group's speed.
 
 ## Conventions
 
