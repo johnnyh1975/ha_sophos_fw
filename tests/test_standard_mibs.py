@@ -1,6 +1,7 @@
 """CPU load (HOST-RESOURCES-MIB) and interface traffic (IF-MIB)."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -327,8 +328,14 @@ async def test_rate_after_a_failed_walk_spans_the_whole_gap(
     entry = make_entry()
     await setup_entry(hass, entry)
     snmp = entry.runtime_data.snmp
-    before = snmp._traffic_sample  # noqa: SLF001 — the stored time base
-    assert before is not None
+    first = snmp._traffic_sample  # noqa: SLF001 — the stored time base
+    assert first is not None
+    # Age the first sample by a minute. The refreshes below run on the real
+    # clock and take well under a second together, and _rate gives no rate
+    # for less than 1 s between samples: on a fast CI runner this test then
+    # saw None (0.98 s apart, run of #84).
+    before = replace(first, sampled_at=first.sampled_at - 60)
+    snmp._traffic_sample = before  # noqa: SLF001
 
     snmp_agent.drop_prefixes = {"1.3.6.1.2.1.31"}
     snmp.invalidate("stats")  # same cycle: stats succeed, only traffic fails
