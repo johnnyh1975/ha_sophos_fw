@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 import voluptuous as vol
-from homeassistant.core import HomeAssistant
+from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -198,6 +199,69 @@ async def test_entry_not_loaded(hass: HomeAssistant, xml_api: FakeSophosApi) -> 
     with pytest.raises(ServiceValidationError) as err:
         await _call(hass, "block_url", url_group="HA Blocked Sites", url="a.example")
     assert err.value.translation_key == "entry_not_loaded"
+
+
+_EVERY_ACTION = [
+    ("block_url", {"url_group": "HA Blocked Sites", "url": "a.example"}),
+    ("unblock_url", {"url_group": "HA Blocked Sites", "url": "a.example"}),
+    ("block_device", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.77"}),
+    ("unblock_device", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.77"}),
+    ("add_to_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
+    ("remove_from_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
+]
+
+
+# hass_owner_user: Home Assistant makes its first user the owner, and an
+# owner is always an admin; a real install has one before anyone else.
+@pytest.mark.usefixtures("hass_owner_user", "writable")
+@pytest.mark.parametrize(("service", "data"), _EVERY_ACTION)
+async def test_actions_need_an_admin(
+    hass: HomeAssistant, xml_api: FakeSophosApi, service: str, data: dict[str, str]
+) -> None:
+    """A user without admin rights must not change the firewall, for
+    instance lift the block on their own device."""
+    user = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, service, {"config_entry_id": ENTRY_ID, **data},
+            blocking=True, return_response=True, context=Context(user_id=user.id),
+        )
+    assert err.value.translation_key == "admin_required"
+    assert not [r for r in xml_api.requests if r[0] == "set"]
+
+
+@pytest.mark.usefixtures("hass_owner_user", "writable")
+async def test_automation_may_call_actions(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """An automation's context carries no user, even when a non-admin
+    started it (automation.trigger makes a new Context with only a parent)."""
+    response = await hass.services.async_call(
+        DOMAIN, "block_url",
+        {"config_entry_id": ENTRY_ID, "url_group": "HA Blocked Sites", "url": "a.example"},
+        blocking=True, return_response=True, context=Context(parent_id="automation-run"),
+    )
+    assert response == {"changed": True}
+
+
+@pytest.mark.usefixtures("writable")
+async def test_unknown_user_is_refused(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "block_url",
+            {"config_entry_id": ENTRY_ID, "url_group": "HA Blocked Sites", "url": "a.example"},
+            blocking=True, return_response=True, context=Context(user_id="deleted-user"),
+        )
+    assert err.value.translation_key == "admin_required"
+
+
+@pytest.mark.usefixtures("hass_owner_user", "writable")
+async def test_admin_may_call_actions(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    user = await hass.auth.async_create_user("Parent", group_ids=[GROUP_ID_ADMIN])
+    response = await hass.services.async_call(
+        DOMAIN, "block_url",
+        {"config_entry_id": ENTRY_ID, "url_group": "HA Blocked Sites", "url": "a.example"},
+        blocking=True, return_response=True, context=Context(user_id=user.id),
+    )
+    assert response == {"changed": True}
 
 
 @pytest.mark.usefixtures("writable")

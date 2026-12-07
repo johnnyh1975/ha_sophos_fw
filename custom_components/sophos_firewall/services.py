@@ -8,12 +8,13 @@ change the membership of that group, with the same read-modify-write as the
 switches (sophos_client._modify_record).
 
 They change the firewall's configuration, so they need the "Allow changes"
-option, like the switches.
+option and, when a user calls them, an administrator, like the switches.
 """
 from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Callable, Coroutine
 from typing import Any, NoReturn
 
 import voluptuous as vol
@@ -26,7 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util.json import JsonValueType
 
 from .const import CONF_WRITE_ACCESS, DOMAIN
-from .entity import build_unique_id
+from .entity import async_require_admin, build_unique_id
 from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
 
@@ -287,5 +288,18 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_REMOVE_FROM_RULE, remove_from_rule, RULE_SCHEMA),
     ):
         hass.services.async_register(
-            DOMAIN, service, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
+            DOMAIN, service, _admin_only(hass, handler), schema=schema,
+            supports_response=SupportsResponse.OPTIONAL,
         )
+
+
+def _admin_only(
+    hass: HomeAssistant, handler: Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]
+) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
+    """Check the caller before anything else, even the entry."""
+
+    async def checked(call: ServiceCall) -> ServiceResponse:
+        await async_require_admin(hass, call.context)
+        return await handler(call)
+
+    return checked
