@@ -1,0 +1,89 @@
+[Sophos Firewall](../README.md) › Upgrade notes
+
+# Upgrade notes
+
+What changes for you when you update, version by version. Only versions with
+something to do or a change you will notice are listed; the others need
+nothing beyond updating.
+
+**Coming from:**
+
+| Your version | Read |
+|---|---|
+| 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1) |
+| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 |
+| 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 and 1.4.0b2 |
+| 1.1.x | [1.2.0](#to-120-from-11x), then everything above it |
+| 1.0.x | [1.1.0](#to-110-from-10x), then everything above it |
+
+Release notes, with everything that changed in each version:
+[GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
+
+---
+
+## To 1.4.0b2 (from 1.4.0b1)
+
+What to do:
+
+- **A user without admin rights can no longer switch rules, web filter
+  policies, wireless networks or IPsec connections, or run the six actions**
+  ([#79](https://github.com/johnnyh1975/ha_sophos_fw/pull/79)). If such a
+  user does this from a dashboard today, give the account admin rights, or
+  let an automation do it: automations are not checked. The README says
+  what the check does not cover, under
+  [Who can make changes](../README.md#options).
+
+What you may notice:
+
+- **A new setup asks less** and starts with *Allow changes* off and the
+  default polling. Existing entries keep their settings.
+- **A new entry is named after the firewall's hostname**, not its IP
+  address. Existing entries keep their name.
+
+## To 1.4.0b1 (from 1.3.x)
+
+What to do:
+
+- **Home Assistant 2025.8 or newer is required** (was 2025.5). HACS does
+  not offer 1.4 to older installs; they stay on 1.3.x.
+
+What you may notice:
+
+- **Your setup stays on SNMPv2c.** To switch to SNMPv3, create an SNMPv3
+  user on the firewall under *Administration → SNMP*, then choose SNMPv3
+  under *Configure*.
+- **With SNMPv3 and AES, a `CryptographyDeprecationWarning` appears in the
+  log.** It is harmless and comes from the SNMP library Home Assistant pins.
+
+## To 1.3.0 (from 1.2.x)
+
+What you may notice:
+
+- **A failing write takes longer to report.** A write now has up to 60
+  seconds instead of 20, and is then read back up to six times, 5 seconds
+  apart. An automation that waits for a switch or an action may wait longer
+  when the firewall is slow.
+
+## To 1.2.0 (from 1.1.x)
+
+Check an automation if it uses one of these:
+
+- **Interface sensors with SNMP show the real link**: a port without a
+  cable or link is *Disconnected*, even when it is switched on in the
+  firewall.
+- **The *Trigger backup* button is gone.** It could switch scheduled
+  backups off.
+- **DHCP sensor attributes:** `lease_range` is replaced by
+  `default_lease_time` and `max_lease_time`.
+- **Switching a rule or web filter policy takes longer**, roughly 15 to 30
+  seconds: the whole object is read, changed, written back and read again.
+
+Details: [release notes 1.2.0](https://github.com/johnnyh1975/ha_sophos_fw/blob/main/release-notes/v1.2.0.md).
+
+## To 1.1.0 (from 1.0.x)
+
+Many states and attributes changed: *Uptime* became *Last boot*, several
+states are lower case now, and entities are *unavailable* after a restart
+until their first poll. Read *Changes that can affect automations* in the
+[release notes 1.1.0](https://github.com/johnnyh1975/ha_sophos_fw/blob/main/release-notes/v1.1.0.md)
+before updating.

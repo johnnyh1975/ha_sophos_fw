@@ -7,7 +7,7 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 1. **Talk first.** Open an issue (or comment on one) describing what you want to change and why. Bigger changes and anything touching the firewall's configuration are agreed between the maintainers before code is written.
 2. **Branch and pull request.** Work on a branch, open a pull request against `main`. Direct pushes to `main` are blocked.
 3. **Green checks and one approval.** All CI checks must pass, and the other maintainer approves the pull request. Open review comments must be answered.
-4. **The maintainers decide on versions and releases.** Pull requests do not change the version number.
+4. **The maintainers decide on versions and releases.** Pull requests do not change the version number and add no release notes; describe the change in the pull request, and it is written up at release in the form of [`release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md). If users have to do something after updating, say so: it goes into [`docs/UPGRADING.md`](docs/UPGRADING.md).
 
 ## What makes a good change
 
