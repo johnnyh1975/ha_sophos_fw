@@ -592,6 +592,8 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 
 All versions with details: [Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases) and [`release-notes/`](release-notes/).
 
+What to do or check when you update: [upgrade notes](docs/UPGRADING.md).
+
 **1.4.0b2** (beta), the main points; details in the [release notes](release-notes/v1.4.0b2.md):
 - Only Home Assistant administrators can change the firewall; automations still can.
 - Setup in two steps: the connection, then a menu for SNMPv3, SNMPv2c or no SNMP. Write access and polling are set under *Configure*; new entries are named after the firewall's hostname.
