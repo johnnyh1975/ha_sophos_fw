@@ -12,7 +12,16 @@ preselected, and they are changed with the options flow.
 
 Only the connection settings live in entry.data; they are changed with the
 reconfigure flow (or the reauth flow for the password). Everything else is an
-option and changed with the options flow.
+option and changed with the options flow:
+
+Options (#71)
+    init            a menu: SNMP / Allow changes / Data and intervals
+    snmp            a menu: SNMPv3 / SNMPv2c / without SNMP, as in setup
+    write_access    one switch
+    data            the data sources by topic, the intervals collapsed
+
+Each page saves on its own and keeps every other option. The option keys
+are the ones from before the menu, so entries need no migration.
 """
 from __future__ import annotations
 
@@ -162,16 +171,6 @@ def _select(options: tuple[str, ...], translation_key: str) -> SelectSelector:
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
-def _snmp_fields(get: Getter, default_protocol: str) -> dict[vol.Marker, Any]:
-    """Use SNMP, and which version (the credentials follow in their own step)."""
-    return {
-        vol.Required(CONF_SNMP_ENABLED, default=get(CONF_SNMP_ENABLED, False)): bool,
-        vol.Required(
-            CONF_SNMP_PROTOCOL, default=get(CONF_SNMP_PROTOCOL, default_protocol)
-        ): _select((SNMP_V3, SNMP_V2C), "snmp_protocol"),
-    }
-
-
 def _snmp_v2c_schema(get: Getter = _defaults) -> vol.Schema:
     return vol.Schema({
         vol.Required(
@@ -236,22 +235,13 @@ def _with_snmp_settings(options: Mapping[str, Any], settings: Mapping[str, Any])
     return {**kept, **settings}
 
 
-def _write_fields(get: Getter = _defaults) -> dict[vol.Marker, Any]:
-    return {vol.Required(CONF_WRITE_ACCESS, default=get(CONF_WRITE_ACCESS, False)): bool}
+def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any]:
+    """The data sources by topic, then the four intervals in a collapsed section.
 
-
-def _polling_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any]:
-    """Polling intervals and data sources, one section per tier.
-
-    SNMP sources are only shown when SNMP is enabled.
+    Which interval a source follows is fixed in the coordinator (its tier);
+    the interval labels name the sources they cover. SNMP sources are only
+    shown when SNMP is on; a topic left without a source is left out.
     """
-
-    def interval(key: str, default: int, low: int, high: int) -> dict[vol.Marker, Any]:
-        return {
-            vol.Required(key, default=get(key, default)): vol.All(
-                vol.Coerce(int), vol.Range(min=low, max=high)
-            )
-        }
 
     def toggles(*items: tuple[str, bool, bool]) -> dict[vol.Marker, Any]:
         return {
@@ -260,61 +250,67 @@ def _polling_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, 
             if snmp_enabled or not needs_snmp
         }
 
-    tiers = {
-        "realtime": {
-            **interval(CONF_INTERVAL_REALTIME, DEFAULT_INTERVAL_REALTIME, 10, 300),
-            **toggles(
-                (CONF_POLL_XML_INTERFACES, DEFAULT_POLL_XML_INTERFACES, False),
-                (CONF_POLL_SNMP_STATS, DEFAULT_POLL_SNMP_STATS, True),
-                (CONF_POLL_SNMP_SERVICES, DEFAULT_POLL_SNMP_SERVICES, True),
-                (CONF_POLL_SNMP_TRAFFIC, DEFAULT_POLL_SNMP_TRAFFIC, True),
-            ),
-        },
-        "fast": {
-            **interval(CONF_INTERVAL_FAST, DEFAULT_INTERVAL_FAST, 60, 600),
-            **toggles(
-                (CONF_POLL_SNMP_TUNNELS, DEFAULT_POLL_SNMP_TUNNELS, True),
-                (CONF_POLL_SNMP_HA, DEFAULT_POLL_SNMP_HA, True),
-                (CONF_POLL_SNMP_WIFI, DEFAULT_POLL_SNMP_WIFI, True),
-                (CONF_POLL_SNMP_POE, DEFAULT_POLL_SNMP_POE, True),
-            ),
-        },
-        "operative": {
-            **interval(CONF_INTERVAL_OPERATIVE, DEFAULT_INTERVAL_OPERATIVE, 60, 3600),
-            **toggles(
-                (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES, False),
-                (CONF_POLL_XML_WIRELESS, DEFAULT_POLL_XML_WIRELESS, False),
-                (CONF_POLL_SNMP_HEALTH, DEFAULT_POLL_SNMP_HEALTH, True),
-            ),
-        },
-        "static": {
-            **interval(CONF_INTERVAL_STATIC, DEFAULT_INTERVAL_STATIC, 300, 86400),
-            **toggles(
-                (CONF_POLL_XML_DHCP, DEFAULT_POLL_XML_DHCP, False),
-                (CONF_POLL_XML_WEBFILTER, DEFAULT_POLL_XML_WEBFILTER, False),
-                (CONF_POLL_XML_BACKUP, DEFAULT_POLL_XML_BACKUP, False),
-                (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS, False),
-                (CONF_POLL_SNMP_LICENSES, DEFAULT_POLL_SNMP_LICENSES, True),
-            ),
-        },
+    def interval(key: str, default: int, low: int, high: int) -> dict[vol.Marker, Any]:
+        return {
+            vol.Required(key, default=get(key, default)): vol.All(
+                vol.Coerce(int), vol.Range(min=low, max=high)
+            )
+        }
+
+    topics = {
+        "network": toggles(
+            (CONF_POLL_XML_INTERFACES, DEFAULT_POLL_XML_INTERFACES, False),
+            (CONF_POLL_SNMP_TRAFFIC, DEFAULT_POLL_SNMP_TRAFFIC, True),
+            (CONF_POLL_XML_DHCP, DEFAULT_POLL_XML_DHCP, False),
+            (CONF_POLL_SNMP_POE, DEFAULT_POLL_SNMP_POE, True),
+        ),
+        "rules": toggles(
+            (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES, False),
+            (CONF_POLL_XML_WEBFILTER, DEFAULT_POLL_XML_WEBFILTER, False),
+            (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS, False),
+        ),
+        "vpn_wireless": toggles(
+            (CONF_POLL_SNMP_TUNNELS, DEFAULT_POLL_SNMP_TUNNELS, True),
+            (CONF_POLL_XML_WIRELESS, DEFAULT_POLL_XML_WIRELESS, False),
+            (CONF_POLL_SNMP_WIFI, DEFAULT_POLL_SNMP_WIFI, True),
+        ),
+        "system": toggles(
+            (CONF_POLL_SNMP_STATS, DEFAULT_POLL_SNMP_STATS, True),
+            (CONF_POLL_SNMP_SERVICES, DEFAULT_POLL_SNMP_SERVICES, True),
+            (CONF_POLL_SNMP_HEALTH, DEFAULT_POLL_SNMP_HEALTH, True),
+            (CONF_POLL_SNMP_HA, DEFAULT_POLL_SNMP_HA, True),
+            (CONF_POLL_SNMP_LICENSES, DEFAULT_POLL_SNMP_LICENSES, True),
+            (CONF_POLL_XML_BACKUP, DEFAULT_POLL_XML_BACKUP, False),
+        ),
     }
-    return {
+    sections: dict[str, Any] = {
         name: section(vol.Schema(fields), {"collapsed": False})
-        for name, fields in tiers.items()
+        for name, fields in topics.items()
+        if fields
     }
+    sections["intervals"] = section(
+        vol.Schema({
+            **interval(CONF_INTERVAL_REALTIME, DEFAULT_INTERVAL_REALTIME, 10, 300),
+            **interval(CONF_INTERVAL_FAST, DEFAULT_INTERVAL_FAST, 60, 600),
+            **interval(CONF_INTERVAL_OPERATIVE, DEFAULT_INTERVAL_OPERATIVE, 60, 3600),
+            **interval(CONF_INTERVAL_STATIC, DEFAULT_INTERVAL_STATIC, 300, 86400),
+        }),
+        {"collapsed": True},
+    )
+    return sections
 
 
 def _polling_defaults(snmp_enabled: bool) -> dict[str, Any]:
     """The polling options a new entry starts with: the defaults of the form."""
     return {
         str(key): key.default()
-        for tier in _polling_sections(snmp_enabled).values()
-        for key in tier.schema.schema
+        for topic in _data_sections(snmp_enabled).values()
+        for key in topic.schema.schema
     }
 
 
 def _flatten(user_input: Mapping[str, Any]) -> dict[str, Any]:
-    """Flatten section input ({"realtime": {...}, ...}) into one dict."""
+    """Flatten section input ({"network": {...}, ...}) into one dict."""
     flat: dict[str, Any] = {}
     for key, value in user_input.items():
         if isinstance(value, Mapping):
@@ -631,36 +627,71 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class SophosOptionsFlow(OptionsFlow):
-    """Change SNMP, write access and polling; SNMP credentials in a second step."""
+    """Configure as a menu: SNMP, Allow changes, Data and intervals (#71).
 
-    def __init__(self) -> None:
-        self._flat: dict[str, Any] = {}
+    Each page saves on its own and keeps every other option.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and store the options; with SNMP on, continue to its credentials."""
-        options = self.config_entry.options
+        """The menu."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["snmp", "write_access", "data"]
+        )
+
+    async def async_step_snmp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """SNMP version or none, the same menu as in setup."""
+        return self.async_show_menu(
+            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp"]
+        )
+
+    async def async_step_no_snmp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Turn SNMP off. Version and credentials stay stored, as with the
+        old "Use SNMP" checkbox, so turning it on again needs no retyping."""
+        return self._update({CONF_SNMP_ENABLED: False})
+
+    async def async_step_write_access(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow changes: one switch."""
         if user_input is not None:
-            self._flat = _flatten(user_input)
-            if not self._flat[CONF_SNMP_ENABLED]:
-                return self.async_create_entry(data={**options, **self._flat})
-            if self._flat[CONF_SNMP_PROTOCOL] == SNMP_V3:
-                return await self.async_step_snmp_v3()
-            return await self.async_step_snmp_v2c()
+            return self._update(user_input)
+        options = self.config_entry.options
+        return self.async_show_form(
+            step_id="write_access",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_WRITE_ACCESS, default=options.get(CONF_WRITE_ACCESS, False)
+                ): bool,
+            }),
+        )
 
-        def get(key: str, default: Any) -> Any:
-            return options.get(key, default)
+    async def async_step_data(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The data sources by topic and the intervals."""
+        if user_input is not None:
+            # SNMP sources hidden while SNMP is off keep their stored values.
+            return self._update(_flatten(user_input))
+        options = self.config_entry.options
+        return self.async_show_form(
+            step_id="data",
+            data_schema=vol.Schema(
+                _data_sections(
+                    bool(options.get(CONF_SNMP_ENABLED, False)),
+                    lambda key, default: options.get(key, default),
+                )
+            ),
+        )
 
-        fields: dict[Any, Any] = {
-            # Entries set up before 1.4 have no protocol stored: they use v2c.
-            **_snmp_fields(get, SNMP_V2C),
-            **_write_fields(get),
-            # All sources are shown, so SNMP sources can be chosen in the
-            # same step that enables SNMP. They have no effect without SNMP.
-            **_polling_sections(True, get),
-        }
-        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+    def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
+        """Save the changed options and keep all others."""
+        return self.async_create_entry(data={**self.config_entry.options, **changes})
 
     async def async_step_snmp_v2c(
         self, user_input: dict[str, Any] | None = None
@@ -719,5 +750,6 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     def _save(self, settings: Mapping[str, Any]) -> ConfigFlowResult:
+        """SNMP on with these credentials; the other version's are dropped."""
         options = _with_snmp_settings(self.config_entry.options, settings)
-        return self.async_create_entry(data={**options, **self._flat, **settings})
+        return self.async_create_entry(data={**options, CONF_SNMP_ENABLED: True})
