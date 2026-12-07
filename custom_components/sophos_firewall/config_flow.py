@@ -17,7 +17,7 @@ option and changed with the options flow.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -112,6 +112,7 @@ from . import session as xml_session
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
+    SophosAPIError,
     SophosAuthError,
     SophosCertificateError,
     SophosClient,
@@ -326,58 +327,66 @@ def _flatten(user_input: Mapping[str, Any]) -> dict[str, Any]:
 # ── Connection tests ──────────────────────────────────────────────────────────
 
 
+async def _async_try_xml[T](
+    data: Mapping[str, Any], attempt: Callable[[SophosClient], Awaitable[T]]
+) -> tuple[dict[str, str], T | None]:
+    """Run ``attempt`` on a client for these settings; map failures to errors."""
+    session = xml_session.create_xml_session(data.get(CONF_VERIFY_SSL, False))
+    client = SophosClient(
+        session,
+        host=data[CONF_HOST],
+        port=data[CONF_PORT],
+        username=data[CONF_USERNAME],
+        password=data[CONF_PASSWORD],
+    )
+    try:
+        return {}, await attempt(client)
+    except SophosAuthError:
+        return {"base": "invalid_auth"}, None
+    except SophosAccessError:
+        return {"base": "api_access_denied"}, None
+    except SophosCertificateError:
+        return {"base": "certificate_not_trusted"}, None
+    except SophosError:
+        return {"base": "cannot_connect"}, None
+    except Exception:
+        _LOGGER.exception("Unexpected error during XML connection test")
+        return {"base": "unknown"}, None
+    finally:
+        await session.close()
+
+
 async def async_test_xml_connection(
     hass: HomeAssistant, data: Mapping[str, Any]
 ) -> dict[str, str]:
     """Try the XML API with the given settings; return an error dict."""
-    session = xml_session.create_xml_session(data.get(CONF_VERIFY_SSL, False))
-    client = SophosClient(
-        session,
-        host=data[CONF_HOST],
-        port=data[CONF_PORT],
-        username=data[CONF_USERNAME],
-        password=data[CONF_PASSWORD],
-    )
-    try:
-        await client.test_connection()
-    except SophosAuthError:
-        return {"base": "invalid_auth"}
-    except SophosAccessError:
-        return {"base": "api_access_denied"}
-    except SophosCertificateError:
-        return {"base": "certificate_not_trusted"}
-    except SophosError:
-        return {"base": "cannot_connect"}
-    except Exception:
-        _LOGGER.exception("Unexpected error during XML connection test")
-        return {"base": "unknown"}
-    finally:
-        await session.close()
-    return {}
+    errors, _ = await _async_try_xml(data, lambda client: client.test_connection())
+    return errors
 
 
-async def async_read_hostname(hass: HomeAssistant, data: Mapping[str, Any]) -> str | None:
-    """The firewall's hostname, for the entry title; None if it can't be read.
+async def async_connect_and_read_hostname(
+    hass: HomeAssistant, data: Mapping[str, Any]
+) -> tuple[dict[str, str], str | None]:
+    """Setup's connection test: one request, which also reads the hostname.
 
-    The same <AdminSettings> record the coordinator reads for the device name
-    (field data: HostnameSettings/HostName). Only a nicer title, so a failure
-    never stops the setup.
+    The hostname is the <AdminSettings> record the coordinator reads for the
+    device name (field data: HostnameSettings/HostName). Every request carries
+    the credentials, and _post checks the login status and the response
+    status of a Get as of the bare login, so the errors are the same (review
+    of #80: one login instead of two, 5-10 s less before the next step).
     """
-    session = xml_session.create_xml_session(data.get(CONF_VERIFY_SSL, False))
-    client = SophosClient(
-        session,
-        host=data[CONF_HOST],
-        port=data[CONF_PORT],
-        username=data[CONF_USERNAME],
-        password=data[CONF_PASSWORD],
-    )
-    try:
-        return (await client.get_admin_settings()).hostname or None
-    except SophosError as err:
-        _LOGGER.debug("Hostname not readable, the entry is titled with the host: %s", err)
-        return None
-    finally:
-        await session.close()
+
+    async def attempt(client: SophosClient) -> str | None:
+        try:
+            return (await client.get_admin_settings()).hostname or None
+        except SophosAPIError as err:
+            # Only this Get was refused, e.g. by an API profile without access
+            # to it: the bare login decides, and the title is the host.
+            _LOGGER.debug("Hostname not readable, testing the login alone: %s", err)
+            await client.test_connection()
+            return None
+
+    return await _async_try_xml(data, attempt)
 
 
 async def async_test_snmp_connection(
@@ -426,14 +435,14 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match(
                 {CONF_HOST: user_input[CONF_HOST], CONF_PORT: user_input[CONF_PORT]}
             )
-            errors = await async_test_xml_connection(self.hass, user_input)
+            errors, hostname = await async_connect_and_read_hostname(self.hass, user_input)
             if not errors:
                 await self.async_set_unique_id(
                     f"{user_input[CONF_HOST]}:{user_input[CONF_PORT]}"
                 )
                 self._abort_if_unique_id_configured()
                 self._connection = user_input
-                self._title = await async_read_hostname(self.hass, user_input) or user_input[CONF_HOST]
+                self._title = hostname or user_input[CONF_HOST]
                 return await self.async_step_snmp()
 
         return self.async_show_form(
