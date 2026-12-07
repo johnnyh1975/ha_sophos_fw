@@ -203,6 +203,7 @@ What this does not cover:
     - action: sophos_firewall.remove_from_rule
       # ...
   ```
+- **A helper that drives a block can be toggled by every user who sees it.** That is the point of *Block a device with a switch*: the automation reacts to the helper, and the admin check doesn't cover the helper. For a device a child shouldn't control, use the schedule blueprint, or keep the helper off the child's dashboards.
 - **Calls that carry no Home Assistant user are not checked**, such as from Apple Home through the HomeKit Bridge, or from most voice satellites. Leave the switches out of such bridges if that matters to you. Voice over IP calls run as a user without admin rights and are refused.
 
 The SNMP data sources are always visible in the options, but only take effect with SNMP turned on.
