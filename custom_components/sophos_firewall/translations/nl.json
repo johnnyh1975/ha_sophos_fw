@@ -553,7 +553,7 @@
         },
         "host_name": {
           "name": "Hostnaam",
-          "description": "Naam voor een nieuwe IP-host (standaard: \"HA\" en het adres, bijv. \"HA 192.168.1.50\"); max. 50 tekens, geen komma."
+          "description": "Naam voor een nieuwe IP-host (standaard: \"HA\" en het adres, bijv. \"HA 192.0.2.50\"); max. 50 tekens, geen komma."
         }
       }
     },

@@ -36,14 +36,8 @@ Instructions for AI coding agents (Claude and others) working in this repository
 ## Gates: all must pass before a PR
 
 ```bash
-python -m pytest tests/ -n auto -q                      # both HA versions
-mypy                                                    # strict, on HA 2025.8
-ruff check custom_components/
-python3 scripts/check_translations.py                   # strings.json and all eight translations complete
-python3 scripts/check_version_badge.py
-python3 scripts/check_markdown_links.py
-python -m pytest tests/ -n auto -q --cov=custom_components/sophos_firewall --cov-branch --cov-report=xml
-python3 scripts/check_coverage_per_module.py coverage.xml  # every module >= 95 %
+PYTHON=.venv/bin/python bash scripts/check_all.sh              # current HA: every check, tests, 95 % coverage per module
+PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick  # oldest HA: every check, mypy --strict, tests
 ```
 
 CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green and one approval from the other maintainer.
@@ -53,5 +47,5 @@ CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is pr
 - **Language.** Code, comments, commit messages, release notes, README: English. The UI is translated into eight languages: en, de, es, fr, it, nl, pl, pt. Every user-facing string goes into `strings.json` and all eight files in `translations/`; when an English text changes its meaning, update all eight. Keep placeholders (`{name}`) unchanged and use the terms the language's file already uses.
 - **Ruff.** The rule set is deliberately small, and `ruff format` / isort are deliberately off (see `pyproject.toml`). Do not reformat the aligned constant tables.
 - **Comments.** Explain why, and cite sources. Do not restate the code.
-- **Never commit** `__pycache__`, virtual environments, coverage files or real addresses, MACs or hostnames from someone's network.
+- **Never commit** `__pycache__` or other bytecode, virtual environments, coverage files or real addresses, MACs, host names or serial numbers from someone's network. Field data goes into tests only with placeholders: `192.0.2.x` / `198.51.100.x` (RFC 5737), `aa:bb:cc:xx:xx:xx`, invented names. `check_private_data.py` catches private IPv4 addresses, MACs written with `:` or `-`, e-mail addresses and tokens in added lines. IPv6 addresses, CGNAT (100.64.0.0/10), a public WAN address, other MAC notations, names and serial numbers only a reviewer can catch. `check_no_bytecode.py` fails on tracked bytecode.
 - **Releases** are built by `.github/workflows/release.yml`. It is started by a `v*.*.*` tag, or by hand with the tag as input. It runs the tests, builds `sophos_firewall.zip` without bytecode, checks it, and publishes the release.

@@ -446,13 +446,13 @@ async def test_reconfigure_to_unique_id_of_another_entry_is_refused(
 ) -> None:
     """An entry whose (stale) unique_id names the target address also blocks it."""
     MockConfigEntry(
-        domain=DOMAIN, version=2, data={**CONNECTION, "host": "10.1.1.1"}, unique_id="10.9.9.9:4444"
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "192.0.2.11"}, unique_id="192.0.2.99:4444"
     ).add_to_hass(hass)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {**CONNECTION, "host": "10.9.9.9"}
+        result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
@@ -462,14 +462,14 @@ async def test_reconfigure_to_an_address_of_another_entry_is_refused(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
     other = MockConfigEntry(
-        domain=DOMAIN, version=2, data={**CONNECTION, "host": "10.9.9.9"}, unique_id="10.9.9.9:4444"
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "192.0.2.99"}, unique_id="192.0.2.99:4444"
     )
     other.add_to_hass(hass)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {**CONNECTION, "host": "10.9.9.9"}
+        result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
