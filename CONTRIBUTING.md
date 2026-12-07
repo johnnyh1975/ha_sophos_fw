@@ -37,6 +37,10 @@ PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick
 
 The tests use realistic fakes of the firewall (`tests/fake_sophos.py`, `tests/fake_snmp.py`), so no firewall is needed. Testing on a real firewall is still very welcome. Please describe in the pull request what you tried and on which model and SFOS version.
 
+## Documentation
+
+The [README](README.md) is the start page. How to set up and use something is in the [user guide](docs/USER_GUIDE.md), everything to look up in the [reference](docs/REFERENCE.md), what to do after an update in the [upgrade notes](docs/UPGRADING.md). A change users will notice updates the page it belongs to, in the same pull request. The screenshots come from a demo Home Assistant against the test fakes: [`scripts/docs_demo`](scripts/docs_demo/README.md) makes them again.
+
 ## Translations
 
 The UI is available in eight languages: English, German, Spanish, French, Italian, Dutch, Polish and Portuguese. Every text a user sees lives in `custom_components/sophos_firewall/strings.json` and in the eight files under `translations/` (`en`, `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt`). `scripts/check_translations.py` fails if a key is missing in one of them.

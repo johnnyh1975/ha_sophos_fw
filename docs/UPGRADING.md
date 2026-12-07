@@ -31,7 +31,7 @@ What to do:
   user does this from a dashboard today, give the account admin rights, or
   let an automation do it: automations are not checked. The README says
   what the check does not cover, under
-  [Who can make changes](../README.md#options).
+  [Who can make changes](USER_GUIDE.md#allow-changes).
 
 What you may notice:
 

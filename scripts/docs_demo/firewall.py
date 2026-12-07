@@ -1,0 +1,79 @@
+"""A simulated Sophos Firewall for the documentation demo.
+
+It serves the test fakes on the ports the integration uses:
+
+* the XML API (tests/fake_sophos.py) over HTTPS on 127.0.0.1:4444, with a
+  self-signed certificate;
+* the SNMP agent (tests/fake_snmp.py) on UDP 127.0.0.1:161, with the
+  community "public" and one SNMPv3 user (DEMO_V3_USER below).
+
+So the firewall in the screenshots is the one the tests talk to: a virtual
+appliance named MyFirewall with the rules, interfaces and SNMP values of the
+fakes. Port 161 needs root.
+
+    python scripts/docs_demo/firewall.py <cert.pem> <key.pem>
+"""
+from __future__ import annotations
+
+import asyncio
+import socket
+import ssl
+import sys
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+from aiohttp import web  # noqa: E402
+from yarl import URL  # noqa: E402
+
+import tests.fake_snmp as fake_snmp  # noqa: E402
+from tests.fake_sophos import URL_API, FakeSophosApi  # noqa: E402
+
+#: user, authentication, its password, encryption, its password
+DEMO_V3_USER = ("homeassistant", "sha256", "demo-auth-pass", "aes", "demo-priv-pass")
+
+
+class _Port161(socket.socket):
+    """The fake agent binds a free port for the tests; the integration asks 161."""
+
+    def bind(self, address: Any) -> None:
+        super().bind((address[0], 161))
+
+
+class _Socket:
+    """Stands in for the socket module inside tests/fake_snmp.py."""
+
+    AF_INET = socket.AF_INET
+    SOCK_DGRAM = socket.SOCK_DGRAM
+    socket = _Port161
+
+
+async def main(cert: Path, key: Path) -> None:
+    fake_snmp.socket = _Socket  # type: ignore[assignment]
+    agent = fake_snmp.FakeSnmpAgent(fake_snmp.sophos_mib())
+    agent.add_v3_user(*DEMO_V3_USER)
+    await agent.start()
+
+    api = FakeSophosApi()
+
+    async def handle(request: web.Request) -> web.Response:
+        answer = await api.handle("post", URL(URL_API), dict(await request.post()))
+        return web.Response(
+            status=answer.status, text=await answer.text(), content_type="application/xml"
+        )
+
+    app = web.Application()
+    app.router.add_post("/webconsole/APIController", handle)
+    context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.load_cert_chain(cert, key)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", 4444, ssl_context=context).start()
+    print("firewall: XML API on 127.0.0.1:4444, SNMP on 127.0.0.1:161", flush=True)
+    await asyncio.Event().wait()
+
+
+if __name__ == "__main__":
+    asyncio.run(main(Path(sys.argv[1]), Path(sys.argv[2])))
