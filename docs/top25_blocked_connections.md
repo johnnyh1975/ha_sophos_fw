@@ -72,7 +72,7 @@ A "Deny" firewall log line looks like this (quoting varies slightly between SFOS
 ```
 device="SFW" date=2024-01-01 time=12:00:00 ... log_type="Firewall"
 log_component="Firewall Rule" log_subtype="Denied" status="Deny"
-fw_rule_id=1 ... src_ip=10.198.32.19 dst_ip=8.8.8.8
+fw_rule_id=1 ... src_ip=192.0.2.19 dst_ip=8.8.8.8
 protocol="UDP" src_port=1353 dst_port=53 ...
 ```
 

@@ -2,17 +2,14 @@ name: CodeQL
 
 # Separate from validate.yml deliberately — CodeQL's own runtime (several
 # minutes for the analysis step alone) shouldn't slow down the fast
-# hacs/hassfest/test/lint/translations/blueprints feedback loop on every
-# push. Weekly schedule catches drift from dependency updates even with
-# no code changes; PR/push-to-main still covers actual code changes
-# promptly.
+# hacs/hassfest/test/lint/translations feedback loop on every push. The
+# weekly schedule catches new queries even with no code changes;
+# PR/push-to-main still covers actual code changes promptly.
 #
-# Motivated by this project handling real cloud credentials and auth
-# tokens (Gigya login flow, AWS Cognito, custom IoT authorizer token
-# handling in cloud_api.py) — exactly the kind of code where a static
-# security scan is worth having, even for a Home Assistant custom
-# integration that isn't itself internet-facing.
-
+# Worth having here because the integration holds the firewall's admin
+# credentials and SNMPv3 keys and, with "Allow changes", writes to the
+# firewall. `actions` also scans these workflow files (injection, token
+# permissions, untrusted checkouts).
 on:
   push:
     branches:
@@ -24,22 +21,33 @@ on:
     - cron: "0 3 * * 1"  # Mondays, offset from validate.yml's nightly run
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege for the workflow token: these jobs only read the
+# repository. A job that needs more asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: CodeQL Analysis
     runs-on: ubuntu-latest
     permissions:
-      security-events: write
+      security-events: write  # upload the analysis results to code scanning
       contents: read
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: python
+          languages: python, actions
 
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

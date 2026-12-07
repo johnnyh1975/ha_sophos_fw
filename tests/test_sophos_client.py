@@ -102,7 +102,7 @@ async def test_parses_all_record_types(client: SophosClient) -> None:
     dhcp = await client.get_dhcp_servers()
     assert dhcp["Main_DHCP"].running is True
     assert dhcp["Main_DHCP"].static_leases[0] == {
-        "MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "10.10.0.50", "HostName": "nas"
+        "MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "192.0.2.50", "HostName": "nas"
     }
     assert dhcp["Main_DHCP"].default_lease_time == 1440
     assert dhcp["Main_DHCP"].max_lease_time == 2880
@@ -430,11 +430,11 @@ def test_malformed_static_leases_are_skipped() -> None:
     server = parse_dhcp_server({
         "Name": "Main_DHCP",
         "StaticLease": {
-            "Lease": ["junk", {"MACAddress": "AA:BB:CC:00:11:22", "IPAddress": "10.0.0.2"}]
+            "Lease": ["junk", {"MACAddress": "AA:BB:CC:00:11:22", "IPAddress": "192.0.2.2"}]
         },
     })
     assert server is not None
-    assert server.static_leases == ({"MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "10.0.0.2"},)
+    assert server.static_leases == ({"MACAddress": "aa:bb:cc:00:11:22", "IPAddress": "192.0.2.2"},)
 
 
 # ── DHCP static leases as SFOS sends them (#29) ───────────────────────────────
@@ -447,7 +447,7 @@ _REAL_DHCP = """<DHCPServer transactionid="">
   <Name>Default_DHCP_Server</Name>
   <Status>1</Status>
   <Interface>PortA</Interface>
-  <IPLease><IP>192.168.1.100-192.168.1.200</IP></IPLease>
+  <IPLease><IP>192.0.2.100-192.0.2.200</IP></IPLease>
   <StaticLease>{leases}</StaticLease>
   <ConflictDetection>Enable</ConflictDetection>
   <SubnetMask>255.255.255.0</SubnetMask>
@@ -460,7 +460,7 @@ _REAL_DHCP = """<DHCPServer transactionid="">
 def _lease(i: int) -> str:
     return (
         f"<Lease><HostName>host{i}</HostName><MACAddress>AA:BB:CC:00:00:{i:02X}</MACAddress>"
-        f"<IPAddress>192.168.1.{i}</IPAddress></Lease>"
+        f"<IPAddress>192.0.2.{i}</IPAddress></Lease>"
     )
 
 
@@ -479,9 +479,9 @@ def test_real_dhcp_record_with_58_static_leases() -> None:
     server = _parse_real("".join(_lease(i) for i in range(1, 59)))
     assert len(server.static_leases) == 58
     assert server.static_leases[0] == {
-        "HostName": "host1", "MACAddress": "aa:bb:cc:00:00:01", "IPAddress": "192.168.1.1"
+        "HostName": "host1", "MACAddress": "aa:bb:cc:00:00:01", "IPAddress": "192.0.2.1"
     }
-    assert server.static_leases[57]["IPAddress"] == "192.168.1.58"
+    assert server.static_leases[57]["IPAddress"] == "192.0.2.58"
     assert (server.default_lease_time, server.max_lease_time) == (1440, 2880)
     assert server.running is True and server.interface == "PortA"
 
@@ -490,7 +490,7 @@ def test_real_dhcp_record_with_one_static_lease() -> None:
     """A single <Lease> arrives as a mapping, not as a list."""
     server = _parse_real(_lease(7))
     assert server.static_leases == (
-        {"HostName": "host7", "MACAddress": "aa:bb:cc:00:00:07", "IPAddress": "192.168.1.7"},
+        {"HostName": "host7", "MACAddress": "aa:bb:cc:00:00:07", "IPAddress": "192.0.2.7"},
     )
 
 
@@ -613,7 +613,7 @@ async def test_timed_out_host_creation_is_read_back(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
     xml_api.timeout_sets.add("IPHost")
-    assert await client.block_ip_in_group("Empty Devices", "10.10.0.77", "Tablet") == (True, "Tablet")
+    assert await client.block_ip_in_group("Empty Devices", "192.0.2.77", "Tablet") == (True, "Tablet")
     assert xml_api.count("set", "IPHost") == 1
 
 
