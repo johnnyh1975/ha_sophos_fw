@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to the Sophos Firewall",
-        "description": "The XML API must be enabled on the firewall and this Home Assistant's IP address must be allowed in the API configuration.",
+        "description": "The XML API must be enabled on the firewall and this Home Assistant's IP address must be allowed in the API configuration. The [setup guide]({docs_url}) explains both.",
         "data": {
           "host": "Host",
           "port": "API port",
@@ -21,14 +21,16 @@
       },
       "snmp": {
         "title": "SNMP (optional)",
-        "description": "SNMP provides the metrics the XML API does not offer.",
-        "data": {
-          "snmp_enabled": "Use SNMP",
-          "snmp_protocol": "SNMP version"
+        "description": "SNMP adds what the XML API does not offer: system statistics, services, VPN connections, hardware health and licenses. Choose the version set up on the firewall. You can change this later in the integration's options.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (recommended)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Without SNMP"
         },
-        "data_description": {
-          "snmp_enabled": "Adds system statistics, services, VPN connections, hardware health and licenses. Requires the SNMP agent on the firewall with Home Assistant as allowed manager.",
-          "snmp_protocol": "SNMPv3 authenticates and encrypts; SNMPv2c sends the community string in clear text. Choose the version set up on the firewall."
+        "menu_option_descriptions": {
+          "snmp_v3": "Checks a user and password and encrypts the traffic.",
+          "snmp_v2c": "Sends the community name in clear text.",
+          "no_snmp": "Only the data from the XML API."
         }
       },
       "snmp_v2c": {
@@ -52,95 +54,11 @@
           "snmp_v3_priv_key": "Encryption password"
         },
         "data_description": {
+          "snmp_v3_user": "As set up on the firewall under Administration → SNMP; case-sensitive.",
+          "snmp_v3_auth_protocol": "As chosen for this user on the firewall. SHA256 or SHA512 is the safe choice.",
+          "snmp_v3_auth_key": "The user's authentication password.",
+          "snmp_v3_priv_protocol": "As chosen for this user on the firewall. AES is the safe choice; with None, the traffic is not encrypted.",
           "snmp_v3_priv_key": "Not needed with encryption None."
-        }
-      },
-      "write_access": {
-        "title": "Write access (optional)",
-        "description": "Switches change the live firewall configuration. Only enable this if Home Assistant should be able to do that.",
-        "data": {
-          "write_access": "Allow changes"
-        },
-        "data_description": {
-          "write_access": "Creates switches to enable/disable firewall rules and to set the default action of web filter policies. Requires an administrator with write permission."
-        }
-      },
-      "polling": {
-        "title": "Polling",
-        "description": "How often which data is read. The defaults suit most installations.",
-        "sections": {
-          "realtime": {
-            "name": "Realtime",
-            "description": "Polled on every run — the base interval of the integration.",
-            "data": {
-              "interval_realtime": "Interval (seconds)",
-              "poll_xml_interfaces": "Interfaces",
-              "poll_snmp_stats": "System statistics (SNMP)",
-              "poll_snmp_services": "Services (SNMP)",
-              "poll_snmp_traffic": "Interface traffic (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. All other tiers are checked on these runs.",
-              "poll_xml_interfaces": "Link state, zone and IP assignment of every interface. Also decides which interfaces get their traffic rates enabled by default (only the ones listed here).",
-              "poll_snmp_stats": "CPU, RAM, disk and swap usage, last boot, captive portal users and protocol hit counters.",
-              "poll_snmp_services": "State of the 21 firewall services (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Receive/transmit rate and byte counters of every interface (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Fast",
-            "description": "Data that changes occasionally.",
-            "data": {
-              "interval_fast": "Interval (seconds)",
-              "poll_snmp_tunnels": "IPsec VPN connections (SNMP)",
-              "poll_snmp_ha": "High-availability cluster (SNMP)",
-              "poll_snmp_wifi": "Access points (SNMP)",
-              "poll_snmp_poe": "PoE power (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "One connectivity sensor per IPsec connection.",
-              "poll_snmp_ha": "Only useful if the firewall runs as a high-availability pair.",
-              "poll_snmp_wifi": "Connection and client count of the Sophos access points the firewall manages. Not yet tested on real hardware.",
-              "poll_snmp_poe": "Power per PoE port on models with PoE. Not yet tested on real hardware."
-            }
-          },
-          "operative": {
-            "name": "Operative",
-            "description": "Data that rarely changes.",
-            "data": {
-              "interval_operative": "Interval (seconds)",
-              "poll_xml_fw_rules": "Firewall rules",
-              "poll_snmp_health": "Hardware health (SNMP)",
-              "poll_xml_wireless": "Wireless networks"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. A switch toggled in Home Assistant is re-read immediately.",
-              "poll_xml_fw_rules": "Enabled/disabled state of every firewall rule.",
-              "poll_snmp_health": "Temperatures, fans and power supplies. Stops automatically on virtual appliances.",
-              "poll_xml_wireless": "On/off of the wireless networks of Sophos access points (one more XML request per cycle). Not yet tested on real hardware."
-            }
-          },
-          "static": {
-            "name": "Static",
-            "description": "Data that almost never changes.",
-            "data": {
-              "interval_static": "Interval (seconds)",
-              "poll_xml_dhcp": "DHCP servers",
-              "poll_xml_webfilter": "Web filter policies",
-              "poll_xml_backup": "Backup schedule",
-              "poll_xml_mac_hosts": "MAC hosts",
-              "poll_snmp_licenses": "Subscriptions (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Hostname, model and firmware are also read at this interval.",
-              "poll_xml_dhcp": "State of every DHCP server and its static leases.",
-              "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
-              "poll_xml_backup": "Frequency of the scheduled backup.",
-              "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
-              "poll_snmp_licenses": "Status and expiry date of every subscription module."
-            }
-          }
         }
       },
       "reauth_confirm": {
@@ -180,12 +98,17 @@
       "unknown": "Unexpected error — see the Home Assistant log.",
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
-      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password."
+      "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
+      "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\"."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
       "reauth_successful": "Re-authentication successful.",
       "reconfigure_successful": "Connection updated."
+    },
+    "create_entry": {
+      "with_snmp": "Connected to {name} with {snmp}.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
+      "without_snmp": "Connected to {name}, without SNMP.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options."
     }
   },
   "options": {
@@ -299,6 +222,10 @@
           "snmp_v3_priv_key": "Encryption password"
         },
         "data_description": {
+          "snmp_v3_user": "As set up on the firewall under Administration → SNMP; case-sensitive.",
+          "snmp_v3_auth_protocol": "As chosen for this user on the firewall. SHA256 or SHA512 is the safe choice.",
+          "snmp_v3_auth_key": "The user's authentication password.",
+          "snmp_v3_priv_protocol": "As chosen for this user on the firewall. AES is the safe choice; with None, the traffic is not encrypted.",
           "snmp_v3_priv_key": "Not needed with encryption None."
         }
       }

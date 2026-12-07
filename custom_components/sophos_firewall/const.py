@@ -85,6 +85,10 @@ DEFAULT_USERNAME       = "admin"
 DEFAULT_SNMP_PORT      = 161
 DEFAULT_SNMP_COMMUNITY = "public"
 DEFAULT_SNMP_PROTOCOL_NEW = SNMP_V3   # preselected for new setups only
+
+# Linked from the first setup step (strings.json: {docs_url}).
+SETUP_GUIDE_URL: Final = "https://github.com/johnnyh1975/ha_sophos_fw#setup"
+
 DEFAULT_SNMP_AUTH_PROTOCOL = "sha256"
 DEFAULT_SNMP_PRIV_PROTOCOL = "aes"
 DEFAULT_TIMEOUT        = 20   # seconds for one XML API read

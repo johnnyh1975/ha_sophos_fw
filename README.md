@@ -131,12 +131,13 @@ The connection is checked immediately. Wrong credentials, an unreachable firewal
 
 ### Step 2: SNMP (optional)
 
-| Field | Meaning |
-|---|---|
-| Use SNMP | turns on all SNMP values (system, traffic, services, licenses, VPN, hardware, cluster) |
-| SNMP version | SNMPv3 (preselected) or SNMPv2c, as set up on the firewall |
+SNMP adds system values, traffic, services, licenses, VPN, hardware and cluster data. Pick one:
 
-With SNMP turned on, a second form asks for the credentials of that version:
+- **SNMPv3 (recommended)**: checks a user and password and encrypts the traffic.
+- **SNMPv2c**: sends the community name in clear text.
+- **Without SNMP**: only the XML API. You can add SNMP later under *Configure*.
+
+SNMPv3 and SNMPv2c ask for the credentials of that version:
 
 | Field | Meaning |
 |---|---|
@@ -144,31 +145,13 @@ With SNMP turned on, a second form asks for the credentials of that version:
 | Encryption algorithm and password | SNMPv3: AES (default), DES or None; with None there is no encryption password |
 | Community string | SNMPv2c: the name of the community on the firewall |
 
-The agent is queried before the next step. A wrong SNMPv3 user name or authentication password or algorithm is reported as such. A wrong encryption password or algorithm is not: the firewall does not answer at all, which looks like an agent that cannot be reached, so that message names both causes.
+The agent is queried before the entry is created. A wrong SNMPv3 user name or authentication password or algorithm is reported as such. A wrong encryption password or algorithm is not: the firewall does not answer at all, which looks like an agent that cannot be reached, so that message names both causes.
 
-### Step 3: Write access (optional)
+### After setup
 
-| Field | Meaning |
-|---|---|
-| Allow changes | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without write access, read-only sensors show the state of the rules and wireless networks instead |
+The entry is named after the firewall's hostname (the IP address if the hostname can't be read). A short message confirms the connection and the SNMP version.
 
-Only Home Assistant administrators can use these switches and actions. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall". Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it.
-
-What this does not cover:
-
-- **Any user can run any automation** (`automation.trigger`, also from the automation's page), and Home Assistant then skips its conditions. So a non-admin can run an automation that lifts a block, and the firewall change goes through. An automation that lifts a block should either work out the state it sets, as the [blueprints for blocking by MAC](blueprints/automation/sophos_firewall/) do, or refuse manual runs with a check at the top of its actions. A manual run has no trigger platform:
-  ```yaml
-  actions:
-    - condition: template   # refuse manual runs (automation.trigger)
-      value_template: "{{ trigger.platform is not none }}"
-    - action: sophos_firewall.remove_from_rule
-      # ...
-  ```
-- **Calls that carry no Home Assistant user are not checked**, such as from Apple Home through the HomeKit Bridge, or from most voice satellites. Leave the switches out of such bridges if that matters to you. Voice over IP calls run as a user without admin rights and are refused.
-
-### Step 4: Polling
-
-Intervals and data sources as under [Options](#options). The defaults suit most installations.
+Setup does not ask about write access and polling. A new firewall starts with **changes off** and the default intervals and data sources, which suit most installations. Change both under *Configure* (see [Options](#options)).
 
 ### Changing settings later
 
@@ -184,9 +167,9 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 
 | Option | Default | Range / meaning |
 |---|---|---|
-| Use SNMP | off | as in step 2 |
-| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in step 2; with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
-| Allow changes | off | as in step 3 |
+| Use SNMP | as set up | as in [step 2](#step-2-snmp-optional) |
+| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in [step 2](#step-2-snmp-optional); with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
+| Allow changes | off | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without it, read-only sensors show the state of the rules and wireless networks instead |
 | **Realtime**: Interval | 30 s | 10–300 s; base interval of the integration |
 | Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
 | System statistics (SNMP) | on | CPU, RAM, disk, swap, last boot, counters, captive portal users |
@@ -208,7 +191,21 @@ Intervals and data sources as under [Options](#options). The defaults suit most 
 | MAC hosts | off | each MAC host object as its own device; one more XML request per run |
 | Subscriptions (SNMP) | on | Status and expiry date of the license modules |
 
-During setup (step 4), the SNMP data sources only appear when SNMP is turned on. In the options they are always visible, but only take effect with SNMP turned on.
+**Who can make changes.** Only Home Assistant administrators can use the switches and actions that change the firewall. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall". Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it.
+
+What this does not cover:
+
+- **Any user can run any automation** (`automation.trigger`, also from the automation's page), and Home Assistant then skips its conditions. So a non-admin can run an automation that lifts a block, and the firewall change goes through. An automation that lifts a block should either work out the state it sets, as the [blueprints for blocking by MAC](blueprints/automation/sophos_firewall/) do, or refuse manual runs with a check at the top of its actions. A manual run has no trigger platform:
+  ```yaml
+  actions:
+    - condition: template   # refuse manual runs (automation.trigger)
+      value_template: "{{ trigger.platform is not none }}"
+    - action: sophos_firewall.remove_from_rule
+      # ...
+  ```
+- **Calls that carry no Home Assistant user are not checked**, such as from Apple Home through the HomeKit Bridge, or from most voice satellites. Leave the switches out of such bridges if that matters to you. Voice over IP calls run as a user without admin rights and are refused.
+
+The SNMP data sources are always visible in the options, but only take effect with SNMP turned on.
 
 If you turn off a data source or SNMP as a whole, the related entities disappear; if you turn it back on, they are created again. If SNMP is only temporarily unavailable at startup, the entities are kept.
 
@@ -288,7 +285,7 @@ Temperature, fan and power supply entities are only created once the firewall re
 
 ## Actions: block a site or device, change rules
 
-Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option, can be called only by an administrator or an automation (see [step 3](#step-3-write-access-optional)), and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
+Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option, can be called only by an administrator or an automation (see [Options](#options)), and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
 
 **Block site** (`sophos_firewall.block_url` / `unblock_url`)
 1. On the firewall, under *Web → URL groups*, create your own URL group, e.g. "HA Blocked Sites". Built-in groups cannot be changed.
@@ -523,6 +520,9 @@ The user name, the authentication password or the authentication algorithm does 
 
 **"Password rejected" / re-authentication**
 Home Assistant asks for the new password in the *Re-authenticate* dialog. The XML queries pause until then; SNMP keeps running.
+
+**"Home Assistant does not trust the firewall's certificate"**
+"Verify TLS certificate" is on, and the firewall presents a certificate Home Assistant does not trust, such as its own self-signed one. Turn the option off, or give the firewall a certificate from a CA that Home Assistant trusts.
 
 **Setup fails with "Cannot reach the firewall"**
 Check host, port (usually 4444) and HTTPS under *Administration → Device access* for the Home Assistant zone, and submit the dialog again. If the integration is already set up and the firewall is unreachable when Home Assistant starts, Home Assistant keeps retrying by itself.

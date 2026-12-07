@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Mit der Sophos Firewall verbinden",
-        "description": "Auf der Firewall muss die XML-API aktiviert und die IP-Adresse dieses Home Assistant in der API-Konfiguration erlaubt sein.",
+        "description": "Auf der Firewall muss die XML-API aktiviert und die IP-Adresse dieses Home Assistant in der API-Konfiguration erlaubt sein. Die [Einrichtungsanleitung]({docs_url}) erklärt beides.",
         "data": {
           "host": "Host",
           "port": "API-Port",
@@ -21,14 +21,16 @@
       },
       "snmp": {
         "title": "SNMP (optional)",
-        "description": "SNMP liefert die Messwerte, die die XML-API nicht bietet.",
-        "data": {
-          "snmp_enabled": "SNMP verwenden",
-          "snmp_protocol": "SNMP-Version"
+        "description": "SNMP ergänzt, was die XML-API nicht bietet: Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Die auf der Firewall eingerichtete Version wählen. Das lässt sich später in den Optionen der Integration ändern.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (empfohlen)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Ohne SNMP"
         },
-        "data_description": {
-          "snmp_enabled": "Ergänzt Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Erfordert den SNMP-Agenten auf der Firewall mit Home Assistant als erlaubtem Manager.",
-          "snmp_protocol": "SNMPv3 authentifiziert und verschlüsselt; SNMPv2c überträgt den Community-String im Klartext. Die auf der Firewall eingerichtete Version wählen."
+        "menu_option_descriptions": {
+          "snmp_v3": "Prüft Benutzer und Passwort und verschlüsselt die Übertragung.",
+          "snmp_v2c": "Überträgt den Community-Namen im Klartext.",
+          "no_snmp": "Nur die Daten der XML-API."
         }
       },
       "snmp_v2c": {
@@ -52,95 +54,11 @@
           "snmp_v3_priv_key": "Verschlüsselungspasswort"
         },
         "data_description": {
+          "snmp_v3_user": "Wie auf der Firewall unter Verwaltung → SNMP eingerichtet; Groß- und Kleinschreibung zählt.",
+          "snmp_v3_auth_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. SHA256 oder SHA512 ist die sichere Wahl.",
+          "snmp_v3_auth_key": "Das Authentifizierungspasswort des Benutzers.",
+          "snmp_v3_priv_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. AES ist die sichere Wahl; mit „Keine“ wird nicht verschlüsselt.",
           "snmp_v3_priv_key": "Bei Verschlüsselung „Keine“ nicht nötig."
-        }
-      },
-      "write_access": {
-        "title": "Schreibzugriff (optional)",
-        "description": "Schalter ändern die laufende Firewall-Konfiguration. Nur aktivieren, wenn Home Assistant das können soll.",
-        "data": {
-          "write_access": "Änderungen erlauben"
-        },
-        "data_description": {
-          "write_access": "Legt Schalter an, um Firewall-Regeln zu aktivieren/deaktivieren und die Standardaktion von Web-Filter-Richtlinien zu setzen. Erfordert einen Administrator mit Schreibrecht."
-        }
-      },
-      "polling": {
-        "title": "Abfrage",
-        "description": "Wie oft welche Daten gelesen werden. Die Standardwerte passen für die meisten Installationen.",
-        "sections": {
-          "realtime": {
-            "name": "Echtzeit",
-            "description": "Wird bei jedem Durchlauf abgefragt — das Grundintervall der Integration.",
-            "data": {
-              "interval_realtime": "Intervall (Sekunden)",
-              "poll_xml_interfaces": "Interfaces",
-              "poll_snmp_stats": "Systemstatistik (SNMP)",
-              "poll_snmp_services": "Dienste (SNMP)",
-              "poll_snmp_traffic": "Interface-Traffic (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. Alle anderen Stufen werden bei diesen Durchläufen geprüft.",
-              "poll_xml_interfaces": "Link-Status, Zone und IP-Zuweisung jedes Interfaces. Legt auch fest, für welche Interfaces die Traffic-Raten standardmäßig eingeschaltet werden (nur für die hier gelisteten).",
-              "poll_snmp_stats": "CPU-, RAM-, Disk- und Swap-Auslastung, letzter Start, Captive-Portal-Nutzer und Protokoll-Zähler.",
-              "poll_snmp_services": "Status der 21 Firewall-Dienste (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Empfangs-/Senderate und Bytezähler jedes Interfaces (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Schnell",
-            "description": "Daten, die sich gelegentlich ändern.",
-            "data": {
-              "interval_fast": "Intervall (Sekunden)",
-              "poll_snmp_tunnels": "IPsec-VPN-Verbindungen (SNMP)",
-              "poll_snmp_ha": "Hochverfügbarkeits-Cluster (SNMP)",
-              "poll_snmp_wifi": "Access Points (SNMP)",
-              "poll_snmp_poe": "PoE-Leistung (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "Ein Verbindungssensor pro IPsec-Verbindung.",
-              "poll_snmp_ha": "Nur sinnvoll, wenn die Firewall als Hochverfügbarkeits-Paar läuft.",
-              "poll_snmp_wifi": "Verbindung und Anzahl der Clients der Sophos-Access-Points, die die Firewall verwaltet. An echter Hardware noch nicht getestet.",
-              "poll_snmp_poe": "Leistung pro PoE-Port bei Modellen mit PoE. An echter Hardware noch nicht getestet."
-            }
-          },
-          "operative": {
-            "name": "Operativ",
-            "description": "Daten, die sich selten ändern.",
-            "data": {
-              "interval_operative": "Intervall (Sekunden)",
-              "poll_xml_fw_rules": "Firewall-Regeln",
-              "poll_snmp_health": "Hardware-Zustand (SNMP)",
-              "poll_xml_wireless": "WLAN-Netze"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. Ein in Home Assistant umgeschalteter Schalter wird sofort neu gelesen.",
-              "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
-              "poll_snmp_health": "Temperaturen, Lüfter und Netzteile. Stoppt auf virtuellen Appliances automatisch.",
-              "poll_xml_wireless": "Ein/Aus der WLAN-Netze von Sophos-Access-Points (eine XML-Anfrage mehr pro Durchlauf). An echter Hardware noch nicht getestet."
-            }
-          },
-          "static": {
-            "name": "Statisch",
-            "description": "Daten, die sich kaum ändern.",
-            "data": {
-              "interval_static": "Intervall (Sekunden)",
-              "poll_xml_dhcp": "DHCP-Server",
-              "poll_xml_webfilter": "Web-Filter-Richtlinien",
-              "poll_xml_backup": "Backup-Zeitplan",
-              "poll_xml_mac_hosts": "MAC-Hosts",
-              "poll_snmp_licenses": "Lizenzen (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Hostname, Modell und Firmware werden ebenfalls in diesem Intervall gelesen.",
-              "poll_xml_dhcp": "Status jedes DHCP-Servers und seine statischen Leases.",
-              "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
-              "poll_xml_backup": "Häufigkeit des geplanten Backups.",
-              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
-              "poll_snmp_licenses": "Status und Ablaufdatum jedes Lizenzmoduls."
-            }
-          }
         }
       },
       "reauth_confirm": {
@@ -180,12 +98,17 @@
       "unknown": "Unerwarteter Fehler — siehe Home-Assistant-Log.",
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
-      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben."
+      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
+      "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
       "reconfigure_successful": "Verbindung aktualisiert."
+    },
+    "create_entry": {
+      "with_snmp": "Mit {name} über {snmp} verbunden.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "without_snmp": "Mit {name} verbunden, ohne SNMP.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben, SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
     }
   },
   "options": {
@@ -299,6 +222,10 @@
           "snmp_v3_priv_key": "Verschlüsselungspasswort"
         },
         "data_description": {
+          "snmp_v3_user": "Wie auf der Firewall unter Verwaltung → SNMP eingerichtet; Groß- und Kleinschreibung zählt.",
+          "snmp_v3_auth_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. SHA256 oder SHA512 ist die sichere Wahl.",
+          "snmp_v3_auth_key": "Das Authentifizierungspasswort des Benutzers.",
+          "snmp_v3_priv_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. AES ist die sichere Wahl; mit „Keine“ wird nicht verschlüsselt.",
           "snmp_v3_priv_key": "Bei Verschlüsselung „Keine“ nicht nötig."
         }
       }
