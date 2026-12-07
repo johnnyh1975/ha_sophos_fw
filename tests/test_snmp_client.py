@@ -6,6 +6,7 @@ GETBULK walks, timeouts and error mapping are all exercised for real.
 from __future__ import annotations
 
 import asyncio
+import warnings
 from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
@@ -573,3 +574,66 @@ def test_options_without_protocol_mean_v2c() -> None:
     client = snmp_client_from_options("fw", {"snmp_enabled": True, "snmp_community": "c"})
     assert client._v3 is None
     assert client._community == "c"
+
+
+# ── pysnmp's CFB warning (field log, 1.4.0b2) ─────────────────────────────────
+
+_CFB_TEXT = (
+    "CFB has been moved to cryptography.hazmat.decrepit.ciphers.modes.CFB and "
+    "will be removed from cryptography.hazmat.primitives.ciphers.modes in 49.0.0."
+)
+_AES_MODULE = "pysnmp.proto.secmod.rfc3826.priv.aes"
+
+
+def _warn_from(module: str) -> list[warnings.WarningMessage]:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.warn_explicit(_CFB_TEXT, UserWarning, "aes.py", 174, module=module, registry={})
+    return caught
+
+
+def test_cfb_warning_is_ignored_only_from_pysnmp_aes() -> None:
+    from custom_components.sophos_firewall.snmp_client import _ignore_pysnmp_cfb_warning
+
+    with warnings.catch_warnings():
+        _ignore_pysnmp_cfb_warning()
+        _ignore_pysnmp_cfb_warning()
+        matching = [f for f in warnings.filters if f[0] == "ignore" and f[3] is not None
+                    and f[3].pattern.startswith("pysnmp")]
+        assert len(matching) == 1  # added once, not on every poll
+        assert _warn_from(_AES_MODULE) == []
+        assert len(_warn_from("some.other.module")) == 1  # nothing else hidden
+
+
+def test_cfb_filter_comes_back_after_a_catch_warnings_block() -> None:
+    """A filter added inside someone's catch_warnings() is gone when the block
+    ends; the next request puts it back."""
+    from custom_components.sophos_firewall.snmp_client import _ignore_pysnmp_cfb_warning
+
+    with warnings.catch_warnings():
+        with warnings.catch_warnings():
+            _ignore_pysnmp_cfb_warning()
+        assert len(_warn_from(_AES_MODULE)) == 1
+        _ignore_pysnmp_cfb_warning()
+        assert _warn_from(_AES_MODULE) == []
+
+
+async def test_no_cfb_warning_on_every_aes_poll(
+    hass: HomeAssistant, snmp_agent: FakeSnmpAgent
+) -> None:
+    """Real SNMPv3/AES polls, with something touching the warning filters in
+    between, as in the field log: no CFB warning. On pysnmp 7.1.27 with a
+    current cryptography the old code logged one per poll; where pysnmp or
+    cryptography doesn't warn at all, this passes either way."""
+    from custom_components.sophos_firewall.snmp_client import SnmpV3Credentials
+
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
+    client = SNMPClient(
+        "127.0.0.1", v3=SnmpV3Credentials("ha", "sha256", "authpass1", "aes", "privpass1")
+    )
+    await client.preload(hass)
+    with warnings.catch_warnings(record=True) as caught:
+        for _ in range(3):
+            assert await client.test_connection() == "MyFirewall"
+            with warnings.catch_warnings():  # resets "show once" for everyone
+                pass
+    assert [w for w in caught if "CFB has been moved" in str(w.message)] == []
