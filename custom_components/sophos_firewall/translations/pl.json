@@ -21,14 +21,16 @@
       },
       "snmp": {
         "title": "SNMP (opcjonalnie)",
-        "description": "SNMP dostarcza metryki, których nie oferuje XML API.",
-        "data": {
-          "snmp_enabled": "Używaj SNMP",
-          "snmp_protocol": "Wersja SNMP"
+        "description": "SNMP dodaje to, czego nie oferuje XML API: statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wybierz wersję skonfigurowaną na zaporze. Można to później zmienić w opcjach integracji.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (zalecane)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Bez SNMP"
         },
-        "data_description": {
-          "snmp_enabled": "Dodaje statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wymaga agenta SNMP na zaporze z Home Assistant jako dozwolonym menedżerem.",
-          "snmp_protocol": "SNMPv3 uwierzytelnia i szyfruje; SNMPv2c przesyła nazwę community jawnym tekstem. Wybierz wersję skonfigurowaną na zaporze."
+        "menu_option_descriptions": {
+          "snmp_v3": "Sprawdza użytkownika i hasło oraz szyfruje ruch.",
+          "snmp_v2c": "Przesyła nazwę community jawnym tekstem.",
+          "no_snmp": "Tylko dane z XML API."
         }
       },
       "snmp_v2c": {
@@ -57,94 +59,6 @@
           "snmp_v3_auth_key": "Hasło uwierzytelniania użytkownika.",
           "snmp_v3_priv_protocol": "Ten wybrany dla tego użytkownika na zaporze. AES to bezpieczny wybór; przy Brak ruch nie jest szyfrowany.",
           "snmp_v3_priv_key": "Niepotrzebne przy szyfrowaniu Brak."
-        }
-      },
-      "write_access": {
-        "title": "Dostęp do zapisu (opcjonalnie)",
-        "description": "Przełączniki zmieniają bieżącą konfigurację zapory. Włącz tę opcję tylko, jeśli Home Assistant ma mieć taką możliwość.",
-        "data": {
-          "write_access": "Zezwalaj na zmiany"
-        },
-        "data_description": {
-          "write_access": "Tworzy przełączniki do włączania/wyłączania reguł zapory i ustawiania domyślnej akcji zasad filtra WWW. Wymaga administratora z uprawnieniami do zapisu."
-        }
-      },
-      "polling": {
-        "title": "Odpytywanie",
-        "description": "Jak często odczytywane są poszczególne dane. Wartości domyślne pasują do większości instalacji.",
-        "sections": {
-          "realtime": {
-            "name": "Czas rzeczywisty",
-            "description": "Odpytywane w każdym cyklu — bazowy interwał integracji.",
-            "data": {
-              "interval_realtime": "Interwał (sekundy)",
-              "poll_xml_interfaces": "Interfejsy",
-              "poll_snmp_stats": "Statystyki systemu (SNMP)",
-              "poll_snmp_services": "Usługi (SNMP)",
-              "poll_snmp_traffic": "Ruch na interfejsach (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. Wszystkie pozostałe poziomy są sprawdzane w tych cyklach.",
-              "poll_xml_interfaces": "Stan łącza, strefa i przydział IP każdego interfejsu. Decyduje też, dla których interfejsów szybkości ruchu są domyślnie włączone (tylko dla wymienionych tutaj).",
-              "poll_snmp_stats": "Użycie CPU, RAM, dysku i swapu, ostatnie uruchomienie, użytkownicy captive portalu i liczniki trafień protokołów.",
-              "poll_snmp_services": "Stan 21 usług zapory (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Szybkość odbioru/wysyłania i liczniki bajtów każdego interfejsu (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Szybkie",
-            "description": "Dane, które zmieniają się od czasu do czasu.",
-            "data": {
-              "interval_fast": "Interwał (sekundy)",
-              "poll_snmp_tunnels": "Połączenia VPN IPsec (SNMP)",
-              "poll_snmp_ha": "Klaster wysokiej dostępności (SNMP)",
-              "poll_snmp_wifi": "Punkty dostępowe (SNMP)",
-              "poll_snmp_poe": "Moc PoE (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "Jeden czujnik łączności na każde połączenie IPsec.",
-              "poll_snmp_ha": "Przydatne tylko, jeśli zapora działa jako para wysokiej dostępności.",
-              "poll_snmp_wifi": "Połączenie i liczba klientów punktów dostępowych Sophos zarządzanych przez zaporę. Jeszcze nie testowane na prawdziwym sprzęcie.",
-              "poll_snmp_poe": "Moc na port PoE w modelach z PoE. Jeszcze nie testowane na prawdziwym sprzęcie."
-            }
-          },
-          "operative": {
-            "name": "Operacyjne",
-            "description": "Dane, które rzadko się zmieniają.",
-            "data": {
-              "interval_operative": "Interwał (sekundy)",
-              "poll_xml_fw_rules": "Reguły zapory",
-              "poll_snmp_health": "Stan sprzętu (SNMP)",
-              "poll_xml_wireless": "Sieci bezprzewodowe"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. Przełącznik przełączony w Home Assistant jest od razu odczytywany ponownie.",
-              "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
-              "poll_snmp_health": "Temperatury, wentylatory i zasilacze. Zatrzymuje się automatycznie na urządzeniach wirtualnych.",
-              "poll_xml_wireless": "Włączenie/wyłączenie sieci bezprzewodowych punktów dostępowych Sophos (jedno dodatkowe zapytanie XML na cykl). Jeszcze nie testowane na prawdziwym sprzęcie."
-            }
-          },
-          "static": {
-            "name": "Statyczne",
-            "description": "Dane, które prawie nigdy się nie zmieniają.",
-            "data": {
-              "interval_static": "Interwał (sekundy)",
-              "poll_xml_dhcp": "Serwery DHCP",
-              "poll_xml_webfilter": "Zasady filtra WWW",
-              "poll_xml_backup": "Harmonogram kopii zapasowych",
-              "poll_xml_mac_hosts": "Hosty MAC",
-              "poll_snmp_licenses": "Subskrypcje (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Nazwa hosta, model i firmware są też odczytywane w tym interwale.",
-              "poll_xml_dhcp": "Stan każdego serwera DHCP i jego statyczne dzierżawy.",
-              "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
-              "poll_xml_backup": "Częstotliwość zaplanowanej kopii zapasowej.",
-              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_snmp_licenses": "Stan i data wygaśnięcia każdego modułu subskrypcji."
-            }
-          }
         }
       },
       "reauth_confirm": {
@@ -191,6 +105,10 @@
       "already_configured": "Ta zapora jest już skonfigurowana.",
       "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
       "reconfigure_successful": "Połączenie zaktualizowane."
+    },
+    "create_entry": {
+      "with_snmp": "Połączono z {name} przez {snmp}.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
+      "without_snmp": "Połączono z {name}, bez SNMP.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić, dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji."
     }
   },
   "options": {

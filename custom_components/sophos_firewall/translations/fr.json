@@ -21,14 +21,16 @@
       },
       "snmp": {
         "title": "SNMP (optionnel)",
-        "description": "SNMP fournit les mesures que la XML API ne propose pas.",
-        "data": {
-          "snmp_enabled": "Utiliser SNMP",
-          "snmp_protocol": "Version SNMP"
+        "description": "SNMP ajoute ce que la XML API ne propose pas : statistiques système, services, connexions VPN, état du matériel et licences. Choisissez la version configurée sur le pare-feu. Vous pourrez la modifier plus tard dans les options de l'intégration.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (recommandé)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Sans SNMP"
         },
-        "data_description": {
-          "snmp_enabled": "Ajoute les statistiques système, les services, les connexions VPN, l'état du matériel et les licences. Nécessite l'agent SNMP sur le pare-feu avec Home Assistant comme gestionnaire autorisé.",
-          "snmp_protocol": "SNMPv3 authentifie et chiffre ; SNMPv2c envoie la chaîne de communauté en clair. Choisissez la version configurée sur le pare-feu."
+        "menu_option_descriptions": {
+          "snmp_v3": "Vérifie un utilisateur et un mot de passe et chiffre le trafic.",
+          "snmp_v2c": "Envoie le nom de communauté en clair.",
+          "no_snmp": "Uniquement les données de la XML API."
         }
       },
       "snmp_v2c": {
@@ -57,94 +59,6 @@
           "snmp_v3_auth_key": "Le mot de passe d'authentification de l'utilisateur.",
           "snmp_v3_priv_protocol": "Celui choisi pour cet utilisateur sur le pare-feu. AES est le choix sûr ; avec Aucun, le trafic n'est pas chiffré.",
           "snmp_v3_priv_key": "Inutile avec le chiffrement Aucun."
-        }
-      },
-      "write_access": {
-        "title": "Accès en écriture (optionnel)",
-        "description": "Les interrupteurs modifient la configuration active du pare-feu. N'activez cette option que si Home Assistant doit pouvoir le faire.",
-        "data": {
-          "write_access": "Autoriser les modifications"
-        },
-        "data_description": {
-          "write_access": "Crée des interrupteurs pour activer/désactiver les règles de pare-feu et définir l'action par défaut des politiques de filtrage web. Nécessite un administrateur disposant du droit d'écriture."
-        }
-      },
-      "polling": {
-        "title": "Interrogation",
-        "description": "À quelle fréquence chaque donnée est lue. Les valeurs par défaut conviennent à la plupart des installations.",
-        "sections": {
-          "realtime": {
-            "name": "Temps réel",
-            "description": "Interrogé à chaque cycle : l'intervalle de base de l'intégration.",
-            "data": {
-              "interval_realtime": "Intervalle (secondes)",
-              "poll_xml_interfaces": "Interfaces",
-              "poll_snmp_stats": "Statistiques système (SNMP)",
-              "poll_snmp_services": "Services (SNMP)",
-              "poll_snmp_traffic": "Trafic des interfaces (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. Tous les autres niveaux sont vérifiés lors de ces cycles.",
-              "poll_xml_interfaces": "État du lien, zone et attribution IP de chaque interface. Détermine aussi les interfaces dont les débits de trafic sont activés par défaut (uniquement celles listées ici).",
-              "poll_snmp_stats": "Utilisation du CPU, de la RAM, du disque et du swap, dernier démarrage, utilisateurs du portail captif et compteurs de connexions par protocole.",
-              "poll_snmp_services": "État des 21 services du pare-feu (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Débit de réception/d'émission et compteurs d'octets de chaque interface (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Rapide",
-            "description": "Données qui changent occasionnellement.",
-            "data": {
-              "interval_fast": "Intervalle (secondes)",
-              "poll_snmp_tunnels": "Connexions VPN IPsec (SNMP)",
-              "poll_snmp_ha": "Cluster haute disponibilité (SNMP)",
-              "poll_snmp_wifi": "Points d'accès (SNMP)",
-              "poll_snmp_poe": "Puissance PoE (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "Un capteur de connectivité par connexion IPsec.",
-              "poll_snmp_ha": "Utile uniquement si le pare-feu fonctionne en paire haute disponibilité.",
-              "poll_snmp_wifi": "Connexion et nombre de clients des points d'accès Sophos gérés par le pare-feu. Pas encore testé sur du matériel réel.",
-              "poll_snmp_poe": "Puissance par port PoE sur les modèles avec PoE. Pas encore testé sur du matériel réel."
-            }
-          },
-          "operative": {
-            "name": "Opérationnel",
-            "description": "Données qui changent rarement.",
-            "data": {
-              "interval_operative": "Intervalle (secondes)",
-              "poll_xml_fw_rules": "Règles de pare-feu",
-              "poll_snmp_health": "État du matériel (SNMP)",
-              "poll_xml_wireless": "Réseaux sans fil"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. Un interrupteur basculé dans Home Assistant est relu immédiatement.",
-              "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
-              "poll_snmp_health": "Températures, ventilateurs et alimentations. S'arrête automatiquement sur les appliances virtuelles.",
-              "poll_xml_wireless": "Marche/arrêt des réseaux sans fil des points d'accès Sophos (une requête XML de plus par cycle). Pas encore testé sur du matériel réel."
-            }
-          },
-          "static": {
-            "name": "Statique",
-            "description": "Données qui ne changent presque jamais.",
-            "data": {
-              "interval_static": "Intervalle (secondes)",
-              "poll_xml_dhcp": "Serveurs DHCP",
-              "poll_xml_webfilter": "Politiques de filtrage web",
-              "poll_xml_backup": "Planification de la sauvegarde",
-              "poll_xml_mac_hosts": "Hôtes MAC",
-              "poll_snmp_licenses": "Abonnements (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Le nom d'hôte, le modèle et le firmware sont aussi lus à cet intervalle.",
-              "poll_xml_dhcp": "État de chaque serveur DHCP et de ses baux statiques.",
-              "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
-              "poll_xml_backup": "Fréquence de la sauvegarde planifiée.",
-              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
-              "poll_snmp_licenses": "État et date d'expiration de chaque module d'abonnement."
-            }
-          }
         }
       },
       "reauth_confirm": {
@@ -191,6 +105,10 @@
       "already_configured": "Ce pare-feu est déjà configuré.",
       "reauth_successful": "La réauthentification a réussi.",
       "reconfigure_successful": "Connexion mise à jour."
+    },
+    "create_entry": {
+      "with_snmp": "Connecté à {name} avec {snmp}.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "without_snmp": "Connecté à {name}, sans SNMP.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
     }
   },
   "options": {
