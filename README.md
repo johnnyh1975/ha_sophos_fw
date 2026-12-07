@@ -510,6 +510,9 @@ The user name, the authentication password or the authentication algorithm does 
 **"Password rejected" / re-authentication**
 Home Assistant asks for the new password in the *Re-authenticate* dialog. The XML queries pause until then; SNMP keeps running.
 
+**"Home Assistant does not trust the firewall's certificate"**
+"Verify TLS certificate" is on, and the firewall presents a certificate Home Assistant does not trust, such as its own self-signed one. Turn the option off, or give the firewall a certificate from a CA that Home Assistant trusts.
+
 **Setup fails with "Cannot reach the firewall"**
 Check host, port (usually 4444) and HTTPS under *Administration → Device access* for the Home Assistant zone, and submit the dialog again. If the integration is already set up and the firewall is unreachable when Home Assistant starts, Home Assistant keeps retrying by itself.
 

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Se connecter au Sophos Firewall",
-        "description": "La XML API doit être activée sur le pare-feu et l'adresse IP de ce Home Assistant doit être autorisée dans la configuration de l'API.",
+        "description": "La XML API doit être activée sur le pare-feu et l'adresse IP de ce Home Assistant doit être autorisée dans la configuration de l'API. Le [guide de configuration]({docs_url}) explique les deux.",
         "data": {
           "host": "Hôte",
           "port": "Port de l'API",
@@ -52,6 +52,10 @@
           "snmp_v3_priv_key": "Mot de passe de chiffrement"
         },
         "data_description": {
+          "snmp_v3_user": "Tel que configuré sur le pare-feu sous Administration → SNMP ; sensible à la casse.",
+          "snmp_v3_auth_protocol": "Celui choisi pour cet utilisateur sur le pare-feu. SHA256 ou SHA512 est le choix sûr.",
+          "snmp_v3_auth_key": "Le mot de passe d'authentification de l'utilisateur.",
+          "snmp_v3_priv_protocol": "Celui choisi pour cet utilisateur sur le pare-feu. AES est le choix sûr ; avec Aucun, le trafic n'est pas chiffré.",
           "snmp_v3_priv_key": "Inutile avec le chiffrement Aucun."
         }
       },
@@ -180,7 +184,8 @@
       "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
-      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
+      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
+      "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS »."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -299,6 +304,10 @@
           "snmp_v3_priv_key": "Mot de passe de chiffrement"
         },
         "data_description": {
+          "snmp_v3_user": "Tel que configuré sur le pare-feu sous Administration → SNMP ; sensible à la casse.",
+          "snmp_v3_auth_protocol": "Celui choisi pour cet utilisateur sur le pare-feu. SHA256 ou SHA512 est le choix sûr.",
+          "snmp_v3_auth_key": "Le mot de passe d'authentification de l'utilisateur.",
+          "snmp_v3_priv_protocol": "Celui choisi pour cet utilisateur sur le pare-feu. AES est le choix sûr ; avec Aucun, le trafic n'est pas chiffré.",
           "snmp_v3_priv_key": "Inutile avec le chiffrement Aucun."
         }
       }

@@ -3,13 +3,15 @@ from __future__ import annotations
 
 from typing import Any
 
+import aiohttp
 import pytest
+from aiohttp.client_reqrep import ConnectionKey
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.const import DOMAIN, SETUP_GUIDE_URL
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import CONNECTION, make_entry, setup_entry
@@ -61,6 +63,25 @@ async def _user_step(hass: HomeAssistant, user_input: dict[str, Any] = CONNECTIO
 
 
 # ── User flow ─────────────────────────────────────────────────────────────────
+
+
+def _certificate_error() -> aiohttp.ClientConnectorCertificateError:
+    """What aiohttp raises when "Verify TLS certificate" meets a self-signed cert.
+
+    ConnectionKey's fields differ between aiohttp versions, so they are filled
+    by name from the class itself.
+    """
+    values: dict[str, Any] = dict.fromkeys(ConnectionKey._fields)
+    values.update(host=HOST, port=PORT, is_ssl=True)
+    return aiohttp.ClientConnectorCertificateError(
+        ConnectionKey(**values), ValueError("self-signed certificate")
+    )
+
+
+async def test_user_step_links_the_setup_guide(hass: HomeAssistant) -> None:
+    """The first form's description links the README (strings.json: {docs_url})."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["description_placeholders"] == {"docs_url": SETUP_GUIDE_URL}
 
 
 async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -192,6 +213,7 @@ async def test_snmp_step_error_and_recovery(
         (lambda api: setattr(api, "password", "other"), "invalid_auth"),
         (lambda api: setattr(api, "access_code", "534"), "api_access_denied"),
         (lambda api: setattr(api, "exc", TimeoutError()), "cannot_connect"),
+        (lambda api: setattr(api, "exc", _certificate_error()), "certificate_not_trusted"),
         (lambda api: setattr(api, "exc", RuntimeError("bug")), "unknown"),
     ],
 )

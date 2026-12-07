@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Conectar con el Sophos Firewall",
-        "description": "La XML API debe estar activada en el firewall y la dirección IP de este Home Assistant debe estar permitida en la configuración de la API.",
+        "description": "La XML API debe estar activada en el firewall y la dirección IP de este Home Assistant debe estar permitida en la configuración de la API. La [guía de configuración]({docs_url}) explica ambas cosas.",
         "data": {
           "host": "Host",
           "port": "Puerto de la API",
@@ -52,6 +52,10 @@
           "snmp_v3_priv_key": "Contraseña de cifrado"
         },
         "data_description": {
+          "snmp_v3_user": "Tal como está configurado en el firewall en Administration → SNMP; distingue mayúsculas y minúsculas.",
+          "snmp_v3_auth_protocol": "El elegido para este usuario en el firewall. SHA256 o SHA512 es la opción segura.",
+          "snmp_v3_auth_key": "La contraseña de autenticación del usuario.",
+          "snmp_v3_priv_protocol": "El elegido para este usuario en el firewall. AES es la opción segura; con Ninguno, el tráfico no se cifra.",
           "snmp_v3_priv_key": "No es necesaria con el cifrado Ninguno."
         }
       },
@@ -180,7 +184,8 @@
       "unknown": "Error inesperado: consulta el registro de Home Assistant.",
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
-      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
+      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
+      "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS»."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -299,6 +304,10 @@
           "snmp_v3_priv_key": "Contraseña de cifrado"
         },
         "data_description": {
+          "snmp_v3_user": "Tal como está configurado en el firewall en Administration → SNMP; distingue mayúsculas y minúsculas.",
+          "snmp_v3_auth_protocol": "El elegido para este usuario en el firewall. SHA256 o SHA512 es la opción segura.",
+          "snmp_v3_auth_key": "La contraseña de autenticación del usuario.",
+          "snmp_v3_priv_protocol": "El elegido para este usuario en el firewall. AES es la opción segura; con Ninguno, el tráfico no se cifra.",
           "snmp_v3_priv_key": "No es necesaria con el cifrado Ninguno."
         }
       }
