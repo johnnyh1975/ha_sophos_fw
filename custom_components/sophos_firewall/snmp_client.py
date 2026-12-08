@@ -147,6 +147,7 @@ _LOGGER = logging.getLogger(__name__)
 # so in a real install it came back with every poll, every 30 s (field log,
 # SFOS 22.0.3, HA 2026.12, 1.4.0b2). Ignore exactly this message from exactly
 # that module; every other warning stays visible.
+# Remove this filter once Home Assistant pins pysnmp 7.1.30 or later.
 _CFB_WARNING_MESSAGE = "CFB has been moved"
 _CFB_WARNING_MODULE = r"pysnmp\.proto\.secmod\.rfc3826\.priv\.aes\Z"
 
@@ -158,6 +159,12 @@ def _ignore_pysnmp_cfb_warning() -> None:
     inside someone else's catch_warnings() is dropped when that block ends.
     Adding it only when missing keeps us from resetting the filters (and with
     them every "once" warning) on each poll.
+
+    It is added again only after such a block ended that was open when we
+    added it. If a component holds catch_warnings() across an await, that
+    happens on the next poll, and the addition is itself a filter change:
+    other "once" warnings may then show again. That is rare, and far less
+    than the reset on every poll before (review of #92).
     """
     for action, message, _category, module, _lineno in warnings.filters:
         if (
