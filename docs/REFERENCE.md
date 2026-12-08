@@ -1,0 +1,404 @@
+[Sophos Firewall](../README.md) › Reference
+
+# Sophos Firewall – reference
+
+Everything to look up: options, entities, actions, how often data is read,
+what diagnostics contain, and the limitations. How to set things up is in the
+[user guide](USER_GUIDE.md).
+
+⚗️ marks what is built from Sophos documentation, the MIB or the Sophos SDK
+but not yet checked on a real firewall. Entities of such parts are only
+created when the firewall delivers data.
+
+## Contents
+
+- [What the integration reads](#what-the-integration-reads)
+- [Options](#options)
+- [Entities](#entities)
+- [Actions](#actions)
+- [How and when data is updated](#how-and-when-data-is-updated)
+- [Network ports](#network-ports)
+- [Diagnostics](#diagnostics)
+- [Known limitations](#known-limitations)
+- [Technical details](#technical-details)
+
+---
+
+## What the integration reads
+
+| Area | Source | What you get |
+|---|---|---|
+| Interfaces | XML + SNMP | Link state of each port (with SNMP), on/off, zone, IP assignment, MTU |
+| Traffic | SNMP | Received/sent in Mbit/s per interface, data transferred |
+| System | SNMP | CPU (total and per core), RAM, disk, swap, last boot |
+| Services | SNMP | Summary sensor with the number of running services, optionally each of the 21 services individually |
+| Licenses | SNMP | Summary sensor with the number of valid licenses and the earliest expiry date, optionally each license individually |
+| IPsec VPN | SNMP | Connection status of each IPsec connection; with *Allow changes*, enable/disable ⚗️ |
+| High availability | SNMP | Cluster active, role of this node and of the peer |
+| Hardware | SNMP | CPU/NPU temperature, fans, power supplies (XGS hardware only) |
+| Counters | SNMP | HTTP, SMTP, IMAP, POP3, FTP connections, captive portal users |
+| DHCP | XML | Status of each DHCP server with its static leases |
+| Web filter | XML | Default action (Allow/Deny) |
+| Firewall rules | XML | Active/inactive state of each rule, switchable with *Allow changes* |
+| Backup | XML | Backup frequency |
+| Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
+| PoE | SNMP | Power per PoE port ⚗️ |
+| MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
+| Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, with *Allow changes* |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer |
+
+Without SNMP, the XML features remain: interfaces (on/off only), firewall
+rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
+
+---
+
+## Options
+
+*Settings → Devices & services → Sophos Firewall → Configure* opens a menu
+with three pages; each saves on its own. Pictures and what to choose:
+[user guide](USER_GUIDE.md#4-tailor-it-in-the-options).
+
+| Page | What it sets |
+|---|---|
+| SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
+| Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators and automations can use them. |
+| Data and intervals | The data sources and the polling intervals below. |
+
+### Data sources
+
+**Applies to:** the sources marked (SNMP) only with SNMP. They appear only
+with SNMP on; what is stored for them stays while SNMP is off.
+
+| Option | Default | Meaning |
+|---|---|---|
+| **Network**: Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
+| Interface traffic (SNMP) | on | Rates and data volumes per interface |
+| DHCP servers | on | Status and static leases |
+| PoE power (SNMP) | on | Power per PoE port ⚗️ |
+| **Rules and web filter**: Firewall rules | on | Active/inactive state of each rule |
+| Web filter policies | on | Default action of each policy |
+| MAC hosts | off | each MAC host object as its own device; one more XML request per run |
+| **VPN and wireless**: IPsec VPN connections (SNMP) | on | one sensor per IPsec connection |
+| Wireless networks | off | On/off of the wireless networks; one more XML request per run ⚗️ |
+| Access points (SNMP) | on | Connection and clients of the Sophos access points ⚗️ |
+| **System**: System statistics (SNMP) | on | CPU, RAM, disk, swap, last boot, counters, captive portal users |
+| Services (SNMP) | on | Status of the 21 services |
+| Hardware health (SNMP) | on | Temperatures, fans, power supplies; stops by itself on virtual appliances (after three queries without hardware values) |
+| High-availability cluster (SNMP) | off | only useful with a high-availability pair |
+| Subscriptions (SNMP) | on | Status and expiry date of the license modules |
+| Backup schedule | off | Backup frequency |
+
+If you turn off a data source or SNMP as a whole, the related entities
+disappear; if you turn it back on, they are created again. If SNMP is only
+temporarily unavailable at startup, the entities are kept.
+
+### Polling intervals
+
+In seconds. Each source has a fixed interval; the label names the sources it
+covers.
+
+| Interval for | Default | Range |
+|---|---|---|
+| Interfaces, traffic, statistics, services | 30 s | 10–300 s; the base interval, the others are checked on its runs |
+| VPN, high availability, access points, PoE | 120 s | 60–600 s |
+| Firewall rules, wireless networks, hardware health | 600 s | 60–3600 s; a switch toggled in Home Assistant is re-read at once |
+| DHCP, web filter, backup, MAC hosts, subscriptions | 1800 s | 300–86400 s; hostname, model and firmware are also read at this interval |
+
+---
+
+## Entities
+
+Entity IDs start with the firewall's hostname, here `myfirewall` for the
+firewall "MyFirewall". A suffix such as `porta` stands for the object in
+question. The names in the tables are the English display names.
+
+**Default:** *on* = enabled, *off* = disabled when first created; can be
+enabled with one click under *Entities*. This only applies to newly created
+entities; existing ones keep their state. **Diagnostic** or
+**Configuration** = category on the device page.
+
+### From the XML API
+
+| Entity (example ID) | Name | Default | Note |
+|---|---|---|---|
+| `binary_sensor.myfirewall_iface_porta` | Interface PortA | on | Connected/Disconnected: with SNMP the real link state (IF-MIB `ifOperStatus`), without SNMP only whether the port is enabled; a disabled port is always "Disconnected". Attributes `zone`, `ipv4_assignment`, `speed`, `mtu`, `enabled`, `link_source` (`snmp`/`switch`), `oper_status` |
+| `binary_sensor.myfirewall_fwrule_<rule>` | Rule … | off, Diagnostic | only without *Allow changes*; attributes `action`, `policy_type`, `ip_family` |
+| `switch.myfirewall_switch_fwrule_<rule>` | Rule … | on, Configuration | only with *Allow changes* |
+| `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with *Allow changes*; on = Allow |
+| `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
+| `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
+| `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
+| `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
+| `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
+| `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without *Allow changes* and with the "Wireless networks" source; attributes `ssid`, `interface` |
+| `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with *Allow changes* and the "Wireless networks" source; e.g. guest wireless on/off |
+
+### MAC hosts as devices
+
+**Applies to:** with the "MAC hosts" source.
+
+Each MAC host object of the firewall becomes its own device under the
+firewall, named like the object.
+
+- **Linking:** A host with exactly one MAC carries it as a connection. From
+  Home Assistant 2026.8 on, it stays its own device and appears under "Linked
+  devices" on the device of another integration with the same MAC (e.g.
+  UniFi, Shelly, ESPHome), and vice versa. Before 2026.8, Home Assistant
+  merges both into one device.
+- **MAC lists** stand for several devices and therefore get no connection.
+- **Without address:** A MAC host without an address gets no device.
+- **Cleanup:** If a host disappears from the firewall, the integration removes
+  its device. If you turn the source off, all MAC host devices disappear.
+
+### From SNMP
+
+**Applies to:** with SNMP.
+
+| Entity (example ID) | Name | Default | Note |
+|---|---|---|---|
+| `sensor.myfirewall_sensor_cpu_usage` | CPU usage | on | average of all cores, % |
+| `sensor.myfirewall_sensor_cpu_core_1` | CPU core 1 | off | per core, % |
+| `sensor.myfirewall_sensor_memory_percent` | RAM usage | on | % |
+| `sensor.myfirewall_sensor_disk_percent` | Disk usage | on | % |
+| `sensor.myfirewall_sensor_swap_percent` | Swap usage | off | % |
+| `sensor.myfirewall_sensor_uptime` | Last boot | on, Diagnostic | time of the last boot |
+| `sensor.myfirewall_traffic_rx_rate_portb` | Interface PortB received | on* | Mbit/s |
+| `sensor.myfirewall_traffic_tx_rate_portb` | Interface PortB sent | on* | Mbit/s |
+| `sensor.myfirewall_traffic_rx_bytes_portb` | Interface PortB received total | off | GB, increasing counter |
+| `sensor.myfirewall_traffic_tx_bytes_portb` | Interface PortB sent total | off | GB, increasing counter |
+| `sensor.myfirewall_sensor_services_summary` | Services | on | number of running services; attributes `total`, `running`, `stopped` (all not running), `details` |
+| `sensor.myfirewall_service_ips` | Service IPS | off, Diagnostic | Running/Stopped/…/Unregistered, for each of the 21 services |
+| `sensor.myfirewall_sensor_licenses_summary` | Licenses | on | number of valid licenses; attributes `total`, `ok`, `problem` (all others, including modules never licensed), `next_expiry` (earliest date, even a past one), `details` |
+| `sensor.myfirewall_license_base_fw` | License Base Firewall | off, Diagnostic | Subscribed/Evaluating/Expired/…; attribute `expiry_date` |
+| `binary_sensor.myfirewall_vpn_1` | VPN … | on | IPsec connection connected; attributes `partially_active`, `activated`, `tunnels_configured` |
+| `switch.myfirewall_switch_ipsec_1` | IPsec … | on, Configuration | ⚗️ only with *Allow changes*; enable/disable the connection (state from SNMP, switched over the XML API) |
+| `binary_sensor.myfirewall_ap_<name>` | Access point … | on | ⚗️ connected to the firewall; attributes `model`, `ip_address`, `clients` |
+| `sensor.myfirewall_ap_clients_<name>` | Access point … clients | on | ⚗️ number of connected clients |
+| `sensor.myfirewall_poe_<port>` | PoE … | on | ⚗️ W; attributes `enabled`, `limit_w` |
+| `binary_sensor.myfirewall_ha_enabled` | High availability · Status | on, Diagnostic | only with the "High-availability cluster" source |
+| `sensor.myfirewall_ha_current_state` | High availability · Role (this node) | on | Primary/Auxiliary/Standalone/Ready/Faulty/Not applicable; only with the same source |
+| `sensor.myfirewall_ha_peer_state` | High availability · Role (peer) | off, Diagnostic | as above |
+| `sensor.myfirewall_sensor_http_hits` | HTTP connections | on | increasing counter |
+| `sensor.myfirewall_sensor_smtp_hits` etc. | SMTP, IMAP, POP3, FTP connections | off | increasing counters |
+| `sensor.myfirewall_sensor_live_users` | Active captive portal users | on | |
+| `sensor.myfirewall_sensor_ips_version` | IPS signature version | off, Diagnostic | |
+| `sensor.myfirewall_sensor_webcat_version` | Web category version | off, Diagnostic | omitted if the firewall reports no version |
+| `sensor.myfirewall_sensor_cpu_temperature` | CPU temperature | on, Diagnostic | XGS hardware only; likewise the NPU temperature |
+| `sensor.myfirewall_sensor_fan_1` | Fan fan 1 | off, Diagnostic | XGS hardware only, rpm |
+| `binary_sensor.myfirewall_psu_psu_1` | System · PSU psu 1 | on, Diagnostic | XGS hardware only |
+
+\* **Traffic:** The rates are enabled for the interfaces that the XML API
+knows as interfaces, that is the ports such as PortA and PortB. VLANs (e.g.
+PortA.30), wireless networks and tunnel interfaces are created disabled.
+Internal helper interfaces of the firewall (`lo`, `dummy0`, `ipsec0`, `sit0`,
+`ip6tnl0`, `gre0`, `gretap0`, `erspan0`, `ifb0`, `dfq`, `spq` and similar) get
+no entities at all. "Received" and "sent" count from the firewall's point of
+view: on the WAN port, "received" is your download; on the LAN port, it is
+"sent".
+
+Temperature, fan and power supply entities are only created once the firewall
+reports values. They do not exist on the virtual appliance.
+
+---
+
+## Actions
+
+**Applies to:** with *Allow changes*.
+
+All six need *Allow changes*, can be called only by an administrator or an
+automation, and return `changed` (`true` if something was actually changed).
+After each change, the action reads the group or rule from the firewall again
+and reports an error if the change did not arrive there. They do not create
+rules or groups; how to set those up:
+[user guide](USER_GUIDE.md#5-block-sites-and-devices). Each takes the
+firewall's entry as `config_entry_id`, picked with the "Firewall" field in the
+action editor.
+
+| Action | Changes | Takes |
+|---|---|---|
+| `sophos_firewall.block_url` / `unblock_url` | a domain in a URL group | `url_group`, `url` |
+| `sophos_firewall.block_device` / `unblock_device` | an IPv4 device in an IP host group | `host_group`, `ip_address`; `block_device` also `host_name` |
+| `sophos_firewall.add_to_rule` / `remove_from_rule` | a host object in a rule's source networks | `rule` or `rule_entity`, `network` or `network_device` |
+
+**`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
+one of your own. According to Sophos, subdomains are included; SFOS does not
+accept paths, wildcards (`*.`) or regular expressions. The action strips an
+`https://`, a path, `?…` or `#…`. It does not accept domains with an
+underscore or umlauts. The maximum number of domains per URL group is
+documented inconsistently (128 or 10,000); the action reports a full group as
+an error.
+
+**`block_device` / `unblock_device`.** `block_device` adds the device to the
+group by its IPv4 address. If an IP host with this address already exists, it
+is used; otherwise the action creates one (name "HA" plus the address, e.g.
+"HA 192.0.2.50", or `host_name`). The response names the host used (`host`).
+If `host_name` is already taken by a host with a different address, the
+action stops with a message. `unblock_device` removes every IP host with this
+address from the group (response `hosts`); the IP hosts themselves remain.
+
+**`add_to_rule` / `remove_from_rule`.** The object is an IP host, host group
+or MAC host, with the name as on the firewall. Instead of typing, pick the
+rule by its switch (`rule_entity`) and a MAC host or MAC list by its device
+(`network_device`, needs the "MAC hosts" source); use either the name or the
+pick for each. The action rejects two changes, because they would reverse the
+meaning of the rule:
+
+- adding to a rule with the source "Any": the rule would then apply only to
+  this one object;
+- removing the last source object: the rule would then apply to everyone
+  ("Any").
+
+---
+
+## How and when data is updated
+
+The integration polls (*local polling*); the firewall reports nothing on its
+own. Each data source belongs to a tier:
+
+| Tier | Default | XML API | SNMP |
+|---|---|---|---|
+| Realtime | 30 s | Interfaces | System statistics, CPU, services, interface traffic, link state |
+| Fast | 2 min | — | IPsec VPN, high availability, access points, PoE |
+| Operative | 10 min | Firewall rules, wireless networks | Hardware health |
+| Static | 30 min | DHCP, web filter, backup, MAC hosts, admin settings (hostname) | Licenses, device info (model, firmware, versions) |
+
+- **The XML API is slow.** The firewall answers XML requests one after the
+  other and takes about 5 to 10 seconds per request. Measured on an SFVH:
+  interfaces 4.6 s, admin settings 10.5 s. The integration therefore only ever
+  sends one request at a time; each has up to 20 seconds.
+- **Writing takes longer.** The firewall only answers once it has applied a
+  change; that can take 10 to 60 seconds. A write request therefore has up to
+  60 seconds. If the answer still comes too late, the integration reads back
+  up to six times, 5 seconds apart, and only reports an error if the change
+  did not arrive.
+- **At startup,** setup only waits for the admin settings, about 10 seconds.
+  The remaining XML data follows in the background; after about another 25
+  seconds, all of it is there (measured on an SFVH). Until then, those
+  entities show "Unavailable".
+- **SNMP** is fast (usually under one second per run, the first about 2
+  seconds) and also starts in the background.
+- **A switch** first reads the whole rule or policy, changes only the one
+  value and writes the whole object back; the API requires this. Then the list
+  is read again at once, regardless of its tier. The switch shows the new
+  state as soon as the firewall has confirmed the change; the re-read follows
+  in the background.
+- **If a data source fails,** only the entities of that source become
+  "Unavailable". No substitute values such as 0 are shown. The integration
+  logs the failure once and the recovery once as well.
+- **Traffic rates** are calculated from two consecutive counter readings and
+  the actual time measured between them. After a Home Assistant restart, the
+  first rate is therefore only available after the second run. After a
+  firewall restart, one measurement is skipped instead of showing a false
+  spike.
+
+---
+
+## Network ports
+
+The integration talks only to the firewall you set up, from Home Assistant:
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 4444 (the web admin console's port, set in setup) | HTTPS | XML API: everything read over XML, and every change |
+| 161 | UDP | SNMP (v3 or v2c), if set up |
+
+Allow both for Home Assistant's zone under *Administration → Device access*.
+
+---
+
+## Diagnostics
+
+*Settings → Devices & services → Sophos Firewall → ⋮ → Download diagnostics*.
+
+- **Left out:** password, user name, the SNMPv2c community, the SNMPv3 user
+  and passwords, the host, the firewall's hostname and serial number. Of the
+  static DHCP leases, only the count and the field names are included.
+- **Kept:** the names of rules, policies, DHCP servers and interfaces, because
+  a report needs them. Check the file before posting it, in case a name gives
+  away more than you want to share.
+
+---
+
+## Known limitations
+
+- **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and
+  it handles them one after the other. The XML intervals are therefore
+  deliberately long, and after startup it takes about 35 seconds until all
+  data is there.
+- **SNMPv3 encryption errors look like a timeout:** the firewall does not
+  answer a request it cannot decrypt, so a wrong encryption password or
+  algorithm can't be told apart from an unreachable agent. A host without an
+  SNMP agent is also only reported after the timeout (about 10 seconds).
+- **Switching an existing install to SNMPv3:** installs from before 1.4 stay on
+  SNMPv2c. To switch, create the SNMPv3 user on the firewall, then choose
+  *Configure → SNMP → SNMPv3*.
+- **No utilization as a percentage of the line:** The integration only shows
+  traffic in Mbit/s. The port speed is in the `speed` attribute on the
+  interface; the SFVH reports 0 there.
+- **"Last boot" after 497 days:** The firewall's uptime counter is a 32-bit
+  value and overflows after about 497 days. "Last boot" then jumps forward as
+  if the firewall had restarted.
+- **Web category version:** SFOS 22 sometimes does not report it ("not
+  available"). The entity is then not created, or removed after three queries
+  without a value.
+- **Interface link without SNMP:** The XML API only reports whether a port is
+  enabled; the real link state is only available over SNMP. Without SNMP, an
+  enabled port without a cable therefore shows "Connected" (attribute
+  `link_source: switch`). With SNMP but an agent that does not answer, the
+  sensor shows "Unknown" instead of reporting the on/off state as the link. If
+  SNMP finds no matching entry for an interface (different name), the sensor
+  shows the on/off state (`link_source: switch`).
+- **Untested parts (⚗️):** Wireless networks, access points, PoE and switching
+  IPsec connections are built from Sophos documentation, the MIB and the
+  Sophos SDK, but not checked on a real firewall. Unconfirmed in particular:
+  whether the connection name in the SNMP tunnel table exactly matches the
+  name in the XML API (otherwise switching fails with an error message), and
+  what a firewall without wireless answers to the wireless network query.
+- **Actions for IPv4 devices only:** `block_device` takes IPv4 addresses and
+  IPv4 groups.
+- **No on-demand backup:** The XML API documents no way to trigger a backup
+  immediately. The button in earlier versions did this by writing the backup
+  schedule back incompletely, and has been removed since 1.2.0.
+- **IPv6 DHCP servers** are not read (a separate object type in the API).
+- **Backup frequency:** The values Never/Daily/Weekly/Monthly are taken from
+  the Sophos API documentation; none has been checked on a real firewall yet.
+  Any other value shows "Unknown" and a one-time warning in the log; please
+  report it then.
+- **Hardware sensors** (temperatures, fans, power supplies) are not tested on
+  real XGS hardware.
+- **Traffic counters** start at 0 after a firewall restart. Home Assistant
+  recognizes this as a counter reset; the long-term statistics stay correct.
+- **Briefly missing interfaces:** If an interface is briefly missing when the
+  firewall starts, its traffic entities are kept; they are only removed after
+  three SNMP queries without the interface. The interface sensor (XML), on the
+  other hand, is removed as soon as a successful query no longer contains the
+  interface.
+- **One device per entry:** Each firewall is its own integration entry; a
+  high-availability pair appears as one device (the node that is queried).
+- **Logo** in the integration list only from Home Assistant 2026.3 on.
+
+---
+
+## Technical details
+
+- **Two coordinators:** one for the XML API, one for SNMP. If SNMP fails, the
+  XML entities stay available, and vice versa.
+- **XML API:** a dedicated HTTP session whose connections are never reused,
+  because SFOS hangs on reused keep-alive connections. In addition, at most
+  one request at a time, see above.
+- **SNMP:** pysnmp 7.x over asyncio, the library Home Assistant's own SNMP
+  integration uses (until 1.3: puresnmp, which cannot authenticate with SHA-2
+  and so cannot do SNMPv3 with SFOS). Creating the SNMP engine loads modules,
+  so it happens once at startup in the import executor and never in the event
+  loop; one engine per firewall, closed on unload. Tables are read column by
+  column with GETBULK, with a time budget per query.
+- **Values:** Sophos's own MIB (`1.3.6.1.4.1.2604.5.1`) plus standard MIBs for
+  CPU (HOST-RESOURCES-MIB) and interfaces (IF-MIB, 64-bit counters).
+- **unique_id:** `{Config-Entry-ID}_{Objekt}`, independent of host and IP. Up
+  to 1.0.x it was `{Host}_{Port}_{Objekt}`; the update migrates automatically.
+- **Tests:** over 350 tests with the Home Assistant test framework, a real UDP
+  SNMP agent and a simulated XML API. At least 95 % coverage in every module,
+  `mypy --strict`; both checked in CI.
+- **Screenshots:** the pictures in this documentation come from a Home
+  Assistant set up against the same simulated firewall
+  ([`scripts/docs_demo`](../scripts/docs_demo/README.md)).

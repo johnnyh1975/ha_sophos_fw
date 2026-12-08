@@ -29,9 +29,9 @@ What to do:
   policies, wireless networks or IPsec connections, or run the six actions**
   ([#79](https://github.com/johnnyh1975/ha_sophos_fw/pull/79)). If such a
   user does this from a dashboard today, give the account admin rights, or
-  let an automation do it: automations are not checked. The README says
+  let an automation do it: automations are not checked. The user guide says
   what the check does not cover, under
-  [Who can make changes](../README.md#options).
+  [Who can make changes](USER_GUIDE.md#allow-changes).
 
 What you may notice:
 
@@ -53,7 +53,9 @@ What you may notice:
   user on the firewall under *Administration → SNMP*, then choose SNMPv3
   under *Configure*.
 - **With SNMPv3 and AES, a `CryptographyDeprecationWarning` appears in the
-  log.** It is harmless and comes from the SNMP library Home Assistant pins.
+  log on every SNMP poll.** It is harmless, comes from the SNMP library Home
+  Assistant pins, and is gone from 1.4.0b3 on
+  ([#92](https://github.com/johnnyh1975/ha_sophos_fw/pull/92)).
 
 ## To 1.3.0 (from 1.2.x)
 

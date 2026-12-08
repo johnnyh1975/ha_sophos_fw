@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
-        "description": "Tylko administratorzy Home Assistant mogą używać tych przełączników i akcji. Nie dotyczy to automatyzacji.",
+        "description": "Tylko administratorzy Home Assistant mogą używać tych przełączników i akcji; automatyzacje mogą, niezależnie od tego, kto je uruchomił.",
         "data": {
           "write_access": "Zezwalaj na zmiany"
         },

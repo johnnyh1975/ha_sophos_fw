@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Allow changes",
-        "description": "Only Home Assistant administrators can use these switches and actions. Automations are not affected.",
+        "description": "Only Home Assistant administrators can use these switches and actions; automations can, whoever started them.",
         "data": {
           "write_access": "Allow changes"
         },

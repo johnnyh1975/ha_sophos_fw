@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
-        "description": "Alleen beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken. Automatiseringen vallen hier niet onder.",
+        "description": "Alleen beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken; automatiseringen kunnen het, wie ze ook heeft gestart.",
         "data": {
           "write_access": "Wijzigingen toestaan"
         },
