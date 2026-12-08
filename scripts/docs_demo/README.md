@@ -20,7 +20,7 @@ button or moves a dialog breaks a step, or changes a picture.
 | `DEMO_PY` | A Python 3.14 environment with `homeassistant` (2026.10 or later), `home-assistant-frontend` as Home Assistant pins it, `pytest-homeassistant-custom-component` (the fakes use its response class), `playwright` and `Pillow`. Playwright needs no browser download: it uses `CHROME`. |
 | `CHROME` | A Chrome or Chromium binary, `/usr/bin/google-chrome` by default. |
 | `openssl` | For the firewall's self-signed certificate. |
-| root | The integration asks SNMP on port 161. |
+| `sudo` (Linux) | The integration asks SNMP on port 161, so `run.sh` starts `firewall.py`, and only it, with `sudo`. Home Assistant and Chrome run as you. On macOS no root is needed. |
 
 Home Assistant installs the packages of the integrations it always loads at the
 first start, so that start needs PyPI. Nothing else leaves the machine: the

@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Consenti modifiche",
-        "description": "Solo gli amministratori di Home Assistant possono usare questi interruttori e queste azioni. Le automazioni non sono interessate.",
+        "description": "Solo gli amministratori di Home Assistant possono usare questi interruttori e queste azioni; le automazioni possono farlo, chiunque le abbia avviate.",
         "data": {
           "write_access": "Consenti modifiche"
         },

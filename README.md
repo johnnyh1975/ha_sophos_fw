@@ -1,6 +1,6 @@
 # Sophos Firewall — Home Assistant Integration
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
 [![Version](https://img.shields.io/badge/Version-1.4.0b2-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
 [![HA Version](https://img.shields.io/badge/HA-2025.8%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
@@ -75,7 +75,8 @@ is very welcome.
 Needs **Home Assistant 2025.8** or newer, and the firewall's API turned on for
 Home Assistant ([before you start](docs/USER_GUIDE.md#1-before-you-start)).
 
-**Home Assistant 2026.11 and newer** (the Marketplace replaced HACS):
+**Home Assistant 2026.11 and newer** (the Marketplace replaced HACS,
+[release announcement](https://www.home-assistant.io/blog/2026/11/04/release-202611/)):
 
 1. Settings → **Marketplace** → search for **Sophos Firewall** and install it.
    If it does not show up, choose **Add from link** and enter

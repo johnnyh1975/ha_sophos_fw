@@ -10,7 +10,9 @@
 #
 # It starts two processes (the firewall and Home Assistant) and stops them
 # when it ends. Nothing leaves this machine: both listen on 127.0.0.1.
-# The firewall's SNMP port is 161, so this needs root.
+# Run it as yourself: only the firewall binds a port below 1024 (SNMP, 161),
+# so on Linux only firewall.py is started with sudo. On macOS, binding a low
+# port on 127.0.0.1 needs no root.
 
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -48,7 +50,9 @@ YAML
   -keyout "$DEMO/key.pem" -out "$DEMO/cert.pem" 2>/dev/null
 
 echo "== the firewall"
-"$PY" "$HERE/firewall.py" "$DEMO/cert.pem" "$DEMO/key.pem" > "$DEMO/firewall.log" 2>&1 & pids+=($!)
+as_root=()
+if [ "$(id -u)" -ne 0 ] && [ "$(uname)" = Linux ]; then as_root=(sudo); fi
+${as_root[@]+"${as_root[@]}"} "$PY" "$HERE/firewall.py" "$DEMO/cert.pem" "$DEMO/key.pem" > "$DEMO/firewall.log" 2>&1 & pids+=($!)
 sleep 3
 
 echo "== Home Assistant and onboarding"

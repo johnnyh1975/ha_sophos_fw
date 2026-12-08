@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
-        "description": "Nur Administratoren von Home Assistant können diese Schalter und Aktionen nutzen. Automatisierungen sind davon nicht betroffen.",
+        "description": "Nur Administratoren von Home Assistant können diese Schalter und Aktionen nutzen; Automatisierungen können es, egal wer sie gestartet hat.",
         "data": {
           "write_access": "Änderungen erlauben"
         },
