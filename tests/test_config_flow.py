@@ -24,19 +24,23 @@ from .conftest import CONNECTION, make_entry, setup_entry
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PORT, FakeSophosApi
 
-POLLING: dict[str, Any] = {
-    "realtime": {"interval_realtime": 30, "poll_xml_interfaces": True},
-    "fast": {"interval_fast": 120},
-    "operative": {"interval_operative": 600, "poll_xml_fw_rules": True},
-    "static": {"interval_static": 1800, "poll_xml_dhcp": True,
-               "poll_xml_webfilter": True, "poll_xml_backup": False},
+INTERVALS: dict[str, Any] = {
+    "interval_realtime": 30, "interval_fast": 120, "interval_operative": 600,
+    "interval_static": 1800,
 }
-SNMP_POLLING: dict[str, Any] = {
-    "realtime": {**POLLING["realtime"], "poll_snmp_stats": True, "poll_snmp_services": True,
-                 "poll_snmp_traffic": True},
-    "fast": {**POLLING["fast"], "poll_snmp_tunnels": True, "poll_snmp_ha": False},
-    "operative": {**POLLING["operative"], "poll_snmp_health": True},
-    "static": {**POLLING["static"], "poll_snmp_licenses": True},
+DATA: dict[str, Any] = {
+    "network": {"poll_xml_interfaces": True, "poll_xml_dhcp": True},
+    "rules": {"poll_xml_fw_rules": True, "poll_xml_webfilter": True},
+    "vpn_wireless": {},
+    "system": {"poll_xml_backup": False},
+    "intervals": INTERVALS,
+}
+SNMP_DATA: dict[str, Any] = {
+    **DATA,
+    "network": {**DATA["network"], "poll_snmp_traffic": True},
+    "vpn_wireless": {"poll_snmp_tunnels": True},
+    "system": {**DATA["system"], "poll_snmp_stats": True, "poll_snmp_services": True,
+               "poll_snmp_health": True, "poll_snmp_ha": False, "poll_snmp_licenses": True},
 }
 
 
@@ -75,6 +79,25 @@ async def _pick(hass: HomeAssistant, result: dict[str, Any], option: str) -> dic
     return await hass.config_entries.flow.async_configure(
         result["flow_id"], {"next_step_id": option}
     )
+
+
+async def _options(hass: HomeAssistant, entry_id: str, *path: str) -> dict[str, Any]:
+    """Open Configure and follow menu entries, e.g. ("snmp", "snmp_v2c")."""
+    result = await hass.config_entries.options.async_init(entry_id)
+    for option in path:
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": option}
+        )
+    return result
+
+
+def _data_keys(result: dict[str, Any]) -> dict[str, set[str]]:
+    """The option keys of the data page, by section."""
+    return {
+        str(name): {str(key) for key in marker.schema.schema}
+        for name, marker in result["data_schema"].schema.items()
+    }
 
 
 # ── User flow ─────────────────────────────────────────────────────────────────
@@ -123,28 +146,19 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
 async def test_setup_stores_every_polling_option(
     hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent, snmp: str
 ) -> None:
-    """The entry holds the same option keys the options form edits, so
-    nothing depends on a default that only the form knows. With SNMP, that
-    includes the SNMP sources; without, they stay out (as before #80)."""
+    """The entry holds the same option keys the data page edits, so nothing
+    depends on a default that only the form knows. With SNMP, that includes
+    the SNMP sources; without, they stay out (as before #80)."""
     result = await _pick(hass, await _user_step(hass), snmp)
     if snmp == "snmp_v3":
         result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     options = result["result"].options
     await hass.async_block_till_done(wait_background_tasks=True)
-    form = await hass.config_entries.options.async_init(result["result"].entry_id)
-    form_keys = {
-        str(key)
-        for marker in form["data_schema"].schema.values()
-        if hasattr(marker, "schema")
-        for key in marker.schema.schema
-    }
-    snmp_keys = {key for key in form_keys if key.startswith("poll_snmp_")}
-    assert snmp_keys, "the options form lists SNMP sources"
-    if snmp == "snmp_v3":
-        assert form_keys <= set(options)
-    else:
-        assert form_keys - snmp_keys <= set(options)
-        assert not snmp_keys & set(options)
+    form = await _options(hass, result["result"].entry_id, "data")
+    form_keys = set().union(*_data_keys(form).values())
+    assert form_keys <= set(options)
+    snmp_keys = {key for key in options if key.startswith("poll_snmp_")}
+    assert bool(snmp_keys) is (snmp == "snmp_v3")
 
 
 async def test_setup_logs_in_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -497,22 +511,34 @@ async def test_reconfigure_to_an_address_of_another_entry_is_refused(
 # ── Options ───────────────────────────────────────────────────────────────────
 
 
-async def test_options_flow_writes_options_only(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    """Regression (A12): v1.0.x wrote data and options → two reloads."""
+async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """#71: Configure opens a menu, and SNMP offers the setup's three choices."""
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    data_before = dict(entry.data)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await _options(hass, entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
+    assert result["menu_options"] == ["snmp", "write_access", "data"]
+    result = await _options(hass, entry.entry_id, "snmp")
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp"]
+
+
+async def test_allow_changes_writes_options_only(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """Regression (A12): v1.0.x wrote data and options → two reloads."""
+    entry = make_entry(snmp_enabled=False, options={"interval_realtime": 45})
+    await setup_entry(hass, entry)
+    data_before = dict(entry.data)
+    result = await _options(hass, entry.entry_id, "write_access")
+    assert result["step_id"] == "write_access"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": False, "snmp_protocol": "v2c", "write_access": True, **SNMP_POLLING},
+        result["flow_id"], {"write_access": True}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert dict(entry.data) == data_before
     assert entry.options["write_access"] is True
-    assert entry.options["interval_realtime"] == 30
+    assert entry.options["interval_realtime"] == 45  # the other options stay
     assert entry.state is ConfigEntryState.LOADED
     assert hass.states.get("switch.myfirewall_switch_fwrule_block_guest") is not None
 
@@ -522,9 +548,7 @@ async def test_options_flow_tests_snmp_when_enabled(
 ) -> None:
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    user_input = {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v2c")
     assert result["step_id"] == "snmp_v2c"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "wrong"}
@@ -535,7 +559,52 @@ async def test_options_flow_tests_snmp_when_enabled(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["snmp_enabled"] is True
     assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
+
+
+async def test_without_snmp_turns_it_off_and_keeps_the_credentials(
+    hass: HomeAssistant, xml_api: FakeSophosApi, v3_agent: FakeSnmpAgent
+) -> None:
+    """As the old "Use SNMP" checkbox did: off, but nothing to retype later."""
+    entry = make_entry(snmp_protocol="v3", **V3_USER)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "snmp", "no_snmp")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["snmp_enabled"] is False
+    assert entry.options["snmp_v3_auth_key"] == "authpass1"
+    assert hass.states.get("sensor.myfirewall_sensor_memory_percent") is None
+
+
+async def test_data_page_groups_by_topic_with_the_intervals_collapsed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "data")
+    sections = result["data_schema"].schema
+    assert list(sections) == ["network", "rules", "vpn_wireless", "system", "intervals"]
+    assert [sections[name].options["collapsed"] for name in sections] == [
+        False, False, False, False, True
+    ]
+    assert _data_keys(result)["intervals"] == set(INTERVALS)
+
+
+async def test_data_page_hides_snmp_sources_without_snmp_and_keeps_them(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """SNMP sources appear only with SNMP on (#71); saving the page without
+    them keeps what is stored for them."""
+    entry = make_entry(snmp_enabled=False, options={"poll_snmp_traffic": False})
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "data")
+    assert not [
+        key for key in set().union(*_data_keys(result).values()) if key.startswith("poll_snmp_")
+    ]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], DATA)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["poll_snmp_traffic"] is False
 
 
 async def test_options_flow_switches_interface_traffic_off(
@@ -543,37 +612,25 @@ async def test_options_flow_switches_interface_traffic_off(
 ) -> None:
     entry = make_entry()
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    realtime = result["data_schema"].schema["realtime"].schema.schema
-    assert "poll_snmp_traffic" in {str(key) for key in realtime}
-    polling = {**SNMP_POLLING, "realtime": {**SNMP_POLLING["realtime"], "poll_snmp_traffic": False}}
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **polling},
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"snmp_community": "public"}
-    )
+    result = await _options(hass, entry.entry_id, "data")
+    assert "poll_snmp_traffic" in _data_keys(result)["network"]
+    data = {**SNMP_DATA, "network": {**SNMP_DATA["network"], "poll_snmp_traffic": False}}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["poll_snmp_traffic"] is False
+    assert entry.options["snmp_community"] == "public"  # SNMP untouched
     assert not entry.runtime_data.snmp.endpoint_enabled("traffic")
 
 
 async def test_options_flow_skips_snmp_test_when_unchanged(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
-    entry = make_entry()
+    entry = make_entry()  # from before 1.4: no snmp_protocol stored, so v2c
     await setup_entry(hass, entry)
     snmp_agent.drop_all = True  # a test would fail now
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    # an entry from before 1.4 (no snmp_protocol stored) shows v2c
-    defaults = {str(key): key.default() for key in result["data_schema"].schema if hasattr(key, "default")}
-    assert defaults["snmp_protocol"] == "v2c"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
-    )
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v2c")
+    assert _suggested(result) == {} and result["data_schema"]({})["snmp_community"] == "public"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
@@ -586,36 +643,10 @@ async def test_interval_out_of_range_is_rejected(hass: HomeAssistant, xml_api: F
 
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    bad = {**SNMP_POLLING, "realtime": {**SNMP_POLLING["realtime"], "interval_realtime": 5}}
+    result = await _options(hass, entry.entry_id, "data")
+    bad = {**DATA, "intervals": {**INTERVALS, "interval_realtime": 5}}
     with pytest.raises(InvalidData):
-        await hass.config_entries.options.async_configure(
-            result["flow_id"],
-            {"snmp_enabled": False, "snmp_protocol": "v2c", "write_access": False, **bad},
-        )
-
-
-async def test_options_keep_entered_values_after_an_snmp_error(
-    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
-) -> None:
-    """The first form's values survive an error in the credentials step."""
-    entry = make_entry(snmp_enabled=False)
-    await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    changed = {**SNMP_POLLING, "realtime": {**SNMP_POLLING["realtime"], "interval_realtime": 77}}
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **changed},
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"snmp_community": "wrong"}
-    )
-    assert result["errors"] == {"base": "snmp_cannot_connect"}
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"snmp_community": "public"}
-    )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options["interval_realtime"] == 77
+        await hass.config_entries.options.async_configure(result["flow_id"], bad)
 
 
 async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
@@ -623,9 +654,7 @@ async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
 ) -> None:
     entry = make_entry()  # v2c, as set up before 1.4
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    form = {"snmp_enabled": True, "snmp_protocol": "v3", "write_access": False, **SNMP_POLLING}
-    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v3")
     assert result["step_id"] == "snmp_v3"
     # no v3 keys stored yet: leaving them empty is an error
     result = await hass.config_entries.options.async_configure(
@@ -639,9 +668,8 @@ async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
     assert "snmp_community" not in entry.options
     assert hass.states.get("sensor.myfirewall_sensor_memory_percent").state == "33"
 
-    # later: change an interval only; the passwords stay empty and are kept
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], form)
+    # later: open the v3 page again; the passwords stay empty and are kept
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v3")
     assert "authpass1" not in str(result["data_schema"]({"snmp_v3_user": "ha"}))
     # a failed test re-shows what was typed, but never the stored passwords
     result = await hass.config_entries.options.async_configure(
@@ -665,11 +693,7 @@ async def test_options_switch_from_v3_back_to_v2c(
 ) -> None:
     entry = make_entry(snmp_protocol="v3", **V3_USER)
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
-    )
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v2c")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
@@ -693,11 +717,7 @@ async def test_unexpected_snmp_error_is_reported_as_unknown(
     monkeypatch.setattr(SNMPClient, "test_connection", _bug)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"snmp_enabled": True, "snmp_protocol": "v2c", "write_access": False, **SNMP_POLLING},
-    )
+    result = await _options(hass, entry.entry_id, "snmp", "snmp_v2c")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )

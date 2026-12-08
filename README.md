@@ -1,7 +1,7 @@
 # Sophos Firewall — Home Assistant Integration
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Version](https://img.shields.io/badge/Version-1.4.0b1-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
+[![Version](https://img.shields.io/badge/Version-1.4.0b2-green)](https://github.com/johnnyh1975/ha_sophos_fw/releases)
 [![HA Version](https://img.shields.io/badge/HA-2025.8%2B-blue)](https://www.home-assistant.io)
 [![Quality Scale](https://img.shields.io/badge/Quality_Scale-Platinum_(self--assessment)-blueviolet)](custom_components/sophos_firewall/quality_scale.yaml)
 [![Validate](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml/badge.svg)](https://github.com/johnnyh1975/ha_sophos_fw/actions/workflows/validate.yml)
@@ -163,33 +163,18 @@ Setup does not ask about write access and polling. A new firewall starts with **
 
 ## Options
 
-*Settings → Devices & services → Sophos Firewall → Configure*
+*Settings → Devices & services → Sophos Firewall → Configure* opens a menu with three pages. Each page saves on its own; everything else stays as it is.
 
-| Option | Default | Range / meaning |
-|---|---|---|
-| Use SNMP | as set up | as in [step 2](#step-2-snmp-optional) |
-| SNMP version | v2c for installs from before 1.4, otherwise as set up | as in [step 2](#step-2-snmp-optional); with SNMP on, a second form shows the credentials. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving |
-| Allow changes | off | creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without it, read-only sensors show the state of the rules and wireless networks instead |
-| **Realtime**: Interval | 30 s | 10–300 s; base interval of the integration |
-| Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
-| System statistics (SNMP) | on | CPU, RAM, disk, swap, last boot, counters, captive portal users |
-| Services (SNMP) | on | Status of the 21 services |
-| Interface traffic (SNMP) | on | Rates and data volumes per interface |
-| **Fast**: Interval | 120 s | 60–600 s |
-| IPsec VPN connections (SNMP) | on | one sensor per IPsec connection |
-| High-availability cluster (SNMP) | off | only useful with a high-availability pair |
-| Access points (SNMP) | on | Connection and clients of the Sophos access points ⚗️ |
-| PoE power (SNMP) | on | Power per PoE port ⚗️ |
-| **Operative**: Interval | 600 s | 60–3600 s |
-| Firewall rules | on | Active/inactive state of each rule |
-| Wireless networks | off | On/off of the wireless networks; one more XML request per run ⚗️ |
-| Hardware health (SNMP) | on | Temperatures, fans, power supplies; stops by itself on virtual appliances (after three queries without hardware values) |
-| **Static**: Interval | 1800 s | 300–86400 s; hostname, model and firmware are also read at this interval |
-| DHCP servers | on | Status and static leases |
-| Web filter policies | on | Default action of each policy |
-| Backup schedule | off | Backup frequency |
-| MAC hosts | off | each MAC host object as its own device; one more XML request per run |
-| Subscriptions (SNMP) | on | Status and expiry date of the license modules |
+### SNMP
+
+The same three choices as in [step 2](#step-2-snmp-optional) of the setup:
+
+- **SNMPv3** or **SNMPv2c** opens the credentials for that version. Password fields stay empty: leave them empty to keep the stored passwords. Changed settings are tested before saving. Installs from before 1.4 use SNMPv2c until you choose SNMPv3 here.
+- **Without SNMP** turns SNMP off at once. The SNMP entities are removed; the credentials stay stored, so turning SNMP on again needs no retyping.
+
+### Allow changes
+
+Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions-block-a-site-or-device-change-rules). Without it, read-only sensors show the state of the rules and wireless networks instead.
 
 **Who can make changes.** Only Home Assistant administrators can use the switches and actions that change the firewall. A user without admin rights who tries gets the message "Only a Home Assistant administrator can change the firewall". Automations still work, also when someone without admin rights starts one, for example with a button. A script runs with the rights of the person who started it.
 
@@ -203,9 +188,40 @@ What this does not cover:
     - action: sophos_firewall.remove_from_rule
       # ...
   ```
+- **A helper that drives a block can be toggled by every user who sees it.** That is the point of *Block a device with a switch*: the automation reacts to the helper, and the admin check doesn't cover the helper. For a device a child shouldn't control, use the schedule blueprint, or keep the helper off the child's dashboards.
 - **Calls that carry no Home Assistant user are not checked**, such as from Apple Home through the HomeKit Bridge, or from most voice satellites. Leave the switches out of such bridges if that matters to you. Voice over IP calls run as a user without admin rights and are refused.
 
-The SNMP data sources are always visible in the options, but only take effect with SNMP turned on.
+### Data and intervals
+
+What is read from the firewall, by topic. The SNMP sources appear only with SNMP on; what is stored for them stays while SNMP is off. The intervals are in the collapsed section at the end.
+
+| Option | Default | Meaning |
+|---|---|---|
+| **Network**: Interfaces | on | On/off and (with SNMP) link state of the interfaces; also decides for which interfaces the traffic rates are enabled by default |
+| Interface traffic (SNMP) | on | Rates and data volumes per interface |
+| DHCP servers | on | Status and static leases |
+| PoE power (SNMP) | on | Power per PoE port ⚗️ |
+| **Rules and web filter**: Firewall rules | on | Active/inactive state of each rule |
+| Web filter policies | on | Default action of each policy |
+| MAC hosts | off | each MAC host object as its own device; one more XML request per run |
+| **VPN and wireless**: IPsec VPN connections (SNMP) | on | one sensor per IPsec connection |
+| Wireless networks | off | On/off of the wireless networks; one more XML request per run ⚗️ |
+| Access points (SNMP) | on | Connection and clients of the Sophos access points ⚗️ |
+| **System**: System statistics (SNMP) | on | CPU, RAM, disk, swap, last boot, counters, captive portal users |
+| Services (SNMP) | on | Status of the 21 services |
+| Hardware health (SNMP) | on | Temperatures, fans, power supplies; stops by itself on virtual appliances (after three queries without hardware values) |
+| High-availability cluster (SNMP) | off | only useful with a high-availability pair |
+| Subscriptions (SNMP) | on | Status and expiry date of the license modules |
+| Backup schedule | off | Backup frequency |
+
+**Polling intervals** (seconds). Each source has a fixed interval; the label names the sources it covers.
+
+| Interval for | Default | Range |
+|---|---|---|
+| Interfaces, traffic, statistics, services | 30 s | 10–300 s; the base interval, the others are checked on its runs |
+| VPN, high availability, access points, PoE | 120 s | 60–600 s |
+| Firewall rules, wireless networks, hardware health | 600 s | 60–3600 s; a switch toggled in Home Assistant is re-read at once |
+| DHCP, web filter, backup, MAC hosts, subscriptions | 1800 s | 300–86400 s; hostname, model and firmware are also read at this interval |
 
 If you turn off a data source or SNMP as a whole, the related entities disappear; if you turn it back on, they are created again. If SNMP is only temporarily unavailable at startup, the entities are kept.
 
@@ -285,7 +301,7 @@ Temperature, fan and power supply entities are only created once the firewall re
 
 ## Actions: block a site or device, change rules
 
-Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option, can be called only by an administrator or an automation (see [Options](#options)), and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
+Three pairs of actions change who is in a group or rule on the firewall. They do not create rules or groups; you set those up once yourself. All six need the "Allow changes" option, can be called only by an administrator or an automation (see [Allow changes](#allow-changes)), and return `changed` (`true` if something was actually changed). After each change, the action reads the group or rule from the firewall again and reports an error if the change did not arrive there.
 
 **Block site** (`sophos_firewall.block_url` / `unblock_url`)
 1. On the firewall, under *Web → URL groups*, create your own URL group, e.g. "HA Blocked Sites". Built-in groups cannot be changed.
@@ -489,7 +505,7 @@ Further reading: [Top 25 blocked connections as a dashboard](docs/top25_blocked_
 
 - **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and it handles them one after the other. The XML intervals are therefore deliberately long, and after startup it takes about 35 seconds until all data is there.
 - **SNMPv3 encryption errors look like a timeout:** the firewall does not answer a request it cannot decrypt, so a wrong encryption password or algorithm can't be told apart from an unreachable agent (see [Troubleshooting](#troubleshooting)). A host without an SNMP agent is also only reported after the timeout (about 10 seconds).
-- **Switching an existing install to SNMPv3:** installs from before 1.4 stay on SNMPv2c. To switch, create the SNMPv3 user on the firewall, then choose SNMPv3 under *Configure*.
+- **Switching an existing install to SNMPv3:** installs from before 1.4 stay on SNMPv2c. To switch, create the SNMPv3 user on the firewall, then choose *Configure → SNMP → SNMPv3*.
 - **No utilization as a percentage of the line:** The integration only shows traffic in Mbit/s. The port speed is in the `speed` attribute on the interface; the SFVH reports 0 there.
 - **"Last boot" after 497 days:** The firewall's uptime counter is a 32-bit value and overflows after about 497 days. "Last boot" then jumps forward as if the firewall had restarted.
 - **Web category version:** SFOS 22 sometimes does not report it ("not available"). The entity is then not created, or removed after three queries without a value.
@@ -575,6 +591,13 @@ The two sensors no longer have a pseudo unit (see [release notes](release-notes/
 ## Changes
 
 All versions with details: [Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases) and [`release-notes/`](release-notes/).
+
+What to do or check when you update: [upgrade notes](docs/UPGRADING.md).
+
+**1.4.0b2** (beta), the main points; details in the [release notes](release-notes/v1.4.0b2.md):
+- Only Home Assistant administrators can change the firewall; automations still can.
+- Setup in two steps: the connection, then a menu for SNMPv3, SNMPv2c or no SNMP. Write access and polling are set under *Configure*; new entries are named after the firewall's hostname.
+- ⚗️ Blueprints to block a device on a schedule or with a switch.
 
 **1.4.0b1** (beta), the main points; details in the [release notes](release-notes/v1.4.0b1.md):
 - New: SNMPv3 (SHA256, SHA512 or MD5; AES, DES or none). Existing setups stay on SNMPv2c until you switch under *Configure*.

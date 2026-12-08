@@ -14,9 +14,12 @@
 /custom_components/                                  @johnnyh1975 @hdcoffeeboy
 /hacs.json                                           @johnnyh1975 @hdcoffeeboy
 
-# Releases and the files that decide who reviews: supply chain.
+# Releases and the files that decide who reviews: supply chain, and the
+# rules themselves (CLAUDE.md and CONTRIBUTING.md hold them).
 /.github/workflows/release.yml                       @johnnyh1975 @hdcoffeeboy
 /.github/CODEOWNERS                                  @johnnyh1975 @hdcoffeeboy
+/CLAUDE.md                                           @johnnyh1975 @hdcoffeeboy
+/CONTRIBUTING.md                                     @johnnyh1975 @hdcoffeeboy
 
 # Second group: texts and translations, inside the first group's folder.
 /custom_components/sophos_firewall/strings.json
