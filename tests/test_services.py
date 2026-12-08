@@ -208,6 +208,8 @@ _EVERY_ACTION = [
     ("unblock_device", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.77"}),
     ("add_to_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
     ("remove_from_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
+    ("create_mac_host", {"mac": "02:00:5E:10:00:09"}),
+    ("create_mac_host_from_device", {"device": "any-device"}),
 ]
 
 
@@ -615,3 +617,225 @@ async def test_picked_device_must_be_a_mac_host(
             await _call(hass, "add_to_rule", rule="Block Guest", network_device=device_id)
         assert err.value.translation_key == "not_a_mac_host_device"
     assert ("set", "FirewallRule") not in xml_api.requests
+
+
+# ── Create a MAC host (#52) ───────────────────────────────────────────────────
+
+
+def _mac_host(xml_api: FakeSophosApi, name: str) -> dict[str, Any]:
+    return _group(xml_api, "MACHost", name)
+
+
+def _other_device(hass: HomeAssistant, *macs: str, name: str | None = "Tablet") -> str:
+    """A device of another integration with these MAC connections."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    other = MockConfigEntry(domain="other")
+    other.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, name=name,
+        identifiers={("other", "-".join(macs) or "none")},
+        connections={(dr.CONNECTION_NETWORK_MAC, mac) for mac in macs},
+    )
+    return device.id
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_by_address(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """Sent uppercase with colons, the format SFOS stores (#49)."""
+    response = await _call(
+        hass, "create_mac_host", mac="02-00-5e-10-00-09", name="Kids Laptop"
+    )
+    assert response == {"changed": True, "host": "Kids Laptop"}
+    assert _mac_host(xml_api, "Kids Laptop") == {
+        "Name": "Kids Laptop", "Description": "Created by Home Assistant",
+        "Type": "MACAddress", "MACAddress": "02:00:5E:10:00:09",
+    }
+    assert xml_api.set_operations[-1] == "add"
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_default_name(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    response = await _call(hass, "create_mac_host", mac="02:00:5e:10:00:09")
+    assert response == {"changed": True, "host": "HA 02:00:5E:10:00:09"}
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_returns_the_existing_host(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """SFOS accepts a second host with the same MAC (#52): we must not send one.
+    "Shelly Plug" is stored in lowercase; the comparison ignores case."""
+    response = await _call(hass, "create_mac_host", mac="02:00:5E:10:00:02", name="Plug 2")
+    assert response == {"changed": False, "host": "Shelly Plug"}
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize("data", [{}, {"mac": "02:00:5E:10:00:09", "device": "abc"}])
+async def test_create_mac_host_from_device_invalid_input(
+    hass: HomeAssistant, xml_api: FakeSophosApi, data: dict[str, str]
+) -> None:
+    with pytest.raises(vol.Invalid):
+        await _call(hass, "create_mac_host_from_device", **data)
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_compares_the_type_case_blind(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """SFOS spells some values differently from its docs (#47: "MACLIST")."""
+    _mac_host(xml_api, "Shelly Plug")["Type"] = "MACADDRESS"
+    response = await _call(hass, "create_mac_host", mac="02:00:5E:10:00:02")
+    assert response == {"changed": False, "host": "Shelly Plug"}
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_ignores_mac_lists(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """02:00:5E:10:00:03 is only in the list "Kids Devices", not a host of its own."""
+    response = await _call(hass, "create_mac_host", mac="02:00:5E:10:00:03", name="Kids Phone")
+    assert response == {"changed": True, "host": "Kids Phone"}
+
+
+@pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize("name", ["nas", "Kids Tablet"])
+async def test_create_mac_host_name_taken(
+    hass: HomeAssistant, xml_api: FakeSophosApi, name: str
+) -> None:
+    """IP and MAC hosts share one namespace: SFOS answers 502 (field data, #52)."""
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09", name=name)
+    assert err.value.translation_key == "mac_host_name_taken"
+    assert err.value.translation_placeholders == {"name": name}
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_other_failure(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    xml_api.reject_sets.add("MACHost")
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09")
+    assert err.value.translation_key == "write_failed"
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_read_failure(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    xml_api.broken_gets.add("MACHost")
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09")
+    assert err.value.translation_key == "write_failed"
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_from_a_device(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """The user-set name comes first."""
+    device_id = _other_device(hass, "02:00:5e:10:00:09")
+    dr.async_get(hass).async_update_device(device_id, name_by_user="Kids Laptop")
+    response = await _call(hass, "create_mac_host_from_device", device=device_id)
+    assert response == {"changed": True, "host": "Kids Laptop"}
+    assert _mac_host(xml_api, "Kids Laptop")["MACAddress"] == "02:00:5E:10:00:09"
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_from_a_device_name_and_override(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    device_id = _other_device(hass, "02:00:5e:10:00:09", name=" Tablet ")
+    assert await _call(hass, "create_mac_host_from_device", device=device_id) == {
+        "changed": True, "host": "Tablet"
+    }
+    device_id = _other_device(hass, "02:00:5e:10:00:0a")
+    dr.async_get(hass).async_update_device(device_id, name=None)  # no name at all
+    assert await _call(hass, "create_mac_host_from_device", device=device_id) == {
+        "changed": True, "host": "HA 02:00:5E:10:00:0A"
+    }
+    device_id = _other_device(hass, "02:00:5e:10:00:0b", name="a,b")
+    assert await _call(hass, "create_mac_host_from_device", device=device_id, name="Given") == {
+        "changed": True, "host": "Given"
+    }
+
+
+@pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize(
+    ("macs", "name", "key"),
+    [
+        ((), "Tablet", "device_no_mac"),
+        (("02:00:5e:10:00:09", "02:00:5e:10:00:0a"), "Tablet", "device_several_macs"),
+        (("not-a-mac",), "Tablet", "device_no_mac"),
+        (("02:00:5e:10:00:09",), "a,b", "device_name_invalid"),
+        (("02:00:5e:10:00:09",), "x" * 61, "device_name_invalid"),
+    ],
+)
+async def test_create_mac_host_unusable_device(
+    hass: HomeAssistant, xml_api: FakeSophosApi, macs: tuple[str, ...], name: str, key: str
+) -> None:
+    device_id = _other_device(hass, *macs, name=name)
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "create_mac_host_from_device", device=device_id)
+    assert err.value.translation_key == key
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_unknown_device(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "create_mac_host_from_device", device="no-such-device")
+    assert err.value.translation_key == "device_not_found"
+
+
+@pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"mac": "02:00:5E:10:00:09", "device": "abc"},
+        {"device": "abc"},
+        {"mac": "02:00:5E:10:00"},
+        {"mac": "02:00-5E:10:00:09"},
+        {"mac": "020005E10009"},
+        {"mac": "02:00:5E:10:00:09", "name": "a,b"},
+        {"mac": "02:00:5E:10:00:09", "name": "x" * 61},
+        {"mac": "02:00:5E:10:00:09", "name": "a\nb"},
+        {"mac": "02:00:5E:10:00:09", "name": " "},
+    ],
+)
+async def test_create_mac_host_invalid_input(
+    hass: HomeAssistant, xml_api: FakeSophosApi, data: dict[str, str]
+) -> None:
+    with pytest.raises(vol.Invalid):
+        await _call(hass, "create_mac_host", **data)
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+async def test_create_mac_host_name_of_60_characters(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    name = "x" * 60
+    assert (await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09", name=name))["host"] == name
+
+
+async def test_create_mac_host_device_appears_right_away(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """MAC hosts are polled every 30 min: the action re-reads them at once."""
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09", name="Kids Laptop")
+    await hass.async_block_till_done()
+    assert _device_id(hass, f"{ENTRY_ID}_machost_Kids Laptop")
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_without_the_mac_hosts_option(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Without the option nothing re-reads the MAC hosts."""
+    gets = xml_api.count("get", "MACHost")
+    await _call(hass, "create_mac_host", mac="02:00:5E:10:00:09")
+    await hass.async_block_till_done()
+    assert xml_api.count("get", "MACHost") == gets + 1  # only the duplicate check

@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "O dispositivo selecionado não é um host MAC de {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "Já existe um host (IP ou MAC) chamado {name}. Escolha outro nome."
+    },
+    "device_not_found": {
+      "message": "O dispositivo selecionado não existe."
+    },
+    "device_no_mac": {
+      "message": "O dispositivo {device} não tem endereço MAC."
+    },
+    "device_several_macs": {
+      "message": "O dispositivo {device} tem vários endereços MAC. Introduza antes o endereço MAC."
+    },
+    "device_name_invalid": {
+      "message": "O nome de {device} não serve para um host MAC (máx. 60 caracteres, sem vírgulas). Introduza um nome."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "Dispositivo host MAC",
           "description": "Escolha um dispositivo host MAC desta firewall em vez de escrever um nome. Requer a opção «Hosts MAC». Use isto ou «Objeto host»."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "Criar host MAC",
+      "description": "Cria um host MAC (um endereço MAC) na firewall, por exemplo para o usar como origem de uma regra da firewall. Se já existir um host MAC com este endereço, é devolvido e nada é criado. Requer a opção «Permitir alterações».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "A entrada da Sophos Firewall."
+        },
+        "mac": {
+          "name": "Endereço MAC",
+          "description": "Endereço MAC do dispositivo, p. ex. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Nome do novo host MAC; máx. 60 caracteres, sem vírgulas. Predefinição: «HA» e o endereço, p. ex. «HA 02:00:5E:10:00:01»."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "Criar host MAC a partir de um dispositivo",
+      "description": "Cria na firewall um host MAC para um dispositivo de qualquer integração, a partir do endereço MAC do dispositivo. O dispositivo tem de ter exatamente um endereço MAC; caso contrário, a ação para com uma mensagem. Se já existir um host MAC com este endereço, é devolvido e nada é criado. Requer a opção «Permitir alterações».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "A entrada da Sophos Firewall."
+        },
+        "device": {
+          "name": "Dispositivo",
+          "description": "Um dispositivo de qualquer integração com exatamente um endereço MAC. A lista mostra todos os dispositivos; um sem exatamente um endereço MAC é recusado."
+        },
+        "name": {
+          "name": "Nome (substitui)",
+          "description": "Deixe vazio para usar o nome do dispositivo (o que lhe deu, ou então o da integração). Máx. 60 caracteres, sem vírgulas."
         }
       }
     }

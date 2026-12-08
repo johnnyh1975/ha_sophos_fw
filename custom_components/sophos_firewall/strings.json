@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "The selected device is not a MAC host of {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "There is already a host (IP or MAC) named {name}. Choose another name."
+    },
+    "device_not_found": {
+      "message": "The selected device does not exist."
+    },
+    "device_no_mac": {
+      "message": "The device {device} has no MAC address."
+    },
+    "device_several_macs": {
+      "message": "The device {device} has several MAC addresses. Enter the MAC address instead."
+    },
+    "device_name_invalid": {
+      "message": "The name of {device} cannot be used for a MAC host (max. 60 characters, no comma). Enter a name."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "MAC host device",
           "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "Create MAC host",
+      "description": "Creates a MAC host (one MAC address) on the firewall, for example to use it as the source of a firewall rule. If a MAC host with this address already exists, it is returned and nothing is created. Needs the option \"Allow changes\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "The Sophos Firewall entry."
+        },
+        "mac": {
+          "name": "MAC address",
+          "description": "MAC address of the device, e.g. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the new MAC host; max. 60 characters, no comma. Default: \"HA\" and the address, e.g. \"HA 02:00:5E:10:00:01\"."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "Create MAC host from a device",
+      "description": "Creates a MAC host on the firewall for a device of any integration, from the device's MAC address. The device must have exactly one MAC address; otherwise the action stops with a message. If a MAC host with this address already exists, it is returned and nothing is created. Needs the option \"Allow changes\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "The Sophos Firewall entry."
+        },
+        "device": {
+          "name": "Device",
+          "description": "A device of any integration with exactly one MAC address. The list shows all devices; one without exactly one MAC address is refused."
+        },
+        "name": {
+          "name": "Name (override)",
+          "description": "Leave empty to use the device's name (the name you gave it, otherwise the integration's). Max. 60 characters, no comma."
         }
       }
     }

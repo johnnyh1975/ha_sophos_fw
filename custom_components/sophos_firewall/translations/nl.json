@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "Het gekozen apparaat is geen MAC-host van {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "Er bestaat al een host (IP of MAC) met de naam {name}. Kies een andere naam."
+    },
+    "device_not_found": {
+      "message": "Het gekozen apparaat bestaat niet."
+    },
+    "device_no_mac": {
+      "message": "Het apparaat {device} heeft geen MAC-adres."
+    },
+    "device_several_macs": {
+      "message": "Het apparaat {device} heeft meerdere MAC-adressen. Voer in plaats daarvan het MAC-adres in."
+    },
+    "device_name_invalid": {
+      "message": "De naam van {device} is niet bruikbaar voor een MAC-host (max. 60 tekens, geen komma). Voer een naam in."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "MAC-host-apparaat",
           "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "MAC-host aanmaken",
+      "description": "Maakt een MAC-host (één MAC-adres) aan op de firewall, bijvoorbeeld om als bron van een firewallregel te gebruiken. Bestaat er al een MAC-host met dit adres, dan wordt die teruggegeven en wordt er niets aangemaakt. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "mac": {
+          "name": "MAC-adres",
+          "description": "MAC-adres van het apparaat, bijv. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Naam van de nieuwe MAC-host; max. 60 tekens, geen komma. Standaard: \"HA\" en het adres, bijv. \"HA 02:00:5E:10:00:01\"."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "MAC-host aanmaken vanuit een apparaat",
+      "description": "Maakt op de firewall een MAC-host aan voor een apparaat van een willekeurige integratie, met het MAC-adres van het apparaat. Het apparaat moet precies één MAC-adres hebben; anders stopt de actie met een melding. Bestaat er al een MAC-host met dit adres, dan wordt die teruggegeven en wordt er niets aangemaakt. Vereist de optie \"Wijzigingen toestaan\".",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "device": {
+          "name": "Apparaat",
+          "description": "Een apparaat van een willekeurige integratie met precies één MAC-adres. De lijst toont alle apparaten; een apparaat zonder precies één MAC-adres wordt geweigerd."
+        },
+        "name": {
+          "name": "Naam (vervangt)",
+          "description": "Laat leeg om de naam van het apparaat te gebruiken (de naam die jij het gaf, anders die van de integratie). Max. 60 tekens, geen komma."
         }
       }
     }

@@ -191,6 +191,12 @@
     },
     "remove_from_rule": {
       "service": "mdi:playlist-minus"
+    },
+    "create_mac_host": {
+      "service": "mdi:card-plus-outline"
+    },
+    "create_mac_host_from_device": {
+      "service": "mdi:card-plus-outline"
     }
   }
 }

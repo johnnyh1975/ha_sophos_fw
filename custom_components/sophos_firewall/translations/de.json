@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "Das gewählte Gerät ist kein MAC-Host von {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "Es gibt schon einen Host (IP oder MAC) namens {name}. Wähle einen anderen Namen."
+    },
+    "device_not_found": {
+      "message": "Das gewählte Gerät gibt es nicht."
+    },
+    "device_no_mac": {
+      "message": "Das Gerät {device} hat keine MAC-Adresse."
+    },
+    "device_several_macs": {
+      "message": "Das Gerät {device} hat mehrere MAC-Adressen. Gib stattdessen die MAC-Adresse ein."
+    },
+    "device_name_invalid": {
+      "message": "Der Name von {device} taugt nicht als Name eines MAC-Hosts (höchstens 60 Zeichen, kein Komma). Gib einen Namen ein."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "MAC-Host-Gerät",
           "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "MAC-Host anlegen",
+      "description": "Legt auf der Firewall einen MAC-Host (eine MAC-Adresse) an, z. B. als Quelle einer Firewall-Regel. Gibt es schon einen MAC-Host mit dieser Adresse, wird er zurückgegeben und nichts angelegt. Braucht die Option „Änderungen erlauben“.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "mac": {
+          "name": "MAC-Adresse",
+          "description": "MAC-Adresse des Geräts, z. B. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des neuen MAC-Hosts; höchstens 60 Zeichen, kein Komma. Standard: „HA“ und die Adresse, z. B. „HA 02:00:5E:10:00:01“."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "MAC-Host aus einem Gerät anlegen",
+      "description": "Legt auf der Firewall einen MAC-Host für ein Gerät einer beliebigen Integration an, mit dessen MAC-Adresse. Das Gerät muss genau eine MAC-Adresse haben; sonst bricht die Aktion mit einer Meldung ab. Gibt es schon einen MAC-Host mit dieser Adresse, wird er zurückgegeben und nichts angelegt. Braucht die Option „Änderungen erlauben“.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "device": {
+          "name": "Gerät",
+          "description": "Ein Gerät einer beliebigen Integration mit genau einer MAC-Adresse. Die Liste zeigt alle Geräte; eines ohne genau eine MAC-Adresse wird abgelehnt."
+        },
+        "name": {
+          "name": "Name (überschreibt)",
+          "description": "Leer lassen, um den Namen des Geräts zu verwenden (den von dir vergebenen, sonst den der Integration). Höchstens 60 Zeichen, kein Komma."
         }
       }
     }

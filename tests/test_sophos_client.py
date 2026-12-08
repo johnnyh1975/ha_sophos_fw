@@ -702,3 +702,54 @@ async def test_timed_out_wireless_write_that_never_shows_up_is_a_timeout(
     xml_api.ignore_sets.add("WirelessNetworkStatus")
     with pytest.raises(SophosConnectionError, match="Timeout"):
         await client.set_wireless_network_status("wlnet1", False)
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_mac_host_creation_is_read_back(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.timeout_sets.add("MACHost")
+    assert await client.create_mac_host("02:00:5E:10:00:09", "Laptop") == (True, "Laptop")
+    assert xml_api.count("set", "MACHost") == 1  # never sent twice
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_timed_out_mac_host_creation_that_never_shows_up(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    from custom_components.sophos_firewall.const import WRITE_READBACK_ATTEMPTS
+
+    xml_api.timeout_sets.add("MACHost")
+    xml_api.ignore_sets.add("MACHost")
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.create_mac_host("02:00:5E:10:00:09", "Laptop")
+    assert xml_api.count("set", "MACHost") == 1
+    assert xml_api.count("get", "MACHost") == 1 + WRITE_READBACK_ATTEMPTS
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_mac_host_read_back_wants_name_and_address(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """A host with the name but another MAC is not the one we created."""
+    xml_api.timeout_sets.add("MACHost")
+    xml_api.ignore_sets.add("MACHost")
+    xml_api.records["MACHost"].append(
+        {"Name": "Laptop", "Description": "", "Type": "MACAddress", "MACAddress": "02:00:5E:10:00:0A"}
+    )
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await client.create_mac_host("02:00:5E:10:00:09", "Laptop")
+
+
+async def test_parallel_mac_host_creation_creates_one(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """Read and add share one request slot."""
+    xml_api.delay = 0.01
+    results = await asyncio.gather(
+        client.create_mac_host("02:00:5E:10:00:09", "A"),
+        client.create_mac_host("02:00:5e:10:00:09", "B"),
+    )
+    assert sorted(results) == [(False, "A"), (True, "A")]
+    assert xml_api.count("set", "MACHost") == 1
+

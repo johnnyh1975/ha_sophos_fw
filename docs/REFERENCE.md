@@ -44,7 +44,7 @@ created when the firewall delivers data.
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
-| Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, with *Allow changes* |
+| Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
@@ -205,11 +205,12 @@ reports values. They do not exist on the virtual appliance.
 
 **Applies to:** with *Allow changes*.
 
-All six need *Allow changes*, can be called only by an administrator or an
+All eight need *Allow changes*, can be called only by an administrator or an
 automation, and return `changed` (`true` if something was actually changed).
 After each change, the action reads the group or rule from the firewall again
-and reports an error if the change did not arrive there. They do not create
-rules or groups; how to set those up:
+and reports an error if the change did not arrive there. The two MAC host
+actions are the exception: they rely on the firewall's confirmation and read
+the hosts back only after a timeout. None of the actions creates rules or groups; how to set those up:
 [user guide](USER_GUIDE.md#5-block-sites-and-devices). Each takes the
 firewall's entry as `config_entry_id`, picked with the "Firewall" field in the
 action editor.
@@ -219,6 +220,7 @@ action editor.
 | `sophos_firewall.block_url` / `unblock_url` | a domain in a URL group | `url_group`, `url` |
 | `sophos_firewall.block_device` / `unblock_device` | an IPv4 device in an IP host group | `host_group`, `ip_address`; `block_device` also `host_name` |
 | `sophos_firewall.add_to_rule` / `remove_from_rule` | a host object in a rule's source networks | `rule` or `rule_entity`, `network` or `network_device` |
+| `sophos_firewall.create_mac_host` / `create_mac_host_from_device` | creates a MAC host | `mac` or `device`; `name` |
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
@@ -247,6 +249,24 @@ meaning of the rule:
   this one object;
 - removing the last source object: the rule would then apply to everyone
   ("Any").
+
+**`create_mac_host` / `create_mac_host_from_device`** create a MAC host
+with one address, e.g. for `add_to_rule`. `create_mac_host` takes the address
+(`mac`); its default name is "HA" plus the address, e.g.
+"HA 02:00:5E:10:00:01". `create_mac_host_from_device` takes a device of any
+integration (`device`) and uses its MAC address and its name (the one you gave
+it first). The device list can't be limited to devices with exactly one MAC
+address; any other device is refused with a message. In both, `name`
+overrides the default; at most 60 characters, no comma. If a MAC host
+with this address already exists, the action returns it (`changed: false`)
+and creates nothing; MAC lists don't count. The response names the host
+(`host`). IP and MAC hosts share their names on the firewall: if any of them
+already has the name, the action stops with a message. With the "MAC hosts"
+source, the new host's device appears right after the action. Tested on a
+real firewall (SFOS 22.0.1 MR-1): creating by address and from a device, the
+existing host returned for a known address, and a device without a MAC
+refused. The name clash and a timed-out write are tested against the test
+fakes only.
 
 ---
 

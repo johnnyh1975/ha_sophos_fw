@@ -217,6 +217,12 @@ def _is_status_only(elem: ET.Element) -> bool:
     return len(children) == 1 and children[0].tag == "Status"
 
 
+def _mac_key(mac: str) -> str:
+    """A MAC address reduced to its hex digits, for case- and separator-blind
+    comparison (SFOS stores uppercase with colons, #49; others differ)."""
+    return "".join(c for c in mac.lower() if c in "0123456789abcdef")
+
+
 def _equals(value: str | None, expected: str) -> bool | None:
     """Case-insensitive comparison that keeps 'unknown' as None."""
     if value is None:
@@ -1014,6 +1020,69 @@ class SophosClient:
                 ) from err
             raise
         return name
+
+    # ── MAC hosts: create one for a device (#52) ──────────────────────────────
+
+    async def _single_mac_hosts_held(self) -> list[tuple[str, str]]:
+        """(name, MAC) of every single-MAC host, as the firewall sends it (slot held)."""
+        root = await self._post(
+            self._request(f"<Get><{XML_TAG_MAC_HOST}/></Get>"),
+            label=f"Get {XML_TAG_MAC_HOST}", slot_held=True,
+        )
+        return [
+            (name, mac)
+            for elem in root.iter(XML_TAG_MAC_HOST)
+            if not _is_status_only(elem)
+            # Type "MACAddress" (API docs), compared case-blind; a real firewall
+            # matched it (field test of create_mac_host, SFOS 22.0.1 MR-1).
+            and (_child_text(elem, "Type") or "").lower() == "macaddress"
+            and (name := _child_text(elem, "Name"))
+            and (mac := _child_text(elem, "MACAddress"))
+        ]
+
+    async def create_mac_host(self, mac: str, name: str) -> tuple[bool, str]:
+        """Create a single-MAC host ``name`` for ``mac``; return (changed, host).
+
+        A single-MAC host with this address is returned instead, whatever its
+        name: SFOS accepts a second host with the same MAC (field data,
+        SFOS 22.0.1 MR-1, #52), so the check is ours. Addresses are compared
+        case- and separator-blind; ``mac`` is sent as given, which the caller
+        makes uppercase with colons, the format SFOS stores (#49). Read and
+        add share one request slot, so two calls cannot both create it.
+
+        Shape per the Sophos API documentation "Add/Edit Mac Host" (SFOS
+        21.0): Name, Description, Type "MACAddress", MACAddress. A name used
+        by any IP or MAC host is refused with 502 "Entity having same name
+        already exists." (field data, SFOS 22.0.1 MR-1, #52).
+        """
+        wanted = _mac_key(mac)
+        async with self._semaphore:
+            for host, existing in await self._single_mac_hosts_held():
+                if _mac_key(existing) == wanted:
+                    return False, host
+            try:
+                root = await self._post(
+                    self._request(
+                        f'<Set operation="add"><{XML_TAG_MAC_HOST}>'
+                        f"<Name>{_xml_escape(name)}</Name>"
+                        "<Description>Created by Home Assistant</Description>"
+                        f"<Type>MACAddress</Type><MACAddress>{_xml_escape(mac)}</MACAddress>"
+                        f"</{XML_TAG_MAC_HOST}></Set>"
+                    ),
+                    label=f"Set {XML_TAG_MAC_HOST}", slot_held=True, write=True,
+                )
+            except SophosTimeoutError as err:
+
+                async def probe() -> bool:
+                    return any(
+                        host == name and _mac_key(existing) == wanted
+                        for host, existing in await self._single_mac_hosts_held()
+                    )
+
+                await self._read_back_after_timeout(f"MAC host {name!r}", probe, err)
+                return True, name
+            self._confirm(root, f"Add MAC host {name!r}", f"{XML_TAG_MAC_HOST}/Status")
+        return True, name
 
     # ── Wireless networks (untested: no appliance with wireless available) ────
 

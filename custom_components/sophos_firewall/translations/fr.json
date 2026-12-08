@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "L'appareil sélectionné n'est pas un hôte MAC de {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "Un hôte (IP ou MAC) nommé {name} existe déjà. Choisissez un autre nom."
+    },
+    "device_not_found": {
+      "message": "L'appareil sélectionné n'existe pas."
+    },
+    "device_no_mac": {
+      "message": "L'appareil {device} n'a pas d'adresse MAC."
+    },
+    "device_several_macs": {
+      "message": "L'appareil {device} a plusieurs adresses MAC. Saisissez plutôt l'adresse MAC."
+    },
+    "device_name_invalid": {
+      "message": "Le nom de {device} ne convient pas pour un hôte MAC (60 caractères max., sans virgule). Saisissez un nom."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "Appareil hôte MAC",
           "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "Créer un hôte MAC",
+      "description": "Crée un hôte MAC (une adresse MAC) sur le pare-feu, par exemple pour l'utiliser comme source d'une règle de pare-feu. Si un hôte MAC avec cette adresse existe déjà, il est renvoyé et rien n'est créé. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "mac": {
+          "name": "Adresse MAC",
+          "description": "Adresse MAC de l'appareil, par ex. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Nom",
+          "description": "Nom du nouvel hôte MAC ; 60 caractères max., sans virgule. Par défaut : « HA » suivi de l'adresse, par ex. « HA 02:00:5E:10:00:01 »."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "Créer un hôte MAC à partir d'un appareil",
+      "description": "Crée sur le pare-feu un hôte MAC pour un appareil de n'importe quelle intégration, à partir de son adresse MAC. L'appareil doit avoir exactement une adresse MAC ; sinon l'action s'arrête avec un message. Si un hôte MAC avec cette adresse existe déjà, il est renvoyé et rien n'est créé. Nécessite l'option « Autoriser les modifications ».",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "device": {
+          "name": "Appareil",
+          "description": "Un appareil de n'importe quelle intégration avec exactement une adresse MAC. La liste montre tous les appareils ; un appareil sans exactement une adresse MAC est refusé."
+        },
+        "name": {
+          "name": "Nom (remplace)",
+          "description": "Laissez vide pour utiliser le nom de l'appareil (celui que vous lui avez donné, sinon celui de l'intégration). 60 caractères max., sans virgule."
         }
       }
     }
