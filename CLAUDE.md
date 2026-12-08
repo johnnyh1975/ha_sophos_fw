@@ -40,7 +40,19 @@ PYTHON=.venv/bin/python bash scripts/check_all.sh              # current HA: eve
 PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick  # oldest HA: every check, mypy --strict, tests
 ```
 
-CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green and one approval from the other maintainer.
+CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is protected: changes go through a pull request with all checks green.
+
+### Who reviews before the merge (#66)
+
+The maintainers are about nine hours apart, so a review round costs a day. Pull requests fall into two groups; `.github/CODEOWNERS` encodes them, and the ruleset requires a code-owner review.
+
+- **First group, approval before the merge:** everything under `custom_components/` except texts and translations (firewall reads and writes, credentials and `config_flow.py`, entities and `unique_id`, config entries and migrations, `diagnostics.py`, `manifest.json`), `hacs.json`, `.github/workflows/release.yml`, `.github/CODEOWNERS`, `CLAUDE.md` and `CONTRIBUTING.md` (they hold these rules), and **any change to a workflow's `permissions:`, to triggers such as `pull_request_target` or `workflow_run`, or to its use of secrets**. CODEOWNERS can't see the last one: ask the other maintainer for a review yourself.
+- **Second group, merge on green checks, reviewed afterwards:** docs, tests, other CI and repository checks, `strings.json` and translations, blueprints marked ⚗️, release-notes drafts. Findings from the later review go into a follow-up pull request.
+- **"Approve after 1 and 2"** is a promise, not an approval. For the first group, the author pushes 1 and 2 and asks for a fresh approval: the ruleset dismisses the earlier one on every push ("Dismiss stale approvals", "Require approval of the most recent push"), and both settings stay on because they protect exactly this group. For the second group it means: merge once 1 and 2 are done and the checks are green.
+- **Keep a first-group approval intact:** what can go in its own second-group PR afterwards (release notes, docs) does.
+- **No admin bypass** for the first group.
+- **Daily rhythm:** what should be reviewed in the other maintainer's night is ready by the European evening.
+- Don't bundle the two groups in one pull request to get the second group's speed.
 
 ## Conventions
 
@@ -48,5 +60,6 @@ CI runs the same checks, plus hassfest, HACS validation and CodeQL. `main` is pr
 - **Ruff.** The rule set is deliberately small, and `ruff format` / isort are deliberately off (see `pyproject.toml`). Do not reformat the aligned constant tables.
 - **Comments.** Explain why, and cite sources. Do not restate the code.
 - **Never commit** `__pycache__` or other bytecode, virtual environments, coverage files or real addresses, MACs, host names or serial numbers from someone's network. Field data goes into tests only with placeholders: `192.0.2.x` / `198.51.100.x` (RFC 5737), `aa:bb:cc:xx:xx:xx`, invented names. `check_private_data.py` catches private IPv4 addresses, MACs written with `:` or `-`, e-mail addresses and tokens in added lines. IPv6 addresses, CGNAT (100.64.0.0/10), a public WAN address, other MAC notations, names and serial numbers only a reviewer can catch. `check_no_bytecode.py` fails on tracked bytecode.
+- **Docs say how things are now.** The README is the start page. How to set up and use something goes into `docs/USER_GUIDE.md`, everything to look up (entities, options, actions, polling, limitations) into `docs/REFERENCE.md`, what a user must do after an update into `docs/UPGRADING.md`, history into the release notes. A section that applies only to some setups starts with an **Applies to** line (with SNMP, with *Allow changes*, XGS hardware). After a visible change in the UI, run `scripts/docs_demo/run.sh` and check the new screenshots before committing them.
 - **Release notes** (from 1.4.0b3 on) follow `release-notes/TEMPLATE.md`, the Roomba+ form: sections New, Changed, Fixed, Security, Tested, Known issues, Under the hood; each point starts with the change in bold, then who it applies to and the issue or PR; links absolute, because the file becomes the GitHub release body. What a user must do also goes into `docs/UPGRADING.md`. Earlier notes stay as they are. Writing them is still the maintainers' call (rule 5).
 - **Releases** are built by `.github/workflows/release.yml`. It is started by a `v*.*.*` tag, or by hand with the tag as input. It runs the tests, builds `sophos_firewall.zip` without bytecode, checks it, and publishes the release.

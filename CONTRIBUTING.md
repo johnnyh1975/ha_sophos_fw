@@ -6,7 +6,7 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 
 1. **Talk first.** Open an issue (or comment on one) describing what you want to change and why. Bigger changes and anything touching the firewall's configuration are agreed between the maintainers before code is written.
 2. **Branch and pull request.** Work on a branch, open a pull request against `main`. Direct pushes to `main` are blocked.
-3. **Green checks and one approval.** All CI checks must pass, and the other maintainer approves the pull request. Open review comments must be answered.
+3. **Green checks, and an approval where it matters.** All CI checks must pass. Code under `custom_components/` (except texts and translations), `hacs.json`, the release workflow, `CODEOWNERS`, `CLAUDE.md`, `CONTRIBUTING.md` and changes to a workflow's permissions, triggers or secrets need the other maintainer's approval before the merge. Docs, tests, other CI, translations, ⚗️ blueprints and release-notes drafts are merged on green checks and reviewed afterwards. Details in [CLAUDE.md](CLAUDE.md#who-reviews-before-the-merge-66). Open review comments must be answered.
 4. **The maintainers decide on versions and releases.** Pull requests do not change the version number and add no release notes; describe the change in the pull request, and it is written up at release in the form of [`release-notes/TEMPLATE.md`](release-notes/TEMPLATE.md). If users have to do something after updating, say so: it goes into [`docs/UPGRADING.md`](docs/UPGRADING.md).
 
 ## What makes a good change
@@ -36,6 +36,10 @@ PYTHON=.venv-min/bin/python bash scripts/check_all.sh --quick
 `scripts/check_all.sh` runs what the CI runs, except hassfest, the HACS validation and CodeQL. It stops at the first failing step.
 
 The tests use realistic fakes of the firewall (`tests/fake_sophos.py`, `tests/fake_snmp.py`), so no firewall is needed. Testing on a real firewall is still very welcome. Please describe in the pull request what you tried and on which model and SFOS version.
+
+## Documentation
+
+The [README](README.md) is the start page. How to set up and use something is in the [user guide](docs/USER_GUIDE.md), everything to look up in the [reference](docs/REFERENCE.md), what to do after an update in the [upgrade notes](docs/UPGRADING.md). A change users will notice updates the page it belongs to, in the same pull request. The screenshots come from a demo Home Assistant against the test fakes: [`scripts/docs_demo`](scripts/docs_demo/README.md) makes them again.
 
 ## Translations
 

@@ -1,0 +1,572 @@
+[Sophos Firewall](../README.md) › User guide
+
+# Sophos Firewall – user guide
+
+From an empty Home Assistant to a firewall you can watch and, if you want,
+switch. Every entity, option and action in detail is in the
+[reference](REFERENCE.md).
+
+Some sections apply only to part of the setups. They say so at the top:
+
+- **with SNMP**: SNMPv3 or SNMPv2c is set up;
+- **with *Allow changes***: the option is on;
+- **XGS hardware**: not on the virtual appliance (SFVH).
+
+⚗️ marks what is built from Sophos documentation, the MIB or the Sophos SDK
+but not yet checked on a real firewall.
+
+The menu paths on the firewall are those of the English SFOS 22 interface.
+
+## Contents
+
+1. [Before you start](#1-before-you-start)
+2. [Add the firewall](#2-add-the-firewall)
+3. [Find your way around](#3-find-your-way-around)
+4. [Tailor it in the options](#4-tailor-it-in-the-options)
+5. [Block sites and devices](#5-block-sites-and-devices)
+6. [Automations](#6-automations)
+7. [Troubleshooting](#7-troubleshooting)
+8. [Remove the integration](#8-remove-the-integration)
+
+---
+
+## 1. Before you start
+
+### The XML API (required)
+
+1. **Backup & firmware → API:** enable "API configuration" and enter the Home
+   Assistant IP address under "Allowed IP address". If this is missing, the
+   firewall answers with status 532 or 534 (or HTTP 403); the integration then
+   shows a repair notice.
+2. **Administration → Device access:** allow HTTPS for the zone that Home
+   Assistant is in. The API runs on the port of the web admin console,
+   usually 4444.
+3. **User:** a dedicated administrator for Home Assistant with a read-only
+   profile is recommended. If Home Assistant is to switch things or use the
+   actions, the profile needs write permission for the affected areas:
+   firewall rules, web filter (including URL groups), hosts and services (IP
+   hosts and groups), wireless, VPN.
+
+### SNMP (optional, recommended)
+
+SNMP adds what the XML API does not offer: system statistics, traffic,
+services, licenses, VPN, hardware and cluster data. The integration speaks
+**SNMPv3** (recommended) or SNMPv2c. SNMPv3 checks a user and password and
+encrypts the traffic; SNMPv2c sends the community name in clear text, so
+anyone on the network path can read it.
+
+1. **Administration → SNMP:** enable the SNMP agent, then either
+   - **SNMPv3:** create an SNMPv3 user. The firewall offers the
+     authentication algorithms MD5, SHA256 and SHA512 and the encryption
+     algorithms AES, DES and None; SHA256 or SHA512 with AES is the safe
+     choice. There is no authorized host to enter: SFOS keeps that field
+     inactive for SNMPv3 users, and the Sophos online-help correction says the
+     list applies to traps only
+     ([Sophos Community](https://community.sophos.com/product-documentation/i/feedback/snmpv3-online-help-correction);
+     seen on SFOS 22.0.3 MR-3). Access is limited by the user's credentials
+     and by *Device access* (step 2); or
+   - **SNMPv2c:** create a community under "SNMPv1/v2c". The community name
+     is the community string. Enter the Home Assistant IP as the authorized
+     host and allow queries.
+2. **Administration → Device access:** allow SNMP for the Home Assistant zone.
+
+User names, passwords and the community name must be entered exactly as on
+the firewall; they are case-sensitive.
+
+---
+
+## 2. Add the firewall
+
+Install the integration first ([installation](../README.md#installation)).
+Then *Settings → Devices & services → Add integration → "Sophos Firewall"*.
+
+### Step 1: the connection
+
+| Field | Meaning |
+|---|---|
+| Host | IP address or hostname of the firewall |
+| API port | Port of the web admin console, default 4444 |
+| Username, Password | the administrator from [before you start](#the-xml-api-required) |
+| Verify TLS certificate | leave off with the firewall's self-signed certificate; turn on if the firewall uses a certificate that Home Assistant trusts |
+
+The connection is checked at once. Wrong credentials, an unreachable firewall,
+denied API access and an untrusted certificate are reported in the form.
+
+### Step 2: SNMP
+
+<img src="images/setup-snmp.png" alt="The SNMP step: SNMPv3 (recommended), SNMPv2c or without SNMP" width="450">
+
+- **SNMPv3 (recommended)**: checks a user and password and encrypts the
+  traffic.
+- **SNMPv2c**: sends the community name in clear text.
+- **Without SNMP**: only the XML API. You can add SNMP later under
+  *Configure*.
+
+SNMPv3 and SNMPv2c ask for the credentials of that version:
+
+<img src="images/setup-snmpv3.png" alt="The SNMPv3 user: user name, algorithms and passwords" width="450">
+
+| Field | Meaning |
+|---|---|
+| User name, authentication algorithm and password | SNMPv3: the user as set up on the firewall (default algorithm SHA256) |
+| Encryption algorithm and password | SNMPv3: AES (default), DES or None; with None there is no encryption password |
+| Community string | SNMPv2c: the name of the community on the firewall |
+
+The agent is queried before the entry is created. A wrong SNMPv3 user name or
+authentication password or algorithm is reported as such. A wrong encryption
+password or algorithm is not: the firewall does not answer at all, which looks
+like an agent that cannot be reached, so that message names both causes.
+
+### Done
+
+<img src="images/setup-done.png" alt="The last step: connected to MyFirewall with SNMPv3, changes are off" width="450">
+
+The entry is named after the firewall's hostname (the IP address if the
+hostname can't be read). The message names the firewall and the SNMP version.
+
+Setup does not ask about changes and polling. A new firewall starts with
+**changes off** and the default intervals and data sources, which suit most
+installations. Change both under *Configure*
+([options](#4-tailor-it-in-the-options)).
+
+---
+
+## 3. Find your way around
+
+*Settings → Devices & services → Sophos Firewall → the firewall's device*:
+
+<img src="images/device-page.png" alt="The device page: sensors, configuration switches and diagnostics" width="560">
+
+- **Sensors:** interfaces, traffic, CPU, RAM and disk, DHCP servers, VPN
+  connections, the web filter's default action, summaries of services and
+  licenses.
+- **Configuration** (with *Allow changes*): a switch per firewall rule, web
+  filter policy, IPsec connection and, ⚗️, wireless network. Without *Allow
+  changes*, read-only sensors show the rules and wireless networks instead.
+- **Diagnostic:** last boot, versions, and on XGS hardware temperatures, fans
+  and power supplies.
+- **Disabled entities:** each service and each license on its own, CPU cores,
+  traffic totals, counters and more start disabled. Turn on what you need:
+  *+ … disabled entities* on the device page, then the entity → ⚙ →
+  *Enabled*.
+
+Entity IDs start with the firewall's hostname, such as
+`sensor.myfirewall_sensor_cpu_usage`. The full list:
+[entities](REFERENCE.md#entities).
+
+**Right after a start,** the XML entities show *unavailable* for about 35
+seconds: the firewall answers one request at a time, each in several seconds.
+Traffic rates appear after the second reading, 30 seconds later.
+
+---
+
+## 4. Tailor it in the options
+
+*Settings → Devices & services → Sophos Firewall → Configure* opens a menu.
+Each page saves on its own; everything else stays as it is.
+
+<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals" width="450">
+
+### SNMP
+
+The same choices as in [setup](#step-2-snmp):
+
+- **SNMPv3** or **SNMPv2c** opens the credentials for that version. Password
+  fields stay empty: leave them empty to keep the stored passwords. Changed
+  settings are tested before saving. Installs from before 1.4 use SNMPv2c
+  until you choose SNMPv3 here.
+- **Without SNMP** turns SNMP off at once. The SNMP entities are removed; the
+  credentials stay stored, so turning SNMP on again needs no retyping.
+
+### Allow changes
+
+<img src="images/options-allow-changes.png" alt="Allow changes: one switch, with what it creates" width="450">
+
+Off by default. Creates switches for firewall rules, web filter policies,
+wireless networks and IPsec connections, and enables the
+[actions](#5-block-sites-and-devices). The firewall account needs write
+permission for them.
+
+**Who can make changes.** Only Home Assistant administrators can use the
+switches and actions that change the firewall. A user without admin rights who
+tries gets the message "Only a Home Assistant administrator can change the
+firewall". Automations still work, also when someone without admin rights
+starts one, for example with a button. A script runs with the rights of the
+person who started it.
+
+What this does not cover:
+
+- **Any user can run any automation** (`automation.trigger`, also from the
+  automation's page), and Home Assistant then skips its conditions. So a
+  non-admin can run an automation that lifts a block, and the firewall change
+  goes through. An automation that lifts a block should either work out the
+  state it sets, as the [blueprints](#blueprints-for-blocking-by-mac) do, or
+  refuse manual runs with a check at the top of its actions. A manual run has
+  no trigger platform:
+  ```yaml
+  actions:
+    - condition: template   # refuse manual runs (automation.trigger)
+      value_template: "{{ trigger.platform is not none }}"
+    - action: sophos_firewall.remove_from_rule
+      # ...
+  ```
+- **A helper that drives a block can be toggled by every user who sees it.**
+  That is the point of *Block a device with a switch*: the automation reacts
+  to the helper, and the admin check doesn't cover the helper. For a device a
+  child shouldn't control, use the schedule blueprint, or keep the helper off
+  the child's dashboards.
+- **Calls that carry no Home Assistant user are not checked**, such as from
+  Apple Home through the HomeKit Bridge, or from most voice satellites. Leave
+  the switches out of such bridges if that matters to you. Voice over IP calls
+  run as a user without admin rights and are refused.
+
+**A switch is not instant.** It shows the new state once the firewall has
+confirmed the write, which takes 10 to 60 seconds, sometimes longer. Tapping
+again in the meantime sends the change once more.
+
+### Data and intervals
+
+What is read from the firewall, by topic: *Network*, *Rules and web filter*,
+*VPN and wireless*, *System*. The SNMP sources appear only with SNMP on. Turn
+off what you don't need: the firewall gets fewer requests, and the entities of
+a source you turn off are removed; turn it on again and they come back.
+
+The intervals are in the collapsed section at the end. The defaults suit
+most installations; the XML API is slow, so short XML intervals mostly keep
+the firewall busy.
+
+<img src="images/options-data.png" alt="Data and intervals: the data sources by topic, the intervals collapsed" width="450">
+
+Every source with its default, and every interval with its range:
+[options](REFERENCE.md#options).
+
+### Change the connection
+
+- **Host, port, credentials, TLS verification:** *⋮ → Reconfigure*. Entities
+  and their history are kept.
+- **Password rejected:** Home Assistant starts re-authentication by itself.
+
+---
+
+## 5. Block sites and devices
+
+**Applies to:** with *Allow changes*.
+
+Three pairs of actions change who is in a group or rule on the firewall. They
+do not create rules or groups; you set those up once yourself. Only an
+administrator or an automation can call them
+([who can make changes](#allow-changes)). What each action takes and
+returns: [actions](REFERENCE.md#actions).
+
+### Block a site
+
+`sophos_firewall.block_url` / `unblock_url`
+
+1. On the firewall, under *Web → URL groups*, create your own URL group, e.g.
+   "HA Blocked Sites". Built-in groups cannot be changed.
+2. In the web filter policy of the affected devices, set the group to
+   "Block".
+3. The action adds or removes a domain. According to Sophos, subdomains are
+   included.
+
+```yaml
+action: sophos_firewall.block_url
+data:
+  config_entry_id: 0123456789abcdef0123456789abcdef
+  url_group: HA Blocked Sites
+  url: example.com
+```
+
+### Block a device by its IP address
+
+`sophos_firewall.block_device` / `unblock_device`
+
+1. On the firewall, under *Hosts and services → IP host group*, create an IPv4
+   group, e.g. "HA Blocked Devices".
+2. Create a firewall rule with this group as the source and the action "Drop"
+   or "Reject", at the top of the rule list.
+3. `block_device` adds the device to the group by its IPv4 address,
+   `unblock_device` takes it out.
+
+A device on DHCP needs a fixed address (static mapping); otherwise the rule
+blocks the wrong device after an address change. Blocking by MAC avoids that.
+
+```yaml
+# block the kids tablet at 9 pm
+triggers:
+  - trigger: time
+    at: "21:00:00"
+actions:
+  - action: sophos_firewall.block_device
+    data:
+      config_entry_id: 0123456789abcdef0123456789abcdef  # the entry's ID
+      host_group: HA Blocked Devices
+      ip_address: 192.0.2.50
+      host_name: Kids Tablet
+```
+
+You select the entry ID in the action editor with the "Firewall" field.
+
+### Add a host to a rule, or take it out
+
+`sophos_firewall.add_to_rule` / `remove_from_rule`
+
+1. The rule already exists on the firewall, with at least one host object as
+   its source, e.g. a rule "Kids internet" with the MAC host "Kids Tablet".
+2. `add_to_rule` adds another host object to the rule's source networks: IP
+   host, host group or MAC host, with the name as on the firewall.
+   `remove_from_rule` takes it out again.
+3. In the action editor you can pick instead of typing: the rule by its
+   switch, and a MAC host by its device (needs the "MAC hosts" source).
+
+The action refuses two changes that would reverse the meaning of the rule:
+adding to a rule with the source "Any", and removing its last source object.
+
+```yaml
+# let the Shelly reach the internet for a firmware update
+action: sophos_firewall.add_to_rule
+data:
+  config_entry_id: 0123456789abcdef0123456789abcdef
+  rule: IoT Internet
+  network: Shelly Plug
+```
+
+### Block a device by its MAC address
+
+A block by IP address hits the wrong device after a DHCP address change. By
+MAC address, it stays the same device. Set up once on the firewall:
+
+1. Under *Hosts and services → MAC host*, create a MAC host for each device to
+   be blocked, e.g. "Kids Tablet".
+2. Create a **placeholder**: a MAC host "HA Block Placeholder" with an unused
+   address, e.g. `02:00:00:00:00:00`.
+3. Create a firewall rule "HA Blocked Devices" with the action "Drop" or
+   "Reject" at the top of the rule list, with **only the placeholder** as the
+   source. Use this rule only for blocking.
+
+Then `add_to_rule` blocks a device (rule "HA Blocked Devices", object "Kids
+Tablet"), and `remove_from_rule` unblocks it again.
+
+- **Never remove the placeholder.** It is the reason the last real device can
+  be unblocked again. Without it, that device would be the last source object,
+  and the action refuses to remove it, because the rule would then apply to
+  everyone and block everything.
+- **Directly connected networks only.** The firewall only sees the MAC address
+  of devices in networks it is directly attached to. Behind another router,
+  everything arrives with that router's MAC.
+
+### Blueprints for blocking by MAC
+
+Two ready-made automations build on the MAC setup above. Import one with its
+button, then pick the firewall, the blocking rule's switch and the device's
+MAC host. They need *Allow changes* and the "MAC hosts" source.
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| [Block a device on a schedule](../blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). Outside the chosen days' windows the start and end times change nothing; a Home Assistant start, the firewall coming back, or a manual run set the scheduled state (unblocked, unless an overnight block from the day before is still running). | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
+| [Block a device with a switch](../blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the device while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
+
+- **Catching up:** when Home Assistant starts, and when the firewall is
+  reachable again after an outage (30 seconds after its rule switch is back),
+  both set the state that should apply right now. A device stays blocked or
+  unblocked as the schedule or the helper says, even if Home Assistant or the
+  firewall was down at the switching time, as after a power cut.
+- **One rule per blueprint:** when a blueprint unblocks, it takes the device
+  out of its rule, even if something else put it there. If you use both for
+  the same device, give each its own blocking rule, e.g. "HA Blocked by
+  schedule" and "HA Blocked by switch", both with the placeholder as their
+  source.
+- **Not instant:** a write to the firewall takes 10 to 60 seconds.
+- **⚗️ Untested:** both blueprints are tested against the test fakes, not yet
+  on a real firewall.
+
+---
+
+## 6. Automations
+
+The entity IDs below are those of a firewall with the hostname "MyFirewall";
+adjust them to yours.
+
+What people use it for:
+
+- **Detect internet outages:** a notification when the WAN interface loses its
+  connection.
+- **Keep an eye on bandwidth:** download and upload on the WAN port in the
+  dashboard or in long-term statistics.
+- **Don't miss licenses:** a notice when a license module expires or is no
+  longer valid.
+- **Scheduled rules:** guest internet only during the day, a tighter web
+  filter for the children in the evening (*Allow changes*).
+- **Parental control:** block a child's tablet at bedtime, or with a switch on
+  the dashboard ([blueprints](#blueprints-for-blocking-by-mac)).
+- **Firewall health:** a warning on high CPU load, a full disk or a stopped
+  service.
+
+**Notification on WAN outage:**
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.myfirewall_iface_portb
+    to: "off"
+    for: "00:01:00"
+actions:
+  - action: notify.notify
+    data:
+      message: "The firewall's internet connection is down."
+```
+
+**Report when a license becomes invalid** (with SNMP). The summary sensor
+counts the valid licenses. If the number drops, a module has expired or
+become invalid. (The `problem` attribute is not suitable for this, because it
+also contains modules that were never licensed.)
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.myfirewall_sensor_licenses_summary
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.from_state.state | is_number
+         and trigger.to_state.state | is_number
+         and trigger.to_state.state | int < trigger.from_state.state | int }}
+actions:
+  - action: notify.notify
+    data:
+      message: >
+        Sophos: only {{ trigger.to_state.state }} of
+        {{ state_attr(trigger.entity_id, 'total') }} licenses still valid.
+```
+
+**Warning on sustained high CPU load** (with SNMP):
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.myfirewall_sensor_cpu_usage
+    above: 90
+    for: "00:10:00"
+actions:
+  - action: notify.notify
+    data:
+      message: "Firewall CPU above 90 % for 10 minutes."
+```
+
+**Show services that are not running** (template, with SNMP):
+
+```yaml
+{{ state_attr('sensor.myfirewall_sensor_services_summary', 'stopped') | join(', ') }}
+```
+
+**Switch a firewall rule on a schedule** (*Allow changes*):
+
+```yaml
+triggers:
+  - trigger: time
+    at: "22:00:00"
+actions:
+  - action: switch.turn_off
+    target:
+      entity_id: switch.myfirewall_switch_fwrule_guest_access_internet
+```
+
+**IP address for a MAC from the static DHCP leases** (template):
+
+```yaml
+{{ state_attr('sensor.myfirewall_dhcp_leases_main_dhcp', 'leases')
+   | selectattr('MACAddress', 'eq', 'aa:bb:cc:dd:ee:ff')
+   | map(attribute='IPAddress') | first }}
+```
+
+---
+
+## 7. Troubleshooting
+
+**Repair notice "API access denied" (status 532/534 or HTTP 403)**
+The API is off, or the Home Assistant IP is missing under *Backup & firmware →
+API → Allowed IP address*. After the fix, the notice disappears by itself on
+the next attempt.
+
+**Repair notice "SNMP agent not answering"**
+Appears when the agent has not answered for over 10 minutes since the
+integration started. Check: agent enabled, Home Assistant IP as authorized
+host (SNMPv2c only), SNMP allowed for the zone under *Device access*, and the
+credentials: the SNMPv2c community name, or the SNMPv3 encryption password and
+algorithm. The firewall ignores a wrong community or an SNMPv3 request it
+cannot decrypt without an error message; this looks like a timeout. If you
+don't use SNMP, turn it off in the options.
+
+**"The firewall rejected the SNMPv3 user"**
+The user name, the authentication password or the authentication algorithm
+does not match the SNMPv3 user on the firewall.
+
+**"Password rejected" / re-authentication**
+Home Assistant asks for the new password in the *Re-authenticate* dialog. The
+XML queries pause until then; SNMP keeps running.
+
+**"Home Assistant does not trust the firewall's certificate"**
+"Verify TLS certificate" is on, and the firewall presents a certificate Home
+Assistant does not trust, such as its own self-signed one. Turn the option
+off, or give the firewall a certificate from a CA that Home Assistant trusts.
+
+**Setup fails with "Cannot reach the firewall"**
+Check host, port (usually 4444) and HTTPS under *Administration → Device
+access* for the Home Assistant zone, and submit the dialog again. If the
+integration is already set up and the firewall is unreachable when Home
+Assistant starts, Home Assistant keeps retrying by itself.
+
+**"Only a Home Assistant administrator can change the firewall"**
+The user who tapped the switch or ran the action has no admin rights. Give
+the account admin rights, or let an automation do it
+([who can make changes](#allow-changes)).
+
+**Entities "Unavailable" right after startup**
+Normal for about 35 seconds, see
+[how and when data is updated](REFERENCE.md#how-and-when-data-is-updated).
+
+**A group of entities stays "Unavailable"**
+The related query fails; the cause is logged once (`fetching … failed`).
+Often the API administrator lacks read permission for this area.
+
+**Temperature and fan sensors are missing**
+Normal on the virtual appliance; these values do not exist there.
+
+**After the update: "The unit of … has changed" notice for services/licenses**
+The two sensors no longer have a pseudo unit (see
+[release notes 1.1.0](../release-notes/v1.1.0.md)). Confirm with one click
+under *Developer tools → Statistics*; until then, their long-term statistics
+pause.
+
+### Debug log and diagnostics
+
+1. *Settings → Devices & services → Sophos Firewall → ⋮ → Enable debug
+   logging*, reproduce the problem, then *Disable debug logging*: Home
+   Assistant offers the log for download. Or in `configuration.yaml`, then
+   restart:
+   ```yaml
+   logger:
+     logs:
+       custom_components.sophos_firewall: debug
+   ```
+   For each XML request, the debug log contains the wait time and the
+   firewall's response time, as well as the duration of the setup.
+2. Diagnostics: *Settings → Devices & services → Sophos Firewall → ⋮ →
+   Download diagnostics*. What it leaves out:
+   [diagnostics](REFERENCE.md#diagnostics). Check the file before posting it.
+3. Attach both to an
+   [issue](https://github.com/johnnyh1975/ha_sophos_fw/issues).
+
+---
+
+## 8. Remove the integration
+
+1. *Settings → Devices & services → Sophos Firewall → ⋮ → Delete*. This
+   removes the device, the entities and the integration's repair notices.
+2. Remove the integration in the Marketplace or HACS, or delete the
+   `config/custom_components/sophos_firewall` folder if you installed it by
+   hand.
+3. Restart Home Assistant.
+4. Optionally on the firewall: remove the API administrator, the entry under
+   *Backup & firmware → API* and the SNMP user or community for Home
+   Assistant.

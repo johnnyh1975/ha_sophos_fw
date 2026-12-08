@@ -170,7 +170,7 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
-        "description": "Seuls les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions. Les automatisations ne sont pas concernées.",
+        "description": "Seuls les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions ; les automatisations le peuvent, quel que soit celui qui les a lancées.",
         "data": {
           "write_access": "Autoriser les modifications"
         },
