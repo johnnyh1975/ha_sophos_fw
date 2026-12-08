@@ -115,90 +115,29 @@
     "step": {
       "init": {
         "title": "Optionen",
-        "description": "Bei aktivem SNMP fragt der nächste Schritt die Zugangsdaten ab und testet sie, wenn sie sich geändert haben. SNMP-Datenquellen wirken nur bei aktivem SNMP.",
-        "data": {
-          "snmp_enabled": "SNMP verwenden",
-          "snmp_protocol": "SNMP-Version",
-          "write_access": "Änderungen erlauben"
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Änderungen erlauben",
+          "data": "Daten und Intervalle"
         },
-        "data_description": {
-          "snmp_enabled": "Ergänzt Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Erfordert den SNMP-Agenten auf der Firewall mit Home Assistant als erlaubtem Manager.",
-          "snmp_protocol": "SNMPv3 authentifiziert und verschlüsselt; SNMPv2c überträgt den Community-String im Klartext. Die auf der Firewall eingerichtete Version wählen.",
-          "write_access": "Legt Schalter an, um Firewall-Regeln zu aktivieren/deaktivieren und die Standardaktion von Web-Filter-Richtlinien zu setzen. Erfordert einen Administrator mit Schreibrecht."
+        "menu_option_descriptions": {
+          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
+          "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "data": "Was von der Firewall gelesen wird, und wie oft."
+        }
+      },
+      "snmp": {
+        "title": "SNMP",
+        "description": "SNMP ergänzt Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Die auf der Firewall eingerichtete Version wählen; die nächste Seite testet die Zugangsdaten.",
+        "menu_options": {
+          "snmp_v3": "SNMPv3 (empfohlen)",
+          "snmp_v2c": "SNMPv2c",
+          "no_snmp": "Ohne SNMP"
         },
-        "sections": {
-          "realtime": {
-            "name": "Echtzeit",
-            "description": "Wird bei jedem Durchlauf abgefragt — das Grundintervall der Integration.",
-            "data": {
-              "interval_realtime": "Intervall (Sekunden)",
-              "poll_xml_interfaces": "Interfaces",
-              "poll_snmp_stats": "Systemstatistik (SNMP)",
-              "poll_snmp_services": "Dienste (SNMP)",
-              "poll_snmp_traffic": "Interface-Traffic (SNMP)"
-            },
-            "data_description": {
-              "interval_realtime": "10–300 s. Alle anderen Stufen werden bei diesen Durchläufen geprüft.",
-              "poll_xml_interfaces": "Link-Status, Zone und IP-Zuweisung jedes Interfaces. Legt auch fest, für welche Interfaces die Traffic-Raten standardmäßig eingeschaltet werden (nur für die hier gelisteten).",
-              "poll_snmp_stats": "CPU-, RAM-, Disk- und Swap-Auslastung, letzter Start, Captive-Portal-Nutzer und Protokoll-Zähler.",
-              "poll_snmp_services": "Status der 21 Firewall-Dienste (IPS, AV, DNS, VPN, …).",
-              "poll_snmp_traffic": "Empfangs-/Senderate und Bytezähler jedes Interfaces (IF-MIB)."
-            }
-          },
-          "fast": {
-            "name": "Schnell",
-            "description": "Daten, die sich gelegentlich ändern.",
-            "data": {
-              "interval_fast": "Intervall (Sekunden)",
-              "poll_snmp_tunnels": "IPsec-VPN-Verbindungen (SNMP)",
-              "poll_snmp_ha": "Hochverfügbarkeits-Cluster (SNMP)",
-              "poll_snmp_wifi": "Access Points (SNMP)",
-              "poll_snmp_poe": "PoE-Leistung (SNMP)"
-            },
-            "data_description": {
-              "interval_fast": "60–600 s.",
-              "poll_snmp_tunnels": "Ein Verbindungssensor pro IPsec-Verbindung.",
-              "poll_snmp_ha": "Nur sinnvoll, wenn die Firewall als Hochverfügbarkeits-Paar läuft.",
-              "poll_snmp_wifi": "Verbindung und Anzahl der Clients der Sophos-Access-Points, die die Firewall verwaltet. An echter Hardware noch nicht getestet.",
-              "poll_snmp_poe": "Leistung pro PoE-Port bei Modellen mit PoE. An echter Hardware noch nicht getestet."
-            }
-          },
-          "operative": {
-            "name": "Operativ",
-            "description": "Daten, die sich selten ändern.",
-            "data": {
-              "interval_operative": "Intervall (Sekunden)",
-              "poll_xml_fw_rules": "Firewall-Regeln",
-              "poll_snmp_health": "Hardware-Zustand (SNMP)",
-              "poll_xml_wireless": "WLAN-Netze"
-            },
-            "data_description": {
-              "interval_operative": "60–3600 s. Ein in Home Assistant umgeschalteter Schalter wird sofort neu gelesen.",
-              "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
-              "poll_snmp_health": "Temperaturen, Lüfter und Netzteile. Stoppt auf virtuellen Appliances automatisch.",
-              "poll_xml_wireless": "Ein/Aus der WLAN-Netze von Sophos-Access-Points (eine XML-Anfrage mehr pro Durchlauf). An echter Hardware noch nicht getestet."
-            }
-          },
-          "static": {
-            "name": "Statisch",
-            "description": "Daten, die sich kaum ändern.",
-            "data": {
-              "interval_static": "Intervall (Sekunden)",
-              "poll_xml_dhcp": "DHCP-Server",
-              "poll_xml_webfilter": "Web-Filter-Richtlinien",
-              "poll_xml_backup": "Backup-Zeitplan",
-              "poll_xml_mac_hosts": "MAC-Hosts",
-              "poll_snmp_licenses": "Lizenzen (SNMP)"
-            },
-            "data_description": {
-              "interval_static": "300–86400 s. Hostname, Modell und Firmware werden ebenfalls in diesem Intervall gelesen.",
-              "poll_xml_dhcp": "Status jedes DHCP-Servers und seine statischen Leases.",
-              "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
-              "poll_xml_backup": "Häufigkeit des geplanten Backups.",
-              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
-              "poll_snmp_licenses": "Status und Ablaufdatum jedes Lizenzmoduls."
-            }
-          }
+        "menu_option_descriptions": {
+          "snmp_v3": "Prüft Benutzer und Passwort und verschlüsselt die Übertragung.",
+          "snmp_v2c": "Überträgt den Community-Namen im Klartext.",
+          "no_snmp": "Nur die Daten der XML-API. Die SNMP-Entitäten werden entfernt; die Zugangsdaten bleiben gespeichert."
         }
       },
       "snmp_v2c": {
@@ -227,6 +166,98 @@
           "snmp_v3_auth_key": "Das Authentifizierungspasswort des Benutzers.",
           "snmp_v3_priv_protocol": "Wie für diesen Benutzer auf der Firewall gewählt. AES ist die sichere Wahl; mit „Keine“ wird nicht verschlüsselt.",
           "snmp_v3_priv_key": "Bei Verschlüsselung „Keine“ nicht nötig."
+        }
+      },
+      "write_access": {
+        "title": "Änderungen erlauben",
+        "description": "Nur Administratoren von Home Assistant können diese Schalter und Aktionen nutzen. Automatisierungen sind davon nicht betroffen.",
+        "data": {
+          "write_access": "Änderungen erlauben"
+        },
+        "data_description": {
+          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht."
+        }
+      },
+      "data": {
+        "title": "Daten und Intervalle",
+        "description": "Abschalten, was nicht gebraucht wird: Die Firewall bekommt weniger Anfragen, und die Entitäten einer abgeschalteten Quelle werden entfernt. SNMP-Quellen erscheinen nur bei aktivem SNMP.",
+        "sections": {
+          "network": {
+            "name": "Netzwerk",
+            "data": {
+              "poll_xml_interfaces": "Interfaces",
+              "poll_snmp_traffic": "Interface-Traffic (SNMP)",
+              "poll_xml_dhcp": "DHCP-Server",
+              "poll_snmp_poe": "PoE-Leistung (SNMP)"
+            },
+            "data_description": {
+              "poll_xml_interfaces": "Link-Status, Zone und IP-Zuweisung jedes Interfaces. Legt auch fest, für welche Interfaces die Traffic-Raten standardmäßig eingeschaltet werden (nur für die hier gelisteten).",
+              "poll_snmp_traffic": "Empfangs-/Senderate und Bytezähler jedes Interfaces (IF-MIB).",
+              "poll_xml_dhcp": "Status jedes DHCP-Servers und seine statischen Leases.",
+              "poll_snmp_poe": "Leistung pro PoE-Port bei Modellen mit PoE. An echter Hardware noch nicht getestet."
+            }
+          },
+          "rules": {
+            "name": "Regeln und Web-Filter",
+            "data": {
+              "poll_xml_fw_rules": "Firewall-Regeln",
+              "poll_xml_webfilter": "Web-Filter-Richtlinien",
+              "poll_xml_mac_hosts": "MAC-Hosts"
+            },
+            "data_description": {
+              "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
+              "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
+              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf."
+            }
+          },
+          "vpn_wireless": {
+            "name": "VPN und WLAN",
+            "data": {
+              "poll_snmp_tunnels": "IPsec-VPN-Verbindungen (SNMP)",
+              "poll_xml_wireless": "WLAN-Netze",
+              "poll_snmp_wifi": "Access Points (SNMP)"
+            },
+            "data_description": {
+              "poll_snmp_tunnels": "Ein Verbindungssensor pro IPsec-Verbindung.",
+              "poll_xml_wireless": "Ein/Aus der WLAN-Netze von Sophos-Access-Points (eine XML-Anfrage mehr pro Durchlauf). An echter Hardware noch nicht getestet.",
+              "poll_snmp_wifi": "Verbindung und Anzahl der Clients der Sophos-Access-Points, die die Firewall verwaltet. An echter Hardware noch nicht getestet."
+            }
+          },
+          "system": {
+            "name": "System",
+            "data": {
+              "poll_snmp_stats": "Systemstatistik (SNMP)",
+              "poll_snmp_services": "Dienste (SNMP)",
+              "poll_snmp_health": "Hardware-Zustand (SNMP)",
+              "poll_snmp_ha": "Hochverfügbarkeits-Cluster (SNMP)",
+              "poll_snmp_licenses": "Lizenzen (SNMP)",
+              "poll_xml_backup": "Backup-Zeitplan"
+            },
+            "data_description": {
+              "poll_snmp_stats": "CPU-, RAM-, Disk- und Swap-Auslastung, letzter Start, Captive-Portal-Nutzer und Protokoll-Zähler.",
+              "poll_snmp_services": "Status der 21 Firewall-Dienste (IPS, AV, DNS, VPN, …).",
+              "poll_snmp_health": "Temperaturen, Lüfter und Netzteile. Stoppt auf virtuellen Appliances automatisch.",
+              "poll_snmp_ha": "Nur sinnvoll, wenn die Firewall als Hochverfügbarkeits-Paar läuft.",
+              "poll_snmp_licenses": "Status und Ablaufdatum jedes Lizenzmoduls.",
+              "poll_xml_backup": "Häufigkeit des geplanten Backups."
+            }
+          },
+          "intervals": {
+            "name": "Abfrage-Intervalle (Sekunden)",
+            "description": "Wie oft jede Gruppe von Daten gelesen wird. Das erste ist das Grundintervall; die anderen werden bei seinen Durchläufen geprüft.",
+            "data": {
+              "interval_realtime": "Interfaces, Traffic, Statistik, Dienste",
+              "interval_fast": "VPN, Hochverfügbarkeit, Access Points, PoE",
+              "interval_operative": "Firewall-Regeln, WLAN-Netze, Hardware-Zustand",
+              "interval_static": "DHCP, Web-Filter, Backup, MAC-Hosts, Lizenzen"
+            },
+            "data_description": {
+              "interval_realtime": "10–300 s.",
+              "interval_fast": "60–600 s.",
+              "interval_operative": "60–3600 s. Ein in Home Assistant umgeschalteter Schalter wird sofort neu gelesen.",
+              "interval_static": "300–86400 s. Hostname, Modell und Firmware werden ebenfalls in diesem Intervall gelesen."
+            }
+          }
         }
       }
     },
@@ -629,12 +660,6 @@
     }
   },
   "selector": {
-    "snmp_protocol": {
-      "options": {
-        "v3": "SNMPv3 (empfohlen)",
-        "v2c": "SNMPv2c"
-      }
-    },
     "snmp_auth_protocol": {
       "options": {
         "sha256": "SHA256",
