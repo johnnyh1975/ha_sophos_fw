@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any
 from unittest.mock import patch
 from datetime import timedelta
 
@@ -424,6 +425,191 @@ async def test_switch_written_during_a_running_cycle_keeps_its_new_state(
     await hass.async_block_till_done(wait_background_tasks=True)
     # setup, the cycle, the read for the write, the re-read
     assert xml_api.count("get", "FirewallRule") == 4
+    assert _state(hass, entity_id) == STATE_ON
+
+
+# ── Switches: feedback while the write is pending (#94) ──────────────────────
+
+
+def _call(hass: HomeAssistant, service: str, entity_id: str) -> asyncio.Task[Any]:
+    """A switch service call as a running task, as a dashboard tap makes one."""
+    return hass.async_create_task(
+        hass.services.async_call(SWITCH_DOMAIN, service, {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    )
+
+
+def _xml(hass: HomeAssistant) -> Any:
+    return hass.config_entries.async_entries("sophos_firewall")[0].runtime_data.xml
+
+
+async def test_switch_shows_the_target_while_the_write_is_pending(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The tile showed the old state for the whole write (10-60 s in the
+    field): the target state now shows at once, marked pending."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.delay = 0.2
+    call = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.05)
+    assert not call.done() and xml_api.count("set", "FirewallRule") == 0
+    assert _state(hass, entity_id) == STATE_ON
+    assert _attrs(hass, entity_id)["pending"] is True
+    assert _attrs(hass, entity_id)["icon"] == "mdi:timer-sand"
+    await call
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+    assert _state(hass, entity_id) == STATE_ON
+    assert _attrs(hass, entity_id)["pending"] is False
+    assert "icon" not in _attrs(hass, entity_id)  # back to icons.json
+
+
+async def test_pending_stays_out_of_the_recorder(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity = next(
+        e for e in hass.data["entity_components"]["switch"].entities
+        if e.entity_id == f"switch.{P}_switch_fwrule_block_guest"
+    )
+    assert "pending" in entity._unrecorded_attributes  # noqa: SLF001
+
+
+async def test_failed_write_flips_back_and_still_raises(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.reject_sets.add("FirewallRule")
+    xml_api.delay = 0.2
+    call = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.05)
+    assert _state(hass, entity_id) == STATE_ON  # the target, while pending
+    with pytest.raises(HomeAssistantError) as err:
+        await call
+    assert err.value.translation_key == "write_failed"
+    assert _state(hass, entity_id) == STATE_OFF  # flipped back
+    assert _attrs(hass, entity_id)["pending"] is False
+
+
+async def test_same_target_twice_is_one_write(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A second tap while the write is pending used to queue a second write
+    of 10-60 s. It now awaits the same write, and both callers get its result."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.delay = 0.2
+    first = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.05)
+    second = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.gather(first, second)
+    assert xml_api.count("set", "FirewallRule") == 1
+    assert _state(hass, entity_id) == STATE_ON
+
+
+async def test_same_target_twice_both_get_the_failure(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.reject_sets.add("FirewallRule")
+    xml_api.delay = 0.2
+    first = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.05)
+    second = _call(hass, SERVICE_TURN_ON, entity_id)
+    results = await asyncio.gather(first, second, return_exceptions=True)
+    assert [getattr(r, "translation_key", None) for r in results] == ["write_failed"] * 2
+
+
+async def test_taken_back_before_the_write_is_sent_writes_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Off, then on again, while the first write still waits for the request
+    slot: the last request wins, and as the rule already has that state,
+    nothing goes to the firewall at all."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_allow_lan_to_iot"  # enabled
+    async with _xml(hass).client.request_slot():  # a poll holds the slot
+        off = _call(hass, SERVICE_TURN_OFF, entity_id)
+        await asyncio.sleep(0.05)
+        assert _state(hass, entity_id) == STATE_OFF
+        on = _call(hass, SERVICE_TURN_ON, entity_id)
+        await asyncio.sleep(0.05)
+        assert _state(hass, entity_id) == STATE_ON
+    await asyncio.gather(off, on)
+    assert xml_api.count("set", "FirewallRule") == 0
+    assert xml_api.records["FirewallRule"][0]["Status"] == "Enable"
+    assert _state(hass, entity_id) == STATE_ON
+
+
+async def test_changed_twice_before_the_write_is_sent_is_one_write(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"  # disabled
+    async with _xml(hass).client.request_slot():
+        calls = []
+        for service in (SERVICE_TURN_ON, SERVICE_TURN_OFF, SERVICE_TURN_ON):
+            calls.append(_call(hass, service, entity_id))
+            await asyncio.sleep(0.02)
+    await asyncio.gather(*calls)
+    assert xml_api.count("set", "FirewallRule") == 1
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+
+
+async def test_opposite_target_after_the_write_was_sent_is_written_after_it(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A write already sent can't be called back: the opposite request waits
+    for it, then writes. The tile shows the last request throughout."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.delay = 0.3
+    on = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.45)  # read answered at 0.3 s, write answered at 0.6 s
+    assert _state(hass, entity_id) == STATE_ON
+    off = _call(hass, SERVICE_TURN_OFF, entity_id)
+    await asyncio.sleep(0.01)
+    assert _state(hass, entity_id) == STATE_OFF
+    await asyncio.gather(on, off)
+    assert xml_api.count("set", "FirewallRule") == 2
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Disable"
+    assert _state(hass, entity_id) == STATE_OFF
+
+
+async def test_unload_while_a_write_waits_leaves_no_caller_hanging(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entry = hass.config_entries.async_entries("sophos_firewall")[0]
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    async with _xml(hass).client.request_slot():
+        call = _call(hass, SERVICE_TURN_ON, entity_id)
+        await asyncio.sleep(0.05)
+        await hass.config_entries.async_unload(entry.entry_id)
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(call, 5)
+    assert xml_api.count("set", "FirewallRule") == 0
+
+
+async def test_poll_answered_during_the_write_does_not_flip_the_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A poll that read the rules before the tap answers while the write is
+    pending, with the old state: the switch keeps showing the target."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    coordinator = _xml(hass)
+    xml_api.delay = 0.2
+    coordinator.invalidate("firewall_rules")
+    cycle = hass.async_create_task(coordinator.async_refresh())
+    await asyncio.sleep(0.05)  # the poll holds the slot, reading the old state
+    call = _call(hass, SERVICE_TURN_ON, entity_id)
+    await cycle  # answered with "Disable" while the write waits
+    assert _state(hass, entity_id) == STATE_ON
+    await call
+    assert _state(hass, entity_id) == STATE_ON
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert _state(hass, entity_id) == STATE_ON
 
 

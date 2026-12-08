@@ -396,6 +396,16 @@ class SophosClient:
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
         self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
+    def request_slot(self) -> asyncio.Semaphore:
+        """The request slot, for a caller that must know when its write is sent.
+
+        ``async with client.request_slot():`` waits for the slot; whatever
+        runs inside goes to the firewall next, and calls made there pass
+        ``slot_held=True``. Until the slot is held, nothing has been sent, so
+        a switch can still drop a write the user already took back (#94).
+        """
+        return self._semaphore
+
     # ── Low-level request ─────────────────────────────────────────────────────
 
     def _login_block(self) -> str:
@@ -499,9 +509,11 @@ class SophosClient:
                 raise SophosAPIError(f"API request failed {message}")
         return root
 
-    async def _get_records(self, tag: str) -> list[dict[str, Any]]:
+    async def _get_records(self, tag: str, *, slot_held: bool = False) -> list[dict[str, Any]]:
         """Fetch all records for an XML tag, skipping per-record errors."""
-        root = await self._post(self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}")
+        root = await self._post(
+            self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}", slot_held=slot_held
+        )
         records: list[dict[str, Any]] = []
         for elem in root.iter(tag):
             if _is_status_only(elem):
@@ -606,12 +618,17 @@ class SophosClient:
         change: Callable[[ET.Element], bool],
         verify: Callable[[ET.Element], bool] | None = None,
         applied: Callable[[ET.Element], bool] | None = None,
+        *,
+        slot_held: bool = False,
     ) -> None:
         """Read one record unparsed, let ``change`` edit it, write it all back.
 
         ``change`` returns False when there is nothing to write (e.g. the URL
         is already in the group); then no Set is sent.
         """
+        if slot_held:
+            await self._modify_record_held(tag, name, change, verify, applied)
+            return
         async with self._semaphore:
             await self._modify_record_held(tag, name, change, verify, applied)
 
@@ -694,7 +711,9 @@ class SophosClient:
                               what, attempt, read_err)
         raise err
 
-    async def _update_field(self, tag: str, name: str, field: str, value: str) -> None:
+    async def _update_field(
+        self, tag: str, name: str, field: str, value: str, *, slot_held: bool = False
+    ) -> None:
         """Change one field of a record and write the whole record back.
 
         SFOS updates replace the object: the API documentation marks fields
@@ -710,27 +729,42 @@ class SophosClient:
         # One slot for read and write (in _modify_record): a poll queued in
         # between would let an edit made in the web admin meanwhile be
         # overwritten by our copy.
+        # The record is read inside the slot, so it is the firewall's current
+        # state: if it already holds the value (changed in the web admin, or a
+        # switch tapped off and on again before its write went out, #94),
+        # there is nothing to write, and the caller is spared 10-60 s.
         def change(elem: ET.Element) -> bool:
             target = elem.find(field)
             if target is None:
                 raise SophosAPIError(f"{tag} {name!r} has no <{field}> element")
+            if (target.text or "").strip() == value:
+                return False
             target.text = value
             return True
 
         await self._modify_record(
-            tag, name, change, applied=lambda e: (_child_text(e, field) or "") == value
+            tag, name, change, applied=lambda e: (_child_text(e, field) or "") == value,
+            slot_held=slot_held,
         )
 
-    async def set_firewall_rule_status(self, name: str, enable: bool) -> None:
+    async def set_firewall_rule_status(
+        self, name: str, enable: bool, *, slot_held: bool = False
+    ) -> None:
         """Enable or disable a firewall rule by name."""
         status = "Enable" if enable else "Disable"
-        await self._update_field(XML_TAG_FIREWALL_RULE, name, "Status", status)
+        await self._update_field(
+            XML_TAG_FIREWALL_RULE, name, "Status", status, slot_held=slot_held
+        )
         _LOGGER.debug("FirewallRule %r → %s", name, status)
 
-    async def set_web_filter_default_action(self, name: str, allow: bool) -> None:
+    async def set_web_filter_default_action(
+        self, name: str, allow: bool, *, slot_held: bool = False
+    ) -> None:
         """Set the DefaultAction of a web filter policy."""
         action = "Allow" if allow else "Deny"
-        await self._update_field(XML_TAG_WEB_FILTER, name, "DefaultAction", action)
+        await self._update_field(
+            XML_TAG_WEB_FILTER, name, "DefaultAction", action, slot_held=slot_held
+        )
         _LOGGER.debug("WebFilterPolicy %r → %s", name, action)
 
     # ── Firewall rules: source networks ───────────────────────────────────────
@@ -983,19 +1017,23 @@ class SophosClient:
 
     # ── Wireless networks (untested: no appliance with wireless available) ────
 
-    async def get_wireless_networks(self) -> dict[str, WirelessNetwork]:
+    async def get_wireless_networks(
+        self, *, slot_held: bool = False
+    ) -> dict[str, WirelessNetwork]:
         """Return the wireless networks keyed by their HardwareName.
 
         Fields per the Add/Update Wireless Network page (HardwareName, Name,
         SSID) and a third-party module (Status Enable/Disable on a Get).
         """
         networks: dict[str, WirelessNetwork] = {}
-        for record in await self._get_records(XML_TAG_WIRELESS_NETWORKS):
+        for record in await self._get_records(XML_TAG_WIRELESS_NETWORKS, slot_held=slot_held):
             if network := parse_wireless_network(record):
                 networks.setdefault(network.hardware_name, network)
         return networks
 
-    async def set_wireless_network_status(self, hardware_name: str, enable: bool) -> None:
+    async def set_wireless_network_status(
+        self, hardware_name: str, enable: bool, *, slot_held: bool = False
+    ) -> None:
         """Switch a wireless network on or off.
 
         <WirelessNetworkStatus> with the network's HardwareName (API docs:
@@ -1010,12 +1048,14 @@ class SophosClient:
                     f"<Name>{_xml_escape(hardware_name)}</Name><Status>{status}</Status>"
                     "</WirelessNetworkStatus></Set>"
                 ),
-                label="Set WirelessNetworkStatus", write=True,
+                label="Set WirelessNetworkStatus", slot_held=slot_held, write=True,
             )
         except SophosTimeoutError as err:
 
             async def probe() -> bool:
-                network = (await self.get_wireless_networks()).get(hardware_name)
+                network = (
+                    await self.get_wireless_networks(slot_held=slot_held)
+                ).get(hardware_name)
                 return network is not None and network.enabled is enable
 
             await self._read_back_after_timeout(
@@ -1026,7 +1066,9 @@ class SophosClient:
 
     # ── IPsec (untested: no appliance with IPsec available) ───────────────────
 
-    async def set_ipsec_connection_active(self, name: str, active: bool) -> None:
+    async def set_ipsec_connection_active(
+        self, name: str, active: bool, *, slot_held: bool = False
+    ) -> None:
         """Activate or deactivate an IPsec connection.
 
         <VPNIPSecConnection><Active|DeActive><Name/></…> needs only the name
@@ -1043,7 +1085,7 @@ class SophosClient:
             ),
             # No read-back after a timeout: the XML API offers no documented
             # way to read a connection's active state (it comes from SNMP).
-            label=f"Set VPNIPSecConnection {action}", write=True,
+            label=f"Set VPNIPSecConnection {action}", slot_held=slot_held, write=True,
         )
         self._confirm(
             root, f"IPsec connection {name!r}",

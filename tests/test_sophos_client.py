@@ -225,6 +225,48 @@ async def test_set_web_filter_default_action_keeps_the_rule_list(
     assert xml_api.records["WebFilterPolicy"][0] == {**before, "DefaultAction": "Allow"}
 
 
+async def test_no_write_when_the_record_already_has_the_value(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """#94: the record is read inside the request slot, so it is the
+    firewall's current state. If it already holds the value, nothing is
+    written: a switch tapped off and on again before its write went out
+    costs one read, not a 10-60 s write."""
+    await client.set_firewall_rule_status("Allow LAN to IoT", True)  # already enabled
+    assert xml_api.count("set", "FirewallRule") == 0
+    assert xml_api.count("get", "FirewallRule") == 1
+
+
+@pytest.mark.usefixtures("no_readback_wait")
+async def test_write_inside_a_held_request_slot(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    """#94: a switch holds the slot itself to know when its write is sent.
+    No write may then wait for the slot a second time, also not the
+    read-back after a timed-out wireless write."""
+    xml_api.records["WirelessNetworks"] = [
+        {"Name": "Guest WiFi", "HardwareName": "wlnet1", "Status": "Enable"}
+    ]
+    xml_api.timeout_sets.add("WirelessNetworkStatus")
+    async with client.request_slot():
+        await asyncio.wait_for(
+            client.set_firewall_rule_status("Block Guest", True, slot_held=True), 5
+        )
+        await asyncio.wait_for(
+            client.set_web_filter_default_action("Kids", True, slot_held=True), 5
+        )
+        await asyncio.wait_for(
+            client.set_wireless_network_status("wlnet1", False, slot_held=True), 5
+        )
+        await asyncio.wait_for(
+            client.set_ipsec_connection_active("Azure_VPN", True, slot_held=True), 5
+        )
+    assert xml_api.count("set", "FirewallRule") == 1
+    assert xml_api.count("set", "WebFilterPolicy") == 1
+    assert xml_api.records["WirelessNetworks"][0]["Status"] == "Disable"
+    assert xml_api.ipsec_actions == [("Active", "Azure_VPN")]
+
+
 async def test_fake_rejects_a_partial_update_like_sfos(client: SophosClient) -> None:
     """The request v1.1.0 sent: the fake answers it like SFOS (501)."""
     root = await client._post(client._request(
