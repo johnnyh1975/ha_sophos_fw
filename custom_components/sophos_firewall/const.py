@@ -1,4 +1,5 @@
 """Constants for the Sophos Firewall integration.
+# Ruleset test (#66): this PR is closed without merging.
 
 All magic strings, OIDs, XML tags, and tunable defaults live here.
 Never import from other integration modules in this file to avoid circular imports.
