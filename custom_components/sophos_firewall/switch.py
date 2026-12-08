@@ -1,11 +1,14 @@
 """Switch platform for the Sophos Firewall integration.
 
-Switches exist only with write access enabled. After a successful write the
-new state is shown optimistically until the written endpoint has actually
-been re-read from the firewall.
+Switches exist only with write access enabled. A tap shows the target state
+at once, marked pending (hourglass icon, ``pending`` attribute), while the
+service call waits for the confirmed write (#94); on failure the switch flips
+back. After the write the new state is kept until the written endpoint has
+actually been re-read from the firewall.
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -36,8 +39,11 @@ from .entity import (
 from .models import FirewallRule, SnmpData, VpnTunnel, WebFilterPolicy, WirelessNetwork, XmlData
 from .sophos_client import SophosAPIError, SophosClient, SophosError
 
-# Writes go to the firewall one at a time.
-PARALLEL_UPDATES = 1
+# No limit here: SophosClient sends one request at a time anyway (its request
+# slot). With 1, Home Assistant held a second tap back until the first write
+# was confirmed, 10-60 s later, so the switch could neither show the new
+# target nor merge the two requests (#94).
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -114,19 +120,36 @@ def _ipsec_items(data: SnmpData) -> dict[str, VpnTunnel] | None:
 class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     SophosEntity[CoordinatorT], SwitchEntity
 ):
-    """Common write/optimistic-state handling."""
+    """Common write/optimistic-state handling (#94).
+
+    Requests queue up as waiters; one task per switch writes them. It takes
+    the waiters only once it holds the client's request slot, so everything
+    requested until the write is sent becomes one write of the last target,
+    and a target the firewall already has is not written at all
+    (``_update_field``). Each caller awaits the write that served it and gets
+    its real result.
+    """
 
     _attr_entity_category = EntityCategory.CONFIG
+    # Means something only while a write is pending.
+    _unrecorded_attributes = frozenset({"pending"})
 
     def __init__(self, coordinator: CoordinatorT, suffix: str, endpoint: str) -> None:
         super().__init__(coordinator, suffix, endpoint)
         self._optimistic: bool | None = None
         self._written_at: float | None = None
+        self._waiters: list[tuple[bool, asyncio.Future[None]]] = []
+        self._writer: asyncio.Task[None] | None = None
+
+    @property
+    def _client(self) -> SophosClient:
+        raise NotImplementedError
 
     def _actual(self) -> bool | None:
         raise NotImplementedError
 
     async def _write(self, on: bool) -> None:
+        """Write ``on``; called with the client's request slot held."""
         raise NotImplementedError
 
     @property
@@ -135,9 +158,26 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
             return self._optimistic
         return self._actual()
 
+    @property
+    def _pending(self) -> bool:
+        return self._writer is not None and not self._writer.done()
+
+    @property
+    def icon(self) -> str | None:
+        # Only while pending; otherwise the icons from icons.json apply.
+        return "mdi:timer-sand" if self._pending else super().icon
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"pending": self._pending}
+
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Drop the optimistic state once the endpoint was re-read after the write."""
+        """Drop the optimistic state once the endpoint was re-read after the write.
+
+        ``_written_at`` stays unset while a write is pending, so a poll that
+        was already running when the user tapped can't flip the switch back.
+        """
         fetched = self.coordinator.fetched_at(self._endpoint or "")
         if self._written_at is not None and fetched is not None and fetched > self._written_at:
             self._optimistic = None
@@ -153,24 +193,86 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     async def _set(self, on: bool) -> None:
         # HA sets the caller's context on the entity before calling turn_on/off.
         await async_require_admin(self.hass, self._context)
+        done: asyncio.Future[None] = self.hass.loop.create_future()
+        self._waiters.append((on, done))
+        self._optimistic = on
+        self._written_at = None
+        if not self._pending:
+            self._writer = self.hass.async_create_background_task(
+                self._write_queued(), f"sophos_firewall write {self.entity_id}"
+            )
+        self.async_write_ha_state()
         try:
-            await self._write(on)
+            await done
         except SophosError as exc:
-            self.coordinator.async_schedule_refresh_endpoints(self._endpoint or "")
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="write_failed",
                 translation_placeholders={"name": self._object_name, "error": str(exc)},
             ) from exc
-        self._optimistic = on
-        self._written_at = time.monotonic()
+
+    async def _write_queued(self) -> None:
+        """Write until no request is left, one write per batch of waiters."""
+        batch: list[tuple[bool, asyncio.Future[None]]] = []
+        # The last target the firewall confirmed in this run: after a later
+        # write fails, that is its state, not the poll from before the run.
+        confirmed: bool | None = None
+        try:
+            while self._waiters:
+                async with self._client.request_slot():
+                    # Everything requested until now is served by this write.
+                    batch, self._waiters = self._waiters, []
+                    try:
+                        await self._write(batch[-1][0])
+                    except Exception as exc:  # noqa: BLE001 -- every caller gets it
+                        _settle(batch, exc)
+                        if not self._waiters:
+                            # Flip back: to the confirmed write of this run,
+                            # held until the re-read; else to the poll's state.
+                            self._optimistic = confirmed
+                            self._written_at = (
+                                time.monotonic() if confirmed is not None else None
+                            )
+                    else:
+                        confirmed = batch[-1][0]
+                        _settle(batch, None)
+                        if not self._waiters:
+                            self._written_at = time.monotonic()
+                    batch = []
+        except asyncio.CancelledError:
+            # Unloaded while waiting or writing: no caller may wait forever.
+            # A write already sent is cancelled with its read-back, and the
+            # firewall may still apply it; the re-read after the reload shows
+            # the truth.
+            for _, done in (*batch, *self._waiters):
+                done.cancel()
+            self._waiters = []
+            self._writer = None
+            raise
+        self._writer = None
         self.async_write_ha_state()
         # Reported back now; the re-read follows in the background (#40).
         self.coordinator.async_schedule_refresh_endpoints(self._endpoint or "")
 
+    async def async_will_remove_from_hass(self) -> None:
+        if self._writer is not None:
+            self._writer.cancel()
+        await super().async_will_remove_from_hass()
+
     @property
     def _object_name(self) -> str:
         raise NotImplementedError
+
+
+def _settle(batch: list[tuple[bool, asyncio.Future[None]]], exc: Exception | None) -> None:
+    """Give every caller of a batch the write's result (a caller may be gone)."""
+    for _, done in batch:
+        if done.done():
+            continue
+        if exc is None:
+            done.set_result(None)
+        else:
+            done.set_exception(exc)
 
 
 class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -191,8 +293,12 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
         rule = (self.coordinator.data.firewall_rules or {}).get(self._name)
         return rule.enabled if rule else None
 
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
+
     async def _write(self, on: bool) -> None:
-        await self.coordinator.client.set_firewall_rule_status(self._name, on)
+        await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
 
 
 class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -213,8 +319,12 @@ class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
         policy = (self.coordinator.data.web_filter_policies or {}).get(self._name)
         return policy.allows if policy else None
 
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
+
     async def _write(self, on: bool) -> None:
-        await self.coordinator.client.set_web_filter_default_action(self._name, on)
+        await self._client.set_web_filter_default_action(self._name, on, slot_held=True)
 
 
 class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -244,11 +354,18 @@ class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = super().extra_state_attributes
         network = self._network()
-        return {} if network is None else {"ssid": network.ssid, "interface": self._hardware}
+        if network is not None:
+            attrs |= {"ssid": network.ssid, "interface": self._hardware}
+        return attrs
+
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
 
     async def _write(self, on: bool) -> None:
-        await self.coordinator.client.set_wireless_network_status(self._hardware, on)
+        await self._client.set_wireless_network_status(self._hardware, on, slot_held=True)
 
 
 class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
@@ -266,8 +383,13 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
     ) -> None:
         super().__init__(coordinator, f"switch_ipsec_{tunnel.index}", EP_TUNNELS)
         self._index = tunnel.index
-        self._client = client
+        self._xml_client = client
         self._attr_translation_placeholders = {"name": tunnel.name}
+
+    @property
+    def _client(self) -> SophosClient:
+        # The state comes from SNMP; the write goes through the XML API.
+        return self._xml_client
 
     def _tunnel(self) -> VpnTunnel | None:
         return (self.coordinator.data.tunnels or {}).get(self._index)
@@ -289,4 +411,4 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
         tunnel = self._tunnel()
         if tunnel is None or not tunnel.name:
             raise SophosAPIError(f"IPsec connection #{self._index} is no longer reported")
-        await self._client.set_ipsec_connection_active(tunnel.name, on)
+        await self._client.set_ipsec_connection_active(tunnel.name, on, slot_held=True)

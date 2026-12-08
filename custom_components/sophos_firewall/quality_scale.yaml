@@ -109,7 +109,7 @@ rules:
       endpoint once when it starts and once when it recovers.
   parallel-updates:
     status: done
-    comment: 0 for the coordinator-fed sensors, 1 for switches (one write at a time).
+    comment: 0 everywhere. The coordinators feed the sensors, and for switches the client's request slot serialises the writes (#94); with 1, Home Assistant held a second tap back until the first write was confirmed.
   reauthentication-flow: done
   test-coverage:
     status: done
