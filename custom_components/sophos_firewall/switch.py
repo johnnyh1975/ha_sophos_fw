@@ -214,6 +214,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     async def _write_queued(self) -> None:
         """Write until no request is left, one write per batch of waiters."""
         batch: list[tuple[bool, asyncio.Future[None]]] = []
+        # The last target the firewall confirmed in this run: after a later
+        # write fails, that is its state, not the poll from before the run.
+        confirmed: bool | None = None
         try:
             while self._waiters:
                 async with self._client.request_slot():
@@ -224,14 +227,23 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                     except Exception as exc:  # noqa: BLE001 -- every caller gets it
                         _settle(batch, exc)
                         if not self._waiters:
-                            self._optimistic = None  # flip back
+                            # Flip back: to the confirmed write of this run,
+                            # held until the re-read; else to the poll's state.
+                            self._optimistic = confirmed
+                            self._written_at = (
+                                time.monotonic() if confirmed is not None else None
+                            )
                     else:
+                        confirmed = batch[-1][0]
                         _settle(batch, None)
                         if not self._waiters:
                             self._written_at = time.monotonic()
                     batch = []
         except asyncio.CancelledError:
             # Unloaded while waiting or writing: no caller may wait forever.
+            # A write already sent is cancelled with its read-back, and the
+            # firewall may still apply it; the re-read after the reload shows
+            # the truth.
             for _, done in (*batch, *self._waiters):
                 done.cancel()
             self._waiters = []

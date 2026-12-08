@@ -592,6 +592,31 @@ async def test_unload_while_a_write_waits_leaves_no_caller_hanging(
     assert xml_api.count("set", "FirewallRule") == 0
 
 
+async def test_failure_after_a_confirmed_write_shows_the_confirmed_state(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Review of #98: on, then off while the on-write is sent; the on-write
+    is confirmed, the off-write fails. The firewall has "Enable", so the
+    switch shows on, not the poll from before both writes."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"  # disabled
+    xml_api.delay = 0.3
+    on = _call(hass, SERVICE_TURN_ON, entity_id)
+    await asyncio.sleep(0.45)  # the on-write is on its way
+    off = _call(hass, SERVICE_TURN_OFF, entity_id)
+    while xml_api.count("set", "FirewallRule") < 1:  # the on-write is confirmed
+        await asyncio.sleep(0.01)
+    xml_api.reject_sets.add("FirewallRule")
+    await on
+    with pytest.raises(HomeAssistantError):
+        await off
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+    assert _state(hass, entity_id) == STATE_ON
+    assert _attrs(hass, entity_id)["pending"] is False
+    await hass.async_block_till_done(wait_background_tasks=True)  # the re-read
+    assert _state(hass, entity_id) == STATE_ON
+
+
 async def test_poll_answered_during_the_write_does_not_flip_the_switch(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
