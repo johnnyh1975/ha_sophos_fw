@@ -64,6 +64,7 @@ from .const import (
     CONF_POLL_SNMP_TRAFFIC,
     CONF_POLL_SNMP_WIFI,
     CONF_POLL_XML_MAC_HOSTS,
+    CONF_POLL_XML_NAT,
     CONF_POLL_XML_WIRELESS,
     CONF_POLL_SNMP_TUNNELS,
     CONF_POLL_XML_BACKUP,
@@ -95,6 +96,7 @@ from .const import (
     DEFAULT_POLL_SNMP_TRAFFIC,
     DEFAULT_POLL_SNMP_WIFI,
     DEFAULT_POLL_XML_MAC_HOSTS,
+    DEFAULT_POLL_XML_NAT,
     DEFAULT_POLL_XML_WIRELESS,
     DEFAULT_POLL_SNMP_TUNNELS,
     DEFAULT_POLL_XML_BACKUP,
@@ -268,6 +270,7 @@ def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any
             (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES, False),
             (CONF_POLL_XML_WEBFILTER, DEFAULT_POLL_XML_WEBFILTER, False),
             (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS, False),
+            (CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT, False),
         ),
         "vpn_wireless": toggles(
             (CONF_POLL_SNMP_TUNNELS, DEFAULT_POLL_SNMP_TUNNELS, True),

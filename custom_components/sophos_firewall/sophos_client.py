@@ -59,6 +59,7 @@ from .const import (
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
+    XML_TAG_NAT_RULE,
     XML_TAG_WEB_FILTER,
 )
 from .models import (
@@ -68,9 +69,11 @@ from .models import (
     FirewallRule,
     Interface,
     MacHost,
+    NatRule,
     WebFilterPolicy,
     WirelessNetwork,
 )
+from .nat import classify_nat_rule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -372,6 +375,43 @@ def parse_mac_host(record: Mapping[str, Any]) -> MacHost | None:
     )
 
 
+def _child_names(record: Mapping[str, Any], container: str, child: str) -> tuple[str, ...]:
+    """Texts of ``<container><child>…</child>…</container>``: one, several or none."""
+    holder = record.get(container)
+    raw = holder.get(child, []) if isinstance(holder, Mapping) else []
+    values = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+    return tuple(v.strip() for v in values if isinstance(v, str) and v.strip())
+
+
+def parse_nat_rule(record: Mapping[str, Any]) -> NatRule | None:
+    """Parse one <NATRule> record (#67).
+
+    Shape from a real firewall (SFVH, SFOS 22.0.1 MR-1, 17 rules, #67):
+    Status Enable/Disable, LinkedFirewallrule "None" or a rule name,
+    TranslatedDestination/TranslatedSource/TranslatedService a host or
+    service object or "Original", OriginalServices/Service and
+    InboundInterfaces/Interface with one or several children. Every field
+    may be missing (reflexive rules have no services; the MTA rule no
+    networks); a missing translation counts as "Original".
+    """
+    if (name := _text(record, "Name")) is None:
+        return None
+    destination = _text(record, "TranslatedDestination")
+    return NatRule(
+        name=name,
+        enabled=_equals(_text(record, "Status"), "enable"),
+        kind=classify_nat_rule(
+            _text(record, "LinkedFirewallrule"), destination,
+            _text(record, "TranslatedSource"),
+        ),
+        translated_destination=destination,
+        translated_service=_text(record, "TranslatedService"),
+        services=_child_names(record, "OriginalServices", "Service"),
+        inbound_interfaces=_child_names(record, "InboundInterfaces", "Interface"),
+        ip_family=_text(record, "IPFamily"),
+    )
+
+
 def parse_admin(record: Mapping[str, Any]) -> AdminSettings:
     """Parse the <AdminSettings> record."""
     return AdminSettings(hostname=_text(_path(record, "HostnameSettings"), "HostName"))
@@ -587,6 +627,10 @@ class SophosClient:
     async def get_mac_hosts(self) -> dict[str, MacHost]:
         """Return all MAC host objects keyed by name."""
         return _by_name(parse_mac_host(r) for r in await self._get_records(XML_TAG_MAC_HOST))
+
+    async def get_nat_rules(self) -> dict[str, NatRule]:
+        """Return all NAT rules keyed by name (#67)."""
+        return _by_name(parse_nat_rule(r) for r in await self._get_records(XML_TAG_NAT_RULE))
 
     async def get_backup(self) -> BackupSettings:
         """Return the scheduled-backup configuration."""
@@ -1163,7 +1207,7 @@ class SophosClient:
         )
 
 
-def _by_name[T: (Interface, FirewallRule, WebFilterPolicy, DhcpServer, MacHost)](
+def _by_name[T: (Interface, FirewallRule, WebFilterPolicy, DhcpServer, MacHost, NatRule)](
     items: Iterable[T | None],
 ) -> dict[str, T]:
     """Collect parsed records into a dict keyed by name, dropping None."""

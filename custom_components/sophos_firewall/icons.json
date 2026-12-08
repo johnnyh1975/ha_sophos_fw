@@ -34,6 +34,12 @@
         "state": {
           "off": "mdi:access-point-off"
         }
+      },
+      "port_forward": {
+        "default": "mdi:lan-connect",
+        "state": {
+          "off": "mdi:lan-disconnect"
+        }
       }
     },
     "sensor": {
@@ -145,6 +151,9 @@
       },
       "mac_host_list": {
         "default": "mdi:tag-multiple-outline"
+      },
+      "open_port_forwards": {
+        "default": "mdi:server-network"
       }
     },
     "switch": {

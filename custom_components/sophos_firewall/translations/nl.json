@@ -202,12 +202,14 @@
             "data": {
               "poll_xml_fw_rules": "Firewallregels",
               "poll_xml_webfilter": "Webfilterbeleid",
-              "poll_xml_mac_hosts": "MAC-hosts"
+              "poll_xml_mac_hosts": "MAC-hosts",
+              "poll_xml_nat_rules": "Port forwards"
             },
             "data_description": {
               "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
               "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
-              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde."
+              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
+              "poll_xml_nat_rules": "Welke servers en diensten de NAT-regels naar internet openen, alleen-lezen, op een apparaat \"Port forwards\". Eén XML-verzoek extra per ronde."
             }
           },
           "vpn_wireless": {
@@ -291,6 +293,9 @@
       },
       "access_point": {
         "name": "Toegangspunt {name}"
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "sensor": {
@@ -443,6 +448,9 @@
       },
       "mac_host_list": {
         "name": "MAC-adressen"
+      },
+      "open_port_forwards": {
+        "name": "Open"
       }
     },
     "switch": {
@@ -724,6 +732,11 @@
         "des": "DES",
         "none": "Geen"
       }
+    }
+  },
+  "device": {
+    "port_forwards": {
+      "name": "Port forwards"
     }
   }
 }

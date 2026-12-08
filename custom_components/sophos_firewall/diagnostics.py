@@ -5,7 +5,8 @@ hostname (it often names the owner or household, #63), the appliance serial
 number, all
 DHCP lease details (MAC, IP, hostname), MAC host names and addresses
 (only counts remain), wireless SSIDs (findable on public
-Wi-Fi maps) and access-point IP addresses are redacted. For the static leases
+Wi-Fi maps), access-point IP addresses and the servers of NAT rules are
+redacted. For the static leases
 only their number and field names are kept: without them a parser that
 read every mapping as one empty lease (#29) looked like any redacted list.
 """
@@ -39,6 +40,9 @@ TO_REDACT = {
     "serial",
     "ssid",
     "ip_address",
+    # NAT rules (#67): the translated destination is a host object, and the
+    # wizard puts the server's address in its name.
+    "translated_destination",
 }
 
 

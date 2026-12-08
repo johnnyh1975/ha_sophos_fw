@@ -1,0 +1,103 @@
+"""Port forwards: which services the NAT rules expose, and on which servers (#67).
+
+Read-only (step 1 of #67). The rules come from ``<Get><NATRule/></Get>``;
+field names and shapes from a real firewall (SFVH, SFOS 22.0.1 MR-1,
+API 2200.1, 17 rules, #67) and the Sophos API documentation "Add/Edit NAT
+policy" (SFOS 22.0).
+
+A rule's kind follows from its translation fields (checked against all 17
+rules of that capture: 5 forwards, 5 loopback, 6 source-only, 1 linked):
+
+* ``linked``: ``LinkedFirewallrule`` set (not "None"); checked first.
+* ``forward``: the destination is translated, the source is not.
+* ``loopback``: destination and source are translated. SFOS creates one per
+  forward; it has no inbound interface and also forwards traffic from the
+  internet: with the forward off, the server stayed reachable from outside
+  (field test #67). So a loopback rule exposes its server like a forward.
+* ``source``: only the source is translated (reflexive rules, SNAT).
+* ``other``: nothing translated.
+
+A missing ``Translated…`` field counts as "Original".
+
+What is exposed is a server (the translated destination, a host object)
+and a service (the original service, which is what arrives from outside;
+``TranslatedService`` is only shown). It is open while at least one enabled
+forward or loopback rule translates that service to that server. Original
+destinations are not compared: a forward and its loopback rule can differ
+there (#67).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from .models import NatRule
+
+KIND_LINKED = "linked"
+KIND_FORWARD = "forward"
+KIND_LOOPBACK = "loopback"
+KIND_SOURCE = "source"
+KIND_OTHER = "other"
+
+#: Kinds that let traffic from outside reach a server.
+_EXPOSING = (KIND_FORWARD, KIND_LOOPBACK)
+
+#: OriginalServices empty: the rule applies to every service.
+ANY_SERVICE = "Any"
+
+
+def classify_nat_rule(
+    linked_rule: str | None, translated_destination: str | None, translated_source: str | None
+) -> str:
+    """The kind of a NAT rule; see the module docstring."""
+    if linked_rule and linked_rule.lower() != "none":
+        return KIND_LINKED
+    destination = (translated_destination or "Original").lower() != "original"
+    source = (translated_source or "Original").lower() != "original"
+    if destination:
+        return KIND_LOOPBACK if source else KIND_FORWARD
+    return KIND_SOURCE if source else KIND_OTHER
+
+
+@dataclass(frozen=True, slots=True)
+class ExposedService:
+    """A server and a service the NAT rules forward to it."""
+
+    server: str
+    service: str
+    rules: tuple[NatRule, ...]
+
+    @property
+    def is_open(self) -> bool:
+        return any(rule.enabled for rule in self.rules)
+
+    @property
+    def unique_suffix(self) -> str:
+        """``natfwd_`` + the length of the server name + both names.
+
+        The length makes the split unambiguous whatever characters the
+        object names contain: "a_b" + "c" and "a" + "b_c" stay apart. Which
+        characters SFOS forbids in host and service names is not
+        documented for these objects (#67).
+        """
+        return f"natfwd_{len(self.server)}:{self.server}_{self.service}"
+
+
+def exposed_services(rules: Iterable[NatRule]) -> dict[str, ExposedService]:
+    """Every server and service a forward or loopback rule exposes, by unique suffix."""
+    grouped: dict[tuple[str, str], list[NatRule]] = {}
+    for rule in rules:
+        if rule.kind not in _EXPOSING or not rule.translated_destination:
+            continue
+        for service in rule.services or (ANY_SERVICE,):
+            grouped.setdefault((rule.translated_destination, service), []).append(rule)
+    exposed = (
+        ExposedService(server, service, tuple(found))
+        for (server, service), found in sorted(grouped.items())
+    )
+    return {item.unique_suffix: item for item in exposed}
+
+
+def nat_items(data_rules: Mapping[str, NatRule] | None) -> dict[str, ExposedService] | None:
+    """For DynamicFamily: None while the rules were never fetched."""
+    return None if data_rules is None else exposed_services(data_rules.values())

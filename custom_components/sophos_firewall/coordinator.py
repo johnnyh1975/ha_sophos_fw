@@ -67,6 +67,7 @@ from .const import (
     CONF_POLL_SNMP_TRAFFIC,
     CONF_POLL_SNMP_WIFI,
     CONF_POLL_XML_MAC_HOSTS,
+    CONF_POLL_XML_NAT,
     CONF_POLL_XML_WIRELESS,
     CONF_POLL_SNMP_TUNNELS,
     CONF_POLL_XML_BACKUP,
@@ -84,6 +85,7 @@ from .const import (
     DEFAULT_POLL_SNMP_TRAFFIC,
     DEFAULT_POLL_SNMP_WIFI,
     DEFAULT_POLL_XML_MAC_HOSTS,
+    DEFAULT_POLL_XML_NAT,
     DEFAULT_POLL_XML_WIRELESS,
     DEFAULT_POLL_SNMP_TUNNELS,
     DEFAULT_POLL_XML_BACKUP,
@@ -108,6 +110,7 @@ from .const import (
     EP_LINKS,
     EP_POE,
     EP_MAC_HOSTS,
+    EP_NAT_RULES,
     EP_WIRELESS,
     EP_TRAFFIC,
     EP_TUNNELS,
@@ -475,6 +478,10 @@ _XML_ENDPOINTS: tuple[Endpoint[SophosClient], ...] = (
              CONF_POLL_XML_WIRELESS, DEFAULT_POLL_XML_WIRELESS),
     Endpoint(EP_MAC_HOSTS, Tier.STATIC, lambda c: c.get_mac_hosts(),
              CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS),
+    # Port forwards (#67): 10 minutes like firewall rules; people check right
+    # after a change in the web admin.
+    Endpoint(EP_NAT_RULES, Tier.OPERATIVE, lambda c: c.get_nat_rules(),
+             CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT),
 )
 
 
