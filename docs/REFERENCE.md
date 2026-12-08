@@ -299,9 +299,11 @@ own. Each data source belongs to a tier:
   seconds) and also starts in the background.
 - **A switch** first reads the whole rule or policy, changes only the one
   value and writes the whole object back; the API requires this. Then the list
-  is read again at once, regardless of its tier. The switch shows the new
-  state as soon as the firewall has confirmed the change; the re-read follows
-  in the background.
+  is read again at once, regardless of its tier. The switch shows the target
+  state at once, with the icon `mdi:timer-sand` and the attribute
+  `pending: true` (not recorded), and the action returns once the firewall
+  has confirmed the change; the re-read follows in the background. If the
+  write fails, the switch shows the last confirmed state again.
 - **If a data source fails,** only the entities of that source become
   "Unavailable". No substitute values such as 0 are shown. The integration
   logs the failure once and the recovery once as well.
