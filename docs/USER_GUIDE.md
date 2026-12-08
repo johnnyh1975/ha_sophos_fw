@@ -220,9 +220,13 @@ What this does not cover:
   the switches out of such bridges if that matters to you. Voice over IP calls
   run as a user without admin rights and are refused.
 
-**A switch is not instant.** It shows the new state once the firewall has
-confirmed the write, which takes 10 to 60 seconds, sometimes longer. Tapping
-again in the meantime sends the change once more.
+**A switch shows the new state at once, with an hourglass,** until the
+firewall has confirmed the write: 10 to 60 seconds, sometimes longer. If the
+write fails, the switch flips back and says why. Tapping again in the
+meantime doesn't queue a second write: the same state joins the pending
+write, and the opposite state replaces it if it hasn't gone out yet, or
+follows it if it has. An automation that switches it waits for the
+confirmation, as before.
 
 ### Data and intervals
 
