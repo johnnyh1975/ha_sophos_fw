@@ -12,7 +12,7 @@
           "verify_ssl": "Verificar certificado TLS"
         },
         "data_description": {
-          "host": "Endereço IP ou nome do anfitrião da firewall.",
+          "host": "Endereço IP ou nome de anfitrião da firewall. Um endereço colado como https://firewall:4444 também define a porta.",
           "port": "Porta da consola de administração web / XML API, normalmente 4444.",
           "username": "Um administrador da firewall. Recomenda-se um administrador de API dedicado com um perfil só de leitura (leitura/escrita apenas se ativar o acesso de escrita).",
           "password": "Palavra-passe desse administrador.",
@@ -82,10 +82,10 @@
           "verify_ssl": "Verificar certificado TLS"
         },
         "data_description": {
-          "host": "Endereço IP ou nome do anfitrião da firewall.",
+          "host": "Endereço IP ou nome de anfitrião da firewall. Um endereço colado como https://firewall:4444 também define a porta.",
           "port": "Porta da consola de administração web / XML API, normalmente 4444.",
           "username": "Um administrador da firewall. Recomenda-se um administrador de API dedicado com um perfil só de leitura (leitura/escrita apenas se ativar o acesso de escrita).",
-          "password": "Palavra-passe desse administrador.",
+          "password": "Deixe vazio para manter a palavra-passe guardada.",
           "verify_ssl": "Deixe desligado para o certificado autoassinado da firewall. Ligue se a firewall usar um certificado em que o Home Assistant confia."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "A firewall rejeitou o utilizador SNMPv3. Verifique o nome de utilizador, a palavra-passe de autenticação e o algoritmo de autenticação.",
       "snmp_v3_no_answer": "O agente SNMP não responde. Ou o SNMP não está ativado na firewall ou não está permitido para a zona do Home Assistant em Device access, ou a palavra-passe ou o algoritmo de cifra estão errados: nesse caso, a firewall não responde de todo.",
       "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra.",
-      "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS»."
+      "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
+      "invalid_host": "Anfitrião inválido: introduza um endereço IP ou nome de anfitrião, opcionalmente com :porta."
     },
     "abort": {
       "already_configured": "Esta firewall já está configurada.",

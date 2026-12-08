@@ -12,7 +12,7 @@
           "verify_ssl": "TLS-certificaat verifiëren"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam van de firewall.",
+          "host": "IP-adres of hostnaam van de firewall. Een geplakt adres zoals https://firewall:4444 zet ook de poort.",
           "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
           "username": "Een firewallbeheerder. Een aparte API-beheerder met een alleen-lezenprofiel wordt aanbevolen (lezen/schrijven alleen als je schrijftoegang inschakelt).",
           "password": "Wachtwoord van die beheerder.",
@@ -82,10 +82,10 @@
           "verify_ssl": "TLS-certificaat verifiëren"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam van de firewall.",
+          "host": "IP-adres of hostnaam van de firewall. Een geplakt adres zoals https://firewall:4444 zet ook de poort.",
           "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
           "username": "Een firewallbeheerder. Een aparte API-beheerder met een alleen-lezenprofiel wordt aanbevolen (lezen/schrijven alleen als je schrijftoegang inschakelt).",
-          "password": "Wachtwoord van die beheerder.",
+          "password": "Leeg laten om het opgeslagen wachtwoord te behouden.",
           "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
-      "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit."
+      "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
+      "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",

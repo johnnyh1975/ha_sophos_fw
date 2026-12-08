@@ -30,6 +30,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import voluptuous as vol
+from yarl import URL
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigEntry,
@@ -140,12 +141,15 @@ def _defaults(_key: str, default: Any) -> Any:
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
 
-def _connection_schema(get: Getter = _defaults) -> vol.Schema:
+def _connection_schema(get: Getter = _defaults, *, keep_password: bool = False) -> vol.Schema:
+    """The connection form. With ``keep_password`` (reconfigure) the password
+    may stay empty and the stored one is kept (#71)."""
     host_default = get(CONF_HOST, None)
     host_key = (
         vol.Required(CONF_HOST) if host_default is None
         else vol.Required(CONF_HOST, default=host_default)
     )
+    password_key = vol.Optional(CONF_PASSWORD) if keep_password else vol.Required(CONF_PASSWORD)
     return vol.Schema(
         {
             host_key: str,
@@ -153,7 +157,7 @@ def _connection_schema(get: Getter = _defaults) -> vol.Schema:
                 vol.Coerce(int), vol.Range(min=1, max=65535)
             ),
             vol.Required(CONF_USERNAME, default=get(CONF_USERNAME, DEFAULT_USERNAME)): str,
-            vol.Required(CONF_PASSWORD): str,
+            password_key: str,
             vol.Required(CONF_VERIFY_SSL, default=get(CONF_VERIFY_SSL, False)): bool,
         }
     )
@@ -320,6 +324,42 @@ def _flatten(user_input: Mapping[str, Any]) -> dict[str, Any]:
     return flat
 
 
+# ── Host field ────────────────────────────────────────────────────────────────
+
+
+def _split_host(value: str) -> tuple[str, int | None] | None:
+    """Host and port from what was typed or pasted into the host field (#71).
+
+    A plain host name or address stays exactly as typed, a bare IPv6
+    address included. A pasted URL ("https://fw.example:4444/webconsole/…")
+    or "host:port" gives the host and the port; scheme, user and path are
+    dropped. None when no host is left or the port is not a valid number.
+    """
+    value = value.strip()
+    if not value:
+        return None
+    if "://" not in value and not value.startswith("[") and value.count(":") > 1:
+        return value, None  # a bare IPv6 address
+    if not any(mark in value for mark in ("://", "/", ":", "@", "[")):
+        return value, None
+    try:
+        url = URL(value if "://" in value else f"//{value}")
+        host, port = url.host, url.explicit_port
+    except ValueError:  # port not a number or out of range
+        return None
+    if not host or port == 0:
+        return None
+    return host, port
+
+
+def _connection_input(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    """The form's input with host and port split; a port in the host wins."""
+    if (split := _split_host(user_input[CONF_HOST])) is None:
+        return dict(user_input), {CONF_HOST: "invalid_host"}
+    host, port = split
+    return {**user_input, CONF_HOST: host, **({CONF_PORT: port} if port else {})}, {}
+
+
 # ── Connection tests ──────────────────────────────────────────────────────────
 
 
@@ -428,17 +468,19 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         """Step 1: connection settings."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            self._async_abort_entries_match(
-                {CONF_HOST: user_input[CONF_HOST], CONF_PORT: user_input[CONF_PORT]}
-            )
-            errors, hostname = await async_connect_and_read_hostname(self.hass, user_input)
+            connection, errors = _connection_input(user_input)
+            if not errors:
+                self._async_abort_entries_match(
+                    {CONF_HOST: connection[CONF_HOST], CONF_PORT: connection[CONF_PORT]}
+                )
+                errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
             if not errors:
                 await self.async_set_unique_id(
-                    f"{user_input[CONF_HOST]}:{user_input[CONF_PORT]}"
+                    f"{connection[CONF_HOST]}:{connection[CONF_PORT]}"
                 )
                 self._abort_if_unique_id_configured()
-                self._connection = user_input
-                self._title = hostname or user_input[CONF_HOST]
+                self._connection = connection
+                self._title = hostname or connection[CONF_HOST]
                 return await self.async_step_snmp()
 
         return self.async_show_form(
@@ -575,24 +617,32 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            host, port = user_input[CONF_HOST], user_input[CONF_PORT]
+            connection, errors = _connection_input(user_input)
+            # An empty password keeps the stored one (#71): the form cannot
+            # show it, and retyping it only to change the host is a trap.
+            if not connection.get(CONF_PASSWORD):
+                connection[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
+            host, port = connection[CONF_HOST], connection[CONF_PORT]
             for other in self._async_current_entries(include_ignore=False):
-                if other.entry_id != entry.entry_id and (
+                if not errors and other.entry_id != entry.entry_id and (
                     (other.data.get(CONF_HOST), other.data.get(CONF_PORT)) == (host, port)
                     or other.unique_id == f"{host}:{port}"
                 ):
                     return self.async_abort(reason="already_configured")
-            errors = await async_test_xml_connection(self.hass, user_input)
+            if not errors:
+                errors = await async_test_xml_connection(self.hass, connection)
             if not errors:
                 return self._async_update_and_finish(
                     entry,
                     unique_id=f"{host}:{port}",
                     title=host if entry.title == entry.data[CONF_HOST] else entry.title,
-                    data={**entry.data, **user_input},
+                    data={**entry.data, **connection},
                 )
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_connection_schema(lambda key, default: entry.data.get(key, default)),
+            data_schema=_connection_schema(
+                lambda key, default: entry.data.get(key, default), keep_password=True
+            ),
             description_placeholders={"host": entry.data[CONF_HOST]},
             errors=errors,
         )
