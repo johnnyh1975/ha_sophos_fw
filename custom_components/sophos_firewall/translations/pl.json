@@ -517,6 +517,21 @@
     },
     "not_a_mac_host_device": {
       "message": "Wybrane urządzenie nie jest hostem MAC we wpisie {title}."
+    },
+    "mac_host_name_taken": {
+      "message": "Istnieje już host (IP lub MAC) o nazwie {name}. Wybierz inną nazwę."
+    },
+    "device_not_found": {
+      "message": "Wybrane urządzenie nie istnieje."
+    },
+    "device_no_mac": {
+      "message": "Urządzenie {device} nie ma adresu MAC."
+    },
+    "device_several_macs": {
+      "message": "Urządzenie {device} ma kilka adresów MAC. Zamiast tego wpisz adres MAC."
+    },
+    "device_name_invalid": {
+      "message": "Nazwy urządzenia {device} nie można użyć dla hosta MAC (maks. 60 znaków, bez przecinka). Wpisz nazwę."
     }
   },
   "issues": {
@@ -655,6 +670,42 @@
         "network_device": {
           "name": "Urządzenie hosta MAC",
           "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+        }
+      }
+    },
+    "create_mac_host": {
+      "name": "Utwórz host MAC",
+      "description": "Tworzy na zaporze host MAC (jeden adres MAC), np. do użycia jako źródło reguły zapory. Jeśli host MAC z tym adresem już istnieje, zostaje zwrócony i nic nie jest tworzone. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "mac": {
+          "name": "Adres MAC",
+          "description": "Adres MAC urządzenia, np. 02:00:5E:10:00:01."
+        },
+        "name": {
+          "name": "Nazwa",
+          "description": "Nazwa nowego hosta MAC; maks. 60 znaków, bez przecinka. Domyślnie: „HA” i adres, np. „HA 02:00:5E:10:00:01”."
+        }
+      }
+    },
+    "create_mac_host_from_device": {
+      "name": "Utwórz host MAC z urządzenia",
+      "description": "Tworzy na zaporze host MAC dla urządzenia dowolnej integracji, z adresu MAC tego urządzenia. Urządzenie musi mieć dokładnie jeden adres MAC; w przeciwnym razie akcja kończy się komunikatem. Jeśli host MAC z tym adresem już istnieje, zostaje zwrócony i nic nie jest tworzone. Wymaga opcji „Zezwalaj na zmiany”.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "device": {
+          "name": "Urządzenie",
+          "description": "Urządzenie dowolnej integracji z dokładnie jednym adresem MAC. Lista pokazuje wszystkie urządzenia; urządzenie bez dokładnie jednego adresu MAC zostanie odrzucone."
+        },
+        "name": {
+          "name": "Nazwa (zastępuje)",
+          "description": "Zostaw puste, aby użyć nazwy urządzenia (nadanej przez ciebie, a w przeciwnym razie nazwy z integracji). Maks. 60 znaków, bez przecinka."
         }
       }
     }

@@ -1,5 +1,6 @@
 """Actions: block or unblock a site (URL group) or a device (IP host group),
-and add or remove a host object in a firewall rule's source networks.
+add or remove a host object in a firewall rule's source networks, and create
+a MAC host for a device.
 
 The integration does not create rules. The user prepares the firewall once:
 a web filter URL group used by a web policy (for sites), or an IP host group
@@ -26,7 +27,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.json import JsonValueType
 
-from .const import CONF_WRITE_ACCESS, DOMAIN
+from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
 from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
@@ -41,6 +42,9 @@ ATTR_RULE = "rule"
 ATTR_NETWORK = "network"
 ATTR_RULE_ENTITY = "rule_entity"
 ATTR_NETWORK_DEVICE = "network_device"
+ATTR_MAC = "mac"
+ATTR_DEVICE = "device"
+ATTR_NAME = "name"
 
 SERVICE_BLOCK_URL = "block_url"
 SERVICE_UNBLOCK_URL = "unblock_url"
@@ -48,6 +52,8 @@ SERVICE_BLOCK_DEVICE = "block_device"
 SERVICE_UNBLOCK_DEVICE = "unblock_device"
 SERVICE_ADD_TO_RULE = "add_to_rule"
 SERVICE_REMOVE_FROM_RULE = "remove_from_rule"
+SERVICE_CREATE_MAC_HOST = "create_mac_host"
+SERVICE_CREATE_MAC_HOST_FROM_DEVICE = "create_mac_host_from_device"
 
 # SFOS accepts domain names only in URL groups: "You must enter a valid domain
 # name. Regular expressions aren't allowed." (SFOS 22 help); Sophos' migration
@@ -59,6 +65,12 @@ _DOMAIN_RE = re.compile(rf"^(?=.{{1,250}}$){_LABEL}(\.{_LABEL})+$")
 # IP host names: max 50 characters, no comma, not starting with "#" (API docs
 # allow 60; Sophos' migration utility truncates to 50).
 _HOST_NAME_RE = re.compile(r"^[^#,\x00-\x1f][^,\x00-\x1f]{0,49}$")
+# MAC host names: max. 60 characters (Sophos API docs "Add/Edit Mac Host",
+# SFOS 21.0), no comma (field data, SFOS 22.0.1 MR-1, #52). Control
+# characters are refused as for IP hosts.
+_MAC_HOST_NAME_RE = re.compile(r"^[^,\x00-\x1f]{1,60}$")
+# Six hex octets with ":" or "-" (one kind throughout).
+_MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}$")
 
 
 def _domain(value: Any) -> str:
@@ -82,6 +94,25 @@ def _host_name(value: Any) -> str:
     text = str(value).strip()
     if not _HOST_NAME_RE.match(text):
         raise vol.Invalid("host name: max. 50 characters, no comma, not starting with #")
+    return text
+
+
+def _mac(value: Any) -> str:
+    """Uppercase with colons: the format SFOS stores MAC hosts in (#49)."""
+    text = str(value).strip()
+    if not _MAC_RE.match(text):
+        raise vol.Invalid("expected a MAC address such as 02:00:5E:10:00:01")
+    return text.replace("-", ":").upper()
+
+
+def _valid_mac_host_name(text: str) -> bool:
+    return bool(_MAC_HOST_NAME_RE.match(text))
+
+
+def _mac_host_name(value: Any) -> str:
+    text = str(value).strip()
+    if not _valid_mac_host_name(text):
+        raise vol.Invalid("name: max. 60 characters, no comma")
     return text
 
 
@@ -115,6 +146,17 @@ RULE_SCHEMA = vol.All(
     ),
     cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
     cv.has_at_least_one_key(ATTR_NETWORK, ATTR_NETWORK_DEVICE),
+)
+
+
+# The MAC is typed, or taken from a picked device of any integration (#52).
+# Two actions rather than two exclusive fields: the action form cannot show
+# that only one of them may be filled in.
+CREATE_MAC_HOST_SCHEMA = vol.Schema(
+    {**_ENTRY, vol.Required(ATTR_MAC): _mac, vol.Optional(ATTR_NAME): _mac_host_name}
+)
+CREATE_MAC_HOST_FROM_DEVICE_SCHEMA = vol.Schema(
+    {**_ENTRY, vol.Required(ATTR_DEVICE): cv.string, vol.Optional(ATTR_NAME): _mac_host_name}
 )
 
 
@@ -258,6 +300,65 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
     return {"changed": changed}
 
 
+def _picked_device_mac(hass: HomeAssistant, device_id: str) -> tuple[str, str | None]:
+    """The single MAC of a picked device and its name (user-set name first)."""
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="device_not_found",
+        )
+    macs = {mac for kind, mac in device.connections if kind == dr.CONNECTION_NETWORK_MAC}
+    label = device.name_by_user or device.name
+    if len(macs) != 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="device_no_mac" if not macs else "device_several_macs",
+            translation_placeholders={"device": label or device_id},
+        )
+    try:
+        mac = _mac(next(iter(macs)))
+    except vol.Invalid as err:  # a connection that is no Ethernet MAC
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="device_no_mac",
+            translation_placeholders={"device": label or device_id},
+        ) from err
+    return mac, label.strip() if label else None
+
+
+async def _create_mac_host(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    entry = _entry(hass, call)
+    coordinator = entry.runtime_data.xml
+    client: SophosClient = coordinator.client
+    name: str | None = call.data.get(ATTR_NAME)
+    if ATTR_DEVICE in call.data:
+        mac, device_name = _picked_device_mac(hass, call.data[ATTR_DEVICE])
+        if name is None and device_name is not None:
+            if not _valid_mac_host_name(device_name):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="device_name_invalid",
+                    translation_placeholders={"device": device_name},
+                )
+            name = device_name
+    else:
+        mac = call.data[ATTR_MAC]
+    name = name or f"HA {mac}"
+    try:
+        changed, host = await client.create_mac_host(mac, name)
+    except SophosWriteError as err:
+        if err.code == "502":  # any IP or MAC host already has this name (#52)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="mac_host_name_taken",
+                translation_placeholders={"name": name},
+            ) from err
+        _raise(err, name)
+    except SophosError as err:
+        _raise(err, name)
+    # MAC hosts are in the static tier (30 min): show the new one right away
+    if changed and coordinator.endpoint_configured(EP_MAC_HOSTS):
+        coordinator.async_schedule_refresh_endpoints(EP_MAC_HOSTS)
+    return {"changed": changed, "host": host}
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions (once, in async_setup)."""
 
@@ -279,6 +380,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def remove_from_rule(call: ServiceCall) -> ServiceResponse:
         return await _set_rule_source(hass, call, False)
 
+    async def create_mac_host(call: ServiceCall) -> ServiceResponse:
+        return await _create_mac_host(hass, call)
+
     for service, handler, schema in (
         (SERVICE_BLOCK_URL, block_url, URL_SCHEMA),
         (SERVICE_UNBLOCK_URL, unblock_url, URL_SCHEMA),
@@ -286,6 +390,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_UNBLOCK_DEVICE, unblock_device, UNBLOCK_DEVICE_SCHEMA),
         (SERVICE_ADD_TO_RULE, add_to_rule, RULE_SCHEMA),
         (SERVICE_REMOVE_FROM_RULE, remove_from_rule, RULE_SCHEMA),
+        (SERVICE_CREATE_MAC_HOST, create_mac_host, CREATE_MAC_HOST_SCHEMA),
+        (SERVICE_CREATE_MAC_HOST_FROM_DEVICE, create_mac_host, CREATE_MAC_HOST_FROM_DEVICE_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, service, _admin_only(hass, handler), schema=schema,

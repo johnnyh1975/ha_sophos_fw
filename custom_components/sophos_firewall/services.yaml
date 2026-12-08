@@ -133,3 +133,37 @@ remove_from_rule:
               model: MAC host
             - integration: sophos_firewall
               model: MAC host list
+create_mac_host:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    mac:
+      required: true
+      example: "02:00:5E:10:00:01"
+      selector:
+        text:
+    name:
+      example: "Kids Tablet"
+      selector:
+        text:
+create_mac_host_from_device:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    device:
+      required: true
+      # Any integration: the action takes the device's MAC connection. The
+      # selector cannot filter by connections; the action refuses a device
+      # without exactly one MAC address.
+      selector:
+        device:
+    name:
+      example: "Kids Tablet"
+      selector:
+        text:

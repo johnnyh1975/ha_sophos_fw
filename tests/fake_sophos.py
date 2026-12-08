@@ -133,6 +133,11 @@ MANDATORY: dict[str, tuple[str, ...]] = {
     "WebFilterPolicy": ("Name", "DefaultAction", "DownloadFileSizeRestriction"),
     "IPHost": ("Name", "HostType", "IPAddress"),
 }
+# Tags whose names must be unique across each other (field data, #52).
+_SHARED_NAMES: dict[str, tuple[str, ...]] = {
+    "IPHost": ("IPHost", "MACHost"),
+    "MACHost": ("IPHost", "MACHost"),
+}
 # Built-in entities refuse updates (API docs: 528 "Trying to update default
 # entities which are not editable").
 def _is_default(record: dict[str, Any]) -> bool:
@@ -284,7 +289,15 @@ class FakeSophosApi:
             index = next(
                 (i for i, rec in enumerate(records) if rec.get("Name") == new.get("Name")), None
             )
-            if set_op == "add" and index is not None:
+            # IP and MAC hosts share one name namespace: adding a MACHost with
+            # the name of an IP host or a MAC host answers the same 502
+            # (field data, SFOS 22.0.1 MR-1, #52).
+            namespace = _SHARED_NAMES.get(tag, (tag,))
+            taken = any(
+                rec.get("Name") == new.get("Name")
+                for other in namespace for rec in self.records.get(other, [])
+            )
+            if set_op == "add" and taken:
                 return reply(f'{login}<{tag} transactionid=""><Status code="502">Operation failed. Entity having same name already exists.</Status></{tag}>')
             if missing := [f for f in MANDATORY.get(tag, ("Name",)) if f not in new]:
                 params = "".join(f"<Params>/{tag}/{f}</Params>" for f in missing)

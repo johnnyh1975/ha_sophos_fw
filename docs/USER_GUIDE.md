@@ -337,7 +337,9 @@ A block by IP address hits the wrong device after a DHCP address change. By
 MAC address, it stays the same device. Set up once on the firewall:
 
 1. Under *Hosts and services → MAC host*, create a MAC host for each device to
-   be blocked, e.g. "Kids Tablet".
+   be blocked, e.g. "Kids Tablet". Or let Home Assistant do it:
+   `sophos_firewall.create_mac_host_from_device` with the device picked, or
+   `create_mac_host` with its MAC address typed.
 2. Create a **placeholder**: a MAC host "HA Block Placeholder" with an unused
    address, e.g. `02:00:00:00:00:00`.
 3. Create a firewall rule "HA Blocked Devices" with the action "Drop" or
