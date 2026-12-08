@@ -208,8 +208,9 @@ reports values. They do not exist on the virtual appliance.
 All eight need *Allow changes*, can be called only by an administrator or an
 automation, and return `changed` (`true` if something was actually changed).
 After each change, the action reads the group or rule from the firewall again
-and reports an error if the change did not arrive there. They do not create
-rules or groups; how to set those up:
+and reports an error if the change did not arrive there. The two MAC host
+actions are the exception: they rely on the firewall's confirmation and read
+the hosts back only after a timeout. None of the actions creates rules or groups; how to set those up:
 [user guide](USER_GUIDE.md#5-block-sites-and-devices). Each takes the
 firewall's entry as `config_entry_id`, picked with the "Firewall" field in the
 action editor.
