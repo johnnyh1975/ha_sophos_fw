@@ -51,6 +51,7 @@ The maintainers are about nine hours apart, so a review round costs a day. Pull 
 - **"Approve after 1 and 2"** is a promise, not an approval. For the first group, the author pushes 1 and 2 and asks for a fresh approval: the ruleset dismisses the earlier one on every push ("Dismiss stale approvals", "Require approval of the most recent push"), and both settings stay on because they protect exactly this group. For the second group it means: merge once 1 and 2 are done and the checks are green.
 - **Keep a first-group approval intact:** what can go in its own second-group PR afterwards (release notes, docs) does.
 - **No admin bypass** for the first group.
+- **The second group is merged with the admin bypass once the checks are green.** Our commits are pushed by the `claude` account, so two ruleset settings ask for an approval whatever CODEOWNERS says: "Require approval of the most recent reviewable push" and "Require an extra approval for unattributed changes". Both stay on, because they protect the first group, and an author can't approve their own pull request (#66).
 - **Daily rhythm:** what should be reviewed in the other maintainer's night is ready by the European evening.
 - Don't bundle the two groups in one pull request to get the second group's speed.
 
