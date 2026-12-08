@@ -35,6 +35,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import warnings
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
@@ -137,6 +138,35 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
+
+# pysnmp 7.1.27, the version Home Assistant pins, takes CFB from its old place
+# in cryptography (pysnmp/proto/secmod/rfc3826/priv/aes.py:174), which logs a
+# CryptographyDeprecationWarning on SNMPv3 with AES; pysnmp 7.1.30 fixed it.
+# Python shows such a warning once per code location, but that "once" is reset
+# whenever any code changes the warning filters (warnings.catch_warnings does),
+# so in a real install it came back with every poll, every 30 s (field log,
+# SFOS 22.0.3, HA 2026.12, 1.4.0b2). Ignore exactly this message from exactly
+# that module; every other warning stays visible.
+_CFB_WARNING_MESSAGE = "CFB has been moved"
+_CFB_WARNING_MODULE = r"pysnmp\.proto\.secmod\.rfc3826\.priv\.aes\Z"
+
+
+def _ignore_pysnmp_cfb_warning() -> None:
+    """Make sure the filter above is in place; add it only if it is missing.
+
+    Checked before every request rather than once at import: a filter added
+    inside someone else's catch_warnings() is dropped when that block ends.
+    Adding it only when missing keeps us from resetting the filters (and with
+    them every "once" warning) on each poll.
+    """
+    for action, message, _category, module, _lineno in warnings.filters:
+        if (
+            action == "ignore"
+            and getattr(message, "pattern", None) == _CFB_WARNING_MESSAGE
+            and getattr(module, "pattern", None) == _CFB_WARNING_MODULE
+        ):
+            return
+    warnings.filterwarnings("ignore", message=_CFB_WARNING_MESSAGE, module=_CFB_WARNING_MODULE)
 
 
 class SophosSNMPError(Exception):
@@ -466,6 +496,7 @@ class SNMPClient:
         """Send one GET or GETBULK PDU; return its var-binds or raise."""
         from pysnmp.hlapi.v3arch.asyncio import ObjectIdentity, ObjectType, bulk_cmd, get_cmd
 
+        _ignore_pysnmp_cfb_warning()
         session = self._get_session()
         var_binds = [ObjectType(ObjectIdentity(oid)) for oid in oids]
         async with self._in_flight:
