@@ -1,3 +1,26 @@
-# GitHub requests reviews from these maintainers; the codeowners in
-# manifest.json are only used by Home Assistant.
-* @johnnyh1975 @hdcoffeeboy
+# Who reviews what (#66). The codeowners in manifest.json are only used by
+# Home Assistant.
+#
+# The ruleset requires a code-owner review instead of one approval on every
+# pull request. A file listed here with both maintainers needs the other
+# maintainer's approval before the merge (first group): neither of us can
+# approve our own pull request. A path listed without owners needs none
+# (second group): it is merged on green checks and reviewed afterwards.
+# The last matching line wins.
+
+# First group: code that reads or writes the firewall, handles credentials,
+# entities and unique_id, config entries and migrations, diagnostics
+# (redaction is a privacy promise), dependencies and the version.
+/custom_components/                                  @johnnyh1975 @hdcoffeeboy
+/hacs.json                                           @johnnyh1975 @hdcoffeeboy
+
+# Releases and the files that decide who reviews: supply chain, and the
+# rules themselves (CLAUDE.md and CONTRIBUTING.md hold them).
+/.github/workflows/release.yml                       @johnnyh1975 @hdcoffeeboy
+/.github/CODEOWNERS                                  @johnnyh1975 @hdcoffeeboy
+/CLAUDE.md                                           @johnnyh1975 @hdcoffeeboy
+/CONTRIBUTING.md                                     @johnnyh1975 @hdcoffeeboy
+
+# Second group: texts and translations, inside the first group's folder.
+/custom_components/sophos_firewall/strings.json
+/custom_components/sophos_firewall/translations/
