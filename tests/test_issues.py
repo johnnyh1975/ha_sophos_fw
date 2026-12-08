@@ -135,6 +135,43 @@ async def test_snmp_never_answering_raises_issue_after_three_attempts(
 
 
 @pytest.mark.usefixtures("no_snmp_issue_delay")
+async def test_snmp_v3_never_answering_names_the_v3_user(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    """An SNMPv3 entry gets the SNMPv3 text, not the community text (1.4.0b1/b2
+    known issues). The user's encryption password was changed on the firewall:
+    SFOS then does not answer at all (field data, #57)."""
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass-new")
+    entry = make_entry(
+        snmp_protocol="v3", snmp_v3_user="ha", snmp_v3_auth_protocol="sha256",
+        snmp_v3_auth_key="authpass1", snmp_v3_priv_protocol="aes",
+        snmp_v3_priv_key="privpass1",
+    )
+    await setup_entry(hass, entry)
+    for _ in range(2):
+        await _refresh_snmp(hass, entry)
+    issue = _issue(hass, SNMP)  # same issue id as with v2c: never both
+    assert issue is not None
+    assert issue.translation_key == "snmp_unreachable_v3"
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert issue.translation_placeholders == {"title": HOST, "host": HOST}
+
+
+@pytest.mark.usefixtures("no_snmp_issue_delay")
+async def test_entry_from_before_1_4_keeps_the_community_text(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    """Entries set up before 1.4 store no snmp_protocol and use v2c."""
+    snmp_agent.drop_all = True
+    entry = make_entry()
+    assert "snmp_protocol" not in entry.options
+    await setup_entry(hass, entry)
+    for _ in range(2):
+        await _refresh_snmp(hass, entry)
+    assert _issue(hass, SNMP).translation_key == "snmp_unreachable"
+
+
+@pytest.mark.usefixtures("no_snmp_issue_delay")
 async def test_snmp_outage_after_success_is_no_issue(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:

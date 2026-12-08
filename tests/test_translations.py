@@ -204,9 +204,9 @@ def test_no_hard_coded_icons(platform: str) -> None:
 def test_issue_translations_exist() -> None:
     import re
 
-    from custom_components.sophos_firewall.issues import ISSUES
+    from custom_components.sophos_firewall.issues import ISSUES, SNMP_UNREACHABLE_V3_TEXT
 
-    for kind in ISSUES:
+    for kind in (*ISSUES, SNMP_UNREACHABLE_V3_TEXT):
         issue = STRINGS["issues"][kind]
         for field in ("title", "description"):
             placeholders = set(re.findall(r"{(\w+)}", issue[field]))

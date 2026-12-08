@@ -74,6 +74,7 @@ from .const import (
     CONF_POLL_XML_FW_RULES,
     CONF_POLL_XML_INTERFACES,
     CONF_POLL_XML_WEBFILTER,
+    CONF_SNMP_PROTOCOL,
     DEFAULT_INTERVAL_REALTIME,
     DEFAULT_POLL_SNMP_HA,
     DEFAULT_POLL_SNMP_HEALTH,
@@ -112,12 +113,14 @@ from .const import (
     EP_TRAFFIC,
     EP_TUNNELS,
     EP_WEB_FILTER,
+    SNMP_V3,
     TIER_INTERVAL_KEYS,
     Tier,
 )
 from .issues import (
     ISSUE_API_ACCESS_DENIED,
     ISSUE_SNMP_UNREACHABLE,
+    SNMP_UNREACHABLE_V3_TEXT,
     async_clear_issue,
     async_raise_issue,
 )
@@ -636,12 +639,27 @@ class SophosSnmpCoordinator(SophosCoordinator[SNMPClient, SnmpData]):
                     self._failed_attempts >= SNMP_ISSUE_AFTER_ATTEMPTS
                     and now - self._first_failure >= SNMP_ISSUE_AFTER_SECONDS
                 ):
-                    async_raise_issue(self.hass, self.config_entry, ISSUE_SNMP_UNREACHABLE)
+                    self._raise_unreachable_issue()
             raise
         if not self._reached and any(self._ok.values()):
             self._reached = True
             async_clear_issue(self.hass, self.config_entry, ISSUE_SNMP_UNREACHABLE)
         return data
+
+    def _raise_unreachable_issue(self) -> None:
+        """Raise the issue with the text for the entry's SNMP version.
+
+        The SNMPv2c text asks for a community, which an SNMPv3 setup does
+        not have (1.4.0b1/b2 known issues). Entries without a protocol were
+        set up before 1.4 and use v2c (const.CONF_SNMP_PROTOCOL).
+        """
+        v3 = self.config_entry.options.get(CONF_SNMP_PROTOCOL) == SNMP_V3
+        async_raise_issue(
+            self.hass,
+            self.config_entry,
+            ISSUE_SNMP_UNREACHABLE,
+            text=SNMP_UNREACHABLE_V3_TEXT if v3 else None,
+        )
 
     def _prepare(self, updates: dict[str, Any]) -> dict[str, Any]:
         """Turn a traffic sample into counters and rates.
