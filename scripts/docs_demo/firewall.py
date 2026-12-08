@@ -59,7 +59,15 @@ async def main(cert: Path, key: Path) -> None:
     api = FakeSophosApi()
 
     async def handle(request: web.Request) -> web.Response:
-        answer = await api.handle("post", URL(URL_API), dict(await request.post()))
+        form = dict(await request.post())
+        # The fake parses the request with ElementTree, which expands
+        # entities. The integration never sends a DTD, so refuse any request
+        # that carries one: no entity expansion on input from the socket
+        # (CodeQL py/xml-bomb). The server listens on 127.0.0.1 only.
+        reqxml = str(form.get("reqxml", ""))
+        if "<!DOCTYPE" in reqxml.upper() or "<!ENTITY" in reqxml.upper():
+            return web.Response(status=400, text="DTDs are not accepted")
+        answer = await api.handle("post", URL(URL_API), form)
         return web.Response(
             status=answer.status, text=await answer.text(), content_type="application/xml"
         )
