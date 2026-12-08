@@ -638,15 +638,39 @@ async def test_options_flow_skips_snmp_test_when_unchanged(
     await hass.async_block_till_done(wait_background_tasks=True)  # reload with dead agent
 
 
-async def test_interval_out_of_range_is_rejected(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    from homeassistant.data_entry_flow import InvalidData
-
+async def test_interval_out_of_range_is_refused_in_the_users_language(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Review of #96: vol.Range answered with Home Assistant's raw English
+    text, and the frontend does not stop the value before Submit. The step
+    now answers with a translated error, and keeps what was typed."""
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await _options(hass, entry.entry_id, "data")
     bad = {**DATA, "intervals": {**INTERVALS, "interval_realtime": 5}}
-    with pytest.raises(InvalidData):
-        await hass.config_entries.options.async_configure(result["flow_id"], bad)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], bad)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "interval_out_of_range"}
+    assert result["description_placeholders"] == {"value": "5", "min": "10", "max": "300"}
+    shown = result["data_schema"].schema["intervals"].schema.schema
+    assert next(k for k in shown if str(k) == "interval_realtime").default() == 5  # kept
+    good = {**DATA, "intervals": {**INTERVALS, "interval_realtime": 45}}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], good)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["interval_realtime"] == 45
+
+
+async def test_intervals_are_stored_as_whole_seconds(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The number field returns a float; the options keep an int, as before."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "data")
+    data = {**DATA, "intervals": {**INTERVALS, "interval_fast": 180.0}}
+    await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert entry.options["interval_fast"] == 180
+    assert isinstance(entry.options["interval_fast"], int)
 
 
 async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
