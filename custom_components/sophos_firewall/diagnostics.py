@@ -74,9 +74,31 @@ def _nat_rule_shape(data: dict[str, Any]) -> None:
     capture in #67), so the names give away what translated_destination
     hides (#106 review). A list instead of a dict keyed by name; the
     server itself is redacted through TO_REDACT.
+
+    Service names are replaced too: a user-made service is named after what
+    runs behind it, often a product or a game (#106 review). Each name gets
+    a placeholder that is stable within one diagnostics file (service_1,
+    service_2 ...), so a report still shows which forward and loopback
+    share a service, which is what the matching in nat.py depends on.
+    "Original" (no translation) stays as it is.
     """
-    rules = (data.get("nat_rules") or {}).values()
-    data["nat_rules"] = [{**rule, "name": REDACTED} for rule in rules]
+    numbers: dict[str, str] = {}
+
+    def placeholder(name: str) -> str:
+        return numbers.setdefault(name, f"service_{len(numbers) + 1}")
+
+    shaped = []
+    for rule in (data.get("nat_rules") or {}).values():
+        translated = rule.get("translated_service")
+        if translated is not None and translated.lower() != "original":
+            translated = placeholder(translated)
+        shaped.append({
+            **rule,
+            "name": REDACTED,
+            "services": [placeholder(name) for name in rule.get("services") or ()],
+            "translated_service": translated,
+        })
+    data["nat_rules"] = shaped
 
 
 def _hostname_shape(data: dict[str, Any]) -> None:

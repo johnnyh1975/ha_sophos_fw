@@ -11,6 +11,7 @@ The fake answers with all 17 NAT rules of a real firewall (SFVH, SFOS
 """
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -243,7 +244,7 @@ async def test_diagnostics_redact_the_servers(hass: HomeAssistant, xml_api: Fake
     assert len(rules) == 17
     assert {rule["translated_destination"] for rule in rules} <= {"**REDACTED**", None}
     assert {rule["name"] for rule in rules} == {"**REDACTED**"}
-    # What a bug report needs stays: 5 forwards, 5 loopbacks, 6 linked, 1 source.
+    # What a bug report needs stays: 5 forwards, 5 loopbacks, 6 source, 1 linked.
     assert sorted(rule["kind"] for rule in rules).count(KIND_FORWARD) == 5
     assert all("services" in rule and "inbound_interfaces" in rule for rule in rules)
     # The wizard names a rule after its server (#106 review): no rule name,
@@ -253,3 +254,31 @@ async def test_diagnostics_redact_the_servers(hass: HomeAssistant, xml_api: Fake
         assert record["Name"] not in text
     assert SERVER_A not in text
     assert SERVER_B not in text
+
+
+
+async def test_diagnostics_replace_service_names_consistently(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """User-made service names say what runs on the network (#106 review).
+    They become placeholders, the same one for the same service, so a
+    report still shows which forward and loopback share a service."""
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    shaped = diagnostics["xml"]["data"]["nat_rules"]
+    names = {name for rule in _rules() for name in rule.services}
+    assert names  # the capture has user-made services (SVC_A1, SVC_A2, SVC_B ...)
+    text = repr(diagnostics)
+    for name in names:
+        assert f"'{name}'" not in text
+    # Same service, same placeholder: the pairing survives the redaction.
+    seen = {}
+    for original, rule in zip(_rules(), shaped, strict=True):
+        assert all(re.fullmatch(r"service_\d+", s) for s in rule["services"])
+        for name, placeholder in zip(original.services, rule["services"], strict=True):
+            assert seen.setdefault(name, placeholder) == placeholder
+    assert len(set(seen.values())) == len(names)
+    assert {rule["translated_service"] for rule in shaped} <= {"Original", None} | {
+        f"service_{i}" for i in range(1, 50)
+    }
