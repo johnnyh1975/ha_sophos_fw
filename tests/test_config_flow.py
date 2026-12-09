@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.sophos_firewall.config_flow import _split_host
 from custom_components.sophos_firewall.const import (
     DEFAULT_INTERVAL_OPERATIVE,
     DEFAULT_POLL_SNMP_STATS,
@@ -427,6 +428,77 @@ async def test_renaming_the_entry_does_not_reload_it(
     assert await _admin_gets_after(hass, xml_api, before) == 0
 
 
+# ── Host field (#71) ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("192.0.2.1", ("192.0.2.1", None)),
+        (" fw.example ", ("fw.example", None)),
+        ("FW.Example", ("FW.Example", None)),            # a plain host stays as typed
+        ("2001:db8::1", ("2001:db8::1", None)),          # bare IPv6
+        ("192.0.2.1:4444", ("192.0.2.1", 4444)),
+        ("[2001:db8::1]:4444", ("2001:db8::1", 4444)),
+        ("https://192.0.2.1:4443/webconsole/webpages/login.jsp", ("192.0.2.1", 4443)),
+        ("https://fw.example/", ("fw.example", None)),   # no port: the port field counts
+        ("https://admin@fw.example:4444", ("fw.example", 4444)),
+        ("fw.example?x=1", ("fw.example", None)),       # query and fragment
+        ("fw.example#x", ("fw.example", None)),         # are dropped too
+        ("", None),
+        ("https://", None),
+        ("fw.example:abc", None),
+        ("fw.example:99999", None),
+        ("fw.example:0", None),
+    ],
+)
+def test_host_field_takes_a_pasted_address(typed: str, expected: tuple[str, int | None] | None) -> None:
+    assert _split_host(typed) == expected
+
+
+async def test_pasted_address_sets_host_and_port(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await _user_step(
+        hass, {**CONNECTION, "host": f"https://{HOST}:{PORT}/webconsole/webpages/login.jsp", "port": 443}
+    )
+    result = await _pick(hass, result, "no_snmp")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert (result["data"]["host"], result["data"]["port"]) == (HOST, PORT)
+    assert result["result"].unique_id == f"{HOST}:{PORT}"
+
+
+async def test_invalid_host_asks_again_without_a_request(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await _user_step(hass, {**CONNECTION, "host": "https://"})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"host": "invalid_host"}
+    assert xml_api.requests == []
+
+
+async def test_pasted_address_of_a_configured_firewall_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    result = await _user_step(hass, {**CONNECTION, "host": f"{HOST}:{PORT}", "port": 1})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize("typed", ["https://fw.example:4444", "fw.example:4444", "FW.EXAMPLE"])
+async def test_a_firewall_is_found_whatever_the_case_of_its_host(
+    hass: HomeAssistant, xml_api: FakeSophosApi, typed: str
+) -> None:
+    """A pasted URL gives the host in lower case (yarl), a plain host stays as
+    typed; DNS ignores case (RFC 4343), so the duplicate check must too."""
+    MockConfigEntry(
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "FW.Example", "port": 4444},
+        unique_id="FW.Example:4444",
+    ).add_to_hass(hass)
+    result = await _user_step(hass, {**CONNECTION, "host": typed, "port": 4444})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
 # ── Reconfigure ───────────────────────────────────────────────────────────────
 
 
@@ -449,6 +521,33 @@ async def test_reconfigure_validates_credentials(hass: HomeAssistant, xml_api: F
     assert entry.data["password"] == "rotated"
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_reconfigure_keeps_the_password_when_left_empty(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await entry.start_reconfigure_flow(hass)
+    without_password = {k: v for k, v in CONNECTION.items() if k != "password"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**without_password, "verify_ssl": False}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["password"] == CONNECTION["password"]
+
+
+async def test_reconfigure_with_invalid_host_asks_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**CONNECTION, "host": "fw.example:abc"}
+    )
+    assert result["errors"] == {"host": "invalid_host"}
+    assert entry.data["host"] == HOST
 
 
 async def test_reconfigure_to_another_host_keeps_entities(
@@ -503,6 +602,22 @@ async def test_reconfigure_to_an_address_of_another_entry_is_refused(
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reconfigure_to_another_entry_in_other_case_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    MockConfigEntry(
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "FW.Example"}, unique_id="FW.Example:4444"
+    ).add_to_hass(hass)
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**CONNECTION, "host": "https://fw.example:4444"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"

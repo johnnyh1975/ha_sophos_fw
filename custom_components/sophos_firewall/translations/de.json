@@ -12,7 +12,7 @@
           "verify_ssl": "TLS-Zertifikat prüfen"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname der Firewall.",
+          "host": "IP-Adresse oder Hostname der Firewall. Eine eingefügte Adresse wie https://firewall:4444 setzt auch den Port.",
           "port": "Port der Web-Admin-Konsole bzw. der XML-API, meist 4444.",
           "username": "Ein Firewall-Administrator. Empfohlen: ein eigener API-Administrator mit Nur-Lese-Profil (Lesen/Schreiben nur mit aktiviertem Schreibzugriff).",
           "password": "Passwort dieses Administrators.",
@@ -82,10 +82,10 @@
           "verify_ssl": "TLS-Zertifikat prüfen"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname der Firewall.",
+          "host": "IP-Adresse oder Hostname der Firewall. Eine eingefügte Adresse wie https://firewall:4444 setzt auch den Port.",
           "port": "Port der Web-Admin-Konsole bzw. der XML-API, meist 4444.",
           "username": "Ein Firewall-Administrator. Empfohlen: ein eigener API-Administrator mit Nur-Lese-Profil (Lesen/Schreiben nur mit aktiviertem Schreibzugriff).",
-          "password": "Passwort dieses Administrators.",
+          "password": "Leer lassen, um das gespeicherte Passwort zu behalten.",
           "verify_ssl": "Beim selbstsignierten Zertifikat der Firewall ausgeschaltet lassen. Einschalten, wenn die Firewall ein von Home Assistant vertrautes Zertifikat nutzt."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
-      "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten."
+      "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
+      "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",

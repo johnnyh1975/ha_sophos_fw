@@ -12,7 +12,7 @@
           "verify_ssl": "Verify TLS certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the firewall.",
+          "host": "IP address or hostname of the firewall. A pasted address such as https://firewall:4444 also sets the port.",
           "port": "Port of the web admin console / XML API, usually 4444.",
           "username": "A firewall administrator. A dedicated API administrator with a read-only profile is recommended (read/write only if you enable write access).",
           "password": "Password of that administrator.",
@@ -82,10 +82,10 @@
           "verify_ssl": "Verify TLS certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the firewall.",
+          "host": "IP address or hostname of the firewall. A pasted address such as https://firewall:4444 also sets the port.",
           "port": "Port of the web admin console / XML API, usually 4444.",
           "username": "A firewall administrator. A dedicated API administrator with a read-only profile is recommended (read/write only if you enable write access).",
-          "password": "Password of that administrator.",
+          "password": "Leave empty to keep the stored password.",
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
-      "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\"."
+      "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
+      "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
