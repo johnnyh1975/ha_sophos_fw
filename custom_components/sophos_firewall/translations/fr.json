@@ -251,7 +251,7 @@
             "data": {
               "interval_realtime": "Interfaces, trafic, statistiques, services",
               "interval_fast": "VPN, haute disponibilité, points d'accès, PoE",
-              "interval_operative": "Règles de pare-feu, réseaux sans fil, état du matériel",
+              "interval_operative": "Règles de pare-feu, redirections de ports, réseaux sans fil, état du matériel",
               "interval_static": "DHCP, filtrage web, sauvegarde, hôtes MAC, abonnements"
             },
             "data_description": {
