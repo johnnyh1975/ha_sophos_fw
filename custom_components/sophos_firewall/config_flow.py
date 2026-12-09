@@ -238,8 +238,14 @@ def _with_snmp_settings(options: Mapping[str, Any], settings: Mapping[str, Any])
     return {**kept, **settings}
 
 
-def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any]:
+def _data_sections(
+    snmp_enabled: bool, get: Getter = _defaults, *, intervals_open: bool = False
+) -> dict[str, Any]:
     """The data sources by topic, then the four intervals in a collapsed section.
+
+    ``intervals_open`` opens that section: after an interval was refused,
+    the field to correct must not hide in a collapsed section below the
+    error (#105 review; checked in the demo, HA 2026.10).
 
     Which interval a source follows is fixed in the coordinator (its tier);
     the interval labels name the sources they cover. SNMP sources are only
@@ -302,7 +308,7 @@ def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any
     }
     sections["intervals"] = section(
         vol.Schema({key: value for k in _INTERVAL_RANGES for key, value in interval(k).items()}),
-        {"collapsed": True},
+        {"collapsed": not intervals_open},
     )
     return sections
 
@@ -717,6 +723,7 @@ class SophosOptionsFlow(OptionsFlow):
                 _data_sections(
                     bool(options.get(CONF_SNMP_ENABLED, False)),
                     lambda key, default: shown.get(key, default),
+                    intervals_open=bool(errors),
                 )
             ),
             errors=errors,
