@@ -56,15 +56,17 @@ encrypts the traffic; SNMPv2c sends the community name in clear text, so
 anyone on the network path can read it.
 
 1. **Administration → SNMP:** enable the SNMP agent, then either
-   - **SNMPv3:** create an SNMPv3 user. The firewall offers the
-     authentication algorithms MD5, SHA256 and SHA512 and the encryption
-     algorithms AES, DES and None; SHA256 or SHA512 with AES is the safe
-     choice. There is no authorized host to enter: SFOS keeps that field
-     inactive for SNMPv3 users, and the Sophos online-help correction says the
-     list applies to traps only
+   - **SNMPv3:** create an SNMPv3 user with **Accept queries** turned on:
+     the integration only queries. SFOS also saves a user that only sends
+     traps ("You must turn on queries or traps."), and such a user gets no
+     answer. The firewall offers the authentication algorithms MD5, SHA256
+     and SHA512 and the encryption algorithms AES, DES and None; SHA256 or
+     SHA512 with AES is the safe choice. There is no authorized host to
+     enter: the field is active only while **Send traps** is on, and the
+     Sophos online-help correction says the list applies to traps only
      ([Sophos Community](https://community.sophos.com/product-documentation/i/feedback/snmpv3-online-help-correction);
-     seen on SFOS 22.0.3 MR-3). Access is limited by the user's credentials
-     and by *Device access* (step 2); or
+     seen on SFOS 22.0.1 MR-1 and 22.0.3 MR-3, #108). Access is limited by
+     the user's credentials and by *Device access* (step 2); or
    - **SNMPv2c:** create a community under "SNMPv1/v2c". The community name
      is the community string. Enter the Home Assistant IP as the authorized
      host and allow queries.
