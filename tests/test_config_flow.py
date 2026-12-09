@@ -647,10 +647,13 @@ async def test_interval_out_of_range_is_refused_in_the_users_language(
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await _options(hass, entry.entry_id, "data")
+    assert result["data_schema"].schema["intervals"].options["collapsed"] is True
     bad = {**DATA, "intervals": {**INTERVALS, "interval_realtime": 5}}
     result = await hass.config_entries.options.async_configure(result["flow_id"], bad)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "interval_out_of_range"}
+    # The field to correct is shown, not hidden in a collapsed section (#105 review).
+    assert result["data_schema"].schema["intervals"].options["collapsed"] is False
     assert result["description_placeholders"] == {"value": "5", "min": "10", "max": "300"}
     shown = result["data_schema"].schema["intervals"].schema.schema
     assert next(k for k in shown if str(k) == "interval_realtime").default() == 5  # kept
