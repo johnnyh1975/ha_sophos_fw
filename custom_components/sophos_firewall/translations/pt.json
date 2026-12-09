@@ -266,7 +266,8 @@
       "unknown": "Erro inesperado — consulte o registo do Home Assistant.",
       "snmp_auth_failed": "A firewall rejeitou o utilizador SNMPv3. Verifique o nome de utilizador, a palavra-passe de autenticação e o algoritmo de autenticação.",
       "snmp_v3_no_answer": "O agente SNMP não responde. Ou o SNMP não está ativado na firewall ou não está permitido para a zona do Home Assistant em Device access, ou a palavra-passe ou o algoritmo de cifra estão errados: nesse caso, a firewall não responde de todo.",
-      "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra."
+      "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra.",
+      "interval_out_of_range": "Um intervalo de consulta está fora do seu intervalo: {value} s, permitido {min}–{max} s."
     }
   },
   "entity": {
