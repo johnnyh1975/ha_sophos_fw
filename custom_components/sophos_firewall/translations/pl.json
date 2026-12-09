@@ -12,7 +12,7 @@
           "verify_ssl": "Weryfikuj certyfikat TLS"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta zapory.",
+          "host": "Adres IP lub nazwa hosta zapory. Wklejony adres, np. https://firewall:4444, ustawia też port.",
           "port": "Port konsoli administracyjnej WWW / XML API, zwykle 4444.",
           "username": "Administrator zapory. Zalecany jest osobny administrator API z profilem tylko do odczytu (odczyt/zapis tylko, jeśli włączysz dostęp do zapisu).",
           "password": "Hasło tego administratora.",
@@ -82,10 +82,10 @@
           "verify_ssl": "Weryfikuj certyfikat TLS"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta zapory.",
+          "host": "Adres IP lub nazwa hosta zapory. Wklejony adres, np. https://firewall:4444, ustawia też port.",
           "port": "Port konsoli administracyjnej WWW / XML API, zwykle 4444.",
           "username": "Administrator zapory. Zalecany jest osobny administrator API z profilem tylko do odczytu (odczyt/zapis tylko, jeśli włączysz dostęp do zapisu).",
-          "password": "Hasło tego administratora.",
+          "password": "Pozostaw puste, aby zachować zapisane hasło.",
           "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
-      "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”."
+      "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
+      "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -266,7 +267,8 @@
       "unknown": "Nieoczekiwany błąd — sprawdź logi Home Assistant.",
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
-      "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania."
+      "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
+      "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s."
     }
   },
   "entity": {

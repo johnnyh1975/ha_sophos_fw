@@ -12,7 +12,7 @@
           "verify_ssl": "Vérifier le certificat TLS"
         },
         "data_description": {
-          "host": "Adresse IP ou nom d'hôte du pare-feu.",
+          "host": "Adresse IP ou nom d'hôte du pare-feu. Une adresse collée comme https://firewall:4444 définit aussi le port.",
           "port": "Port de la console d'administration web / XML API, généralement 4444.",
           "username": "Un administrateur du pare-feu. Un administrateur API dédié avec un profil en lecture seule est recommandé (lecture/écriture uniquement si vous activez l'accès en écriture).",
           "password": "Mot de passe de cet administrateur.",
@@ -82,10 +82,10 @@
           "verify_ssl": "Vérifier le certificat TLS"
         },
         "data_description": {
-          "host": "Adresse IP ou nom d'hôte du pare-feu.",
+          "host": "Adresse IP ou nom d'hôte du pare-feu. Une adresse collée comme https://firewall:4444 définit aussi le port.",
           "port": "Port de la console d'administration web / XML API, généralement 4444.",
           "username": "Un administrateur du pare-feu. Un administrateur API dédié avec un profil en lecture seule est recommandé (lecture/écriture uniquement si vous activez l'accès en écriture).",
-          "password": "Mot de passe de cet administrateur.",
+          "password": "Laisser vide pour conserver le mot de passe enregistré.",
           "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
-      "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS »."
+      "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
+      "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -266,7 +267,8 @@
       "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
-      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
+      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
+      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s."
     }
   },
   "entity": {

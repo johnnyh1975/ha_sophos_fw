@@ -12,7 +12,7 @@
           "verify_ssl": "Verificar el certificado TLS"
         },
         "data_description": {
-          "host": "Dirección IP o nombre de host del firewall.",
+          "host": "Dirección IP o nombre de host del firewall. Una dirección pegada como https://firewall:4444 también fija el puerto.",
           "port": "Puerto de la consola de administración web / XML API, normalmente 4444.",
           "username": "Un administrador del firewall. Se recomienda un administrador de API dedicado con un perfil de solo lectura (lectura/escritura solo si activas el acceso de escritura).",
           "password": "Contraseña de ese administrador.",
@@ -82,10 +82,10 @@
           "verify_ssl": "Verificar el certificado TLS"
         },
         "data_description": {
-          "host": "Dirección IP o nombre de host del firewall.",
+          "host": "Dirección IP o nombre de host del firewall. Una dirección pegada como https://firewall:4444 también fija el puerto.",
           "port": "Puerto de la consola de administración web / XML API, normalmente 4444.",
           "username": "Un administrador del firewall. Se recomienda un administrador de API dedicado con un perfil de solo lectura (lectura/escritura solo si activas el acceso de escritura).",
-          "password": "Contraseña de ese administrador.",
+          "password": "Déjelo vacío para conservar la contraseña guardada.",
           "verify_ssl": "Déjalo desactivado con el certificado autofirmado del firewall. Actívalo si el firewall usa un certificado en el que confía Home Assistant."
         }
       }
@@ -99,7 +99,8 @@
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
-      "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS»."
+      "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS».",
+      "invalid_host": "Host no válido: introduzca una dirección IP o un nombre de host, opcionalmente con :puerto."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -266,7 +267,8 @@
       "unknown": "Error inesperado: consulta el registro de Home Assistant.",
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
-      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado."
+      "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
+      "interval_out_of_range": "Un intervalo de consulta está fuera de su rango: {value} s, permitido {min}–{max} s."
     }
   },
   "entity": {
