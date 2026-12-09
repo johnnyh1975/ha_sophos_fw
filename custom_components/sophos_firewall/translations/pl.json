@@ -544,6 +544,10 @@
     "snmp_unreachable": {
       "title": "{title}: agent SNMP nie odpowiada",
       "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje community SNMPv1/v2c, którego nazwa odpowiada community ustawionemu w Home Assistant, a adres IP jest adresem Home Assistant.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nJeśli nie używasz SNMP, wyłącz je w opcjach integracji. Ten komunikat zniknie, gdy tylko agent odpowie."
+    },
+    "snmp_unreachable_v3": {
+      "title": "{title}: agent SNMP nie odpowiada",
+      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
     }
   },
   "services": {

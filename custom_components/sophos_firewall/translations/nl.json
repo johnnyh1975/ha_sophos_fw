@@ -544,6 +544,10 @@
     "snmp_unreachable": {
       "title": "{title}: SNMP-agent reageert niet",
       "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv1/v2c-community waarvan de naam overeenkomt met de community die in Home Assistant is ingesteld en waarvan het IP-adres dat van Home Assistant is.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nGebruik je geen SNMP, schakel het dan uit in de opties van de integratie. Deze melding verdwijnt zodra de agent reageert."
+    },
+    "snmp_unreachable_v3": {
+      "title": "{title}: SNMP-agent reageert niet",
+      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv3-gebruiker met de gebruikersnaam die in Home Assistant is ingesteld, hetzelfde authenticatie-algoritme en -wachtwoord en hetzelfde versleutelingsalgoritme en -wachtwoord. Is het versleutelingswachtwoord of -algoritme fout, dan antwoordt de firewall helemaal niet.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nOm de gebruiker of de wachtwoorden te wijzigen, open je de opties van de integratie en kies je **SNMP**. Gebruik je geen SNMP, schakel het daar dan uit. Deze melding verdwijnt zodra de agent reageert."
     }
   },
   "services": {

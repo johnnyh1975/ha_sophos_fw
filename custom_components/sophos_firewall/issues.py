@@ -10,6 +10,8 @@ unavailable and are logged once:
   entry was set up, for at least 10 minutes (agent disabled, SNMP not
   allowed in the zone, or a wrong community; an SNMPv2c agent silently
   ignores a wrong community). A warning, not an error: SNMP is optional.
+  With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
+  names the SNMPv3 user and its passwords instead of a community.
 
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
@@ -27,6 +29,9 @@ from .const import DOMAIN
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
 ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE)
+#: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
+#: the same, so an entry never has both.
+SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
 
 
 def issue_id(kind: str, entry: ConfigEntry) -> str:
@@ -36,9 +41,17 @@ def issue_id(kind: str, entry: ConfigEntry) -> str:
 
 @callback
 def async_raise_issue(
-    hass: HomeAssistant, entry: ConfigEntry, kind: str, **placeholders: str
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    kind: str,
+    *,
+    text: str | None = None,
+    **placeholders: str,
 ) -> None:
-    """Create (or update) the issue of this kind for the entry."""
+    """Create (or update) the issue of this kind for the entry.
+
+    ``text`` picks another translation than the one named like the kind.
+    """
     severity = (
         ir.IssueSeverity.WARNING if kind == ISSUE_SNMP_UNREACHABLE else ir.IssueSeverity.ERROR
     )
@@ -48,7 +61,7 @@ def async_raise_issue(
         issue_id(kind, entry),
         is_fixable=False,
         severity=severity,
-        translation_key=kind,
+        translation_key=text or kind,
         translation_placeholders={
             "title": entry.title,
             "host": entry.data.get(CONF_HOST, ""),
