@@ -26,8 +26,8 @@ rules and blocks sites and devices.
 - **Everything the firewall tells, nothing made up.** Link state and traffic
   per interface, CPU, RAM and disk, the 21 services, licenses with their
   expiry, IPsec connections, DHCP servers, web filter policies, the port
-  forwards that are open from outside, and on XGS
-  hardware temperatures, fans and power supplies. When a source fails, its
+  forwards on your firewall, and on XGS hardware temperatures, fans and power
+  supplies. When a source fails, its
   entities become *unavailable*; they never show a substitute value such as 0.
 - **Changes only when you allow them, and only by administrators.** Writing is
   off until you turn on *Allow changes*. Then only Home Assistant
