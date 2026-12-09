@@ -10,9 +10,10 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
-| 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1) |
-| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 |
-| 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 and 1.4.0b2 |
+| 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2) |
+| 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 |
+| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 and 1.4.0b3 |
+| 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 to 1.4.0b3 |
 | 1.1.x | [1.2.0](#to-120-from-11x), then everything above it |
 | 1.0.x | [1.1.0](#to-110-from-10x), then everything above it |
 
@@ -20,6 +21,22 @@ Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
 
 ---
+
+## To 1.4.0b3 (from 1.4.0b2)
+
+Nothing to do. What you may notice:
+
+- **Configure opens a menu** with three pages: *SNMP*, *Allow changes*, *Data
+  and intervals*. Your settings are kept; each page saves on its own
+  ([#96](https://github.com/johnnyh1975/ha_sophos_fw/pull/96)).
+- **A switch shows the new state at once,** with an hourglass until the
+  firewall has applied it, and flips back if that fails
+  ([#98](https://github.com/johnnyh1975/ha_sophos_fw/pull/98)).
+- **Port forwards** are a new data source, off by default
+  ([#106](https://github.com/johnnyh1975/ha_sophos_fw/pull/106)).
+- **With SNMPv3, the repair notice "SNMP agent not answering"** names the
+  SNMPv3 user instead of a community
+  ([#108](https://github.com/johnnyh1975/ha_sophos_fw/pull/108)).
 
 ## To 1.4.0b2 (from 1.4.0b1)
 
