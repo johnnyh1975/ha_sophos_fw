@@ -209,7 +209,7 @@
               "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
               "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
               "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
-              "poll_xml_nat_rules": "Welke servers en diensten de NAT-regels naar internet openen, alleen-lezen, op een apparaat \"Port forwards\". Eén XML-verzoek extra per ronde."
+              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat; alleen-lezen, op een apparaat \"Port forwards\". Eén XML-verzoek extra per ronde."
             }
           },
           "vpn_wireless": {

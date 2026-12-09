@@ -209,7 +209,7 @@
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
               "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_xml_nat_rules": "Które serwery i usługi reguły NAT otwierają do Internetu, tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu; tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {

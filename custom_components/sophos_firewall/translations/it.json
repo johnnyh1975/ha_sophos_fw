@@ -209,7 +209,7 @@
               "poll_xml_fw_rules": "Stato abilitato/disabilitato di ogni regola del firewall.",
               "poll_xml_webfilter": "Azione predefinita (consenti/nega) di ogni policy del filtro web.",
               "poll_xml_mac_hosts": "Ogni oggetto host MAC del firewall diventa un dispositivo a sé, collegato a un dispositivo di un'altra integrazione con lo stesso MAC (ad es. UniFi, Shelly). Una richiesta XML in più per ciclo.",
-              "poll_xml_nat_rules": "Quali server e servizi le regole NAT aprono verso Internet, in sola lettura, su un dispositivo «Inoltri di porte». Una richiesta XML in più per ciclo."
+              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet; in sola lettura, su un dispositivo «Inoltri di porte». Una richiesta XML in più per ciclo."
             }
           },
           "vpn_wireless": {

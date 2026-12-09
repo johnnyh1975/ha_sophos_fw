@@ -239,5 +239,17 @@ async def test_diagnostics_redact_the_servers(hass: HomeAssistant, xml_api: Fake
     await setup_entry(hass, entry)
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     rules = diagnostics["xml"]["data"]["nat_rules"]
+    assert isinstance(rules, list)  # not keyed by rule name
     assert len(rules) == 17
-    assert {rule["translated_destination"] for rule in rules.values()} <= {"**REDACTED**", None}
+    assert {rule["translated_destination"] for rule in rules} <= {"**REDACTED**", None}
+    assert {rule["name"] for rule in rules} == {"**REDACTED**"}
+    # What a bug report needs stays: 5 forwards, 5 loopbacks, 6 linked, 1 source.
+    assert sorted(rule["kind"] for rule in rules).count(KIND_FORWARD) == 5
+    assert all("services" in rule and "inbound_interfaces" in rule for rule in rules)
+    # The wizard names a rule after its server (#106 review): no rule name,
+    # and no server, may appear anywhere in the diagnostics.
+    text = repr(diagnostics)
+    for record in DEFAULT_RECORDS["NATRule"]:
+        assert record["Name"] not in text
+    assert SERVER_A not in text
+    assert SERVER_B not in text

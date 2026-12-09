@@ -8,7 +8,11 @@ policy" (SFOS 22.0).
 A rule's kind follows from its translation fields (checked against all 17
 rules of that capture: 5 forwards, 5 loopback, 6 source-only, 1 linked):
 
-* ``linked``: ``LinkedFirewallrule`` set (not "None"); checked first.
+* ``linked``: ``LinkedFirewallrule`` set (not "None"); checked first. A
+  linked NAT rule is source NAT only: "LinkedNAT rule is only possible for
+  SNAT (source translation) configuration, not for Destination translation
+  (DNAT)" (Sophos Community, "Understanding new decoupled NAT and firewall
+  changes in v18"). So it never exposes a server.
 * ``forward``: the destination is translated, the source is not.
 * ``loopback``: destination and source are translated. SFOS creates one per
   forward; it has no inbound interface and also forwards traffic from the
@@ -18,6 +22,11 @@ rules of that capture: 5 forwards, 5 loopback, 6 source-only, 1 linked):
 * ``other``: nothing translated.
 
 A missing ``Translated…`` field counts as "Original".
+
+Known limitation: a DNAT that redirects traffic inside the LAN (DNS to an
+internal resolver, say) also counts as a forward. The inbound interface can
+be empty (the "Home Asistant" rule of the capture) and the NAT record has no
+zones, so neither tells it apart (#106 review; no field data of such a rule).
 
 What is exposed is a server (the translated destination, a host object)
 and a service (the original service, which is what arrives from outside;
