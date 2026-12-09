@@ -86,7 +86,7 @@ Then *Settings → Devices & services → Add integration → "Sophos Firewall"*
 
 | Field | Meaning |
 |---|---|
-| Host | IP address or hostname of the firewall |
+| Host | IP address or hostname of the firewall. A pasted address such as `https://firewall:4444/webconsole/…` works too: the integration takes the host and sets the port from it |
 | API port | Port of the web admin console, default 4444 |
 | Username, Password | the administrator from [before you start](#the-xml-api-required) |
 | Verify TLS certificate | leave off with the firewall's self-signed certificate; turn on if the firewall uses a certificate that Home Assistant trusts |
@@ -147,6 +147,10 @@ installations. Change both under *Configure*
   changes*, read-only sensors show the rules and wireless networks instead.
 - **Diagnostic:** last boot, versions, and on XGS hardware temperatures, fans
   and power supplies.
+- **Port forwards** (with the "Port forwards" source, off by default): a
+  device of its own that shows which servers and services the NAT rules
+  forward to, and how many are open now. Read-only. What counts as open:
+  [port forwards](REFERENCE.md#port-forwards).
 - **Disabled entities:** each service and each license on its own, CPU cores,
   traffic totals, counters and more start disabled. Turn on what you need:
   *+ … disabled entities* on the device page, then the entity → ⚙ →
@@ -239,7 +243,8 @@ a source you turn off are removed; turn it on again and they come back.
 
 The intervals are in the collapsed section at the end. The defaults suit
 most installations; the XML API is slow, so short XML intervals mostly keep
-the firewall busy.
+the firewall busy. A value outside its range is refused with the allowed
+range, and the section opens so you can correct it.
 
 <img src="images/options-data.png" alt="Data and intervals: the data sources by topic, the intervals collapsed" width="450">
 
@@ -249,7 +254,8 @@ Every source with its default, and every interval with its range:
 ### Change the connection
 
 - **Host, port, credentials, TLS verification:** *⋮ → Reconfigure*. Entities
-  and their history are kept.
+  and their history are kept. Leave the password empty to keep the stored
+  one, for example when only the address changed.
 - **Password rejected:** Home Assistant starts re-authentication by itself.
 
 ---
@@ -498,10 +504,11 @@ the next attempt.
 
 **Repair notice "SNMP agent not answering"**
 Appears when the agent has not answered for over 10 minutes since the
-integration started. Check: agent enabled, Home Assistant IP as authorized
-host (SNMPv2c only), SNMP allowed for the zone under *Device access*, and the
-credentials: the SNMPv2c community name, or the SNMPv3 encryption password and
-algorithm. The firewall ignores a wrong community or an SNMPv3 request it
+integration started. The notice names what to check for the SNMP version in
+use. Check: agent enabled, SNMP allowed for the zone under *Device access*,
+and the credentials. For SNMPv2c: the community name and the Home Assistant IP
+as authorized host. For SNMPv3: a user with *Accept queries* on, its user
+name, and the authentication and encryption passwords and algorithms. The firewall ignores a wrong community or an SNMPv3 request it
 cannot decrypt without an error message; this looks like a timeout. If you
 don't use SNMP, turn it off in the options.
 

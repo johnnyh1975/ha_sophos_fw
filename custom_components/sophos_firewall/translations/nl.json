@@ -251,7 +251,7 @@
             "data": {
               "interval_realtime": "Interfaces, verkeer, statistieken, diensten",
               "interval_fast": "VPN, hoge beschikbaarheid, toegangspunten, PoE",
-              "interval_operative": "Firewallregels, draadloze netwerken, hardwarestatus",
+              "interval_operative": "Firewallregels, port forwards, draadloze netwerken, hardwarestatus",
               "interval_static": "DHCP, webfilter, back-up, MAC-hosts, abonnementen"
             },
             "data_description": {

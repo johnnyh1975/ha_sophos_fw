@@ -44,8 +44,9 @@ created when the firewall delivers data.
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
+| Port forwards | XML | Which servers and services the NAT rules forward to, read-only, on a device "Port forwards" |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer (with its own text for SNMPv3) |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -78,6 +79,7 @@ with SNMP on; what is stored for them stays while SNMP is off.
 | **Rules and web filter**: Firewall rules | on | Active/inactive state of each rule |
 | Web filter policies | on | Default action of each policy |
 | MAC hosts | off | each MAC host object as its own device; one more XML request per run |
+| Port forwards | off | the servers and services the NAT rules forward to, read-only, on a device "Port forwards"; one more XML request per run |
 | **VPN and wireless**: IPsec VPN connections (SNMP) | on | one sensor per IPsec connection |
 | Wireless networks | off | On/off of the wireless networks; one more XML request per run ⚗️ |
 | Access points (SNMP) | on | Connection and clients of the Sophos access points ⚗️ |
@@ -95,13 +97,14 @@ temporarily unavailable at startup, the entities are kept.
 ### Polling intervals
 
 In seconds. Each source has a fixed interval; the label names the sources it
-covers.
+covers. A value outside the range is refused with the allowed range, and
+nothing is saved until all four are in range.
 
 | Interval for | Default | Range |
 |---|---|---|
 | Interfaces, traffic, statistics, services | 30 s | 10–300 s; the base interval, the others are checked on its runs |
 | VPN, high availability, access points, PoE | 120 s | 60–600 s |
-| Firewall rules, wireless networks, hardware health | 600 s | 60–3600 s; a switch toggled in Home Assistant is re-read at once |
+| Firewall rules, port forwards, wireless networks, hardware health | 600 s | 60–3600 s; a switch toggled in Home Assistant is re-read at once |
 | DHCP, web filter, backup, MAC hosts, subscriptions | 1800 s | 300–86400 s; hostname, model and firmware are also read at this interval |
 
 ---
@@ -127,6 +130,8 @@ entities; existing ones keep their state. **Diagnostic** or
 | `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with *Allow changes*; on = Allow |
 | `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
+| `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
+| `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
@@ -149,6 +154,29 @@ firewall, named like the object.
 - **Without address:** A MAC host without an address gets no device.
 - **Cleanup:** If a host disappears from the firewall, the integration removes
   its device. If you turn the source off, all MAC host devices disappear.
+
+### Port forwards
+
+**Applies to:** with the "Port forwards" source.
+
+The integration reads the firewall's NAT rules and shows each server and
+service they forward to, read-only. They sit on a device "Port forwards"
+under the firewall.
+
+- **One sensor per server and service** (e.g. `Port forwards NPM · HTTPS`).
+  It is *on* while at least one enabled forward or loopback rule translates
+  the service to the server. SFOS creates a loopback rule for each forward,
+  and it also forwards traffic from outside: with the forward off, the server
+  stayed reachable through the loopback rule (field test, #67). Attributes:
+  `server`, `service`, `translated_services`, `inbound_interfaces`,
+  `ip_family`, and `rules` with each rule's name, kind and on/off state.
+- **What counts:** a rule with a translated destination is a forward, or a
+  loopback rule if the source is translated too. Source-NAT rules and rules
+  linked to a firewall rule (source NAT only) expose nothing.
+- **Open:** the number of server–service pairs open now, the list in the
+  attribute `open`.
+- **Cleanup:** sensors come and go with the forwards; turning the source off
+  removes the device.
 
 ### From SNMP
 
@@ -335,8 +363,11 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 - **Left out:** password, user name, the SNMPv2c community, the SNMPv3 user
   and passwords, the host, the firewall's hostname and serial number. Of the
   static DHCP leases, only the count and the field names are included.
-- **Kept:** the names of rules, policies, DHCP servers and interfaces, because
-  a report needs them. Check the file before posting it, in case a name gives
+- **NAT rules:** a list without names; the server is left out too, because
+  the firewall's NAT wizard names a rule after its server's address and name.
+  Kind, on/off, services, interfaces and IP family stay.
+- **Kept:** the names of firewall rules, policies, DHCP servers and
+  interfaces, because a report needs them. Check the file before posting it, in case a name gives
   away more than you want to share.
 
 ---
@@ -382,6 +413,15 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   immediately. The button in earlier versions did this by writing the backup
   schedule back incompletely, and has been removed since 1.2.0.
 - **IPv6 DHCP servers** are not read (a separate object type in the API).
+- **IPv6 address as host:** setup accepts it, but the integration can't
+  connect to it yet (#116).
+- **Port forwards, what "open" means:** every rule with a translated
+  destination counts. A DNAT rule that redirects traffic inside the LAN, such
+  as DNS to an internal resolver, therefore also shows as open; the NAT record
+  has no zones, and its inbound interface can be empty. The inbound interface
+  is shown as an attribute only. A forward that also translates the source
+  (full NAT) looks like a loopback rule and is counted as one. None of these
+  cases is in the field data yet.
 - **Backup frequency:** The values Never/Daily/Weekly/Monthly are taken from
   the Sophos API documentation; none has been checked on a real firewall yet.
   Any other value shows "Unknown" and a one-time warning in the log; please
