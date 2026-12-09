@@ -21,6 +21,7 @@ from .const import (
     EP_ACCESS_POINTS,
     EP_INTERFACES,
     EP_LINKS,
+    EP_NAT_RULES,
     EP_TUNNELS,
     EP_WIRELESS,
     IF_OPER_UNKNOWN,
@@ -39,6 +40,8 @@ from .entity import (
     async_remove_stale_entities,
     async_setup_dynamic_entities,
 )
+from .nat import ExposedService, nat_items
+from .port_forwards import port_forwards_device_info
 from .models import (
     AccessPoint,
     FirewallRule,
@@ -66,6 +69,9 @@ async def async_setup_entry(
             "iface_", EP_INTERFACES,
             lambda d: _keyed("iface_", d.interfaces),
             lambda coordinator, iface: SophosInterfaceSensor(coordinator, iface, runtime.snmp),
+        ),
+        DynamicFamily(
+            "natfwd_", EP_NAT_RULES, lambda d: nat_items(d.nat_rules), SophosPortForwardSensor,
         ),
     ]
     if write_access:
@@ -252,6 +258,57 @@ class SophosFirewallRuleSensor(SophosXmlEntity, BinarySensorEntity):
             "action": rule.action,
             "policy_type": rule.policy_type,
             "ip_family": rule.ip_family,
+        }
+
+
+class SophosPortForwardSensor(SophosXmlEntity, BinarySensorEntity):
+    """Whether the NAT rules expose a service on a server (#67), read-only.
+
+    On while at least one enabled forward or loopback rule translates the
+    service to the server (see nat.py). On the "Port forwards" device.
+    """
+
+    _attr_translation_key = "port_forward"
+
+    def __init__(self, coordinator: SophosXmlCoordinator, item: ExposedService) -> None:
+        super().__init__(coordinator, item.unique_suffix, EP_NAT_RULES)
+        self._suffix = item.unique_suffix
+        self._server = item.server
+        self._service = item.service
+        self._attr_translation_placeholders = {"name": f"{item.server} · {item.service}"}
+        self._attr_device_info = port_forwards_device_info(
+            coordinator.hass, coordinator.config_entry
+        )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name ("Port forwards") is prepended by Home Assistant."""
+        return f"{self._server} {self._service}"
+
+    def _item(self) -> ExposedService | None:
+        return (nat_items(self.xml.nat_rules) or {}).get(self._suffix)
+
+    @property
+    def is_on(self) -> bool | None:
+        item = self._item()
+        return item.is_open if item else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        if (item := self._item()) is None:
+            return {}
+        return {
+            "server": item.server,
+            "service": item.service,
+            # Shown only: every rule of the capture said "Original" (#67).
+            "translated_services": sorted(
+                {r.translated_service for r in item.rules if r.translated_service}
+            ),
+            "inbound_interfaces": sorted({i for r in item.rules for i in r.inbound_interfaces}),
+            "ip_family": sorted({r.ip_family for r in item.rules if r.ip_family}),
+            "rules": [
+                {"name": r.name, "kind": r.kind, "enabled": r.enabled} for r in item.rules
+            ],
         }
 
 

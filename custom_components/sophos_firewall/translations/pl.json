@@ -203,12 +203,14 @@
             "data": {
               "poll_xml_fw_rules": "Reguły zapory",
               "poll_xml_webfilter": "Zasady filtra WWW",
-              "poll_xml_mac_hosts": "Hosty MAC"
+              "poll_xml_mac_hosts": "Hosty MAC",
+              "poll_xml_nat_rules": "Przekierowania portów"
             },
             "data_description": {
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
-              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
+              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu; tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {
@@ -293,6 +295,9 @@
       },
       "access_point": {
         "name": "Punkt dostępowy {name}"
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "sensor": {
@@ -445,6 +450,9 @@
       },
       "mac_host_list": {
         "name": "Adresy MAC"
+      },
+      "open_port_forwards": {
+        "name": "Otwarte"
       }
     },
     "switch": {
@@ -730,6 +738,11 @@
         "des": "DES",
         "none": "Brak"
       }
+    }
+  },
+  "device": {
+    "port_forwards": {
+      "name": "Przekierowania portów"
     }
   }
 }

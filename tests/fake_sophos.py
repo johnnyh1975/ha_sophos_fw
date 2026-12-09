@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
@@ -26,6 +27,15 @@ PORT = 4444
 URL_API = f"https://{HOST}:{PORT}/webconsole/APIController"
 USERNAME = "admin"
 PASSWORD = "secret"
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _records_from_capture(name: str, tag: str) -> list[dict[str, Any]]:
+    """The records of a real, sanitised API response in tests/fixtures."""
+    root = ET.parse(FIXTURES / name).getroot()
+    return [_from_xml(elem) for elem in root.findall(tag)]
+
 
 DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
     "Interface": [
@@ -122,6 +132,10 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
     "AdminSettings": [
         {"HostnameSettings": {"HostName": "MyFirewall"}},
     ],
+    # All 17 NAT rules of a real firewall (SFVH, SFOS 22.0.1 MR-1, #67):
+    # forwards, loopback and reflexive rules of the DNAT wizard, the linked
+    # MTA rule and the default SNAT rule.
+    "NATRule": [],  # filled below: _from_xml is defined further down
 }
 
 
@@ -167,6 +181,9 @@ def _to_xml(tag: str, value: Any) -> str:
         inner = "".join(_to_xml(k, v) for k, v in value.items())
         return f"<{tag}>{inner}</{tag}>"
     return f"<{tag}>{escape(str(value))}</{tag}>"
+
+
+DEFAULT_RECORDS["NATRule"] = _records_from_capture("nat_rules_sfos_22_0_1.xml", "NATRule")
 
 
 class FakeSophosApi:

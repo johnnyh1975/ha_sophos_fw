@@ -1,0 +1,255 @@
+"""Port forwards from the NAT rules, read-only (#67 step 1).
+
+The fake answers with all 17 NAT rules of a real firewall (SFVH, SFOS
+22.0.1 MR-1, tests/fixtures/nat_rules_sfos_22_0_1.xml). What they hold:
+
+* SERVER_A1: forward for SVC_A1 and SVC_A2, loopback for SVC_A1, both on
+* SERVER_B1: forward and loopback for SVC_B, both off
+* npm:       forward and loopback for HTTP, and for HTTPS, all on
+* HASSIO:    forward and loopback for HTTPS, both off
+* reflexive rules, the default SNAT rule and SFOS's linked MTA rule
+"""
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.models import NatRule
+from custom_components.sophos_firewall.nat import (
+    KIND_FORWARD,
+    KIND_LINKED,
+    KIND_LOOPBACK,
+    KIND_OTHER,
+    KIND_SOURCE,
+    ExposedService,
+    exposed_services,
+    nat_items,
+)
+from custom_components.sophos_firewall.sophos_client import parse_nat_rule
+
+from .conftest import ENTRY_ID, make_entry, setup_entry
+from .fake_sophos import DEFAULT_RECORDS, FakeSophosApi
+
+NAT = {"poll_xml_nat_rules": True}
+
+SERVER_A = "192.0.2.117-SERVER_A1"
+SERVER_B = "192.0.2.34-SERVER_B1"
+
+
+def _rules() -> list[NatRule]:
+    rules = [parse_nat_rule(record) for record in DEFAULT_RECORDS["NATRule"]]
+    assert None not in rules
+    return [rule for rule in rules if rule is not None]
+
+
+def _device(hass: HomeAssistant) -> dr.DeviceEntry | None:
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID):
+        if (DOMAIN, f"{ENTRY_ID}_port_forwards") in device.identifiers:
+            return device
+    return None
+
+
+def _entity_id(hass: HomeAssistant, domain: str, suffix: str) -> str | None:
+    return er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{ENTRY_ID}_{suffix}")
+
+
+def _forward(hass: HomeAssistant, server: str, service: str) -> str | None:
+    return _entity_id(hass, "binary_sensor", ExposedService(server, service, ()).unique_suffix)
+
+
+async def _refresh(hass: HomeAssistant, entry: Any) -> None:
+    xml = entry.runtime_data.xml
+    xml.invalidate("nat_rules")
+    await xml.async_refresh()
+    await hass.async_block_till_done()
+
+
+# ── Classification and grouping ───────────────────────────────────────────────
+
+
+def test_rules_of_the_capture_are_classified() -> None:
+    """5 forwards, 5 loopback, 6 source-only, 1 linked (field data, #67)."""
+    rules = {rule.name: rule.kind for rule in _rules()}
+    assert Counter(rules.values()) == {
+        KIND_FORWARD: 5, KIND_LOOPBACK: 5, KIND_SOURCE: 6, KIND_LINKED: 1,
+    }
+    assert rules["Auto added NAT rule for MTA"] == KIND_LINKED
+    assert rules["Default SNAT IPv4"] == KIND_SOURCE
+    assert rules["Reflexive_NAT#15_DNAT to 192.0.2.117-SERVER_A1_171"] == KIND_SOURCE
+
+
+def test_capture_exposes_six_services_four_open() -> None:
+    exposed = {(item.server, item.service): item.is_open for item in exposed_services(_rules()).values()}
+    assert exposed == {
+        (SERVER_A, "SVC_A1"): True,
+        (SERVER_A, "SVC_A2"): True,
+        (SERVER_B, "SVC_B"): False,
+        ("npm", "HTTP"): True,
+        ("npm", "HTTPS"): True,
+        ("HASSIO", "HTTPS"): False,
+    }
+
+
+def test_loopback_rule_alone_keeps_a_service_open() -> None:
+    """With the forward off the server stayed reachable from outside (#67)."""
+    rules = [
+        NatRule("fwd", False, KIND_FORWARD, translated_destination="srv", services=("HTTPS",)),
+        NatRule("loop", True, KIND_LOOPBACK, translated_destination="srv", services=("HTTPS",)),
+    ]
+    [item] = exposed_services(rules).values()
+    assert item.is_open
+
+
+@pytest.mark.parametrize(
+    ("record", "kind"),
+    [
+        pytest.param({"Name": "bare"}, KIND_OTHER, id="no-fields"),
+        pytest.param(
+            {"Name": "fwd", "TranslatedDestination": "srv"}, KIND_FORWARD, id="no-source-field",
+        ),
+        pytest.param(
+            {"Name": "l", "LinkedFirewallrule": "Some rule", "TranslatedDestination": "srv"},
+            KIND_LINKED, id="linked-first",
+        ),
+        pytest.param(
+            {"Name": "n", "LinkedFirewallrule": "None", "TranslatedSource": "MASQ"},
+            KIND_SOURCE, id="not-linked",
+        ),
+    ],
+)
+def test_parser_accepts_missing_tags(record: dict[str, Any], kind: str) -> None:
+    rule = parse_nat_rule(record)
+    assert rule is not None
+    assert rule.kind == kind
+    assert rule.services == ()
+    assert rule.inbound_interfaces == ()
+
+
+def test_record_without_name_is_skipped() -> None:
+    assert parse_nat_rule({"Status": "Enable"}) is None
+
+
+def test_forward_without_services_exposes_any() -> None:
+    rule = NatRule("fwd", True, KIND_FORWARD, translated_destination="srv")
+    assert [(i.server, i.service) for i in exposed_services([rule]).values()] == [("srv", "Any")]
+
+
+def test_unique_suffix_is_unambiguous() -> None:
+    assert ExposedService("a_b", "c", ()).unique_suffix != ExposedService("a", "b_c", ()).unique_suffix
+
+
+def test_never_fetched_is_none() -> None:
+    assert nat_items(None) is None
+    assert nat_items({}) == {}
+
+
+# ── Entities and device ───────────────────────────────────────────────────────
+
+
+async def test_nothing_without_the_option(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    assert xml_api.count("get", "NATRule") == 0
+    assert _device(hass) is None
+    assert _entity_id(hass, "sensor", "nat_open_forwards") is None
+    assert _forward(hass, "npm", "HTTPS") is None
+
+
+async def test_forwards_on_a_device_of_their_own(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(NAT, snmp_enabled=False))
+    device = _device(hass)
+    assert device is not None
+    firewall = next(
+        d for d in dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID)
+        if (DOMAIN, ENTRY_ID) in d.identifiers
+    )
+    assert device.via_device_id == firewall.id
+    assert device.name == "Port forwards"  # from translation_key
+
+    states = {
+        (server, service): hass.states.get(entity_id).state  # type: ignore[union-attr]
+        for server, service in [
+            (SERVER_A, "SVC_A1"), (SERVER_A, "SVC_A2"), (SERVER_B, "SVC_B"),
+            ("npm", "HTTP"), ("npm", "HTTPS"), ("HASSIO", "HTTPS"),
+        ]
+        if (entity_id := _forward(hass, server, service))
+    }
+    assert states == {
+        (SERVER_A, "SVC_A1"): "on", (SERVER_A, "SVC_A2"): "on", (SERVER_B, "SVC_B"): "off",
+        ("npm", "HTTP"): "on", ("npm", "HTTPS"): "on", ("HASSIO", "HTTPS"): "off",
+    }
+    registry = er.async_get(hass)
+    on_device = er.async_entries_for_device(registry, device.id)
+    assert len(on_device) == 7  # six forwards and the count
+
+    entity_id = _entity_id(hass, "sensor", "nat_open_forwards")
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.state == "4"
+    assert state.attributes["open"] == [
+        f"{SERVER_A} · SVC_A1", f"{SERVER_A} · SVC_A2", "npm · HTTP", "npm · HTTPS",
+    ]
+
+    forward = hass.states.get(_forward(hass, "HASSIO", "HTTPS") or "")
+    assert forward is not None
+    assert forward.attributes["rules"] == [
+        {"name": "Home Asistant", "kind": KIND_FORWARD, "enabled": False},
+        {"name": "Loopback_NAT#3_Home Asistant", "kind": KIND_LOOPBACK, "enabled": False},
+    ]
+    # a rule made by hand, without the wizard, has no inbound interface
+    assert forward.attributes["inbound_interfaces"] == []
+    wizard = hass.states.get(_forward(hass, "npm", "HTTPS") or "")
+    assert wizard is not None
+    assert wizard.attributes["inbound_interfaces"] == ["Port2"]
+
+
+async def test_state_follows_the_rules(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """SVC_A2 is forwarded only by the forward rule, SVC_A1 also by the loopback rule."""
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.records["NATRule"][0]["Status"] = "Disable"  # the SERVER_A1 forward
+    await _refresh(hass, entry)
+    assert hass.states.get(_forward(hass, SERVER_A, "SVC_A2") or "").state == "off"  # type: ignore[union-attr]
+    assert hass.states.get(_forward(hass, SERVER_A, "SVC_A1") or "").state == "on"  # type: ignore[union-attr]
+    assert hass.states.get(_entity_id(hass, "sensor", "nat_open_forwards") or "").state == "3"  # type: ignore[union-attr]
+
+
+async def test_switching_the_option_off_removes_device_and_entities(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    assert _device(hass) is not None
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "poll_xml_nat_rules": False})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _device(hass) is None
+    assert _entity_id(hass, "sensor", "nat_open_forwards") is None
+    assert _forward(hass, "npm", "HTTPS") is None
+
+
+async def test_diagnostics_redact_the_servers(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    rules = diagnostics["xml"]["data"]["nat_rules"]
+    assert isinstance(rules, list)  # not keyed by rule name
+    assert len(rules) == 17
+    assert {rule["translated_destination"] for rule in rules} <= {"**REDACTED**", None}
+    assert {rule["name"] for rule in rules} == {"**REDACTED**"}
+    # What a bug report needs stays: 5 forwards, 5 loopbacks, 6 linked, 1 source.
+    assert sorted(rule["kind"] for rule in rules).count(KIND_FORWARD) == 5
+    assert all("services" in rule and "inbound_interfaces" in rule for rule in rules)
+    # The wizard names a rule after its server (#106 review): no rule name,
+    # and no server, may appear anywhere in the diagnostics.
+    text = repr(diagnostics)
+    for record in DEFAULT_RECORDS["NATRule"]:
+        assert record["Name"] not in text
+    assert SERVER_A not in text
+    assert SERVER_B not in text

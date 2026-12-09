@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  <Get><NATRule/></Get> from a real firewall: SFVH, SFOS 22.0.1 MR-1,
+  API 2200.1, posted by @hdcoffeeboy in #67 (2026-12-07). Sanitised there:
+  addresses, host and service names are placeholders of the same length,
+  so the 50-character truncation of the names is unchanged; one free-text
+  description was removed.
+-->
+<Response APIVersion="2200.1" IPS_CAT_VER="1" IS_WIFI6="0">
+  <Login>
+    <status>Authentication Successful</status>
+  </Login>
+  <NATRule transactionid="">
+    <Name>DNAT to 192.0.2.117-SERVER_A1_1715405686548</Name>
+    <Description>DNAT rule created using DNAT wizard. DNAT to 192.0.2.117-SERVER_A1</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>Top</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>192.0.2.117-SERVER_A1</TranslatedDestination>
+    <OriginalServices>
+      <Service>SVC_A1</Service>
+      <Service>SVC_A2</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <InboundInterfaces>
+      <Interface>Port2</Interface>
+    </InboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Loopback_NAT#15_DNAT to 192.0.2.117-SERVER_A1_1715</Name>
+    <Description>Loopback rule for NAT rule with ID #15 and rule name DNAT to 192.0.2.117-SERVER_A1_1715405686548.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>192.0.2.117-SERVER_A1</TranslatedDestination>
+    <OriginalServices>
+      <Service>SVC_A1</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>DNAT to 192.0.2.117-SERVER_A1_1715405686548</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Reflexive_NAT#15_DNAT to 192.0.2.117-SERVER_A1_171</Name>
+    <Description>Reflexive rule for NAT rule with ID #15 and rule name DNAT to 192.0.2.117-SERVER_A1_1715405686548.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalSourceNetworks>
+      <Network>192.0.2.117-SERVER_A1</Network>
+    </OriginalSourceNetworks>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Loopback_NAT#15_DNAT to 192.0.2.117-SERVER_A1_1715</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>DNAT to 192.0.2.34-SERVER_B1_1713870829221</Name>
+    <Description>DNAT rule created using DNAT wizard. DNAT to 192.0.2.34-SERVER_B1</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>192.0.2.34-SERVER_B1</TranslatedDestination>
+    <OriginalServices>
+      <Service>SVC_B</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <InboundInterfaces>
+      <Interface>Port2</Interface>
+    </InboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Reflexive_NAT#15_DNAT to 192.0.2.117-SERVER_A1_171</Name>
+    </After>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Loopback_NAT#12_DNAT to 192.0.2.34-SERVER_B1_17138</Name>
+    <Description>Loopback rule for NAT rule with ID #12 and rule name DNAT to 192.0.2.34-SERVER_B1_1713870829221.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>192.0.2.34-SERVER_B1</TranslatedDestination>
+    <OriginalServices>
+      <Service>SVC_B</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>DNAT to 192.0.2.34-SERVER_B1_1713870829221</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Reflexive_NAT#12_DNAT to 192.0.2.34-SERVER_B1_1713</Name>
+    <Description>Reflexive rule for NAT rule with ID #12 and rule name DNAT to 192.0.2.34-SERVER_B1_1713870829221.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalSourceNetworks>
+      <Network>192.0.2.34-SERVER_B1</Network>
+    </OriginalSourceNetworks>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Loopback_NAT#12_DNAT to 192.0.2.34-SERVER_B1_17138</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>DNAT to NPM_1690983513991</Name>
+    <Description>DNAT rule created using DNAT wizard. DNAT to HASSIO</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>npm</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTP</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <InboundInterfaces>
+      <Interface>Port2</Interface>
+    </InboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Reflexive_NAT#12_DNAT to 192.0.2.34-SERVER_B1_1713</Name>
+    </After>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Loopback_NAT#9_DNAT to NPM_1690983513991</Name>
+    <Description>Loopback rule for NAT rule with ID #9 and rule name DNAT to NPM_1690983513991.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>npm</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTP</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>DNAT to NPM_1690983513991</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Reflexive_NAT#9_DNAT to HASSIO_1690983513991</Name>
+    <Description>Reflexive rule for NAT rule with ID #9 and rule name DNAT to HASSIO_1690983513991.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalSourceNetworks>
+      <Network>HASSIO</Network>
+    </OriginalSourceNetworks>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Loopback_NAT#9_DNAT to NPM_1690983513991</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>DNAT to HASSIO_1686373527680</Name>
+    <Description>DNAT rule created using DNAT wizard. DNAT to HASSIO</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>npm</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTPS</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <InboundInterfaces>
+      <Interface>Port2</Interface>
+    </InboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Reflexive_NAT#9_DNAT to HASSIO_1690983513991</Name>
+    </After>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Loopback_NAT#6_DNAT to HASSIO_1686373527680</Name>
+    <Description>Loopback rule for NAT rule with ID #6 and rule name DNAT to HASSIO_1686373527680.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>npm</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTPS</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>DNAT to HASSIO_1686373527680</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Reflexive_NAT#6_DNAT to NPM_1686373527680</Name>
+    <Description>Reflexive rule for NAT rule with ID #6 and rule name DNAT to NPM/HASSIO_1686373527680. [free text added by the admin, removed]</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalSourceNetworks>
+      <Network>npm</Network>
+      <Network>HASSIO</Network>
+    </OriginalSourceNetworks>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Loopback_NAT#6_DNAT to HASSIO_1686373527680</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Home Asistant</Name>
+    <Description/>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>HASSIO_Public_IP</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>HASSIO</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTPS</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Reflexive_NAT#6_DNAT to NPM_1686373527680</Name>
+    </After>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Loopback_NAT#3_Home Asistant</Name>
+    <Description>Loopback rule for NAT rule with ID #3 and rule name Home Asistant.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#Port2</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>HASSIO</TranslatedDestination>
+    <OriginalServices>
+      <Service>HTTPS</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Home Asistant</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Auto added NAT rule for MTA</Name>
+    <Description>This rule was added automatically by SFOS MTA.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>Auto added firewall policy for MTA</LinkedFirewallrule>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Loopback_NAT#3_Home Asistant</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Default SNAT IPv4</Name>
+    <Description>Auto created IPv4 SNAT MASQ rule for traffic from "ANY" inbound interface to WAN outbound interface. Updated automatically with WAN interface changes.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OutboundInterfaces>
+      <Interface>Port2</Interface>
+    </OutboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Auto added NAT rule for MTA</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>Reflexive_NAT#3_Home Asistant</Name>
+    <Description>Reflexive rule for NAT rule with ID #3 and rule name Home Asistant.</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalSourceNetworks>
+      <Network>HASSIO</Network>
+    </OriginalSourceNetworks>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>Default SNAT IPv4</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+</Response>

@@ -41,6 +41,7 @@ from .const import (
     EP_INTERFACES,
     EP_LICENSES,
     EP_MAC_HOSTS,
+    EP_NAT_RULES,
     EP_POE,
     EP_SERVICES,
     EP_STATS,
@@ -64,6 +65,8 @@ from .entity import (
     async_setup_dynamic_entities,
 )
 from .mac_hosts import async_remove_stale_mac_host_devices, mac_host_device_info
+from .nat import ExposedService, nat_items
+from .port_forwards import async_remove_port_forwards_device, port_forwards_device_info
 from .models import (
     AccessPoint,
     DhcpServer,
@@ -330,7 +333,10 @@ async def async_setup_entry(
     runtime = entry.runtime_data
     async_add_static_entities(
         hass, entry, "sensor", async_add_entities,
-        [SophosXmlSensor(runtime.xml, desc) for desc in XML_SENSORS],
+        [
+            *(SophosXmlSensor(runtime.xml, desc) for desc in XML_SENSORS),
+            SophosOpenPortForwardsSensor(runtime.xml),
+        ],
     )
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "sensor", async_add_entities,
@@ -340,6 +346,7 @@ async def async_setup_entry(
         ],
     )
     xml = runtime.xml
+    async_remove_port_forwards_device(hass, entry, xml)
     async_remove_stale_mac_host_devices(hass, entry, xml)
     entry.async_on_unload(
         xml.async_add_listener(lambda: async_remove_stale_mac_host_devices(hass, entry, xml))
@@ -645,6 +652,42 @@ class SophosMacHostSensor(SophosXmlEntity, SensorEntity):
             "description": host.description,
             "mac_addresses": [format_mac(mac) for mac in host.macs],
         }
+
+
+class SophosOpenPortForwardsSensor(SophosXmlEntity, SensorEntity):
+    """How many servers and services the NAT rules expose now (#67).
+
+    The list of them is in the attribute ``open``; see nat.py for what
+    counts as open. On the "Port forwards" device.
+    """
+
+    _attr_translation_key = "open_port_forwards"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: SophosXmlCoordinator) -> None:
+        super().__init__(coordinator, "nat_open_forwards", EP_NAT_RULES)
+        self._attr_device_info = port_forwards_device_info(
+            coordinator.hass, coordinator.config_entry
+        )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name ("Port forwards") is prepended by Home Assistant."""
+        return "open"
+
+    def _open(self) -> list[ExposedService] | None:
+        items = nat_items(self.xml.nat_rules)
+        return None if items is None else [item for item in items.values() if item.is_open]
+
+    @property
+    def native_value(self) -> StateType:
+        found = self._open()
+        return None if found is None else len(found)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        found = self._open() or []
+        return {"open": [f"{item.server} · {item.service}" for item in found]}
 
 
 # ── SNMP sensors ──────────────────────────────────────────────────────────────

@@ -203,12 +203,14 @@
             "data": {
               "poll_xml_fw_rules": "Firewall-Regeln",
               "poll_xml_webfilter": "Web-Filter-Richtlinien",
-              "poll_xml_mac_hosts": "MAC-Hosts"
+              "poll_xml_mac_hosts": "MAC-Hosts",
+              "poll_xml_nat_rules": "Portweiterleitungen"
             },
             "data_description": {
               "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
               "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
-              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf."
+              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
+              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist; nur lesend, auf einem Gerät „Portweiterleitungen“. Eine XML-Anfrage mehr pro Durchlauf."
             }
           },
           "vpn_wireless": {
@@ -293,6 +295,9 @@
       },
       "access_point": {
         "name": "Netz · Access Point {name}"
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "sensor": {
@@ -445,6 +450,9 @@
       },
       "mac_host_list": {
         "name": "MAC-Adressen"
+      },
+      "open_port_forwards": {
+        "name": "Offen"
       }
     },
     "switch": {
@@ -730,6 +738,11 @@
         "des": "DES",
         "none": "Keine"
       }
+    }
+  },
+  "device": {
+    "port_forwards": {
+      "name": "Portweiterleitungen"
     }
   }
 }

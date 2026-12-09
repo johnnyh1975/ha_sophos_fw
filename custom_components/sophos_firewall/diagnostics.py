@@ -5,7 +5,8 @@ hostname (it often names the owner or household, #63), the appliance serial
 number, all
 DHCP lease details (MAC, IP, hostname), MAC host names and addresses
 (only counts remain), wireless SSIDs (findable on public
-Wi-Fi maps) and access-point IP addresses are redacted. For the static leases
+Wi-Fi maps), access-point IP addresses, and the names and servers of NAT
+rules are redacted. For the static leases
 only their number and field names are kept: without them a parser that
 read every mapping as one empty lease (#29) looked like any redacted list.
 """
@@ -39,6 +40,9 @@ TO_REDACT = {
     "serial",
     "ssid",
     "ip_address",
+    # NAT rules (#67): the translated destination is a host object, and the
+    # wizard puts the server's address in its name.
+    "translated_destination",
 }
 
 
@@ -60,6 +64,19 @@ def _mac_host_shape(data: dict[str, Any]) -> None:
         "lists": sum(1 for host in hosts if host.get("is_list")),
         "without_address": sum(1 for host in hosts if not host.get("macs")),
     }
+
+
+def _nat_rule_shape(data: dict[str, Any]) -> None:
+    """Keep what a NAT bug report needs, without the rule names.
+
+    The firewall's NAT wizard names a rule after its server ("DNAT to
+    <address>-<server>", "Loopback_NAT#15_DNAT to <address>-<server>",
+    capture in #67), so the names give away what translated_destination
+    hides (#106 review). A list instead of a dict keyed by name; the
+    server itself is redacted through TO_REDACT.
+    """
+    rules = (data.get("nat_rules") or {}).values()
+    data["nat_rules"] = [{**rule, "name": REDACTED} for rule in rules]
 
 
 def _hostname_shape(data: dict[str, Any]) -> None:
@@ -102,6 +119,8 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
         _lease_shape(data)
     if data.get("mac_hosts") is not None:
         _mac_host_shape(data)
+    if data.get("nat_rules") is not None:
+        _nat_rule_shape(data)
     _hostname_shape(data)
     return data
 

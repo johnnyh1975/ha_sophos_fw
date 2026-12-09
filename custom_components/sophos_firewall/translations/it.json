@@ -203,12 +203,14 @@
             "data": {
               "poll_xml_fw_rules": "Regole del firewall",
               "poll_xml_webfilter": "Policy del filtro web",
-              "poll_xml_mac_hosts": "Host MAC"
+              "poll_xml_mac_hosts": "Host MAC",
+              "poll_xml_nat_rules": "Inoltri di porte"
             },
             "data_description": {
               "poll_xml_fw_rules": "Stato abilitato/disabilitato di ogni regola del firewall.",
               "poll_xml_webfilter": "Azione predefinita (consenti/nega) di ogni policy del filtro web.",
-              "poll_xml_mac_hosts": "Ogni oggetto host MAC del firewall diventa un dispositivo a sé, collegato a un dispositivo di un'altra integrazione con lo stesso MAC (ad es. UniFi, Shelly). Una richiesta XML in più per ciclo."
+              "poll_xml_mac_hosts": "Ogni oggetto host MAC del firewall diventa un dispositivo a sé, collegato a un dispositivo di un'altra integrazione con lo stesso MAC (ad es. UniFi, Shelly). Una richiesta XML in più per ciclo.",
+              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet; in sola lettura, su un dispositivo «Inoltri di porte». Una richiesta XML in più per ciclo."
             }
           },
           "vpn_wireless": {
@@ -293,6 +295,9 @@
       },
       "access_point": {
         "name": "Access point {name}"
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "sensor": {
@@ -445,6 +450,9 @@
       },
       "mac_host_list": {
         "name": "Indirizzi MAC"
+      },
+      "open_port_forwards": {
+        "name": "Aperti"
       }
     },
     "switch": {
@@ -730,6 +738,11 @@
         "des": "DES",
         "none": "Nessuna"
       }
+    }
+  },
+  "device": {
+    "port_forwards": {
+      "name": "Inoltri di porte"
     }
   }
 }

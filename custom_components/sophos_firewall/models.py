@@ -95,6 +95,24 @@ class MacHost:
 
 
 @dataclass(frozen=True, slots=True)
+class NatRule:
+    """A NAT rule, with what the port-forward view needs (#67).
+
+    ``kind`` is set by nat.classify_nat_rule from the translation fields:
+    "linked", "forward", "loopback", "source" or "other".
+    """
+
+    name: str
+    enabled: bool | None
+    kind: str
+    translated_destination: str | None = None
+    translated_service: str | None = None
+    services: tuple[str, ...] = ()  # OriginalServices; empty = any service
+    inbound_interfaces: tuple[str, ...] = ()
+    ip_family: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class BackupSettings:
     """Scheduled backup configuration."""
 
@@ -121,6 +139,7 @@ class XmlData:
     admin: AdminSettings | None = None
     wireless_networks: dict[str, WirelessNetwork] | None = None  # HardwareName → network
     mac_hosts: dict[str, MacHost] | None = None
+    nat_rules: dict[str, NatRule] | None = None
 
 
 # ── SNMP ──────────────────────────────────────────────────────────────────────

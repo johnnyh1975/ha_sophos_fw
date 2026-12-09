@@ -203,12 +203,14 @@
             "data": {
               "poll_xml_fw_rules": "Règles de pare-feu",
               "poll_xml_webfilter": "Politiques de filtrage web",
-              "poll_xml_mac_hosts": "Hôtes MAC"
+              "poll_xml_mac_hosts": "Hôtes MAC",
+              "poll_xml_nat_rules": "Redirections de ports"
             },
             "data_description": {
               "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
               "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
-              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle."
+              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
+              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet ; en lecture seule, sur un appareil « Redirections de ports ». Une requête XML de plus par cycle."
             }
           },
           "vpn_wireless": {
@@ -293,6 +295,9 @@
       },
       "access_point": {
         "name": "Point d'accès {name}"
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "sensor": {
@@ -445,6 +450,9 @@
       },
       "mac_host_list": {
         "name": "Adresses MAC"
+      },
+      "open_port_forwards": {
+        "name": "Ouvertes"
       }
     },
     "switch": {
@@ -730,6 +738,11 @@
         "des": "DES",
         "none": "Aucun"
       }
+    }
+  },
+  "device": {
+    "port_forwards": {
+      "name": "Redirections de ports"
     }
   }
 }
