@@ -26,7 +26,7 @@ are the ones from before the menu, so entries need no migration.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -340,7 +340,7 @@ def _split_host(value: str) -> tuple[str, int | None] | None:
         return None
     if "://" not in value and not value.startswith("[") and value.count(":") > 1:
         return value, None  # a bare IPv6 address
-    if not any(mark in value for mark in ("://", "/", ":", "@", "[")):
+    if not any(mark in value for mark in ("://", "/", ":", "@", "[", "?", "#")):
         return value, None
     try:
         url = URL(value if "://" in value else f"//{value}")
@@ -350,6 +350,25 @@ def _split_host(value: str) -> tuple[str, int | None] | None:
     if not host or port == 0:
         return None
     return host, port
+
+
+def _host_in_use(
+    entries: Iterable[ConfigEntry], host: str, port: int, *, skip: str | None = None
+) -> bool:
+    """Whether another entry already reads this firewall.
+
+    Host names are compared without case (DNS ignores it, RFC 4343): a host
+    typed plainly stays as typed, a pasted URL gives it in lower case
+    (yarl), and both must find the same entry.
+    """
+    wanted = (host.lower(), port)
+    for other in entries:
+        if other.entry_id == skip:
+            continue
+        theirs = (str(other.data.get(CONF_HOST, "")).lower(), other.data.get(CONF_PORT))
+        if theirs == wanted or (other.unique_id or "").lower() == f"{host}:{port}".lower():
+            return True
+    return False
 
 
 def _connection_input(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
@@ -470,9 +489,12 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             connection, errors = _connection_input(user_input)
             if not errors:
-                self._async_abort_entries_match(
-                    {CONF_HOST: connection[CONF_HOST], CONF_PORT: connection[CONF_PORT]}
-                )
+                if _host_in_use(
+                    self._async_current_entries(include_ignore=False),
+                    connection[CONF_HOST],
+                    connection[CONF_PORT],
+                ):
+                    return self.async_abort(reason="already_configured")
                 errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
             if not errors:
                 await self.async_set_unique_id(
@@ -623,12 +645,10 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             if not connection.get(CONF_PASSWORD):
                 connection[CONF_PASSWORD] = entry.data[CONF_PASSWORD]
             host, port = connection[CONF_HOST], connection[CONF_PORT]
-            for other in self._async_current_entries(include_ignore=False):
-                if not errors and other.entry_id != entry.entry_id and (
-                    (other.data.get(CONF_HOST), other.data.get(CONF_PORT)) == (host, port)
-                    or other.unique_id == f"{host}:{port}"
-                ):
-                    return self.async_abort(reason="already_configured")
+            if not errors and _host_in_use(
+                self._async_current_entries(include_ignore=False), host, port, skip=entry.entry_id
+            ):
+                return self.async_abort(reason="already_configured")
             if not errors:
                 errors = await async_test_xml_connection(self.hass, connection)
             if not errors:

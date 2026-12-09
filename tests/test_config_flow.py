@@ -443,6 +443,8 @@ async def test_renaming_the_entry_does_not_reload_it(
         ("https://192.0.2.1:4443/webconsole/webpages/login.jsp", ("192.0.2.1", 4443)),
         ("https://fw.example/", ("fw.example", None)),   # no port: the port field counts
         ("https://admin@fw.example:4444", ("fw.example", 4444)),
+        ("fw.example?x=1", ("fw.example", None)),       # query and fragment
+        ("fw.example#x", ("fw.example", None)),         # are dropped too
         ("", None),
         ("https://", None),
         ("fw.example:abc", None),
@@ -478,6 +480,21 @@ async def test_pasted_address_of_a_configured_firewall_is_refused(
 ) -> None:
     await setup_entry(hass, make_entry(snmp_enabled=False))
     result = await _user_step(hass, {**CONNECTION, "host": f"{HOST}:{PORT}", "port": 1})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.parametrize("typed", ["https://fw.example:4444", "fw.example:4444", "FW.EXAMPLE"])
+async def test_a_firewall_is_found_whatever_the_case_of_its_host(
+    hass: HomeAssistant, xml_api: FakeSophosApi, typed: str
+) -> None:
+    """A pasted URL gives the host in lower case (yarl), a plain host stays as
+    typed; DNS ignores case (RFC 4343), so the duplicate check must too."""
+    MockConfigEntry(
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "FW.Example", "port": 4444},
+        unique_id="FW.Example:4444",
+    ).add_to_hass(hass)
+    result = await _user_step(hass, {**CONNECTION, "host": typed, "port": 4444})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
 
@@ -585,6 +602,22 @@ async def test_reconfigure_to_an_address_of_another_entry_is_refused(
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reconfigure_to_another_entry_in_other_case_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    MockConfigEntry(
+        domain=DOMAIN, version=2, data={**CONNECTION, "host": "FW.Example"}, unique_id="FW.Example:4444"
+    ).add_to_hass(hass)
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**CONNECTION, "host": "https://fw.example:4444"}
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
