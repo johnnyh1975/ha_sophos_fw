@@ -12,7 +12,9 @@ rules of that capture: 5 forwards, 5 loopback, 6 source-only, 1 linked):
   linked NAT rule is source NAT only: "LinkedNAT rule is only possible for
   SNAT (source translation) configuration, not for Destination translation
   (DNAT)" (Sophos Community, "Understanding new decoupled NAT and firewall
-  changes in v18"). So it never exposes a server.
+  changes in v18",
+  https://community.sophos.com/sophos-xg-firewall/f/recommended-reads/116102/sophos-firewall-understanding-new-decoupled-nat-and-firewall-changes-in-v18).
+  So it never exposes a server.
 * ``forward``: the destination is translated, the source is not.
 * ``loopback``: destination and source are translated. SFOS creates one per
   forward; it has no inbound interface and also forwards traffic from the
