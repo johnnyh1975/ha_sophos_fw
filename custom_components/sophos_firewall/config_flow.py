@@ -42,6 +42,9 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNA
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -252,10 +255,19 @@ def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any
             if snmp_enabled or not needs_snmp
         }
 
-    def interval(key: str, default: int, low: int, high: int) -> dict[vol.Marker, Any]:
+    def interval(key: str) -> dict[vol.Marker, Any]:
+        # A number field without min/max: with them, the selector refuses an
+        # out-of-range value with Home Assistant's raw English text, and the
+        # frontend does not stop it before Submit (checked in the demo, HA
+        # 2026.10). async_step_data checks _INTERVAL_RANGES instead and
+        # answers in the user's language; each field's description names
+        # its range (review of #96). Stored as int, as before.
         return {
-            vol.Required(key, default=get(key, default)): vol.All(
-                vol.Coerce(int), vol.Range(min=low, max=high)
+            vol.Required(key, default=get(key, _INTERVAL_RANGES[key][0])): vol.All(
+                NumberSelector(NumberSelectorConfig(
+                    step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="s",
+                )),
+                vol.Coerce(int),
             )
         }
 
@@ -292,15 +304,27 @@ def _data_sections(snmp_enabled: bool, get: Getter = _defaults) -> dict[str, Any
         if fields
     }
     sections["intervals"] = section(
-        vol.Schema({
-            **interval(CONF_INTERVAL_REALTIME, DEFAULT_INTERVAL_REALTIME, 10, 300),
-            **interval(CONF_INTERVAL_FAST, DEFAULT_INTERVAL_FAST, 60, 600),
-            **interval(CONF_INTERVAL_OPERATIVE, DEFAULT_INTERVAL_OPERATIVE, 60, 3600),
-            **interval(CONF_INTERVAL_STATIC, DEFAULT_INTERVAL_STATIC, 300, 86400),
-        }),
+        vol.Schema({key: value for k in _INTERVAL_RANGES for key, value in interval(k).items()}),
         {"collapsed": True},
     )
     return sections
+
+
+#: interval: default, lowest, highest (seconds)
+_INTERVAL_RANGES: dict[str, tuple[int, int, int]] = {
+    CONF_INTERVAL_REALTIME:  (DEFAULT_INTERVAL_REALTIME, 10, 300),
+    CONF_INTERVAL_FAST:      (DEFAULT_INTERVAL_FAST, 60, 600),
+    CONF_INTERVAL_OPERATIVE: (DEFAULT_INTERVAL_OPERATIVE, 60, 3600),
+    CONF_INTERVAL_STATIC:    (DEFAULT_INTERVAL_STATIC, 300, 86400),
+}
+
+
+def _interval_out_of_range(flat: Mapping[str, Any]) -> dict[str, str] | None:
+    """Placeholders for the first interval outside its range, else None."""
+    for key, (_default, low, high) in _INTERVAL_RANGES.items():
+        if key in flat and not low <= flat[key] <= high:
+            return {"value": str(flat[key]), "min": str(low), "max": str(high)}
+    return None
 
 
 def _polling_defaults(snmp_enabled: bool) -> dict[str, Any]:
@@ -678,18 +702,28 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The data sources by topic and the intervals."""
-        if user_input is not None:
-            # SNMP sources hidden while SNMP is off keep their stored values.
-            return self._update(_flatten(user_input))
         options = self.config_entry.options
+        shown: Mapping[str, Any] = options
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] | None = None
+        if user_input is not None:
+            flat = _flatten(user_input)
+            placeholders = _interval_out_of_range(flat)
+            if placeholders is None:
+                # SNMP sources hidden while SNMP is off keep their stored values.
+                return self._update(flat)
+            errors["base"] = "interval_out_of_range"
+            shown = {**options, **flat}  # keep what was typed
         return self.async_show_form(
             step_id="data",
             data_schema=vol.Schema(
                 _data_sections(
                     bool(options.get(CONF_SNMP_ENABLED, False)),
-                    lambda key, default: options.get(key, default),
+                    lambda key, default: shown.get(key, default),
                 )
             ),
+            errors=errors,
+            description_placeholders=placeholders,
         )
 
     def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:

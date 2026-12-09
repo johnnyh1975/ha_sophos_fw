@@ -64,6 +64,7 @@ def test_private_data_is_found(line: str, category: str) -> None:
         '"MACAddress": "02:00:5E:10:00:01"',
         "unused address, e.g. `02:00:00:00:00:00`",
         "user@example.com",
+        "https://admin@fw.example:4444",  # RFC 2606 §2 TLD, as in the config-flow tests
         "Co-Authored-By: noreply@anthropic.com",
         "127.0.0.1 and 8.8.8.8",
         "for example 192.0.2.1.",

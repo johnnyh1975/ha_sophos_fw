@@ -268,7 +268,8 @@
       "unknown": "Unerwarteter Fehler — siehe Home-Assistant-Log.",
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
-      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben."
+      "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
+      "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s."
     }
   },
   "entity": {
