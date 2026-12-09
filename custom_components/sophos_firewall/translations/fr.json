@@ -267,7 +267,8 @@
       "unknown": "Erreur inattendue – consultez le journal de Home Assistant.",
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
-      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement."
+      "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
+      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s."
     }
   },
   "entity": {

@@ -85,8 +85,10 @@ _EMAIL = re.compile(
 )
 #: `icon@2x.png` and `git@v0.1.11a6` are file names and pins, not mail.
 _FILE_SUFFIXES = frozenset({"png", "jpg", "gif", "svg", "json", "py", "md", "yaml", "yml", "txt", "zip"})
+#: RFC 2606 reserves example.com/.org/.net (§3) and the TLDs .example,
+#: .invalid, .test and .localhost (§2); none can belong to a real mailbox.
 _EXAMPLE_DOMAINS = re.compile(
-    r"(?i)(^|\.)(example\.(com|org|net)|invalid|test|localhost|"
+    r"(?i)(^|\.)(example\.(com|org|net)|example|invalid|test|localhost|"
     r"users\.noreply\.github\.com|anthropic\.com)$"
 )
 _SECRETS: tuple[tuple[str, re.Pattern[str]], ...] = (
