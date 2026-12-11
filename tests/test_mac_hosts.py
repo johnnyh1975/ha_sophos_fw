@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -217,3 +218,93 @@ async def test_device_of_another_integration_with_the_same_mac(
     assert _device(hass, "Shelly Plug") is None
     theirs = dr.async_entries_for_config_entry(dr.async_get(hass), other.entry_id)
     assert [mac in d.connections for d in theirs] == [True]
+
+
+# ── Home Assistant 2026.12 deprecations (#134) ───────────────────────────────
+
+
+class _ReportingDeviceInfo(dict[str, Any]):
+    """A DeviceInfo that records item assignment.
+
+    HA 2026.12 makes DeviceInfo a dataclass and reports dict-style setting
+    ("set the attribute instead", breaks in 2027.12; field log, HA 2026.12.2).
+    The HA versions the tests run on still have the TypedDict, so the use is
+    caught here.
+    """
+
+    assigned: list[str] = []
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.assigned.append(key)
+        super().__setitem__(key, value)
+
+
+async def test_device_infos_are_built_without_item_assignment(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    from custom_components.sophos_firewall import mac_hosts, port_forwards
+
+    _ReportingDeviceInfo.assigned = []
+    with (
+        patch.object(mac_hosts, "DeviceInfo", _ReportingDeviceInfo),
+        patch.object(port_forwards, "DeviceInfo", _ReportingDeviceInfo),
+    ):
+        await setup_entry(
+            hass, make_entry({**MAC_HOSTS, "poll_xml_nat_rules": True}, snmp_enabled=False)
+        )
+    assert _ReportingDeviceInfo.assigned == []
+    # and the devices still hang under the firewall, the tablet with its MAC
+    firewall = _by_identifier(hass, ENTRY_ID)
+    tablet = _device(hass, "Kids Tablet")
+    forwards = _by_identifier(hass, f"{ENTRY_ID}_port_forwards")
+    assert firewall is not None and tablet is not None and forwards is not None
+    assert tablet.via_device_id == firewall.id == forwards.via_device_id
+    assert tablet.connections
+
+
+async def test_devices_are_removed_the_way_this_home_assistant_wants(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """HA 2026.12 reports removing a device with
+    async_update_device(remove_config_entry_id=...) where a device has a
+    single config entry: "remove it with async_remove_device" (breaks in
+    2027.8). Before that (HA 2025.8), a device can be shared with another
+    integration, and only our entry may be taken from it."""
+    from custom_components.sophos_firewall import mac_hosts
+
+    entry = make_entry({**MAC_HOSTS, "poll_xml_nat_rules": True}, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    registry = dr.async_get(hass)
+    removed: list[str] = []
+    entry_removed: list[str] = []
+    remove_device = registry.async_remove_device
+    update_device = registry.async_update_device
+
+    def spy_remove(device_id: str) -> None:
+        removed.append(device_id)
+        remove_device(device_id)
+
+    def spy_update(device_id: str, **kwargs: Any) -> Any:
+        if "remove_config_entry_id" in kwargs:
+            entry_removed.append(device_id)
+        return update_device(device_id, **kwargs)
+
+    tablet = _device(hass, "Kids Tablet")
+    forwards = _by_identifier(hass, f"{ENTRY_ID}_port_forwards")
+    assert tablet is not None and forwards is not None
+    with (
+        patch.object(registry, "async_remove_device", spy_remove),
+        patch.object(registry, "async_update_device", spy_update),
+    ):
+        hass.config_entries.async_update_entry(
+            entry,
+            options={**entry.options, "poll_xml_mac_hosts": False, "poll_xml_nat_rules": False},
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert _device(hass, "Kids Tablet") is None
+    assert _by_identifier(hass, f"{ENTRY_ID}_port_forwards") is None
+    gone = {tablet.id, forwards.id}
+    if mac_hosts._SINGLE_ENTRY_DEVICES:  # noqa: SLF001 -- HA 2026.8 and later
+        assert gone <= set(removed) and not gone & set(entry_removed)
+    else:  # Home Assistant removes the device once no config entry is left
+        assert gone <= set(entry_removed)

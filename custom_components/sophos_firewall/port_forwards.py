@@ -8,12 +8,11 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
-from .mac_hosts import _HAS_VIA_DEVICE_ID, entry_device
+from .mac_hosts import entry_device, remove_entry_device, via_firewall
 
 
 def _device_identifier(entry: ConfigEntry) -> str:
@@ -22,16 +21,13 @@ def _device_identifier(entry: ConfigEntry) -> str:
 
 def port_forwards_device_info(hass: HomeAssistant, entry: ConfigEntry) -> DeviceInfo:
     """The "Port forwards" device, under the firewall device, named by translation."""
-    info = DeviceInfo(
+    # Keyword arguments only: HA 2026.12 makes DeviceInfo a dataclass (#134).
+    return DeviceInfo(
         identifiers={(DOMAIN, _device_identifier(entry))},
         translation_key="port_forwards",
         manufacturer=MANUFACTURER,
+        **via_firewall(hass, entry),
     )
-    if not _HAS_VIA_DEVICE_ID:
-        info["via_device"] = (DOMAIN, entry.entry_id)
-    elif firewall := entry_device(hass, entry, entry.entry_id):
-        info["via_device_id"] = firewall.id  # type: ignore[typeddict-unknown-key]
-    return info
 
 
 @callback
@@ -46,4 +42,4 @@ def async_remove_port_forwards_device(
     if coordinator.endpoint_configured(EP_NAT_RULES):
         return
     if device := entry_device(hass, entry, _device_identifier(entry)):
-        dr.async_get(hass).async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+        remove_entry_device(hass, entry, device)
