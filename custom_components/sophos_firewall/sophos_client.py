@@ -417,6 +417,17 @@ def parse_admin(record: Mapping[str, Any]) -> AdminSettings:
     return AdminSettings(hostname=_text(_path(record, "HostnameSettings"), "HostName"))
 
 
+def url_host(host: str) -> str:
+    """The host as it goes into a URL: an IPv6 address in brackets (#116).
+
+    RFC 3986, section 3.2.2: an IPv6 literal in a URL is written in square
+    brackets, or its colons read as the port separator
+    (``https://2001:db8::1:4444/…``). Host names and IPv4 addresses never
+    contain a colon, so they stay as they are.
+    """
+    return f"[{host}]" if ":" in host and not host.startswith("[") else host
+
+
 # ── Client ────────────────────────────────────────────────────────────────────
 
 
@@ -437,7 +448,7 @@ class SophosClient:
         self._port = port
         self._username = username
         self._password = password
-        self._url = f"https://{host}:{port}{XML_API_PATH}"
+        self._url = f"https://{url_host(host)}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
         self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
