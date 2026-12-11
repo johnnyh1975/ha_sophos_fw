@@ -128,7 +128,7 @@ from .issues import (
     async_raise_issue,
 )
 from .models import InterfaceTraffic, SnmpData, SystemHealth, TrafficSample, XmlData
-from .snmp_client import SNMPClient, SophosSNMPError
+from .snmp_client import SNMPClient, SophosSNMPAuthError, SophosSNMPError
 from .sophos_client import (
     SophosAccessError,
     SophosAuthError,
@@ -254,6 +254,9 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         # not overlap with a scheduled or requested one (the XML API answers
         # one request after another anyway).
         self._update_lock = asyncio.Lock()
+        # Tasks running _async_update_data now, waiting for the lock or not
+        # (async_stop_updates).
+        self._updating: set[asyncio.Task[Any]] = set()
         super().__init__(
             hass,
             _LOGGER,
@@ -342,8 +345,36 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
 
     async def _async_update_data(self) -> DataT:
         """Fetch every due endpoint concurrently and merge the results."""
-        async with self._update_lock:
-            return await self._update()
+        task = asyncio.current_task()
+        if task is not None:
+            self._updating.add(task)
+        try:
+            async with self._update_lock:
+                return await self._update()
+        finally:
+            if task is not None:
+                self._updating.discard(task)
+
+    async def async_stop_updates(self) -> None:
+        """Stop polling for good: no new update starts, running ones are cancelled.
+
+        For unloading, before the client's session closes (#133). Home
+        Assistant runs the entry's on-unload callbacks, which close it, before
+        it cancels the entry's background tasks, and a refresh the debouncer
+        runs after its cooldown is no task of the entry at all
+        (homeassistant/helpers/debounce.py, _on_debounce; config_entries.py,
+        _async_process_on_unload; HA 2025.8 and 2026.10). Such a poll went on
+        with the closed session: "Server disconnected" for the request in
+        flight, "Session is closed" logged as an unexpected error for the
+        next (field log, HA 2026.12.2).
+        """
+        await self.async_shutdown()
+        current = asyncio.current_task()
+        running = [task for task in self._updating if task is not current and not task.done()]
+        for task in running:
+            task.cancel()
+        if running:
+            await asyncio.wait(running)
 
     async def _update(self) -> DataT:
         now = time.monotonic()
@@ -394,7 +425,7 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
             first = next(iter(failures.values()))
             raise UpdateFailed(
                 translation_domain=DOMAIN,
-                translation_key=self.unreachable_translation_key if outage else "no_data",
+                translation_key=self._outage_translation_key(failures) if outage else "no_data",
                 translation_placeholders={
                     "host": self.config_entry.data.get(CONF_HOST, ""),
                     "error": str(first),
@@ -404,6 +435,10 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         data = replace(previous, **self._prepare(updates))  # type: ignore[type-var]
         self._after_update(data, updates)
         return data
+
+    def _outage_translation_key(self, failures: Mapping[str, Exception]) -> str:
+        """Hook naming the error text when the whole source is down."""
+        return self.unreachable_translation_key
 
     async def _fetch(
         self, endpoints: Iterable[Endpoint[ClientT]]
@@ -652,6 +687,17 @@ class SophosSnmpCoordinator(SophosCoordinator[SNMPClient, SnmpData]):
             self._reached = True
             async_clear_issue(self.hass, self.config_entry, ISSUE_SNMP_UNREACHABLE)
         return data
+
+    def _outage_translation_key(self, failures: Mapping[str, Exception]) -> str:
+        """Say "rejects the credentials" when the agent answered with a USM error.
+
+        A wrong SNMPv3 user or authentication password gets an answer
+        (snmp_client._AUTH_ERRORS, field data #57 and #129), so "not
+        answering" would send the user looking for a network problem.
+        """
+        if all(isinstance(exc, SophosSNMPAuthError) for exc in failures.values()):
+            return "snmp_credentials_rejected"
+        return self.unreachable_translation_key
 
     def _raise_unreachable_issue(self) -> None:
         """Raise the issue with the text for the entry's SNMP version.

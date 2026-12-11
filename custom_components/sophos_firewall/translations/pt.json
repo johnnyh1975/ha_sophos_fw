@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Permitir alterações",
-          "data": "Dados e intervalos"
+          "data": "Dados e intervalos",
+          "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
           "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
-          "data": "O que é lido da firewall, e com que frequência."
+          "data": "O que é lido da firewall, e com que frequência.",
+          "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
+        }
+      },
+      "unsaved": {
+        "title": "Opções: alterações não guardadas",
+        "description": "As alterações ficam guardadas aqui até escolher **Guardar e fechar**. Fechar esta janela descarta-as.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Permitir alterações",
+          "data": "Dados e intervalos",
+          "save": "Guardar e fechar"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Versão e credenciais, ou sem SNMP.",
+          "write_access": "Interruptores e ações que alteram a firewall.",
+          "data": "O que é lido da firewall, e com que frequência.",
+          "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
         }
       },
       "snmp": {
@@ -133,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (recomendado)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Sem SNMP"
+          "no_snmp": "Sem SNMP",
+          "back": "Voltar"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Verifica utilizador e palavra-passe e cifra o tráfego.",
           "snmp_v2c": "Envia o nome da comunidade em texto simples.",
-          "no_snmp": "Apenas os dados da XML API. As entidades SNMP são removidas; as credenciais ficam guardadas."
+          "no_snmp": "Apenas os dados da XML API. As entidades SNMP são removidas; as credenciais ficam guardadas.",
+          "back": "Ao menu de opções; nada é alterado."
         }
       },
       "snmp_v2c": {
@@ -479,6 +499,9 @@
     },
     "snmp_unreachable": {
       "message": "O agente SNMP da Sophos Firewall em {host} não está a responder: {error}"
+    },
+    "snmp_credentials_rejected": {
+      "message": "O agente SNMP da Sophos Firewall em {host} rejeita o utilizador SNMPv3 ou a sua palavra-passe de autenticação: {error}"
     },
     "api_access_denied": {
       "message": "A Sophos Firewall em {host} nega o acesso à API (código {code}). Ative a XML API e adicione o endereço IP deste Home Assistant aos endereços permitidos na configuração da API da firewall."

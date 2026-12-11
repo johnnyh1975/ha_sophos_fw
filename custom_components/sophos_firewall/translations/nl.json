@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
-          "data": "Gegevens en intervallen"
+          "data": "Gegevens en intervallen",
+          "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
-          "data": "Wat er van de firewall wordt gelezen, en hoe vaak."
+          "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
+        }
+      },
+      "unsaved": {
+        "title": "Opties: niet-opgeslagen wijzigingen",
+        "description": "Je wijzigingen blijven hier bewaard tot je **Opslaan en sluiten** kiest. Als je dit venster sluit, gaan ze verloren.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Wijzigingen toestaan",
+          "data": "Gegevens en intervallen",
+          "save": "Opslaan en sluiten"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Versie en inloggegevens, of zonder SNMP.",
+          "write_access": "Schakelaars en acties die de firewall wijzigen.",
+          "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
       },
       "snmp": {
@@ -133,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (aanbevolen)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Zonder SNMP"
+          "no_snmp": "Zonder SNMP",
+          "back": "Terug"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Controleert gebruiker en wachtwoord en versleutelt het verkeer.",
           "snmp_v2c": "Verstuurt de communitynaam onversleuteld.",
-          "no_snmp": "Alleen de gegevens van de XML API. De SNMP-entiteiten worden verwijderd; de inloggegevens blijven bewaard."
+          "no_snmp": "Alleen de gegevens van de XML API. De SNMP-entiteiten worden verwijderd; de inloggegevens blijven bewaard.",
+          "back": "Naar het optiemenu; er verandert niets."
         }
       },
       "snmp_v2c": {
@@ -479,6 +499,9 @@
     },
     "snmp_unreachable": {
       "message": "De SNMP-agent van de Sophos Firewall op {host} reageert niet: {error}"
+    },
+    "snmp_credentials_rejected": {
+      "message": "De SNMP-agent van de Sophos Firewall op {host} weigert de SNMPv3-gebruiker of zijn authenticatiewachtwoord: {error}"
     },
     "api_access_denied": {
       "message": "De Sophos Firewall op {host} weigert API-toegang (code {code}). Schakel de XML API in en voeg het IP-adres van deze Home Assistant toe aan de toegestane adressen in de API-configuratie van de firewall."

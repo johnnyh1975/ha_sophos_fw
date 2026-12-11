@@ -5,8 +5,8 @@ hostname (it often names the owner or household, #63), the appliance serial
 number, all
 DHCP lease details (MAC, IP, hostname), MAC host names and addresses
 (only counts remain), wireless SSIDs (findable on public
-Wi-Fi maps), access-point IP addresses, and the names and servers of NAT
-rules are redacted. For the static leases
+Wi-Fi maps), access-point IP addresses, the names and servers of NAT
+rules, and firewall rule names (#127) are redacted. For the static leases
 only their number and field names are kept: without them a parser that
 read every mapping as one empty lease (#29) looked like any redacted list.
 """
@@ -101,6 +101,24 @@ def _nat_rule_shape(data: dict[str, Any]) -> None:
     data["nat_rules"] = shaped
 
 
+def _firewall_rule_shape(data: dict[str, Any]) -> None:
+    """Replace firewall rule names by placeholders (#127).
+
+    The NAT wizard also creates a firewall rule for each forward, named
+    like the NAT rule after its server ("DNAT to <address>-<server>",
+    field data in #127), so the names give away what _nat_rule_shape hides.
+    Any name can, so all of them are replaced, not only the wizard's: rule_1,
+    rule_2 ... in the firewall's order, as key and name. A report still
+    tells the rules apart and shows their fields; #63's "keep names" stays
+    true for everything else. This is R39 brought forward for firewall rules.
+    """
+    rules = (data.get("firewall_rules") or {}).values()
+    data["firewall_rules"] = {
+        f"rule_{number}": {**rule, "name": f"rule_{number}"}
+        for number, rule in enumerate(rules, start=1)
+    }
+
+
 def _hostname_shape(data: dict[str, Any]) -> None:
     """Redact the firewall's hostname: XML admin settings and SNMP sysName.
 
@@ -143,6 +161,8 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
         _mac_host_shape(data)
     if data.get("nat_rules") is not None:
         _nat_rule_shape(data)
+    if data.get("firewall_rules") is not None:
+        _firewall_rule_shape(data)
     _hostname_shape(data)
     return data
 

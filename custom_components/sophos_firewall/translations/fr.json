@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
-          "data": "Données et intervalles"
+          "data": "Données et intervalles",
+          "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
-          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence."
+          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
+        }
+      },
+      "unsaved": {
+        "title": "Options : modifications non enregistrées",
+        "description": "Vos modifications sont conservées ici jusqu'à ce que vous choisissiez **Enregistrer et fermer**. Fermer cette fenêtre les annule.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Autoriser les modifications",
+          "data": "Données et intervalles",
+          "save": "Enregistrer et fermer"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Version et identifiants, ou sans SNMP.",
+          "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
       "snmp": {
@@ -133,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (recommandé)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Sans SNMP"
+          "no_snmp": "Sans SNMP",
+          "back": "Retour"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Vérifie un utilisateur et un mot de passe et chiffre le trafic.",
           "snmp_v2c": "Envoie le nom de communauté en clair.",
-          "no_snmp": "Uniquement les données de la XML API. Les entités SNMP sont supprimées ; les identifiants restent enregistrés."
+          "no_snmp": "Uniquement les données de la XML API. Les entités SNMP sont supprimées ; les identifiants restent enregistrés.",
+          "back": "Au menu des options ; rien n'est modifié."
         }
       },
       "snmp_v2c": {
@@ -479,6 +499,9 @@
     },
     "snmp_unreachable": {
       "message": "L'agent SNMP du Sophos Firewall à l'adresse {host} ne répond pas : {error}"
+    },
+    "snmp_credentials_rejected": {
+      "message": "L'agent SNMP du Sophos Firewall à l'adresse {host} refuse l'utilisateur SNMPv3 ou son mot de passe d'authentification : {error}"
     },
     "api_access_denied": {
       "message": "Le Sophos Firewall à l'adresse {host} refuse l'accès à l'API (code {code}). Activez la XML API et ajoutez l'adresse IP de ce Home Assistant aux adresses autorisées dans la configuration de l'API du pare-feu."

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from unittest.mock import patch
 
 import pytest
@@ -322,3 +323,35 @@ async def test_backup_button_of_older_versions_is_removed(
     await setup_entry(hass, entry)
     assert registry.async_get("button.myfirewall_button_backup") is None
     assert not [e for e in er.async_entries_for_config_entry(registry, ENTRY_ID) if e.domain == "button"]
+
+
+async def test_unload_during_a_poll_logs_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Saving the options reloads the entry. A poll still running used the
+    session after it was closed: "Server disconnected", then "Session is
+    closed" logged as an unexpected error with a traceback (#133, field log,
+    HA 2026.12.2).
+
+    Unload cancels the entry's background tasks, but only after it closed
+    the session, and not every poll is one: a refresh requested within the
+    cooldown runs when the debouncer's timer ends, in a task of its own
+    (homeassistant/helpers/debounce.py, _on_debounce).
+    """
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml = entry.runtime_data.xml
+    xml_api.delay = 0.2
+    xml.invalidate("interfaces", "firewall_rules")
+    poll = hass.async_create_task(xml.async_refresh())  # as the debouncer runs it
+    await asyncio.sleep(0.05)
+    assert xml_api.in_flight == 1
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert poll.done()
+    assert entry.state is ConfigEntryState.NOT_LOADED
+    assert (xml_api.dropped, xml_api.on_closed_session) == (0, 0)
+    assert [
+        record.getMessage() for record in caplog.records
+        if record.levelno >= logging.WARNING and "sophos_firewall" in record.name
+    ] == []

@@ -157,6 +157,31 @@ async def test_snmp_v3_never_answering_names_the_v3_user(
     assert issue.translation_placeholders == {"title": HOST, "host": HOST}
 
 
+async def test_rejected_snmp_v3_credentials_are_not_called_silence(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    """A wrong SNMPv3 authentication password gets an answer, "Wrong SNMP PDU
+    digest" (field data, 1.4.0b3 test, #129): the error says the agent rejects
+    the credentials, not that it is silent. A silent agent keeps the old text."""
+    snmp_agent.add_v3_user("ha", "sha256", "authpass-new", "aes", "privpass1")
+    entry = make_entry(
+        snmp_protocol="v3", snmp_v3_user="ha", snmp_v3_auth_protocol="sha256",
+        snmp_v3_auth_key="authpass1", snmp_v3_priv_protocol="aes",
+        snmp_v3_priv_key="privpass1",
+    )
+    await setup_entry(hass, entry)
+    await _refresh_snmp(hass, entry)
+    snmp = entry.runtime_data.snmp
+    assert snmp.last_exception.translation_key == "snmp_credentials_rejected"
+    assert "Wrong SNMP PDU digest" in snmp.last_exception.translation_placeholders["error"]
+
+    # drop_all acts after the USM check, so first let the credentials match.
+    snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
+    snmp_agent.drop_all = True
+    await _refresh_snmp(hass, entry)
+    assert snmp.last_exception.translation_key == "snmp_unreachable"
+
+
 @pytest.mark.usefixtures("no_snmp_issue_delay")
 async def test_entry_from_before_1_4_keeps_the_community_text(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent

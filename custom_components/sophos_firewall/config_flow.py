@@ -732,39 +732,79 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
 class SophosOptionsFlow(OptionsFlow):
     """Configure as a menu: SNMP, Allow changes, Data and intervals (#71).
 
-    Each page saves on its own and keeps every other option.
+    Each page's Submit keeps its changes in the flow and returns to the
+    menu; "Save and close" saves them all at once, so the entry reloads once
+    and the flow never works against a reloaded entry (#128, option A). The
+    checks stay on each page's Submit, so the menu never holds a value that
+    would be refused. Closing the dialog discards what wasn't saved; the
+    menu says when there is something to save.
     """
+
+    def __init__(self) -> None:
+        self._working: dict[str, Any] | None = None
+
+    @property
+    def _options(self) -> dict[str, Any]:
+        """The options as changed in this flow so far."""
+        if self._working is None:
+            self._working = dict(self.config_entry.options)
+        return self._working
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The menu."""
+        """The menu; with unsaved changes it says so (step "unsaved")."""
+        unsaved = self._options != dict(self.config_entry.options)
         return self.async_show_menu(
-            step_id="init", menu_options=["snmp", "write_access", "data"]
+            step_id="unsaved" if unsaved else "init",
+            menu_options=["snmp", "write_access", "data", "save"],
         )
+
+    async def async_step_unsaved(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The menu, shown while there are unsaved changes."""
+        return await self.async_step_init()
+
+    async def async_step_save(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save every change of this flow at once and close."""
+        return self.async_create_entry(data=dict(self._options))
 
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """SNMP version or none, the same menu as in setup."""
+        """SNMP version or none, the same menu as in setup, plus "back".
+
+        Back leads to the options menu without touching anything: with
+        unsaved changes, the only other ways out were a version page or
+        closing the dialog, which discards them (review of #132).
+        """
         return self.async_show_menu(
-            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp"]
+            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp", "back"]
         )
+
+    async def async_step_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to the options menu; nothing changes."""
+        return await self.async_step_init()
 
     async def async_step_no_snmp(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Turn SNMP off. Version and credentials stay stored, as with the
         old "Use SNMP" checkbox, so turning it on again needs no retyping."""
-        return self._update({CONF_SNMP_ENABLED: False})
+        return await self._update({CONF_SNMP_ENABLED: False})
 
     async def async_step_write_access(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Allow changes: one switch."""
         if user_input is not None:
-            return self._update(user_input)
-        options = self.config_entry.options
+            return await self._update(user_input)
+        options = self._options
         return self.async_show_form(
             step_id="write_access",
             data_schema=vol.Schema({
@@ -778,7 +818,7 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The data sources by topic and the intervals."""
-        options = self.config_entry.options
+        options = self._options
         shown: Mapping[str, Any] = options
         errors: dict[str, str] = {}
         placeholders: dict[str, str] | None = None
@@ -787,7 +827,7 @@ class SophosOptionsFlow(OptionsFlow):
             placeholders = _interval_out_of_range(flat)
             if placeholders is None:
                 # SNMP sources hidden while SNMP is off keep their stored values.
-                return self._update(flat)
+                return await self._update(flat)
             errors["base"] = "interval_out_of_range"
             shown = {**options, **flat}  # keep what was typed
         return self.async_show_form(
@@ -803,21 +843,22 @@ class SophosOptionsFlow(OptionsFlow):
             description_placeholders=placeholders,
         )
 
-    def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
-        """Save the changed options and keep all others."""
-        return self.async_create_entry(data={**self.config_entry.options, **changes})
+    async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
+        """Keep the changes in the flow, with all other options, and return to the menu."""
+        self._working = {**self._options, **changes}
+        return await self.async_step_init()
 
     async def async_step_snmp_v2c(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The SNMPv2c community; tested when SNMP or the community changed."""
-        options = self.config_entry.options
+        options = self._options
         errors: dict[str, str] = {}
         if user_input is not None:
             settings = {CONF_SNMP_PROTOCOL: SNMP_V2C, **user_input}
             errors = await self._test_if_changed(settings)
             if not errors:
-                return self._save(settings)
+                return await self._save(settings)
         stored = options if options.get(CONF_SNMP_PROTOCOL, SNMP_V2C) == SNMP_V2C else {}
         return self.async_show_form(
             step_id="snmp_v2c",
@@ -831,7 +872,7 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The SNMPv3 user; empty passwords keep the stored ones."""
-        options = self.config_entry.options
+        options = self._options
         stored = options if options.get(CONF_SNMP_PROTOCOL) == SNMP_V3 else {}
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -839,7 +880,7 @@ class SophosOptionsFlow(OptionsFlow):
             if not errors:
                 errors = await self._test_if_changed(settings)
             if not errors:
-                return self._save(settings)
+                return await self._save(settings)
         return self.async_show_form(
             step_id="snmp_v3",
             data_schema=self.add_suggested_values_to_schema(
@@ -853,8 +894,9 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     async def _test_if_changed(self, settings: Mapping[str, Any]) -> dict[str, str]:
-        """Test the SNMP settings unless they are the ones already in use."""
-        options = self.config_entry.options
+        """Test the SNMP settings unless they are the ones already in use
+        (or already tested in this flow)."""
+        options = self._options
         in_use = {CONF_SNMP_PROTOCOL: options.get(CONF_SNMP_PROTOCOL, SNMP_V2C)}
         in_use.update({k: options.get(k) for k in settings if k != CONF_SNMP_PROTOCOL})
         if options.get(CONF_SNMP_ENABLED) and dict(settings) == in_use:
@@ -863,7 +905,8 @@ class SophosOptionsFlow(OptionsFlow):
             self.hass, self.config_entry.data[CONF_HOST], settings
         )
 
-    def _save(self, settings: Mapping[str, Any]) -> ConfigFlowResult:
+    async def _save(self, settings: Mapping[str, Any]) -> ConfigFlowResult:
         """SNMP on with these credentials; the other version's are dropped."""
-        options = _with_snmp_settings(self.config_entry.options, settings)
-        return self.async_create_entry(data={**options, CONF_SNMP_ENABLED: True})
+        options = _with_snmp_settings(self._options, settings)
+        self._working = {**options, CONF_SNMP_ENABLED: True}
+        return await self.async_step_init()

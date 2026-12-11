@@ -20,6 +20,7 @@ config entry's title (field observation, #47).
 from __future__ import annotations
 
 import logging
+from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -27,15 +28,10 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_MAC_HOSTS, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
+from .devices import build_device_info, remove_entry_device, via_firewall
 from .models import MacHost
 
 _LOGGER = logging.getLogger(__name__)
-
-# HA 2026.8 deprecates DeviceInfo["via_device"] in favour of "via_device_id"
-# (removal in 2027.8); HA 2025.8, the oldest supported version, only knows
-# the former.
-_HAS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
-
 
 def device_identifier(entry: ConfigEntry, host_name: str) -> str:
     """Return the device identifier of a MAC host of this config entry."""
@@ -48,33 +44,18 @@ def _identifier_prefix(entry: ConfigEntry) -> str:
 
 def mac_host_device_info(hass: HomeAssistant, entry: ConfigEntry, host: MacHost) -> DeviceInfo:
     """Device info for a MAC host: always named, under the firewall device."""
-    info = DeviceInfo(
+    # Keyword arguments only: HA 2026.12 makes DeviceInfo a dataclass and
+    # reports setting it like a dict (breaks in 2027.12, #134).
+    extra: dict[str, Any] = via_firewall(hass, entry)
+    if not host.is_list and host.macs:
+        extra["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(host.macs[0]))}
+    return build_device_info(
         identifiers={(DOMAIN, device_identifier(entry, host.name))},
         name=host.name,
         manufacturer=MANUFACTURER,
         model="MAC host list" if host.is_list else "MAC host",
+        **extra,
     )
-    if not host.is_list and host.macs:
-        info["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(host.macs[0]))}
-    if not _HAS_VIA_DEVICE_ID:
-        info["via_device"] = (DOMAIN, entry.entry_id)
-    elif firewall := entry_device(hass, entry, entry.entry_id):
-        info["via_device_id"] = firewall.id  # type: ignore[typeddict-unknown-key]
-    return info
-
-
-def entry_device(hass: HomeAssistant, entry: ConfigEntry, identifier: str) -> dr.DeviceEntry | None:
-    """This config entry's device with the identifier (DOMAIN, identifier).
-
-    Searched among the entry's own devices: HA 2026.10 deprecates the global
-    async_get_device (identifiers are only unique per config entry since
-    2026.8), and its replacements do not exist in HA 2025.8, the oldest
-    supported version.
-    """
-    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
-        if (DOMAIN, identifier) in device.identifiers:
-            return device
-    return None
 
 
 def mac_host_name(entry: ConfigEntry, device: dr.DeviceEntry) -> str | None:
@@ -111,8 +92,8 @@ def async_remove_stale_mac_host_devices(
     With the option switched off every MAC host device goes. Otherwise the
     same guard as for entities applies: an empty answer removes nothing, it
     can mean that the API profile lacks permission for MAC hosts.
-    Removing our config entry from the device deletes it unless another
-    integration still uses it (a device merged before HA 2026.8).
+    Before HA 2026.8 only our config entry is taken from the device, so a
+    device another integration still uses stays (devices.remove_entry_device).
     """
     if coordinator.endpoint_configured(EP_MAC_HOSTS):
         hosts = current_hosts(coordinator)
@@ -126,7 +107,7 @@ def async_remove_stale_mac_host_devices(
         name = mac_host_name(entry, device)
         if name is not None and name not in keep:
             _LOGGER.debug("Removing the device of MAC host %r", name)
-            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            remove_entry_device(hass, entry, device)
 
 
 def device_removable(

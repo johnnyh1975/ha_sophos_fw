@@ -688,6 +688,31 @@ async def test_diagnostics_redacts_secrets(
     }
 
 
+async def test_diagnostics_replace_firewall_rule_names(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The NAT wizard names a forward's firewall rule after its server
+    (#127, field data with placeholders): no rule name may appear in the
+    diagnostics, only rule_1, rule_2 ... with the rule's other fields."""
+    wizard_rule = {
+        **xml_api.records["FirewallRule"][0],
+        "Name": "DNAT to 192.0.2.10-SERVER_A1_1700000000000",
+    }
+    xml_api.records["FirewallRule"].append(wizard_rule)
+    names = [record["Name"] for record in xml_api.records["FirewallRule"]]
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    text = str(diag)
+    for name in names:
+        assert name not in text, name
+    assert "SERVER_A1" not in text
+    rules = diag["xml"]["data"]["firewall_rules"]
+    assert list(rules) == [f"rule_{n}" for n in range(1, len(names) + 1)]
+    assert all(rule["name"] == key for key, rule in rules.items())
+    assert rules["rule_1"]["enabled"] is not None  # the fields a report needs stay
+
+
 async def test_diagnostics_redact_the_hostname(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
