@@ -413,8 +413,11 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   immediately. The button in earlier versions did this by writing the backup
   schedule back incompletely, and has been removed since 1.2.0.
 - **IPv6 DHCP servers** are not read (a separate object type in the API).
-- **IPv6 address as host:** setup accepts it, but the integration can't
-  connect to it yet (#116).
+- **IPv6 address as host** works since #126, but is tested only against
+  the fakes, not on a real firewall.
+- **IPv6 link-local address with a zone as host** (`fe80::1%eth0`): not
+  checked. RFC 6874 writes the zone in a URL as `%25`, and the integration
+  passes it unchanged. Use a global or unique local address, or a host name.
 - **Port forwards, what "open" means:** every rule with a translated
   destination counts. A DNAT rule that redirects traffic inside the LAN, such
   as DNS to an internal resolver, therefore also shows as open; the NAT record
