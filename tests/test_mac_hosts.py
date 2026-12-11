@@ -252,8 +252,8 @@ async def test_device_infos_are_built_without_item_assignment(
     _ReportingDeviceInfo.assigned = []
     _ReportingDeviceInfo.built = 0
     with (  # the name the modules call, and DeviceInfo itself as before #134
-        patch.object(mac_hosts, "_device_info", _ReportingDeviceInfo, create=True),
-        patch.object(port_forwards, "_device_info", _ReportingDeviceInfo, create=True),
+        patch.object(mac_hosts, "build_device_info", _ReportingDeviceInfo),
+        patch.object(port_forwards, "build_device_info", _ReportingDeviceInfo),
         patch.object(mac_hosts, "DeviceInfo", _ReportingDeviceInfo),
         patch.object(port_forwards, "DeviceInfo", _ReportingDeviceInfo),
     ):
@@ -279,7 +279,7 @@ async def test_devices_are_removed_the_way_this_home_assistant_wants(
     single config entry: "remove it with async_remove_device" (breaks in
     2027.8). Before that (HA 2025.8), a device can be shared with another
     integration, and only our entry may be taken from it."""
-    from custom_components.sophos_firewall import mac_hosts
+    from custom_components.sophos_firewall import devices
 
     entry = make_entry({**MAC_HOSTS, "poll_xml_nat_rules": True}, snmp_enabled=False)
     await setup_entry(hass, entry)
@@ -313,7 +313,30 @@ async def test_devices_are_removed_the_way_this_home_assistant_wants(
     assert _device(hass, "Kids Tablet") is None
     assert _by_identifier(hass, f"{ENTRY_ID}_port_forwards") is None
     gone = {tablet.id, forwards.id}
-    if mac_hosts._SINGLE_ENTRY_DEVICES:  # noqa: SLF001 -- HA 2026.8 and later
+    if devices.SINGLE_ENTRY_DEVICES:  # HA 2026.8 and later
         assert gone <= set(removed) and not gone & set(entry_removed)
     else:  # Home Assistant removes the device once no config entry is left
         assert gone <= set(entry_removed)
+
+
+async def test_device_helpers_take_the_old_path_before_ha_2026_8(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The branches for HA before 2026.8 (devices.py): CI runs them on 2025.8,
+    this covers them on the current version too."""
+    from custom_components.sophos_firewall import devices
+
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    registry = dr.async_get(hass)
+    tablet = _device(hass, "Kids Tablet")
+    assert tablet is not None
+    calls: list[dict[str, Any]] = []
+    with (
+        patch.object(devices, "HAS_VIA_DEVICE_ID", False),
+        patch.object(devices, "SINGLE_ENTRY_DEVICES", False),
+        patch.object(registry, "async_update_device", lambda device_id, **kw: calls.append(kw)),
+    ):
+        assert devices.via_firewall(hass, entry) == {"via_device": (DOMAIN, ENTRY_ID)}
+        devices.remove_entry_device(hass, entry, tablet)
+    assert calls == [{"remove_config_entry_id": ENTRY_ID}]
