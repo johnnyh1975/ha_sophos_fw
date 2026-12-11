@@ -254,6 +254,9 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         # not overlap with a scheduled or requested one (the XML API answers
         # one request after another anyway).
         self._update_lock = asyncio.Lock()
+        # Tasks running _async_update_data now, waiting for the lock or not
+        # (async_stop_updates).
+        self._updating: set[asyncio.Task[Any]] = set()
         super().__init__(
             hass,
             _LOGGER,
@@ -342,8 +345,36 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
 
     async def _async_update_data(self) -> DataT:
         """Fetch every due endpoint concurrently and merge the results."""
-        async with self._update_lock:
-            return await self._update()
+        task = asyncio.current_task()
+        if task is not None:
+            self._updating.add(task)
+        try:
+            async with self._update_lock:
+                return await self._update()
+        finally:
+            if task is not None:
+                self._updating.discard(task)
+
+    async def async_stop_updates(self) -> None:
+        """Stop polling for good: no new update starts, running ones are cancelled.
+
+        For unloading, before the client's session closes (#133). Home
+        Assistant runs the entry's on-unload callbacks, which close it, before
+        it cancels the entry's background tasks, and a refresh the debouncer
+        runs after its cooldown is no task of the entry at all
+        (homeassistant/helpers/debounce.py, _on_debounce; config_entries.py,
+        _async_process_on_unload; HA 2025.8 and 2026.10). Such a poll went on
+        with the closed session: "Server disconnected" for the request in
+        flight, "Session is closed" logged as an unexpected error for the
+        next (field log, HA 2026.12.2).
+        """
+        await self.async_shutdown()
+        current = asyncio.current_task()
+        running = [task for task in self._updating if task is not current and not task.done()]
+        for task in running:
+            task.cancel()
+        if running:
+            await asyncio.wait(running)
 
     async def _update(self) -> DataT:
         now = time.monotonic()
