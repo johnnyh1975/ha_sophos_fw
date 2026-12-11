@@ -498,6 +498,9 @@
     "snmp_unreachable": {
       "message": "O agente SNMP da Sophos Firewall em {host} não está a responder: {error}"
     },
+    "snmp_credentials_rejected": {
+      "message": "O agente SNMP da Sophos Firewall em {host} rejeita o utilizador SNMPv3 ou a sua palavra-passe de autenticação: {error}"
+    },
     "api_access_denied": {
       "message": "A Sophos Firewall em {host} nega o acesso à API (código {code}). Ative a XML API e adicione o endereço IP deste Home Assistant aos endereços permitidos na configuração da API da firewall."
     },
