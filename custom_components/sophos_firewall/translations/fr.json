@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
-          "data": "Données et intervalles"
+          "data": "Données et intervalles",
+          "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
-          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence."
+          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
+        }
+      },
+      "unsaved": {
+        "title": "Options : modifications non enregistrées",
+        "description": "Vos modifications sont conservées ici jusqu'à ce que vous choisissiez **Enregistrer et fermer**. Fermer cette fenêtre les annule.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Autoriser les modifications",
+          "data": "Données et intervalles",
+          "save": "Enregistrer et fermer"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Version et identifiants, ou sans SNMP.",
+          "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
       "snmp": {

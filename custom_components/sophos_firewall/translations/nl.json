@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
-          "data": "Gegevens en intervallen"
+          "data": "Gegevens en intervallen",
+          "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
-          "data": "Wat er van de firewall wordt gelezen, en hoe vaak."
+          "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
+        }
+      },
+      "unsaved": {
+        "title": "Opties: niet-opgeslagen wijzigingen",
+        "description": "Je wijzigingen blijven hier bewaard tot je **Opslaan en sluiten** kiest. Als je dit venster sluit, gaan ze verloren.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Wijzigingen toestaan",
+          "data": "Gegevens en intervallen",
+          "save": "Opslaan en sluiten"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Versie en inloggegevens, of zonder SNMP.",
+          "write_access": "Schakelaars en acties die de firewall wijzigen.",
+          "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
       },
       "snmp": {

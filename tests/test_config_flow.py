@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -91,6 +92,14 @@ async def _options(hass: HomeAssistant, entry_id: str, *path: str) -> dict[str, 
             result["flow_id"], {"next_step_id": option}
         )
     return result
+
+
+async def _save_and_close(hass: HomeAssistant, result: dict[str, Any]) -> dict[str, Any]:
+    """A page's Submit returns to the menu (#128); "Save and close" saves."""
+    assert result["type"] is FlowResultType.MENU, result
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "save"}
+    )
 
 
 def _data_keys(result: dict[str, Any]) -> dict[str, set[str]]:
@@ -633,10 +642,91 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     result = await _options(hass, entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["snmp", "write_access", "data"]
+    assert result["menu_options"] == ["snmp", "write_access", "data", "save"]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp"]
+
+
+async def test_options_change_several_pages_and_save_once(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """#128: since #96 each page saved and closed, so a second change meant
+    opening Configure again. Now each page returns to the menu, the menu says
+    there are unsaved changes, and "Save and close" saves them all at once,
+    with one reload."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    before = dict(entry.options)
+    result = await _options(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "unsaved"
+    assert result["menu_options"] == ["snmp", "write_access", "data", "save"]
+    assert dict(entry.options) == before  # nothing written yet
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "data"}
+    )
+    assert result["step_id"] == "data"
+    data = {**DATA, "intervals": {**INTERVALS, "interval_fast": 120}}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["step_id"] == "unsaved"
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await _save_and_close(hass, result)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["write_access"] is True
+    assert entry.options["interval_fast"] == 120
+    assert reload.call_count == 1
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_options_page_shows_what_was_changed_in_this_visit(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A page opened again in the same visit shows the unsaved value."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "write_access"}
+    )
+    assert result["data_schema"]({})["write_access"] is True
+
+
+async def test_closing_options_without_saving_changes_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    before = dict(entry.options)
+    result = await _options(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    hass.config_entries.options.async_abort(result["flow_id"])  # the dialog's ✕
+    await hass.async_block_till_done()
+    assert dict(entry.options) == before
+
+
+async def test_save_without_changes_keeps_the_entry_loaded(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    before = dict(entry.options)
+    result = await _options(hass, entry.entry_id, "save")
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert dict(entry.options) == before
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_allow_changes_writes_options_only(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -649,6 +739,7 @@ async def test_allow_changes_writes_options_only(hass: HomeAssistant, xml_api: F
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"write_access": True}
     )
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert dict(entry.data) == data_before
@@ -672,6 +763,7 @@ async def test_options_flow_tests_snmp_when_enabled(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["snmp_enabled"] is True
@@ -685,6 +777,7 @@ async def test_without_snmp_turns_it_off_and_keeps_the_credentials(
     entry = make_entry(snmp_protocol="v3", **V3_USER)
     await setup_entry(hass, entry)
     result = await _options(hass, entry.entry_id, "snmp", "no_snmp")
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["snmp_enabled"] is False
@@ -718,6 +811,7 @@ async def test_data_page_hides_snmp_sources_without_snmp_and_keeps_them(
         key for key in set().union(*_data_keys(result).values()) if key.startswith("poll_snmp_")
     ]
     result = await hass.config_entries.options.async_configure(result["flow_id"], DATA)
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["poll_snmp_traffic"] is False
 
@@ -731,6 +825,7 @@ async def test_options_flow_switches_interface_traffic_off(
     assert "poll_snmp_traffic" in _data_keys(result)["network"]
     data = {**SNMP_DATA, "network": {**SNMP_DATA["network"], "poll_snmp_traffic": False}}
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["poll_snmp_traffic"] is False
@@ -749,6 +844,7 @@ async def test_options_flow_skips_snmp_test_when_unchanged(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)  # reload with dead agent
 
@@ -774,6 +870,7 @@ async def test_interval_out_of_range_is_refused_in_the_users_language(
     assert next(k for k in shown if str(k) == "interval_realtime").default() == 5  # kept
     good = {**DATA, "intervals": {**INTERVALS, "interval_realtime": 45}}
     result = await hass.config_entries.options.async_configure(result["flow_id"], good)
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["interval_realtime"] == 45
 
@@ -786,7 +883,8 @@ async def test_intervals_are_stored_as_whole_seconds(
     await setup_entry(hass, entry)
     result = await _options(hass, entry.entry_id, "data")
     data = {**DATA, "intervals": {**INTERVALS, "interval_fast": 180.0}}
-    await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    await _save_and_close(hass, result)
     assert entry.options["interval_fast"] == 180
     assert isinstance(entry.options["interval_fast"], int)
 
@@ -804,6 +902,7 @@ async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
     )
     assert result["errors"] == {"base": "snmp_v3_key_missing"}
     result = await hass.config_entries.options.async_configure(result["flow_id"], V3_USER)
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["snmp_protocol"] == "v3"
@@ -825,6 +924,7 @@ async def test_options_switch_from_v2c_to_v3_and_keep_the_keys(
         result["flow_id"], {"snmp_v3_user": "ha", "snmp_v3_auth_protocol": "sha256",
                             "snmp_v3_priv_protocol": "aes"},
     )
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["snmp_v3_auth_key"] == "authpass1"
     assert entry.options["snmp_v3_priv_key"] == "privpass1"
@@ -839,6 +939,7 @@ async def test_options_switch_from_v3_back_to_v2c(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"snmp_community": "public"}
     )
+    result = await _save_and_close(hass, result)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["snmp_protocol"] == "v2c"
     assert not any(key.startswith("snmp_v3_") for key in entry.options)

@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Allow changes",
-          "data": "Data and intervals"
+          "data": "Data and intervals",
+          "save": "Save and close"
         },
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
-          "data": "What is read from the firewall, and how often."
+          "data": "What is read from the firewall, and how often.",
+          "save": "Applies every change made here; the integration reloads once."
+        }
+      },
+      "unsaved": {
+        "title": "Options: unsaved changes",
+        "description": "Your changes are kept here until you choose **Save and close**. Closing this dialog discards them.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Allow changes",
+          "data": "Data and intervals",
+          "save": "Save and close"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Version and credentials, or without SNMP.",
+          "write_access": "Switches and actions that change the firewall.",
+          "data": "What is read from the firewall, and how often.",
+          "save": "Applies every change made here; the integration reloads once."
         }
       },
       "snmp": {

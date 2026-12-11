@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Consenti modifiche",
-          "data": "Dati e intervalli"
+          "data": "Dati e intervalli",
+          "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
           "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
-          "data": "Cosa viene letto dal firewall, e con quale frequenza."
+          "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
+        }
+      },
+      "unsaved": {
+        "title": "Opzioni: modifiche non salvate",
+        "description": "Le modifiche restano qui finché non si sceglie **Salva e chiudi**. Chiudendo questa finestra vengono scartate.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Consenti modifiche",
+          "data": "Dati e intervalli",
+          "save": "Salva e chiudi"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Versione e credenziali, oppure senza SNMP.",
+          "write_access": "Interruttori e azioni che modificano il firewall.",
+          "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
       },
       "snmp": {

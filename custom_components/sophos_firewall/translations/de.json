@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
-          "data": "Daten und Intervalle"
+          "data": "Daten und Intervalle",
+          "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
-          "data": "Was von der Firewall gelesen wird, und wie oft."
+          "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
+        }
+      },
+      "unsaved": {
+        "title": "Optionen: ungespeicherte Änderungen",
+        "description": "Die Änderungen bleiben hier erhalten, bis **Speichern und schließen** gewählt wird. Wird dieser Dialog geschlossen, gehen sie verloren.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Änderungen erlauben",
+          "data": "Daten und Intervalle",
+          "save": "Speichern und schließen"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
+          "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
       },
       "snmp": {

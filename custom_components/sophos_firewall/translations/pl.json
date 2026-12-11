@@ -119,12 +119,30 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
-          "data": "Dane i interwały"
+          "data": "Dane i interwały",
+          "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
-          "data": "Co jest odczytywane z zapory i jak często."
+          "data": "Co jest odczytywane z zapory i jak często.",
+          "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
+        }
+      },
+      "unsaved": {
+        "title": "Opcje: niezapisane zmiany",
+        "description": "Zmiany są tu przechowywane, dopóki nie wybierzesz **Zapisz i zamknij**. Zamknięcie tego okna je odrzuca.",
+        "menu_options": {
+          "snmp": "SNMP",
+          "write_access": "Zezwalaj na zmiany",
+          "data": "Dane i interwały",
+          "save": "Zapisz i zamknij"
+        },
+        "menu_option_descriptions": {
+          "snmp": "Wersja i dane logowania albo bez SNMP.",
+          "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
+          "data": "Co jest odczytywane z zapory i jak często.",
+          "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
       },
       "snmp": {
