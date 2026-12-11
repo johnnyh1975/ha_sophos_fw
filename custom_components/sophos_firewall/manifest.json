@@ -13,5 +13,5 @@
   "requirements": [
     "pysnmp>=7.1.21,<8"
   ],
-  "version": "1.4.0b3"
+  "version": "1.4.0rc1"
 }
