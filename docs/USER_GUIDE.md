@@ -169,9 +169,13 @@ Traffic rates appear after the second reading, 30 seconds later.
 ## 4. Tailor it in the options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu.
-Each page saves on its own; everything else stays as it is.
+Each page returns to it when you submit. Change as many pages as you like,
+then choose **Save and close**: everything is saved at once, and if anything
+changed, the integration reloads once. While something is changed, the menu says
+*unsaved changes*. Closing the dialog without *Save and close* discards
+them.
 
-<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals" width="450">
+<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals, Save and close" width="450">
 
 ### SNMP
 
@@ -179,10 +183,12 @@ The same choices as in [setup](#step-2-snmp):
 
 - **SNMPv3** or **SNMPv2c** opens the credentials for that version. Password
   fields stay empty: leave them empty to keep the stored passwords. Changed
-  settings are tested before saving. Installs from before 1.4 use SNMPv2c
+  settings are tested when you submit the page. Installs from before 1.4 use SNMPv2c
   until you choose SNMPv3 here.
-- **Without SNMP** turns SNMP off at once. The SNMP entities are removed; the
-  credentials stay stored, so turning SNMP on again needs no retyping.
+- **Without SNMP** turns SNMP off once you save. The SNMP entities are
+  removed; the credentials stay stored, so turning SNMP on again needs no
+  retyping.
+- **Back** returns to the menu and changes nothing.
 
 ### Allow changes
 
