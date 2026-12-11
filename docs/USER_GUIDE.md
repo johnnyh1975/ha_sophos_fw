@@ -170,7 +170,7 @@ Traffic rates appear after the second reading, 30 seconds later.
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu.
 Each page returns to it when you submit. Change as many pages as you like,
-then choose **Save and close**: everything is saved at once, and the
+then choose **Save and close**: everything is saved at once, and if anything
 integration reloads once. While something is changed, the menu says
 *unsaved changes*. Closing the dialog without *Save and close* discards
 them.
@@ -188,6 +188,7 @@ The same choices as in [setup](#step-2-snmp):
 - **Without SNMP** turns SNMP off once you save. The SNMP entities are
   removed; the credentials stay stored, so turning SNMP on again needs no
   retyping.
+- **Back** returns to the menu and changes nothing.
 
 ### Allow changes
 
