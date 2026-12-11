@@ -20,6 +20,7 @@ config entry's title (field observation, #47).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -45,6 +46,12 @@ _HAS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
 # another integration (a MAC host's device merged through its MAC address),
 # and only our config entry may be taken from it (#134).
 _SINGLE_ENTRY_DEVICES = hasattr(dr.DeviceEntry, "config_entry_id")
+
+
+# DeviceInfo called with keyword arguments chosen at run time: the key for
+# the parent device differs between the HA versions above, which no single
+# TypedDict call type-checks for both.
+_device_info: Callable[..., DeviceInfo] = DeviceInfo
 
 
 def via_firewall(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
@@ -82,7 +89,7 @@ def mac_host_device_info(hass: HomeAssistant, entry: ConfigEntry, host: MacHost)
     extra: dict[str, Any] = via_firewall(hass, entry)
     if not host.is_list and host.macs:
         extra["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(host.macs[0]))}
-    return DeviceInfo(
+    return _device_info(
         identifiers={(DOMAIN, device_identifier(entry, host.name))},
         name=host.name,
         manufacturer=MANUFACTURER,

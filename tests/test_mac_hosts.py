@@ -233,6 +233,11 @@ class _ReportingDeviceInfo(dict[str, Any]):
     """
 
     assigned: list[str] = []
+    built = 0
+
+    def __init__(self, **kwargs: Any) -> None:
+        type(self).built += 1
+        super().__init__(**kwargs)
 
     def __setitem__(self, key: str, value: Any) -> None:
         self.assigned.append(key)
@@ -245,7 +250,10 @@ async def test_device_infos_are_built_without_item_assignment(
     from custom_components.sophos_firewall import mac_hosts, port_forwards
 
     _ReportingDeviceInfo.assigned = []
-    with (
+    _ReportingDeviceInfo.built = 0
+    with (  # the name the modules call, and DeviceInfo itself as before #134
+        patch.object(mac_hosts, "_device_info", _ReportingDeviceInfo, create=True),
+        patch.object(port_forwards, "_device_info", _ReportingDeviceInfo, create=True),
         patch.object(mac_hosts, "DeviceInfo", _ReportingDeviceInfo),
         patch.object(port_forwards, "DeviceInfo", _ReportingDeviceInfo),
     ):
@@ -253,6 +261,7 @@ async def test_device_infos_are_built_without_item_assignment(
             hass, make_entry({**MAC_HOSTS, "poll_xml_nat_rules": True}, snmp_enabled=False)
         )
     assert _ReportingDeviceInfo.assigned == []
+    assert _ReportingDeviceInfo.built >= 3  # two MAC hosts and the port forwards
     # and the devices still hang under the firewall, the tablet with its MAC
     firewall = _by_identifier(hass, ENTRY_ID)
     tablet = _device(hass, "Kids Tablet")
