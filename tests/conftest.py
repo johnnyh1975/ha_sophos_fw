@@ -78,9 +78,13 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
     Home Assistant's aiohttp test mocker.
     """
     api = FakeSophosApi().register(aioclient_mock)
+
+    def create_session(verify_ssl: bool) -> Any:
+        return api.track(aioclient_mock.create_session(hass.loop))
+
     with patch(
         "custom_components.sophos_firewall.session.create_xml_session",
-        side_effect=lambda verify_ssl: aioclient_mock.create_session(hass.loop),
+        side_effect=create_session,
     ):
         yield api
 

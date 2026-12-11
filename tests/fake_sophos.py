@@ -15,6 +15,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
+from aiohttp import ClientSession, ServerDisconnectedError
 from yarl import URL
 
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -212,26 +213,70 @@ class FakeSophosApi:
         self.timeout_sets: set[str] = set()
         self.in_flight = 0
         self.peak_in_flight = 0
+        # The integration's current session and, per session, an event set
+        # when it starts closing (see track)
+        self.session: ClientSession | None = None
+        self._closing: dict[int, asyncio.Event] = {}
+        self.on_closed_session = 0  # requests made on a closed session
+        self.dropped = 0            # requests in flight when their session closed
 
     def register(self, aioclient_mock: AiohttpClientMocker) -> FakeSophosApi:
         aioclient_mock.post(URL_API, side_effect=self.handle)
         return self
 
+    def track(self, session: ClientSession) -> ClientSession:
+        """Make a closed session fail like aiohttp's (#133).
+
+        A request on a closed session raises "Session is closed"
+        (aiohttp ClientSession._request), and a request in flight when the
+        session closes loses its connection: closing the connector closes
+        the transports, and the read fails with ServerDisconnectedError.
+        """
+        closing = asyncio.Event()
+        self._closing[id(session)] = closing
+        close = session.close
+
+        async def close_and_abort() -> None:
+            closing.set()
+            await close()
+
+        object.__setattr__(session, "close", close_and_abort)
+        self.session = session
+        return session
+
     def count(self, operation: str, tag: str) -> int:
         return self.requests.count((operation, tag))
 
     async def handle(self, method: str, url: URL, data: Any) -> AiohttpClientMockResponse:
+        session = self.session
+        if session is not None and session.closed:
+            self.on_closed_session += 1
+            raise RuntimeError("Session is closed")
         self.in_flight += 1
         self.peak_in_flight = max(self.peak_in_flight, self.in_flight)
         try:
             if self.delay:
-                await asyncio.sleep(self.delay)
+                await self._wait(self.delay, session)
             response = self._answer(url, data)
             if self.requests and self.requests[-1][0] == "set" and self.requests[-1][1] in self.timeout_sets:
                 raise TimeoutError
             return response
         finally:
             self.in_flight -= 1
+
+    async def _wait(self, seconds: float, session: ClientSession | None) -> None:
+        """The firewall's answer time; the connection drops if the session closes."""
+        closing = self._closing.get(id(session)) if session is not None else None
+        if closing is None:
+            await asyncio.sleep(seconds)
+            return
+        try:
+            async with asyncio.timeout(seconds):
+                await closing.wait()
+        except TimeoutError:
+            return
+        self.dropped += 1
+        raise ServerDisconnectedError
 
     def _answer(self, url: URL, data: Any) -> AiohttpClientMockResponse:
         if self.exc is not None:

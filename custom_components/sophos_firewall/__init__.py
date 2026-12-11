@@ -267,8 +267,18 @@ def _migrate_unique_ids(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry.
+
+    Polling stops before the on-unload callbacks close the XML session and
+    the SNMP engine, so no poll uses them closed (#133).
+    """
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    runtime = entry.runtime_data
+    await runtime.xml.async_stop_updates()
+    if runtime.snmp is not None:
+        await runtime.snmp.async_stop_updates()
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
