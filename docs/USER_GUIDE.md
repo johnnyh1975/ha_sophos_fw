@@ -522,6 +522,14 @@ don't use SNMP, turn it off in the options.
 The user name, the authentication password or the authentication algorithm
 does not match the SNMPv3 user on the firewall.
 
+**Log: "The SNMP agent … rejects the SNMPv3 credentials"**
+The firewall answers, but refuses the SNMPv3 settings stored in the options:
+the user name, the authentication algorithm or password does not match, or
+the firewall's user needs encryption and the integration is set to none.
+Compare them under *Administration → SNMP* and in the options' *SNMP* page.
+A wrong encryption password gets no answer at all and shows up as "is not
+answering" instead.
+
 **"Password rejected" / re-authentication**
 Home Assistant asks for the new password in the *Re-authenticate* dialog. The
 XML queries pause until then; SNMP keeps running.
