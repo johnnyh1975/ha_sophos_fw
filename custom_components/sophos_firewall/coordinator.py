@@ -128,7 +128,7 @@ from .issues import (
     async_raise_issue,
 )
 from .models import InterfaceTraffic, SnmpData, SystemHealth, TrafficSample, XmlData
-from .snmp_client import SNMPClient, SophosSNMPError
+from .snmp_client import SNMPClient, SophosSNMPAuthError, SophosSNMPError
 from .sophos_client import (
     SophosAccessError,
     SophosAuthError,
@@ -394,7 +394,7 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
             first = next(iter(failures.values()))
             raise UpdateFailed(
                 translation_domain=DOMAIN,
-                translation_key=self.unreachable_translation_key if outage else "no_data",
+                translation_key=self._outage_translation_key(failures) if outage else "no_data",
                 translation_placeholders={
                     "host": self.config_entry.data.get(CONF_HOST, ""),
                     "error": str(first),
@@ -404,6 +404,10 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         data = replace(previous, **self._prepare(updates))  # type: ignore[type-var]
         self._after_update(data, updates)
         return data
+
+    def _outage_translation_key(self, failures: Mapping[str, Exception]) -> str:
+        """Hook naming the error text when the whole source is down."""
+        return self.unreachable_translation_key
 
     async def _fetch(
         self, endpoints: Iterable[Endpoint[ClientT]]
@@ -652,6 +656,17 @@ class SophosSnmpCoordinator(SophosCoordinator[SNMPClient, SnmpData]):
             self._reached = True
             async_clear_issue(self.hass, self.config_entry, ISSUE_SNMP_UNREACHABLE)
         return data
+
+    def _outage_translation_key(self, failures: Mapping[str, Exception]) -> str:
+        """Say "rejects the credentials" when the agent answered with a USM error.
+
+        A wrong SNMPv3 user or authentication password gets an answer
+        (snmp_client._AUTH_ERRORS, field data #57 and #129), so "not
+        answering" would send the user looking for a network problem.
+        """
+        if all(isinstance(exc, SophosSNMPAuthError) for exc in failures.values()):
+            return "snmp_credentials_rejected"
+        return self.unreachable_translation_key
 
     def _raise_unreachable_issue(self) -> None:
         """Raise the issue with the text for the entry's SNMP version.
