@@ -56,7 +56,8 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with three pages; each saves on its own. Pictures and what to choose:
+with three pages and *Save and close*, which saves all changes at once.
+Pictures and what to choose:
 [user guide](USER_GUIDE.md#4-tailor-it-in-the-options).
 
 | Page | What it sets |
@@ -366,9 +367,13 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 - **NAT rules:** a list without names; the server is left out too, because
   the firewall's NAT wizard names a rule after its server's address and name.
   Kind, on/off, services, interfaces and IP family stay.
-- **Kept:** the names of firewall rules, policies, DHCP servers and
-  interfaces, because a report needs them. Check the file before posting it, in case a name gives
-  away more than you want to share.
+- **Firewall rules:** named `rule_1`, `rule_2` … in the firewall's order,
+  the same within one file. The NAT wizard names the firewall rule of a
+  forward after the server's address and name, and any other name can give
+  away as much. Action, on/off, policy type and IP family stay.
+- **Kept:** the names of web filter policies, DHCP servers and interfaces,
+  because a report needs them. Check the file before posting it, in case a
+  name gives away more than you want to share.
 
 ---
 
