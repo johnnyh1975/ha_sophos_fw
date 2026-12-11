@@ -33,6 +33,7 @@ OID source: SOPHOS-XG-MIB / SFOS-FIREWALL-MIB, base 1.3.6.1.4.1.2604.5.1.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import time
 import warnings
@@ -360,6 +361,37 @@ def _is_transport_error(exc: BaseException) -> bool:
     return isinstance(exc, (TimeoutError, OSError, PySnmpError, PyAsn1Error))
 
 
+async def _transport_target(host: str, port: int) -> Any:
+    """The pysnmp UDP target for the firewall, over IPv4 or IPv6 (#116).
+
+    ``UdpTransportTarget`` resolves with ``family=socket.AF_INET`` only and
+    ``Udp6TransportTarget`` with ``AF_INET6`` only
+    (``pysnmp/hlapi/v3arch/asyncio/transport.py``, ``_resolve_address``), so
+    an IPv6 address needs the second. A host name tries IPv4 first, as
+    before, and IPv6 only when it has no IPv4 address; if neither resolves,
+    the IPv4 error is the one reported.
+    """
+    from pysnmp.error import PySnmpError
+    from pysnmp.hlapi.v3arch.asyncio import Udp6TransportTarget, UdpTransportTarget
+
+    # pysnmp counts retries after the first attempt; SNMP_RETRIES counts attempts.
+    options: dict[str, Any] = {"timeout": SNMP_TIMEOUT, "retries": max(SNMP_RETRIES - 1, 0)}
+    try:
+        version: int | None = ipaddress.ip_address(host).version
+    except ValueError:
+        version = None  # a host name
+    if version == 6:
+        return await Udp6TransportTarget.create((host, port), **options)
+    try:
+        return await UdpTransportTarget.create((host, port), **options)
+    except PySnmpError:
+        try:
+            return await Udp6TransportTarget.create((host, port), **options)
+        except PySnmpError:
+            pass
+        raise
+
+
 class _Session(NamedTuple):
     """pysnmp objects for one firewall (created in preload)."""
 
@@ -466,13 +498,8 @@ class SNMPClient:
             return engine, auth, ContextData()
 
         engine, auth, context = await hass.async_add_import_executor_job(_load)
-        from pysnmp.hlapi.v3arch.asyncio import UdpTransportTarget
-
         try:
-            # pysnmp counts retries after the first attempt; SNMP_RETRIES counts attempts.
-            target = await UdpTransportTarget.create(
-                (self._host, self._port), timeout=SNMP_TIMEOUT, retries=max(SNMP_RETRIES - 1, 0)
-            )
+            target = await _transport_target(self._host, self._port)
         except Exception as exc:
             engine.close_dispatcher()
             if _is_transport_error(exc):

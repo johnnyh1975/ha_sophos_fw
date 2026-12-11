@@ -59,7 +59,7 @@ from .mac_hosts import device_removable
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient
+from .sophos_client import SophosClient, url_host
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -360,6 +360,6 @@ def _async_update_device(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer=MANUFACTURER,
-        configuration_url=f"https://{host}:{port}",
+        configuration_url=f"https://{url_host(host)}:{port}",
         **details,  # type: ignore[arg-type]
     )

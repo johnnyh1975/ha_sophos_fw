@@ -637,3 +637,70 @@ async def test_no_cfb_warning_on_every_aes_poll(
             with warnings.catch_warnings():  # resets "show once" for everyone
                 pass
     assert [w for w in caught if "CFB has been moved" in str(w.message)] == []
+
+
+# ── IPv6 (#116) ───────────────────────────────────────────────────────────────
+# 2001:db8::/32 is the documentation prefix (RFC 3849). The test container may
+# have no IPv6 stack, so these tests stop at the target pysnmp resolves; no
+# packet is sent.
+
+
+async def test_ipv6_address_gets_an_ipv6_target(hass: HomeAssistant) -> None:
+    """UdpTransportTarget resolves IPv4 only; an IPv6 address needs Udp6 (#116)."""
+    from pysnmp.hlapi.v3arch.asyncio import Udp6TransportTarget
+
+    client = SNMPClient("2001:db8::1", community="public")
+    await client.preload(hass)
+    target = client._get_session().target
+    assert isinstance(target, Udp6TransportTarget)
+    assert target.transport_address[0] == "2001:db8::1"
+
+
+async def test_ipv4_address_keeps_the_ipv4_target(hass: HomeAssistant) -> None:
+    from pysnmp.hlapi.v3arch.asyncio import UdpTransportTarget
+
+    client = await _client(hass)
+    assert type(client._get_session().target) is UdpTransportTarget
+
+
+def _fake_dns(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, ipv6: dict[str, str]) -> None:
+    """Resolve the given names to IPv6 only, like a host with just an AAAA record."""
+    import socket
+
+    real = hass.loop.getaddrinfo
+
+    async def getaddrinfo(host: Any, port: Any, *, family: int = 0, **kwargs: Any) -> Any:
+        if host in ipv6:
+            if family == socket.AF_INET6:
+                return [(socket.AF_INET6, socket.SOCK_DGRAM, 17, "", (ipv6[host], port, 0, 0))]
+            raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+        return await real(host, port, family=family, **kwargs)
+
+    monkeypatch.setattr(hass.loop, "getaddrinfo", getaddrinfo)
+
+
+async def test_host_name_with_only_an_ipv6_address(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pysnmp.hlapi.v3arch.asyncio import Udp6TransportTarget
+
+    _fake_dns(hass, monkeypatch, {"fw6.example": "2001:db8::1"})
+    client = SNMPClient("fw6.example", community="public")
+    await client.preload(hass)
+    target = client._get_session().target
+    assert isinstance(target, Udp6TransportTarget)
+    assert target.transport_address[0] == "2001:db8::1"
+
+
+async def test_unresolvable_host_reports_the_ipv4_error(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import socket
+
+    async def nowhere(host: Any, port: Any, **kwargs: Any) -> Any:
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    monkeypatch.setattr(hass.loop, "getaddrinfo", nowhere)
+    client = SNMPClient("nowhere.example", community="public")
+    with pytest.raises(SophosSNMPError, match="IPv4"):
+        await client.preload(hass)

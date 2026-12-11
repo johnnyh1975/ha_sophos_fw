@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_CLOSE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.sophos_firewall import async_setup_entry
 from custom_components.sophos_firewall import session as session_module
@@ -24,7 +25,7 @@ def _device(hass: HomeAssistant) -> dr.DeviceEntry:
     assert len(devices) == 1
     return devices[0]
 from .fake_snmp import FakeSnmpAgent
-from .fake_sophos import FakeSophosApi
+from .fake_sophos import PORT, FakeSophosApi
 
 
 async def test_setup_and_unload(
@@ -53,6 +54,24 @@ async def test_device_registry_combines_xml_and_snmp(
     assert device.sw_version == "22.0.2 MR-2-Build546"
     assert device.serial_number == "C0100TESTSERIAL"
     assert device.configuration_url == "https://127.0.0.1:4444"
+
+
+async def test_device_link_puts_an_ipv6_host_in_brackets(
+    hass: HomeAssistant, xml_api: FakeSophosApi, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The device page's link to the firewall works for an IPv6 host (#116).
+
+    2001:db8::/32 is the documentation prefix (RFC 3849).
+    """
+    aioclient_mock.post(
+        f"https://[2001:db8::1]:{PORT}/webconsole/APIController", side_effect=xml_api.handle
+    )
+    entry = make_entry(snmp_enabled=False)
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "host": "2001:db8::1"})
+    await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert _device(hass).configuration_url == f"https://[2001:db8::1]:{PORT}"
 
 
 async def test_setup_without_snmp(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:

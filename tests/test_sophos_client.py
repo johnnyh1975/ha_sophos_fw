@@ -753,3 +753,19 @@ async def test_parallel_mac_host_creation_creates_one(
     assert sorted(results) == [(False, "A"), (True, "A")]
     assert xml_api.count("set", "MACHost") == 1
 
+
+
+async def test_ipv6_host_is_bracketed_in_the_url(
+    session: aiohttp.ClientSession, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """An IPv6 address goes into the URL in brackets (RFC 3986, 3.2.2; #116).
+
+    Without them the URL reads https://2001:db8::1:4444/…, which no request
+    can reach. 2001:db8::/32 is the documentation prefix (RFC 3849).
+    """
+    api = FakeSophosApi()
+    aioclient_mock.post(
+        f"https://[2001:db8::1]:{PORT}/webconsole/APIController", side_effect=api.handle
+    )
+    client = SophosClient(session, "2001:db8::1", PORT, USERNAME, PASSWORD)
+    assert await client.test_connection() == "2200.1"
