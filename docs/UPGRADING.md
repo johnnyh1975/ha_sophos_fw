@@ -10,10 +10,11 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
-| 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2) |
-| 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 |
-| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 and 1.4.0b3 |
-| 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 to 1.4.0b3 |
+| 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
+| 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2), then 1.4.0rc1 |
+| 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 and 1.4.0rc1 |
+| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 to 1.4.0rc1 |
+| 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 to 1.4.0rc1 |
 | 1.1.x | [1.2.0](#to-120-from-11x), then everything above it |
 | 1.0.x | [1.1.0](#to-110-from-10x), then everything above it |
 
@@ -21,6 +22,19 @@ Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
 
 ---
+
+## To 1.4.0rc1 (from 1.4.0b3)
+
+Nothing to do. What you may notice:
+
+- **Configure works on a copy.** A page returns to the menu instead of saving
+  on its own; *Save and close* applies everything at once, and the integration
+  reloads once if anything changed. The SNMP page has a *Back* entry
+  ([#132](https://github.com/johnnyh1975/ha_sophos_fw/pull/132),
+  [#142](https://github.com/johnnyh1975/ha_sophos_fw/pull/142)).
+- **Rejected SNMPv3 credentials have their own log message** instead of
+  "is not answering"
+  ([#139](https://github.com/johnnyh1975/ha_sophos_fw/pull/139)).
 
 ## To 1.4.0b3 (from 1.4.0b2)
 
