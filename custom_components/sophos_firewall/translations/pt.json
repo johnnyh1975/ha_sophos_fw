@@ -126,7 +126,7 @@
           "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
           "data": "O que é lido da firewall, e com que frequência.",
-          "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
+          "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (recomendado)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Sem SNMP"
+          "no_snmp": "Sem SNMP",
+          "back": "Voltar"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Verifica utilizador e palavra-passe e cifra o tráfego.",
           "snmp_v2c": "Envia o nome da comunidade em texto simples.",
-          "no_snmp": "Apenas os dados da XML API. As entidades SNMP são removidas; as credenciais ficam guardadas."
+          "no_snmp": "Apenas os dados da XML API. As entidades SNMP são removidas; as credenciais ficam guardadas.",
+          "back": "Ao menu de opções; nada é alterado."
         }
       },
       "snmp_v2c": {

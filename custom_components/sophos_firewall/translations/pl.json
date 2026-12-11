@@ -126,7 +126,7 @@
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "data": "Co jest odczytywane z zapory i jak często.",
-          "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
+          "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (zalecane)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Bez SNMP"
+          "no_snmp": "Bez SNMP",
+          "back": "Wstecz"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Sprawdza użytkownika i hasło oraz szyfruje ruch.",
           "snmp_v2c": "Przesyła nazwę community jawnym tekstem.",
-          "no_snmp": "Tylko dane z XML API. Encje SNMP zostaną usunięte; dane logowania pozostaną zapisane."
+          "no_snmp": "Tylko dane z XML API. Encje SNMP zostaną usunięte; dane logowania pozostaną zapisane.",
+          "back": "Do menu opcji; nic się nie zmienia."
         }
       },
       "snmp_v2c": {

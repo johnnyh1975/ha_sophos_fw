@@ -126,7 +126,7 @@
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
-          "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
+          "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (empfohlen)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Ohne SNMP"
+          "no_snmp": "Ohne SNMP",
+          "back": "Zurück"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Prüft Benutzer und Passwort und verschlüsselt die Übertragung.",
           "snmp_v2c": "Überträgt den Community-Namen im Klartext.",
-          "no_snmp": "Nur die Daten der XML-API. Die SNMP-Entitäten werden entfernt; die Zugangsdaten bleiben gespeichert."
+          "no_snmp": "Nur die Daten der XML-API. Die SNMP-Entitäten werden entfernt; die Zugangsdaten bleiben gespeichert.",
+          "back": "Zum Optionsmenü; nichts wird geändert."
         }
       },
       "snmp_v2c": {

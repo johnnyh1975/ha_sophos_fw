@@ -126,7 +126,7 @@
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
           "data": "What is read from the firewall, and how often.",
-          "save": "Applies every change made here; the integration reloads once."
+          "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (recommended)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Without SNMP"
+          "no_snmp": "Without SNMP",
+          "back": "Back"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Checks a user and password and encrypts the traffic.",
           "snmp_v2c": "Sends the community name in clear text.",
-          "no_snmp": "Only the data from the XML API. The SNMP entities are removed; the credentials stay stored."
+          "no_snmp": "Only the data from the XML API. The SNMP entities are removed; the credentials stay stored.",
+          "back": "To the options menu; nothing changes."
         }
       },
       "snmp_v2c": {
