@@ -126,7 +126,7 @@
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
-          "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
+          "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (aanbevolen)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Zonder SNMP"
+          "no_snmp": "Zonder SNMP",
+          "back": "Terug"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Controleert gebruiker en wachtwoord en versleutelt het verkeer.",
           "snmp_v2c": "Verstuurt de communitynaam onversleuteld.",
-          "no_snmp": "Alleen de gegevens van de XML API. De SNMP-entiteiten worden verwijderd; de inloggegevens blijven bewaard."
+          "no_snmp": "Alleen de gegevens van de XML API. De SNMP-entiteiten worden verwijderd; de inloggegevens blijven bewaard.",
+          "back": "Naar het optiemenu; er verandert niets."
         }
       },
       "snmp_v2c": {

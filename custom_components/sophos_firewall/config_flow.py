@@ -775,10 +775,21 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """SNMP version or none, the same menu as in setup."""
+        """SNMP version or none, the same menu as in setup, plus "back".
+
+        Back leads to the options menu without touching anything: with
+        unsaved changes, the only other ways out were a version page or
+        closing the dialog, which discards them (review of #132).
+        """
         return self.async_show_menu(
-            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp"]
+            step_id="snmp", menu_options=["snmp_v3", "snmp_v2c", "no_snmp", "back"]
         )
+
+    async def async_step_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to the options menu; nothing changes."""
+        return await self.async_step_init()
 
     async def async_step_no_snmp(
         self, user_input: dict[str, Any] | None = None

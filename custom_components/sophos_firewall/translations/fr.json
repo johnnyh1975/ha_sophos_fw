@@ -126,7 +126,7 @@
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
-          "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
+          "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
       },
       "unsaved": {
@@ -151,12 +151,14 @@
         "menu_options": {
           "snmp_v3": "SNMPv3 (recommandé)",
           "snmp_v2c": "SNMPv2c",
-          "no_snmp": "Sans SNMP"
+          "no_snmp": "Sans SNMP",
+          "back": "Retour"
         },
         "menu_option_descriptions": {
           "snmp_v3": "Vérifie un utilisateur et un mot de passe et chiffre le trafic.",
           "snmp_v2c": "Envoie le nom de communauté en clair.",
-          "no_snmp": "Uniquement les données de la XML API. Les entités SNMP sont supprimées ; les identifiants restent enregistrés."
+          "no_snmp": "Uniquement les données de la XML API. Les entités SNMP sont supprimées ; les identifiants restent enregistrés.",
+          "back": "Au menu des options ; rien n'est modifié."
         }
       },
       "snmp_v2c": {

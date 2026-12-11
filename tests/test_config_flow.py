@@ -645,7 +645,7 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     assert result["menu_options"] == ["snmp", "write_access", "data", "save"]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp"]
+    assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp", "back"]
 
 
 async def test_options_change_several_pages_and_save_once(
@@ -699,6 +699,32 @@ async def test_options_page_shows_what_was_changed_in_this_visit(
         result["flow_id"], {"next_step_id": "write_access"}
     )
     assert result["data_schema"]({})["write_access"] is True
+
+
+async def test_snmp_menu_leads_back_without_losing_changes(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Review of #132: the SNMP sub-menu had no way back, so someone who
+    opened it by mistake with unsaved changes had to pick a version or close
+    the dialog and lose them."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "snmp"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "back"}
+    )
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "unsaved"
+    result = await _save_and_close(hass, result)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["write_access"] is True
+    assert entry.options["snmp_enabled"] is False
 
 
 async def test_closing_options_without_saving_changes_nothing(
