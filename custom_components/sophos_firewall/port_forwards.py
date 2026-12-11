@@ -12,7 +12,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
-from .mac_hosts import _device_info, entry_device, remove_entry_device, via_firewall
+from .devices import build_device_info, entry_device, remove_entry_device, via_firewall
 
 
 def _device_identifier(entry: ConfigEntry) -> str:
@@ -22,7 +22,7 @@ def _device_identifier(entry: ConfigEntry) -> str:
 def port_forwards_device_info(hass: HomeAssistant, entry: ConfigEntry) -> DeviceInfo:
     """The "Port forwards" device, under the firewall device, named by translation."""
     # Keyword arguments only: HA 2026.12 makes DeviceInfo a dataclass (#134).
-    return _device_info(
+    return build_device_info(
         identifiers={(DOMAIN, _device_identifier(entry))},
         translation_key="port_forwards",
         manufacturer=MANUFACTURER,

@@ -20,7 +20,6 @@ config entry's title (field observation, #47).
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -29,49 +28,10 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_MAC_HOSTS, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
+from .devices import build_device_info, remove_entry_device, via_firewall
 from .models import MacHost
 
 _LOGGER = logging.getLogger(__name__)
-
-# HA 2026.8 deprecates DeviceInfo["via_device"] in favour of "via_device_id"
-# (removal in 2027.8); HA 2025.8, the oldest supported version, only knows
-# the former.
-_HAS_VIA_DEVICE_ID = "via_device_id" in DeviceInfo.__annotations__
-
-# HA 2026.8 gives every device a single config entry (DeviceEntry.config_entry_id
-# instead of config_entries), and HA 2026.12 reports removing it with
-# async_update_device(remove_config_entry_id=...): "remove it with
-# async_remove_device" (breaks in 2027.8; homeassistant/helpers/
-# device_registry.py, 2026.12.2). Before 2026.8 a device can be shared with
-# another integration (a MAC host's device merged through its MAC address),
-# and only our config entry may be taken from it (#134).
-_SINGLE_ENTRY_DEVICES = hasattr(dr.DeviceEntry, "config_entry_id")
-
-
-# DeviceInfo called with keyword arguments chosen at run time: the key for
-# the parent device differs between the HA versions above, which no single
-# TypedDict call type-checks for both.
-_device_info: Callable[..., DeviceInfo] = DeviceInfo
-
-
-def via_firewall(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
-    """The DeviceInfo keyword argument that puts a device under the firewall."""
-    if not _HAS_VIA_DEVICE_ID:
-        return {"via_device": (DOMAIN, entry.entry_id)}
-    if firewall := entry_device(hass, entry, entry.entry_id):
-        return {"via_device_id": firewall.id}
-    return {}
-
-
-@callback
-def remove_entry_device(hass: HomeAssistant, entry: ConfigEntry, device: dr.DeviceEntry) -> None:
-    """Remove one of this config entry's devices (see _SINGLE_ENTRY_DEVICES)."""
-    registry = dr.async_get(hass)
-    if _SINGLE_ENTRY_DEVICES:
-        registry.async_remove_device(device.id)
-    else:
-        registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
-
 
 def device_identifier(entry: ConfigEntry, host_name: str) -> str:
     """Return the device identifier of a MAC host of this config entry."""
@@ -89,27 +49,13 @@ def mac_host_device_info(hass: HomeAssistant, entry: ConfigEntry, host: MacHost)
     extra: dict[str, Any] = via_firewall(hass, entry)
     if not host.is_list and host.macs:
         extra["connections"] = {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(host.macs[0]))}
-    return _device_info(
+    return build_device_info(
         identifiers={(DOMAIN, device_identifier(entry, host.name))},
         name=host.name,
         manufacturer=MANUFACTURER,
         model="MAC host list" if host.is_list else "MAC host",
         **extra,
     )
-
-
-def entry_device(hass: HomeAssistant, entry: ConfigEntry, identifier: str) -> dr.DeviceEntry | None:
-    """This config entry's device with the identifier (DOMAIN, identifier).
-
-    Searched among the entry's own devices: HA 2026.10 deprecates the global
-    async_get_device (identifiers are only unique per config entry since
-    2026.8), and its replacements do not exist in HA 2025.8, the oldest
-    supported version.
-    """
-    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
-        if (DOMAIN, identifier) in device.identifiers:
-            return device
-    return None
 
 
 def mac_host_name(entry: ConfigEntry, device: dr.DeviceEntry) -> str | None:
@@ -147,7 +93,7 @@ def async_remove_stale_mac_host_devices(
     same guard as for entities applies: an empty answer removes nothing, it
     can mean that the API profile lacks permission for MAC hosts.
     Before HA 2026.8 only our config entry is taken from the device, so a
-    device another integration still uses stays (remove_entry_device).
+    device another integration still uses stays (devices.remove_entry_device).
     """
     if coordinator.endpoint_configured(EP_MAC_HOSTS):
         hosts = current_hosts(coordinator)
