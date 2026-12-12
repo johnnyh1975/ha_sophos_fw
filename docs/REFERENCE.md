@@ -20,6 +20,7 @@ created when the firewall delivers data.
 - [Network ports](#network-ports)
 - [Diagnostics](#diagnostics)
 - [Known limitations](#known-limitations)
+- [Firewall APIs used](#firewall-apis-used)
 - [Technical details](#technical-details)
 
 ---
@@ -446,6 +447,49 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 - **One device per entry:** Each firewall is its own integration entry; a
   high-availability pair appears as one device (the node that is queried).
 - **Logo** in the integration list only from Home Assistant 2026.3 on.
+
+---
+
+## Firewall APIs used
+
+The integration uses 14 of the objects of the Sophos Firewall XML API. The
+names below are the XML tags it sends. Everything not in this list is left
+untouched; SNMP covers the live values (services, licences, VPN state, high
+availability, traffic, hardware).
+
+| XML object | Read | Write | Used for |
+|---|---|---|---|
+| `Interface` | yes | — | Interface sensors: on/off, zone, IP assignment, speed, MTU |
+| `FirewallRule` | yes | status, source networks | Rule switches; `add_to_rule` / `remove_from_rule`; blocking by MAC host |
+| `NATRule` | yes | — | Port forwards, read-only |
+| `WebFilterPolicy` | yes | default action | Web filter switches and default action sensor |
+| `WebFilterURLGroup` | yes | URL list | `block_url` / `unblock_url` |
+| `IPHost` | yes | add | `block_device` creates the host object for an address |
+| `IPHostGroup` | yes | members | `block_device` / `unblock_device` |
+| `MACHost` | yes | add | MAC hosts as devices; `create_mac_host` |
+| `DHCPServer` | yes | — | DHCP server sensors with their static leases |
+| `WirelessNetworks` | yes | — | Wireless network sensors and switches ⚗️ |
+| `WirelessNetworkStatus` | — | enable/disable | Wireless network switches ⚗️ |
+| `VPNIPSecConnection` | — | activate/deactivate | IPsec switches ⚗️ |
+| `BackupRestore` | yes | — | Backup frequency |
+| `AdminSettings` | yes | — | Hostname for the device name |
+
+Writes need *Allow changes*. Which permissions of an administration profile
+each request needs is not measured yet (#151).
+
+The Sophos documentation of the XML API, per firmware version: it lists
+every object with its operations and a sample request. The objects used here
+are documented from 19.0 on.
+
+- [SFOS 19.0](https://docs.sophos.com/nsg/sophos-firewall/19.0/api/list.html)
+- [SFOS 20.0](https://docs.sophos.com/nsg/sophos-firewall/20.0/api/list.html)
+- [SFOS 21.0](https://docs.sophos.com/nsg/sophos-firewall/21.0/api/list.html)
+- [SFOS 21.5](https://docs.sophos.com/nsg/sophos-firewall/21.5/api/list.html)
+- [SFOS 22.0](https://docs.sophos.com/nsg/sophos-firewall/22.0/api/list.html)
+- [SFOS 23.0](https://docs.sophos.com/nsg/sophos-firewall/23.0/api/list.html)
+
+The documentation describes mostly writes; what a read (`<Get>`) returns is
+taken from real firewalls, see the source comments in `sophos_client.py`.
 
 ---
 
