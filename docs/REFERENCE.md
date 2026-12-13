@@ -523,6 +523,13 @@ IP-FORWARD-MIB, TCP-MIB, UDP-MIB) on the SNMP help page; the integration
 does not read them. HOST-RESOURCES-MIB is not in that list, but the firewall
 answers it.
 
+All Sophos OIDs and enumerations the integration uses were checked on
+13 Dec 2026 against a public copy of SFOS-FIREWALL-MIB
+([LibreNMS](https://github.com/librenms/librenms/blob/master/mibs/sophos/SFOS-FIREWALL-MIB)):
+names, numbers and units match. That confirms the OIDs behind the ⚗️ parts
+(access points, PoE, hardware values), not their behaviour on real hardware,
+so they stay marked ⚗️.
+
 ### Other sources
 
 Used to check request shapes and firewall behaviour:
