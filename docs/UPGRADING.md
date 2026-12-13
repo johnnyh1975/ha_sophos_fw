@@ -10,10 +10,11 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
+| 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code |
 | 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
 | 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2), then 1.4.0rc1 |
 | 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 and 1.4.0rc1 |
-| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 to 1.4.0rc1 |
+| 1.3.x | [1.4.0b1](#to-140b1-from-13x), then 1.4.0b2 to 1.4.0rc1: all of it applies to 1.4.0 |
 | 1.2.x | [1.3.0](#to-130-from-12x), then 1.4.0b1 to 1.4.0rc1 |
 | 1.1.x | [1.2.0](#to-120-from-11x), then everything above it |
 | 1.0.x | [1.1.0](#to-110-from-10x), then everything above it |
@@ -22,6 +23,10 @@ Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
 
 ---
+
+## To 1.4.0 (from 1.4.0rc1)
+
+Nothing to do: 1.4.0 is the code of 1.4.0rc1.
 
 ## To 1.4.0rc1 (from 1.4.0b3)
 
