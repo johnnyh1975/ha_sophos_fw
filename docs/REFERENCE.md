@@ -555,6 +555,23 @@ Used to check request shapes and firewall behaviour:
 The help pages above are for SFOS 22.0, the version the integration is tested
 on. Sophos' documentation may not be copied, so this page links to it.
 
+### Syslog and NetFlow protocols
+
+The integration does not receive syslog or NetFlow yet (planned, #125). The
+standards a receiver builds on:
+
+| Protocol | Defined in |
+|---|---|
+| Syslog format | [RFC 5424](https://www.rfc-editor.org/rfc/rfc5424) (current), [RFC 3164](https://www.rfc-editor.org/rfc/rfc3164) (BSD, older) |
+| Syslog transport | [RFC 5426](https://www.rfc-editor.org/rfc/rfc5426) (UDP), [RFC 6587](https://www.rfc-editor.org/rfc/rfc6587) (TCP), [RFC 5425](https://www.rfc-editor.org/rfc/rfc5425) (TLS) |
+| NetFlow v5 | Cisco's export format; no RFC. The only version SFOS exports (IPv4 only) |
+| NetFlow v9, IPFIX | [RFC 3954](https://www.rfc-editor.org/rfc/rfc3954), [RFC 7011](https://www.rfc-editor.org/rfc/rfc7011); field names from the [IANA IPFIX registry](https://www.iana.org/assignments/ipfix/ipfix.xhtml) |
+
+On the firewall side, the syslog reference guide (above) describes the log
+lines, and the XML API objects `SyslogServers` and `NetFlowConfiguration`
+set up where the firewall sends them. Sophos has no separate documentation
+for 19.5; the 19.0 pages apply.
+
 ---
 
 ## Technical details
