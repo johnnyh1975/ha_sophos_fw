@@ -11,7 +11,7 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 
 ## What makes a good change
 
-- **Based on real data.** The firewall's API has many quirks. Every XML tag, field, status code or SNMP OID must come from a real source: your own firewall's debug log or diagnostics, Sophos documentation, the Sophos SDK, or the MIB. Put the source in a code comment. If something can't be verified, say so in the pull request; it is then marked as untested (⚗️) in the README.
+- **Based on real data.** The firewall's API has many quirks. Every XML tag, field, status code or SNMP OID must come from a real source: your own firewall's debug log or diagnostics, Sophos documentation, the Sophos SDK, or the MIB. Put the source in a code comment. If something can't be verified, say so in the pull request; it is then marked as untested (⚗️) in the README. Links to all of these sources (XML API and REST API reference per firmware version, MIB and RFCs, syslog and NetFlow help, SDK) are in [REFERENCE.md › Firewall APIs used](docs/REFERENCE.md#firewall-apis-used).
 - **Root cause, not symptom.** For a bug, explain what actually goes wrong, and add a test that fails without your fix.
 - **Safe writes.** Changes to the firewall only happen when the user has turned on "Allow changes", and always as read → change → write the whole object back → confirm.
 - **Small steps.** One topic per pull request.
