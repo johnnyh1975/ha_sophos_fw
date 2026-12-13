@@ -526,9 +526,12 @@ answers it.
 All Sophos OIDs and enumerations the integration uses were checked on
 13 Dec 2026 against a public copy of SFOS-FIREWALL-MIB
 ([LibreNMS](https://github.com/librenms/librenms/blob/master/mibs/sophos/SFOS-FIREWALL-MIB)):
-names, numbers and units match. That confirms the OIDs behind the ⚗️ parts
-(access points, PoE, hardware values), not their behaviour on real hardware,
-so they stay marked ⚗️.
+names, numbers and units match. That copy is byte-identical to the MIB
+downloaded from a firewall running SFOS 22.0.3 (*Administration › SNMP ›
+Download MIB*); its revision date says 2018-12-18 although it contains the
+newer access point, PoE and hardware tables. That confirms the OIDs behind
+the ⚗️ parts (access points, PoE, hardware values), not their behaviour on
+real hardware, so they stay marked ⚗️.
 
 ### Other sources
 
