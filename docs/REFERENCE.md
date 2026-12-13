@@ -557,9 +557,8 @@ on. Sophos' documentation may not be copied, so this page links to it.
 
 ### Syslog and NetFlow protocols
 
-The integration does not receive syslog or NetFlow yet; that comes with the
-receiver library [aio-syslog-netflow](https://github.com/johnnyh1975/aio-syslog-netflow)
-(#125). The standards it builds on:
+The integration does not receive syslog or NetFlow yet (planned, #125). The
+standards a receiver builds on:
 
 | Protocol | Defined in |
 |---|---|
@@ -568,10 +567,10 @@ receiver library [aio-syslog-netflow](https://github.com/johnnyh1975/aio-syslog-
 | NetFlow v5 | Cisco's export format; no RFC. The only version SFOS exports (IPv4 only) |
 | NetFlow v9, IPFIX | [RFC 3954](https://www.rfc-editor.org/rfc/rfc3954), [RFC 7011](https://www.rfc-editor.org/rfc/rfc7011); field names from the [IANA IPFIX registry](https://www.iana.org/assignments/ipfix/ipfix.xhtml) |
 
-The library's [references page](https://github.com/johnnyh1975/aio-syslog-netflow/blob/main/docs/references.md)
-says which part of the Sophos syslog guide and of the XML API (`SyslogServers`
-log switches per version) it uses for what. Sophos has no separate
-documentation for 19.5; the 19.0 pages apply.
+On the firewall side, the syslog reference guide (above) describes the log
+lines, and the XML API objects `SyslogServers` and `NetFlowConfiguration`
+set up where the firewall sends them. Sophos has no separate documentation
+for 19.5; the 19.0 pages apply.
 
 ---
 
