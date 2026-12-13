@@ -11,8 +11,6 @@ Instructions for AI coding agents (Claude and others) working in this repository
    - field data from a real firewall (debug log, diagnostics file, API response)
    - Sophos documentation, the Sophos Firewall SDK, or the SFOS MIB
 
-   Links to all of them (XML and REST API reference per firmware version, SFOS MIB and the standard MIBs' RFCs, syslog and NetFlow, SDK, Ansible) are in [docs/REFERENCE.md › Firewall APIs used](docs/REFERENCE.md#firewall-apis-used).
-
    Cite the source in a code comment next to the code. If no source exists, say so. Build it only after the maintainers agree, and mark it as untested (⚗️ in the README).
 3. **Find the root cause.** Read the logs and the code before writing a fix. Fixing a symptom is not acceptable.
 4. **Be honest about what is verified.** Say clearly what was tested on a real firewall, what only in the fakes, and what not at all.
