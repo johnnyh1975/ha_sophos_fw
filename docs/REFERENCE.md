@@ -491,6 +491,63 @@ are documented from 19.0 on.
 The documentation describes mostly writes; what a read (`<Get>`) returns is
 taken from real firewalls, see the source comments in `sophos_client.py`.
 
+### REST API (SFOS 23.0 and newer)
+
+SFOS 23.0 adds a REST API next to the XML API, with API keys instead of a
+password and an OpenAPI 3.0 description. The integration does not use it yet.
+
+- [REST API reference](https://docs.sophos.com/nsg/sophos-firewall/rest-api/index.html)
+- [API access and keys](https://docs.sophos.com/nsg/sophos-firewall/23.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/APIRestAPI/APIAccessAndKeys/) (SFOS 23.0 help)
+
+### SNMP
+
+**Applies to:** with SNMP.
+
+Two kinds of OIDs, with different sources:
+
+- **Sophos' own OIDs** (`1.3.6.1.4.1.2604.5.1`, SFOS-FIREWALL-MIB): services,
+  licences, VPN state, high availability, hardware, access points. Sophos
+  publishes no OID reference for them; the MIB comes with the firmware and is
+  downloaded on the firewall under *Administration › SNMP › Download MIB*. The
+  [SNMP help page](https://docs.sophos.com/nsg/sophos-firewall/22.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/SNMP/)
+  describes the agent, SNMPv3 users and communities.
+- **Standard OIDs**, served by the firewall's Net-SNMP agent and defined in RFCs:
+
+| MIB | Defined in | Used for |
+|---|---|---|
+| IF-MIB | [RFC 2863](https://www.rfc-editor.org/rfc/rfc2863) | Interface link state (`ifOperStatus`), traffic (64-bit counters) |
+| HOST-RESOURCES-MIB | [RFC 2790](https://www.rfc-editor.org/rfc/rfc2790) | CPU usage per core (`hrProcessorLoad`) |
+
+Sophos lists further standard MIBs the agent supports (SNMPv2-MIB, IP-MIB,
+IP-FORWARD-MIB, TCP-MIB, UDP-MIB) on the SNMP help page; the integration
+does not read them. HOST-RESOURCES-MIB is not in that list, but the firewall
+answers it.
+
+### Other sources
+
+Used to check request shapes and firewall behaviour:
+
+- Setting up API access on the firewall:
+  [allow API access](https://docs.sophos.com/nsg/sophos-firewall/22.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/API/HowToArticles/APIAllowAccess/),
+  [device access profiles](https://docs.sophos.com/nsg/sophos-firewall/22.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Profiles/DeviceAccess/)
+  (they decide what the API account may see and change)
+- [Sophos Firewall SDK](https://github.com/sophos/sophos-firewall-sdk) (Python) and
+  [Sophos' Ansible modules](https://github.com/sophos/sophosfirewall-ansible):
+  real requests and their tests
+- Syslog reference guide, per firmware version:
+  [19.0](https://docs.sophos.com/nsg/sophos-firewall/19.0/syslog/index.html),
+  [20.0](https://docs.sophos.com/nsg/sophos-firewall/20.0/syslog/index.html),
+  [21.0](https://docs.sophos.com/nsg/sophos-firewall/21.0/syslog/index.html),
+  [21.5](https://docs.sophos.com/nsg/sophos-firewall/21.5/syslog/index.html),
+  [22.0](https://docs.sophos.com/nsg/sophos-firewall/22.0/syslog/index.html),
+  [23.0](https://docs.sophos.com/nsg/sophos-firewall/23.0/syslog/index.html)
+- [Syslog servers](https://docs.sophos.com/nsg/sophos-firewall/22.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/SystemServices/LogSettings/)
+  and [NetFlow](https://docs.sophos.com/nsg/sophos-firewall/22.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/NetflowConfiguration/)
+  (SFOS 22.0 help)
+
+The help pages above are for SFOS 22.0, the version the integration is tested
+on. Sophos' documentation may not be copied, so this page links to it.
+
 ---
 
 ## Technical details
