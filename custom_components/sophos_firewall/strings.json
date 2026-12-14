@@ -581,6 +581,14 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP agent not answering",
       "description": "The SNMP agent of the Sophos Firewall at {host} has not answered for more than 10 minutes since the integration started, so all SNMP sensors are unavailable.\n\nCheck on the firewall:\n- **Administration > SNMP**: the SNMP agent is enabled, and an SNMPv3 user exists with **Accept queries** on, the user name configured in Home Assistant, the same authentication algorithm and password, and the same encryption algorithm and password. With a wrong encryption password or algorithm the firewall does not answer at all.\n- **Administration > Device access**: SNMP is allowed for the zone Home Assistant is in.\n\nTo change the user or the passwords, open the integration's options and choose **SNMP**. If you do not use SNMP, turn it off there. This message disappears as soon as the agent answers."
+    },
+    "syslog_silent": {
+      "title": "No syslog from {title}",
+      "description": "Home Assistant has received no syslog lines from the firewall on UDP port {port} for more than {minutes} minutes (last line: {last_seen} ago). Check the syslog server on the firewall (System services > Log settings): it must point at Home Assistant's address and port {port}, and be switched on."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog port {port} unavailable for {title}",
+      "description": "The syslog receiver could not start on UDP port {port} ({reason}). Pick another port in the options, or stop the program that uses it."
     }
   },
   "services": {

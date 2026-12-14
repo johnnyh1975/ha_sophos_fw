@@ -46,6 +46,8 @@ TO_REDACT = {
     "translated_destination",
     # Home Assistant user IDs of the people allowed to switch (#104).
     CONF_ALLOWED_USERS,
+    # PROTOTYPE: the firewall's syslog sender address.
+    "syslog_source",
 }
 
 
@@ -191,6 +193,8 @@ async def async_get_config_entry_diagnostics(
             },
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
+            # PROTOTYPE: counters and health only (no addresses, no text).
+            "syslog": runtime.syslog.diagnostics() if runtime.syslog else None,
         },
         TO_REDACT,
     )

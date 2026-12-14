@@ -28,7 +28,13 @@ from .const import DOMAIN
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
-ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE)
+#: PROTOTYPE: syslog_receiver.py raises these two.
+ISSUES = (
+    ISSUE_API_ACCESS_DENIED,
+    ISSUE_SNMP_UNREACHABLE,
+    "syslog_silent",
+    "syslog_port_unavailable",
+)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
@@ -53,7 +59,9 @@ def async_raise_issue(
     ``text`` picks another translation than the one named like the kind.
     """
     severity = (
-        ir.IssueSeverity.WARNING if kind == ISSUE_SNMP_UNREACHABLE else ir.IssueSeverity.ERROR
+        ir.IssueSeverity.WARNING
+        if kind in (ISSUE_SNMP_UNREACHABLE, "syslog_silent", "syslog_port_unavailable")
+        else ir.IssueSeverity.ERROR
     )
     ir.async_create_issue(
         hass,

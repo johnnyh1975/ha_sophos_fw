@@ -11,7 +11,8 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/johnnyh1975/ha_sophos_fw/issues",
   "requirements": [
-    "pysnmp>=7.1.21,<8"
+    "pysnmp>=7.1.21,<8",
+    "aio-syslog-netflow @ git+https://github.com/johnnyh1975/aio-syslog-netflow@a70d72f"
   ],
   "version": "1.4.0"
 }

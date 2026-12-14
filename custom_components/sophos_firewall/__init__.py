@@ -60,6 +60,16 @@ from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient, url_host
+from .syslog_receiver import (
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    DEFAULT_SYSLOG_PORT,
+    ISSUE_SYSLOG_PORT,
+    SyslogReceiver,
+    async_raise_port_issue,
+)
+from aio_syslog_netflow import AioSyslogNetflowError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +88,8 @@ class SophosRuntimeData:
     #: data and options the entry was set up with (see _async_update_listener)
     settings: tuple[dict[str, Any], dict[str, Any]] | None = None
     device_snapshot: tuple[object, ...] | None = None
+    #: PROTOTYPE: syslog receiver, when switched on in the options
+    syslog: SyslogReceiver | None = None
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
@@ -136,6 +148,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     if snmp is None:  # SNMP switched off (or not usable): its issue no longer applies
         async_clear_issue(hass, entry, ISSUE_SNMP_UNREACHABLE)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
+    entry.runtime_data.syslog = await _async_start_syslog(hass, entry)
 
     _async_update_device(hass, entry)
     entry.async_on_unload(xml.async_add_listener(lambda: _async_update_device(hass, entry)))
@@ -159,6 +172,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         host, done - started, xml_done - started, snmp_done - xml_done, done - snmp_done,
     )
     return True
+
+
+async def _async_start_syslog(
+    hass: HomeAssistant, entry: SophosConfigEntry
+) -> SyslogReceiver | None:
+    """PROTOTYPE: start the syslog receiver; never let it break setup."""
+    if not entry.options.get(CONF_SYSLOG_ENABLED, False):
+        async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
+        return None
+    port = int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
+    receiver = SyslogReceiver(
+        hass,
+        entry,
+        port=port,
+        source=entry.options.get(CONF_SYSLOG_SOURCE) or entry.data[CONF_HOST],
+    )
+    try:
+        await receiver.async_start()
+    except AioSyslogNetflowError as err:
+        _LOGGER.warning("Syslog on port %s not started: %s", port, err)
+        async_raise_port_issue(hass, entry, port, type(err).__name__)
+        return None
+    async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
+    entry.async_on_unload(receiver.async_close)
+    return receiver
 
 
 CONNECTION_KEYS = frozenset({CONF_HOST, CONF_PORT, CONF_USERNAME, CONF_PASSWORD, CONF_VERIFY_SSL})
