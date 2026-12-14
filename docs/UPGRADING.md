@@ -10,7 +10,8 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
-| 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code |
+| 1.4.0 | [1.5.0](#to-150-from-140) |
+| 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code, then 1.5.0 |
 | 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
 | 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2), then 1.4.0rc1 |
 | 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 and 1.4.0rc1 |
@@ -23,6 +24,22 @@ Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
 
 ---
+
+## To 1.5.0 (from 1.4.0)
+
+*Applies to:* automations or scripts that call *Add to rule* or *Remove from
+rule*.
+
+- **Typed names are deprecated.** A typed rule name (`rule`) or host object
+  name (`network`) still works in 1.5.0, but each such call shows a repair
+  notice naming the action. Edit the automation: pick the rule's switch
+  (`rule_entity`) and the MAC host devices (`network_device`). Typed names
+  will be removed in the next release
+  ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
+- **Several devices at once.** `network_device` now takes a list, and the
+  two blueprints let you pick several devices. Existing automations with one
+  device keep working. The response has a new `networks` field next to
+  `changed`.
 
 ## To 1.4.0 (from 1.4.0rc1)
 
