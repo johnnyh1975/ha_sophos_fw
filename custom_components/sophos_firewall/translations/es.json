@@ -542,10 +542,10 @@
       "message": "{name}: el firewall confirmó el cambio, pero al volver a leer el grupo se ve que no se aplicó. Revisa el grupo en la administración web."
     },
     "source_any": {
-      "message": "El origen de la regla {name} es «Any». Añadir {network} restringiría la regla solo a ese objeto, así que no se ha cambiado nada."
+      "message": "El origen de la regla {name} es «Any». Añadir {network} restringiría la regla a lo añadido, así que no se cambió nada."
     },
     "last_source": {
-      "message": "{network} es la última red de origen de la regla {name}. Quitarla abriría la regla a «Any», así que no se ha cambiado nada."
+      "message": "Quitar {network} dejaría la regla {name} sin redes de origen y la abriría a «Any», así que no se cambió nada."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} no es un interruptor de regla del firewall de {title}."
@@ -581,6 +581,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: el agente SNMP no responde",
       "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: nombres escritos en una automatización",
+      "description": "Una automatización o un script ejecuta **{action}** con «Regla del firewall» u «Objeto host» escritos a mano. Los nombres escritos están obsoletos y se eliminarán en la próxima versión.\n\nEdite la automatización: elija la regla en «Interruptor de regla del firewall» y los dispositivos en «Dispositivos de host MAC». Después ignore este mensaje; vuelve si se ejecuta otra llamada con nombres escritos."
     }
   },
   "services": {
@@ -662,7 +666,7 @@
     },
     "add_to_rule": {
       "name": "Añadir a regla",
-      "description": "Añade un objeto host (host IP, grupo de hosts, host MAC…) a las redes de origen de una regla del firewall. Se rechaza si el origen de la regla es «Any», porque entonces la regla solo se aplicaría a este objeto. Requiere la opción «Permitir cambios».",
+      "description": "Añade objetos de host a las redes de origen de una regla del firewall, todos en un solo cambio. Se rechaza si el origen de la regla es «Any», porque la regla solo se aplicaría a estos objetos. Necesita la opción «Permitir cambios».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -670,7 +674,7 @@
         },
         "rule": {
           "name": "Regla del firewall",
-          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+          "description": "Obsoleto: elija el interruptor de la regla. Nombre de la regla del firewall; se acepta hasta la próxima versión."
         },
         "rule_entity": {
           "name": "Interruptor de regla del firewall",
@@ -678,17 +682,17 @@
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+          "description": "Obsoleto: elija dispositivos de host MAC. Nombre de un objeto de host tal como aparece en el firewall; se acepta hasta la próxima versión."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
+          "name": "Dispositivos de host MAC",
+          "description": "Elija uno o varios dispositivos de host MAC de este firewall; se cambian en una sola escritura. Necesita la opción «Hosts MAC». Use esto o «Objeto host»."
         }
       }
     },
     "remove_from_rule": {
       "name": "Quitar de regla",
-      "description": "Quita un objeto host de las redes de origen de una regla del firewall. Se rechaza para el último, porque entonces la regla se aplicaría a «Any». Requiere la opción «Permitir cambios».",
+      "description": "Quita objetos de host de las redes de origen de una regla del firewall, todos en un solo cambio. Se rechaza si no quedaría ninguno, porque la regla se aplicaría a «Any». Necesita la opción «Permitir cambios».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -696,7 +700,7 @@
         },
         "rule": {
           "name": "Regla del firewall",
-          "description": "Nombre de la regla del firewall. Déjalo vacío si eliges el interruptor de la regla."
+          "description": "Obsoleto: elija el interruptor de la regla. Nombre de la regla del firewall; se acepta hasta la próxima versión."
         },
         "rule_entity": {
           "name": "Interruptor de regla del firewall",
@@ -704,11 +708,11 @@
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nombre del objeto host tal como aparece en el firewall (host IP, grupo de hosts, host MAC…). Déjalo vacío si eliges un dispositivo host MAC."
+          "description": "Obsoleto: elija dispositivos de host MAC. Nombre de un objeto de host tal como aparece en el firewall; se acepta hasta la próxima versión."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Elige un dispositivo host MAC de este firewall en lugar de escribir un nombre. Requiere la opción «Hosts MAC». Usa esto o «Objeto host»."
+          "name": "Dispositivos de host MAC",
+          "description": "Elija uno o varios dispositivos de host MAC de este firewall; se cambian en una sola escritura. Necesita la opción «Hosts MAC». Use esto o «Objeto host»."
         }
       }
     },

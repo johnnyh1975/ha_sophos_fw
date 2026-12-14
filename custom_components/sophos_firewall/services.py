@@ -14,6 +14,7 @@ option and, when a user calls them, an administrator, like the switches.
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 from collections.abc import Callable, Coroutine
 from typing import Any, NoReturn
@@ -29,8 +30,11 @@ from homeassistant.util.json import JsonValueType
 
 from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
+from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue
 from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
+
+_LOGGER = logging.getLogger(__name__)
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_URL_GROUP = "url_group"
@@ -131,9 +135,10 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
-# The rule and the host object can be typed (rule, network) or picked (a rule
-# switch, a MAC host device); each call names exactly one of each pair. The
-# text fields stay for existing automations (#52).
+# The rule and the host objects can be typed (rule, network) or picked (a
+# rule switch, MAC host devices); each call names exactly one of each pair.
+# Several devices go into one write (#165). The typed fields are deprecated
+# (#165): one more release for existing automations, then removed.
 RULE_SCHEMA = vol.All(
     vol.Schema(
         {
@@ -141,7 +146,9 @@ RULE_SCHEMA = vol.All(
             vol.Exclusive(ATTR_RULE, "rule"): cv.string,
             vol.Exclusive(ATTR_RULE_ENTITY, "rule"): cv.entity_id,
             vol.Exclusive(ATTR_NETWORK, "network"): cv.string,
-            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): cv.string,
+            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): vol.All(
+                cv.ensure_list, [cv.string], vol.Length(min=1)
+            ),
         }
     ),
     cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
@@ -285,19 +292,39 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
 async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
     entry = _entry(hass, call)
     client: SophosClient = entry.runtime_data.xml.client
+    if ATTR_RULE in call.data or ATTR_NETWORK in call.data:
+        _deprecated_typed_fields(hass, entry, call)
     if ATTR_RULE_ENTITY in call.data:
         rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
     else:
         rule = call.data[ATTR_RULE].strip()
     if ATTR_NETWORK_DEVICE in call.data:
-        network = _picked_network(hass, entry, call.data[ATTR_NETWORK_DEVICE])
+        # Every device is checked before anything is written: one that is
+        # not a MAC host of this entry refuses the whole call (#165).
+        networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
     else:
-        network = call.data[ATTR_NETWORK].strip()
+        networks = [call.data[ATTR_NETWORK].strip()]
     try:
-        changed = await client.set_rule_source(rule, network, present)
+        per_network = await client.set_rule_source(rule, networks, present)
     except SophosError as err:
-        _raise(err, rule, network=network)
-    return {"changed": changed}
+        _raise(err, rule, network=", ".join(dict.fromkeys(networks)))
+    result: dict[str, JsonValueType] = dict(per_network)
+    return {"changed": any(per_network.values()), "networks": result}
+
+
+def _deprecated_typed_fields(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
+    """Typed rule and host names still work for one release (#165).
+
+    A warning repair issue and one log line per call name the action, so
+    the user finds the automation to change.
+    """
+    _LOGGER.warning(
+        "%s.%s with a typed %s is deprecated; pick the rule switch and MAC host "
+        "devices instead (#165)",
+        DOMAIN, call.service,
+        " and ".join(f'"{f}"' for f in (ATTR_RULE, ATTR_NETWORK) if f in call.data),
+    )
+    async_raise_issue(hass, entry, ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
 
 
 def _picked_device_mac(hass: HomeAssistant, device_id: str) -> tuple[str, str | None]:

@@ -12,6 +12,11 @@ unavailable and are logged once:
   ignores a wrong community). A warning, not an error: SNMP is optional.
   With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
   names the SNMPv3 user and its passwords instead of a community.
+* ``deprecated_typed_fields`` — an automation or script called *Add to
+  rule* or *Remove from rule* with a typed rule or host name (#165). They
+  still work for one release; the warning names the action. It is not
+  cleared by the integration: the user dismisses it after changing the
+  automation, and it comes back if a typed call runs again.
 
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
@@ -28,7 +33,10 @@ from .const import DOMAIN
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
-ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE)
+ISSUE_DEPRECATED_TYPED_FIELDS = "deprecated_typed_fields"
+ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE, ISSUE_DEPRECATED_TYPED_FIELDS)
+#: Issues that inform rather than block: shown as warnings.
+_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_DEPRECATED_TYPED_FIELDS)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
@@ -52,9 +60,7 @@ def async_raise_issue(
 
     ``text`` picks another translation than the one named like the kind.
     """
-    severity = (
-        ir.IssueSeverity.WARNING if kind == ISSUE_SNMP_UNREACHABLE else ir.IssueSeverity.ERROR
-    )
+    severity = ir.IssueSeverity.WARNING if kind in _WARNINGS else ir.IssueSeverity.ERROR
     ir.async_create_issue(
         hass,
         DOMAIN,
