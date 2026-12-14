@@ -84,6 +84,33 @@ async def test_certificate_from_a_trusted_ca_verifies(tmp_path: Path) -> None:
         await server.stop()
 
 
+async def test_host_with_a_trailing_dot_verifies_like_the_session(tmp_path: Path) -> None:
+    """aiohttp strips a trailing dot from the host before SNI and the name
+    check (connector.py: _create_direct_connection); the handshake
+    helper does the same, or "fw.example." would not verify here but would in
+    the session."""
+    ca = make_cert(tmp_path, "ca", is_ca=True)
+    server = await TlsServer(make_cert(tmp_path, "leaf", ca=ca)).start()
+    trusting = ssl.create_default_context(cafile=str(ca.cert))
+    loop = asyncio.get_running_loop()
+    connect = loop.create_connection
+
+    async def to_loopback(factory: Any, host: str, port: int, **kwargs: Any) -> Any:
+        # The test harness refuses DNS: connect to the address "localhost"
+        # stands for, with SNI and the name check left to the helper.
+        assert host == "localhost."
+        return await connect(factory, "127.0.0.1", port, **kwargs)
+
+    try:
+        with (
+            patch.object(certificate, "get_default_context", return_value=trusting),
+            patch.object(loop, "create_connection", to_loopback),
+        ):
+            assert await async_certificate_verifies("localhost.", server.port) is True
+    finally:
+        await server.stop()
+
+
 async def test_handshake_to_a_closed_port_is_a_connection_error(tmp_path: Path) -> None:
     server = await TlsServer(make_cert(tmp_path, "a")).start()
     port = server.port
