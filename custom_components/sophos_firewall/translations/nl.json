@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
-        "description": "Alleen beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken; automatiseringen kunnen het, wie ze ook heeft gestart.",
+        "description": "Beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken, en ook de personen die bij *Ook toegestaan voor* zijn gekozen. Automatiseringen kunnen het, wie ze ook heeft gestart.",
         "data": {
-          "write_access": "Wijzigingen toestaan"
+          "write_access": "Wijzigingen toestaan",
+          "allowed_users": "Ook toegestaan voor"
         },
         "data_description": {
-          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken en IPsec-verbindingen, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig."
+          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken en IPsec-verbindingen, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
+          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} staat geen wijzigingen toe. Schakel \"Wijzigingen toestaan\" in bij de opties van de integratie."
     },
     "admin_required": {
-      "message": "Alleen een beheerder van Home Assistant kan de firewall wijzigen. Automatiseringen vallen hier niet onder."
+      "message": "Alleen een beheerder van Home Assistant, of iemand die een beheerder dat bij *Wijzigingen toestaan* heeft toegestaan, kan de firewall wijzigen. Automatiseringen vallen hier niet onder."
     },
     "group_not_found": {
       "message": "{name} bestaat niet op de firewall. Maak het daar eerst aan."

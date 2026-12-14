@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
-        "description": "Seuls les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions ; les automatisations le peuvent, quel que soit celui qui les a lancées.",
+        "description": "Les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions, ainsi que les personnes choisies sous *Également autorisé pour*. Les automatisations le peuvent, quel que soit celui qui les a lancées.",
         "data": {
-          "write_access": "Autoriser les modifications"
+          "write_access": "Autoriser les modifications",
+          "allowed_users": "Également autorisé pour"
         },
         "data_description": {
-          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil et les connexions IPsec, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture."
+          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil et les connexions IPsec, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
+          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} n'autorise pas les modifications. Activez « Autoriser les modifications » dans les options de l'intégration."
     },
     "admin_required": {
-      "message": "Seul un administrateur de Home Assistant peut modifier le pare-feu. Les automatisations ne sont pas concernées."
+      "message": "Seul un administrateur de Home Assistant, ou une personne qu'un administrateur a autorisée sous *Autoriser les modifications*, peut modifier le pare-feu. Les automatisations ne sont pas concernées."
     },
     "group_not_found": {
       "message": "{name} n'existe pas sur le pare-feu. Créez-le d'abord sur le pare-feu."

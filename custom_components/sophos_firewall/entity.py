@@ -16,7 +16,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, EMPTY_CONFIRMATIONS
+from .const import CONF_ALLOWED_USERS, DOMAIN, EMPTY_CONFIRMATIONS
 from .coordinator import SophosCoordinator, SophosSnmpCoordinator, SophosXmlCoordinator
 from .models import SnmpData, XmlData
 
@@ -41,7 +41,9 @@ def build_unique_id(entry: ConfigEntry, unique_suffix: str) -> str:
     return f"{entry.entry_id}_{unique_suffix}"
 
 
-async def async_require_admin(hass: HomeAssistant, context: Context | None) -> None:
+async def async_require_admin(
+    hass: HomeAssistant, context: Context | None, entry: ConfigEntry | None = None
+) -> None:
     """Refuse a firewall change that a signed-in user without admin rights asks for.
 
     The same rule as Home Assistant's own admin-only actions
@@ -50,14 +52,28 @@ async def async_require_admin(hass: HomeAssistant, context: Context | None) -> N
     administrator. A script runs with the context of whoever started it, so
     it is checked like that user. HA's own check raises Unauthorized, which
     the frontend shows only as "Unauthorized"; this error is translated.
+
+    An admin may also allow chosen users without admin rights, per firewall
+    (*Allow changes → Also allowed for*, #104). A deleted user no longer
+    exists and is refused; a system user (Voice over IP, for instance) can't
+    be chosen and stays refused.
     """
     if context is None or context.user_id is None:
         return
     user = await hass.auth.async_get_user(context.user_id)
-    if user is None or not user.is_admin:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="admin_required"
-        )
+    if user is not None and user.is_admin:
+        return
+    if (
+        user is not None
+        and user.is_active
+        and not user.system_generated
+        and entry is not None
+        and user.id in entry.options.get(CONF_ALLOWED_USERS, ())
+    ):
+        return
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="admin_required"
+    )
 
 
 @callback

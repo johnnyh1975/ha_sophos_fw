@@ -7,6 +7,7 @@ from unittest.mock import patch
 import aiohttp
 import pytest
 from aiohttp.client_reqrep import ConnectionKey
+from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -773,6 +774,58 @@ async def test_allow_changes_writes_options_only(hass: HomeAssistant, xml_api: F
     assert entry.options["interval_realtime"] == 45  # the other options stay
     assert entry.state is ConfigEntryState.LOADED
     assert hass.states.get("switch.myfirewall_switch_fwrule_block_guest") is not None
+
+
+async def test_allow_changes_hides_also_allowed_for_without_candidates(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """#104: with only admins (and system users), there is nobody to list."""
+    await hass.auth.async_create_user("Parent", group_ids=[GROUP_ID_ADMIN])
+    await hass.auth.async_create_system_user("Voice", group_ids=[GROUP_ID_USER])
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    assert list(result["data_schema"].schema) == ["write_access"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    await _save_and_close(hass, result)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["allowed_users"] == []
+
+
+async def test_allow_changes_lists_users_without_admin_rights(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """#104: one checkbox per active user without admin rights, by name;
+    admins, deactivated and system users are not listed. Saving keeps only
+    users that can still be listed, so a deleted one drops out."""
+    await hass.auth.async_create_user("Parent", group_ids=[GROUP_ID_ADMIN])
+    sam = await hass.auth.async_create_user("sam", group_ids=[GROUP_ID_USER])
+    alex = await hass.auth.async_create_user("Alex", group_ids=[GROUP_ID_USER])
+    gone = await hass.auth.async_create_user("Guest", group_ids=[GROUP_ID_USER])
+    await hass.auth.async_deactivate_user(gone)
+    await hass.auth.async_create_system_user("Voice", group_ids=[GROUP_ID_USER])
+    entry = make_entry(
+        snmp_enabled=False, write_access=True, allowed_users=[sam.id, "deleted-user"]
+    )
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    schema = result["data_schema"].schema
+    key = next(k for k in schema if k == "allowed_users")
+    config = schema[key].config
+    assert config["multiple"] is True and config["mode"] == "list"
+    assert [(o["value"], o["label"]) for o in config["options"]] == [
+        (alex.id, "Alex"), (sam.id, "sam")
+    ]
+    assert key.default() == [sam.id]  # the deleted user is not offered
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True, "allowed_users": [alex.id, sam.id]}
+    )
+    await _save_and_close(hass, result)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["allowed_users"] == [alex.id, sam.id]
+    assert entry.state is ConfigEntryState.LOADED
 
 
 async def test_options_flow_tests_snmp_when_enabled(

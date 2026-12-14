@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Allow changes",
-        "description": "Only Home Assistant administrators can use these switches and actions; automations can, whoever started them.",
+        "description": "Home Assistant administrators can use these switches and actions, and so can the people chosen under *Also allowed for*. Automations can, whoever started them.",
         "data": {
-          "write_access": "Allow changes"
+          "write_access": "Allow changes",
+          "allowed_users": "Also allowed for"
         },
         "data_description": {
-          "write_access": "Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and allows the actions that add something to a rule or group or take it out. Without it, sensors show the state of the rules and wireless networks. The firewall account needs write permission."
+          "write_access": "Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and allows the actions that add something to a rule or group or take it out. Without it, sensors show the state of the rules and wireless networks. The firewall account needs write permission.",
+          "allowed_users": "People without admin rights who may use these switches and actions too. The right belongs to the account, not the device: anyone signed in with that account can switch."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} does not allow changes. Turn on \"Allow changes\" in the integration's options."
     },
     "admin_required": {
-      "message": "Only a Home Assistant administrator can change the firewall. Automations are not affected."
+      "message": "Only a Home Assistant administrator, or someone an administrator allowed under *Allow changes*, can change the firewall. Automations are not affected."
     },
     "group_not_found": {
       "message": "{name} does not exist on the firewall. Create it there first."
