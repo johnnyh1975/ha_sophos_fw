@@ -19,6 +19,17 @@
           "verify_ssl": "Beim selbstsignierten Zertifikat der Firewall ausgeschaltet lassen. Einschalten, wenn die Firewall ein von Home Assistant vertrautes Zertifikat nutzt."
         }
       },
+      "certificate": {
+        "title": "Zertifikat der Firewall bestätigen",
+        "description": "„TLS-Zertifikat prüfen“ ist aus, darum erkennt Home Assistant die Firewall unter {host} stattdessen an ihrem Zertifikat. Die Firewall zeigt dieses Zertifikat:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es überein, absenden. Home Assistant merkt sich dieses Zertifikat und verbindet sich nur mit einer Firewall, die es zeigt."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant vertraut dem Zertifikat der Firewall",
+        "description": "Das Zertifikat, das die Firewall unter {host} zeigt, lässt sich mit den vertrauenswürdigen Zertifikaten von Home Assistant prüfen:\n\nSHA-256 `{fingerprint}`\n\nLass „TLS-Zertifikat prüfen“ an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter. Schalte es aus, um dir stattdessen genau dieses Zertifikat zu merken.",
+        "data": {
+          "verify_ssl": "TLS-Zertifikat prüfen"
+        }
+      },
       "snmp": {
         "title": "SNMP (optional)",
         "description": "SNMP ergänzt, was die XML-API nicht bietet: Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Die auf der Firewall eingerichtete Version wählen. Das lässt sich später in den Optionen der Integration ändern.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
+      "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration **Neu konfigurieren** wählen und das neue bestätigen.",
       "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-Agent antwortet nicht",
       "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet."
+    },
+    "certificate_pinned": {
+      "title": "{title}: Zertifikat gemerkt",
+      "description": "„TLS-Zertifikat prüfen“ ist für die Sophos Firewall unter {host} aus. Ab dieser Version merkt sich Home Assistant das Zertifikat, das die Firewall gezeigt hat, und verbindet sich nur mit einer Firewall, die es zeigt:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es nicht überein, zeigt etwas zwischen Home Assistant und der Firewall ein eigenes Zertifikat: Prüfe dein Netzwerk und wähle dann im Menü der Integration **Neu konfigurieren**, um das Zertifikat der Firewall zu bestätigen.\n\nStimmt es überein, diese Meldung ignorieren."
     }
   },
   "services": {

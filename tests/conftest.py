@@ -17,11 +17,12 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.sophos_client import SophosConnectionError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from .fake_snmp import FakeSnmpAgent, sophos_mib
-from .fake_sophos import HOST, PASSWORD, PORT, USERNAME, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PASSWORD, PORT, USERNAME, FakeSophosApi
 
 ENTRY_ID = "sophos_test_entry"
 
@@ -79,12 +80,39 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
     """
     api = FakeSophosApi().register(aioclient_mock)
 
-    def create_session(verify_ssl: bool, **_: Any) -> Any:
-        return api.track(aioclient_mock.create_session(hass.loop))
+    def create_session(verify_ssl: bool, *, fingerprint: str | None = None) -> Any:
+        # As session.create_xml_session: a pin applies only without verification.
+        return api.track(
+            aioclient_mock.create_session(hass.loop),
+            fingerprint=None if verify_ssl else fingerprint,
+        )
 
-    with patch(
-        "custom_components.sophos_firewall.session.create_xml_session",
-        side_effect=create_session,
+    async def read_fingerprint(host: str, port: int) -> str:
+        api.certificate_reads += 1
+        if api.handshake_fails:
+            raise SophosConnectionError(f"Cannot reach {host}:{port}")
+        return api.certificate_sha256
+
+    async def certificate_verifies(host: str, port: int) -> bool:
+        if api.handshake_fails:
+            raise SophosConnectionError(f"Cannot reach {host}:{port}")
+        return api.certificate_verifies
+
+    with (
+        patch(
+            "custom_components.sophos_firewall.session.create_xml_session",
+            side_effect=create_session,
+        ),
+        # The TLS handshakes of certificate pinning (#151); tests/test_certificate.py
+        # runs the real ones against a real TLS server.
+        patch(
+            "custom_components.sophos_firewall.certificate.async_read_fingerprint",
+            side_effect=read_fingerprint,
+        ),
+        patch(
+            "custom_components.sophos_firewall.certificate.async_certificate_verifies",
+            side_effect=certificate_verifies,
+        ),
     ):
         yield api
 
@@ -128,7 +156,9 @@ def make_entry(options: dict[str, Any] | None = None, **settings: Any) -> MockCo
         unique_id=f"{HOST}:{PORT}",
         entry_id=ENTRY_ID,
         version=2,
-        data=dict(CONNECTION),
+        # An entry set up with 1.5.0 or later: without verification it
+        # carries the pin of the fake firewall's certificate (#151).
+        data={**CONNECTION, "certificate_sha256": CERTIFICATE_SHA256},
         options={
             "snmp_enabled": True,
             "snmp_community": "public",

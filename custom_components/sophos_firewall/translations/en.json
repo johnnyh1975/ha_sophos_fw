@@ -19,6 +19,17 @@
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirm the firewall's certificate",
+        "description": "\"Verify TLS certificate\" is off, so Home Assistant recognises the firewall at {host} by its certificate instead. The firewall presents this certificate:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it matches, submit. Home Assistant remembers this certificate and connects only to a firewall that presents it."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant trusts the firewall's certificate",
+        "description": "The certificate the firewall at {host} presents verifies with Home Assistant's trusted certificates:\n\nSHA-256 `{fingerprint}`\n\nKeep \"Verify TLS certificate\" on: verification keeps working when the certificate is renewed. Turn it off to remember this exact certificate instead.",
+        "data": {
+          "verify_ssl": "Verify TLS certificate"
+        }
+      },
       "snmp": {
         "title": "SNMP (optional)",
         "description": "SNMP adds what the XML API does not offer: system statistics, services, VPN connections, hardware health and licenses. Choose the version set up on the firewall. You can change this later in the integration's options.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
+      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose **Reconfigure** to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP agent not answering",
       "description": "The SNMP agent of the Sophos Firewall at {host} has not answered for more than 10 minutes since the integration started, so all SNMP sensors are unavailable.\n\nCheck on the firewall:\n- **Administration > SNMP**: the SNMP agent is enabled, and an SNMPv3 user exists with **Accept queries** on, the user name configured in Home Assistant, the same authentication algorithm and password, and the same encryption algorithm and password. With a wrong encryption password or algorithm the firewall does not answer at all.\n- **Administration > Device access**: SNMP is allowed for the zone Home Assistant is in.\n\nTo change the user or the passwords, open the integration's options and choose **SNMP**. If you do not use SNMP, turn it off there. This message disappears as soon as the agent answers."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificate remembered",
+      "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
     }
   },
   "services": {

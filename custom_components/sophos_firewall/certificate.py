@@ -33,6 +33,16 @@ def fingerprint_of(der: bytes) -> str:
     return hashlib.sha256(der).hexdigest()
 
 
+def format_fingerprint(fingerprint: str) -> str:
+    """Upper-case hex in colon-separated pairs, as SFOS and browsers show it.
+
+    SFOS shows the certificate's SHA-256 this way under Certificates (field
+    check on SFOS 22.0.1 MR-1, #151), so the user can compare the two.
+    """
+    hex_upper = fingerprint.upper()
+    return ":".join(hex_upper[i:i + 2] for i in range(0, len(hex_upper), 2))
+
+
 async def async_read_fingerprint(host: str, port: int) -> str:
     """The SHA-256 of the certificate the firewall presents, unverified."""
     transport = await _handshake(host, port, get_default_no_verify_context())
