@@ -16,10 +16,15 @@ from homeassistant.setup import async_setup_component
 
 from custom_components.sophos_firewall.certificate import format_fingerprint
 from custom_components.sophos_firewall.const import DOMAIN
-from custom_components.sophos_firewall.issues import ISSUE_CERTIFICATE_CHANGED, issue_id
+from custom_components.sophos_firewall.issues import (
+    ISSUE_CERTIFICATE_CHANGED,
+    ISSUE_CERTIFICATE_PINNED,
+    async_raise_issue,
+    issue_id,
+)
 from custom_components.sophos_firewall.repairs import async_create_fix_flow
 
-from .conftest import make_entry, setup_entry
+from .conftest import CONNECTION, make_entry, setup_entry
 from .fake_sophos import CERTIFICATE_SHA256, HOST, FakeSophosApi
 
 PIN = "certificate_sha256"
@@ -167,6 +172,34 @@ async def test_changed_certificate_at_startup_is_repaired_too(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     assert _issue(hass, entry) is None
+
+
+async def test_reconfigure_with_the_new_certificate_clears_the_repair(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The error text points to Reconfigure: confirming the certificate
+    there clears the issue too, once the XML API answers again."""
+    entry = await _changed(hass, xml_api)
+    assert _issue(hass, entry) is not None
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], CONNECTION)
+    assert result["step_id"] == "certificate"
+    await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data[PIN] == NEW_CERTIFICATE
+    assert _issue(hass, entry) is None
+
+
+async def test_repair_removes_the_notice_of_the_first_pin(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _changed(hass, xml_api)
+    async_raise_issue(hass, entry, ISSUE_CERTIFICATE_PINNED, fingerprint="old")
+    result = await _start_fix(hass, entry)
+    await _submit(hass, result, {})
+    await hass.async_block_till_done()
+    notice = issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, notice) is None
 
 
 async def test_fix_flow_needs_its_entry(hass: HomeAssistant) -> None:

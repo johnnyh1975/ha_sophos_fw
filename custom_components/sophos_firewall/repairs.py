@@ -23,6 +23,7 @@ from homeassistant.data_entry_flow import FlowResult
 
 from . import certificate
 from .const import CONF_CERTIFICATE_SHA256, DEFAULT_PORT
+from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .sophos_client import SophosError
 
 
@@ -79,6 +80,8 @@ class CertificateChangedFlow(RepairsFlow):
         # waiting to retry its setup (the certificate changed before a
         # restart) has no listener, so schedule its retry now.
         self.hass.config_entries.async_update_entry(self._entry, data=data)
+        # The notice of the first pin shows a fingerprint no longer in use.
+        async_clear_issue(self.hass, self._entry, ISSUE_CERTIFICATE_PINNED)
         if self._entry.state is not ConfigEntryState.LOADED:
             self.hass.config_entries.async_schedule_reload(self._entry.entry_id)
         return self.async_create_entry(data={})

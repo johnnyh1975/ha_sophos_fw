@@ -128,6 +128,7 @@ from .const import (
 )
 from . import certificate
 from . import session as xml_session
+from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
@@ -575,6 +576,8 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_setup_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """The login test of setup; on success the SNMP menu."""
         errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
+        if errors == {"base": "certificate_changed"}:
+            return await self._async_certificate_changed("user", connection)
         if errors:
             return self._async_show_user(self._entered or connection, errors)
         self._connection = connection
@@ -607,6 +610,19 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         pending = self._pending
         self._confirmed = (pending[CONF_HOST], pending[CONF_PORT], self._fingerprint)
         return {**pending, CONF_CERTIFICATE_SHA256: self._fingerprint}
+
+    async def _async_certificate_changed(
+        self, back_to: str, connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """The certificate changed between the step and the login: show the
+        step again with the certificate presented now, instead of an error
+        that points to Reconfigure (review of #151)."""
+        unpinned = {k: v for k, v in connection.items() if k != CONF_CERTIFICATE_SHA256}
+        # Always ask: if the handshake keeps reading a certificate the session
+        # then refuses (a host with several addresses), skipping the step for
+        # an already confirmed certificate would loop.
+        self._confirmed = None
+        return await self._async_start_certificate_step(back_to, self._entered or unpinned, unpinned)
 
     def _async_show_certificate(self) -> ConfigFlowResult:
         placeholders = {
@@ -834,12 +850,18 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         """Test the new connection and store it; the pin goes with it."""
         entry = self._get_reconfigure_entry()
         errors = await async_test_xml_connection(self.hass, connection)
+        if errors == {"base": "certificate_changed"}:
+            return await self._async_certificate_changed("reconfigure", connection)
         if errors:
             return self._async_show_reconfigure(self._entered or connection, errors)
         host = connection[CONF_HOST]
         data = {**entry.data, **connection}
         if CONF_CERTIFICATE_SHA256 not in connection:
             data.pop(CONF_CERTIFICATE_SHA256, None)
+        if data.get(CONF_CERTIFICATE_SHA256) != entry.data.get(CONF_CERTIFICATE_SHA256):
+            # The notice of the first pin shows a fingerprint that is no
+            # longer the one in use (review of #151).
+            async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
         return self._async_update_and_finish(
             entry,
             unique_id=f"{host}:{connection[CONF_PORT]}",

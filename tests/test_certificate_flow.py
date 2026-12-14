@@ -122,6 +122,20 @@ async def test_retry_with_another_certificate_asks_again(
     assert result["description_placeholders"]["fingerprint"] == format_fingerprint(NEW_CERTIFICATE)
 
 
+async def test_certificate_changed_before_the_login_shows_the_new_one(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Changed between the step and the login: the step again, with the
+    certificate presented now, not an error that points to Reconfigure."""
+    result = await _submit_user(hass, CONNECTION)
+    xml_api.certificate_sha256 = NEW_CERTIFICATE
+    result = await _configure(hass, result, {})
+    assert result["step_id"] == "certificate"
+    assert result["description_placeholders"]["fingerprint"] == format_fingerprint(NEW_CERTIFICATE)
+    result = await _no_snmp(hass, await _configure(hass, result, {}))
+    assert result["result"].data[PIN] == NEW_CERTIFICATE
+
+
 # ── Reconfigure ───────────────────────────────────────────────────────────────
 
 
@@ -158,6 +172,20 @@ async def test_reconfigure_shows_a_changed_certificate(
     assert entry.data[PIN] == NEW_CERTIFICATE
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_reconfigure_shows_a_certificate_that_changed_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.certificate_sha256 = NEW_CERTIFICATE
+    result = await _reconfigure(hass, entry)
+    xml_api.certificate_sha256 = "3c" * 32
+    result = await _configure(hass, result, {})
+    assert result["step_id"] == "certificate"
+    assert result["description_placeholders"]["fingerprint"] == format_fingerprint("3c" * 32)
+    assert entry.data[PIN] == CERTIFICATE_SHA256
 
 
 async def test_reconfigure_with_verification_drops_the_pin(
@@ -251,11 +279,31 @@ async def test_old_entry_is_pinned_once_with_a_notice(
     assert issue.severity is ir.IssueSeverity.WARNING
     assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN}
 
+    # A one-time notice: kept across restarts, or it would come back
+    # inactive and the user would never see the fingerprint.
+    assert issue.is_persistent
+
     ir.async_get(hass).async_delete(DOMAIN, issue.issue_id)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert xml_api.certificate_reads == 1  # pinned once, not on every start
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue.issue_id) is None
+
+
+async def test_confirming_another_certificate_removes_the_first_notice(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The notice shows the first pin; once another one is in use it would mislead."""
+    entry = _old_entry(hass)
+    await setup_entry(hass, entry)
+    notice = issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, notice) is not None
+    xml_api.certificate_sha256 = NEW_CERTIFICATE
+    result = await _reconfigure(hass, entry)
+    await _configure(hass, result, {})
+    await hass.async_block_till_done()
+    assert entry.data[PIN] == NEW_CERTIFICATE
+    assert ir.async_get(hass).async_get_issue(DOMAIN, notice) is None
 
 
 async def test_old_entry_with_verification_is_not_pinned(

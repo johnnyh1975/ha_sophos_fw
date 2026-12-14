@@ -76,9 +76,11 @@ async def _handshake(host: str, port: int, context: ssl.SSLContext) -> asyncio.B
         async with asyncio.timeout(HANDSHAKE_TIMEOUT):
             transport, _ = await loop.create_connection(
                 asyncio.Protocol, host, port, ssl=context,
-                # SNI and the name check use the host as entered; for an IP
+                # SNI and the name check use the host as the session does:
+                # aiohttp strips a trailing dot (connector.py,
+                # _create_direct_connection, aiohttp 3.14). For an IP
                 # address Python sends no SNI.
-                server_hostname=host,
+                server_hostname=host.rstrip("."),
             )
     except ssl.SSLCertVerificationError as exc:
         raise _VerificationFailed from exc
