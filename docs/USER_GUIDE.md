@@ -199,15 +199,23 @@ wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them.
 
-**Who can make changes.** Only Home Assistant administrators can use the
-switches and actions that change the firewall. A user without admin rights who
-tries gets the message "Only a Home Assistant administrator can change the
-firewall". Automations still work, also when someone without admin rights
-starts one, for example with a button. A script runs with the rights of the
-person who started it.
+**Who can make changes.** Home Assistant administrators can use the switches
+and actions that change the firewall. On the same page, **Also allowed for**
+lists everyone without admin rights; tick the people who may use them too,
+for example a partner who blocks the kids' tablet in the evening. The list
+is per firewall, nobody is ticked by default, and the field is missing when
+every user is an admin. Anyone else who tries gets the message "Only a Home
+Assistant administrator, or someone an administrator allowed under *Allow
+changes*, can change the firewall". Automations still work, also when someone
+without admin rights starts one, for example with a button. A script runs
+with the rights of the person who started it.
 
 What this does not cover:
 
+- **The right belongs to the account, not the device.** A child signed in
+  with a ticked partner's account can switch, too.
+- **It covers this integration's switches and actions only.** Home Assistant
+  has no permissions per entity; a ticked user gets no other rights.
 - **Any user can run any automation** (`automation.trigger`, also from the
   automation's page), and Home Assistant then skips its conditions. So a
   non-admin can run an automation that lifts a block, and the firewall change
@@ -272,7 +280,8 @@ Every source with its default, and every interval with its range:
 
 Three pairs of actions change who is in a group or rule on the firewall. They
 do not create rules or groups; you set those up once yourself. Only an
-administrator or an automation can call them
+administrator, someone allowed under *Also allowed for*, or an automation can
+call them
 ([who can make changes](#allow-changes)). What each action takes and
 returns: [actions](REFERENCE.md#actions).
 
@@ -545,9 +554,10 @@ access* for the Home Assistant zone, and submit the dialog again. If the
 integration is already set up and the firewall is unreachable when Home
 Assistant starts, Home Assistant keeps retrying by itself.
 
-**"Only a Home Assistant administrator can change the firewall"**
-The user who tapped the switch or ran the action has no admin rights. Give
-the account admin rights, or let an automation do it
+**"Only a Home Assistant administrator, or someone an administrator allowed under *Allow changes*, can change the firewall"**
+The user who tapped the switch or ran the action has no admin rights and is
+not ticked under *Also allowed for* for this firewall. Tick them there, or
+let an automation do it
 ([who can make changes](#allow-changes)).
 
 **Entities "Unavailable" right after startup**

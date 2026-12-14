@@ -252,6 +252,28 @@ async def test_allowed_user_may_call_actions(
 
 
 @pytest.mark.usefixtures("hass_owner_user")
+async def test_allowed_user_may_create_mac_hosts(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Review of #166: the two MAC host actions go through the same check;
+    this keeps them covered if their registration changes."""
+    user = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, allowed_users=[user.id])
+    )
+    device_id = _other_device(hass, "02:00:5e:10:00:0a")
+    for service, data in (
+        ("create_mac_host", {"mac": "02:00:5E:10:00:09"}),
+        ("create_mac_host_from_device", {"device": device_id}),
+    ):
+        response = await hass.services.async_call(
+            DOMAIN, service, {"config_entry_id": ENTRY_ID, **data},
+            blocking=True, return_response=True, context=Context(user_id=user.id),
+        )
+        assert response is not None and response["changed"] is True, service
+
+
+@pytest.mark.usefixtures("hass_owner_user")
 async def test_allowed_user_list_is_per_firewall(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

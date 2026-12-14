@@ -64,7 +64,8 @@ Pictures and what to choose:
 | Page | What it sets |
 |---|---|
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
-| Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators and automations can use them. |
+| Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
+| Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
 | Data and intervals | The data sources and the polling intervals below. |
 
 ### Data sources
@@ -235,8 +236,8 @@ reports values. They do not exist on the virtual appliance.
 
 **Applies to:** with *Allow changes*.
 
-All eight need *Allow changes*, can be called only by an administrator or an
-automation, and return `changed` (`true` if something was actually changed).
+All eight need *Allow changes*, can be called only by an administrator, a
+user listed under *Also allowed for*, or an automation, and return `changed` (`true` if something was actually changed).
 After each change, the action reads the group or rule from the firewall again
 and reports an error if the change did not arrive there. The two MAC host
 actions are the exception: they rely on the firewall's confirmation and read
