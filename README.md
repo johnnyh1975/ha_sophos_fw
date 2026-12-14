@@ -29,9 +29,10 @@ rules and blocks sites and devices.
   forwards on your firewall, and on XGS hardware temperatures, fans and power
   supplies. When a source fails, its
   entities become *unavailable*; they never show a substitute value such as 0.
-- **Changes only when you allow them, and only by administrators.** Writing is
-  off until you turn on *Allow changes*. Then only Home Assistant
-  administrators and automations can switch a rule or run an action.
+- **Changes only when you allow them, and only by the people you choose.**
+  Writing is off until you turn on *Allow changes*. Then Home Assistant
+  administrators, the people you list under *Also allowed for*, and
+  automations can switch a rule or run an action.
 - **Writes the firewall's way.** A change reads the whole object, changes one
   value and writes the whole object back, as the API requires. It counts only
   when the firewall confirms it, and after a timeout the integration reads the

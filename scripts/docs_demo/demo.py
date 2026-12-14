@@ -84,7 +84,32 @@ def onboard(demo: Path) -> None:
         "client_id": client, "redirect_uri": HA + "/?auth_callback=1",
     }, access)
     (demo / "token.json").write_text(json.dumps(token))
+    _add_household(access)
     print("onboarded")
+
+
+#: People without admin rights, for "Also allowed for" (#104). Made up.
+HOUSEHOLD = ("Alex", "Sam")
+
+
+def _add_household(token: str) -> None:
+    """Users without admin rights, without a login: the options list them."""
+    import aiohttp  # noqa: PLC0415 -- installed with Home Assistant
+
+    async def run() -> None:
+        async with aiohttp.ClientSession() as session:
+            async with session.ws_connect(HA + "/api/websocket") as ws:
+                await ws.receive_json()
+                await ws.send_json({"type": "auth", "access_token": token})
+                await ws.receive_json()
+                for n, name in enumerate(HOUSEHOLD, start=1):
+                    await ws.send_json({
+                        "id": n, "type": "config/auth/create",
+                        "name": name, "group_ids": ["system-users"],
+                    })
+                    assert (await ws.receive_json())["success"], name
+
+    asyncio.run(run())
 
 
 # ── screenshots ──────────────────────────────────────────────────────────────
@@ -154,6 +179,7 @@ def shots(demo: Path, chrome: str) -> None:
             await dialog(page, "options_menu")
             await page.get_by_text("Allow changes").first.click()
             await page.get_by_role("checkbox", name="Allow changes").click(force=True)
+            await page.get_by_role("checkbox", name=HOUSEHOLD[1]).click(force=True)
             await dialog(page, "options_write_access")
             await next_step(page)
             await page.wait_for_timeout(3000)
