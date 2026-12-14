@@ -603,7 +603,6 @@
     },
     "certificate_changed": {
       "title": "{title}: certificate changed",
-      "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers, so the integration does not connect and its entities are unavailable.\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nSelect **Fix** to compare the new certificate and confirm it.",
       "fix_flow": {
         "step": {
           "confirm": {

@@ -603,7 +603,6 @@
     },
     "certificate_changed": {
       "title": "{title}: certyfikat się zmienił",
-      "description": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż zapamiętany przez Home Assistant, więc integracja się nie łączy, a jej encje są niedostępne.\n\nZapamiętany: `{pinned}`\nPrzedstawiany teraz: `{presented}`\n\nWybierz **Napraw**, aby porównać nowy certyfikat i go potwierdzić.",
       "fix_flow": {
         "step": {
           "confirm": {

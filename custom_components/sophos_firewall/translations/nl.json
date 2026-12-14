@@ -603,7 +603,6 @@
     },
     "certificate_changed": {
       "title": "{title}: certificaat gewijzigd",
-      "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft. Daarom maakt de integratie geen verbinding en zijn de entiteiten niet beschikbaar.\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nKies **Repareren** om het nieuwe certificaat te vergelijken en te bevestigen.",
       "fix_flow": {
         "step": {
           "confirm": {
