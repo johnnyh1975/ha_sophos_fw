@@ -47,6 +47,10 @@ ISSUES = (
 )
 #: Issues with a repair flow in repairs.py.
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
+#: Issues raised once and never again: kept across restarts. Home Assistant
+#: reloads an issue that is not persistent as inactive, so a one-time notice
+#: would vanish at the next restart before the user saw it (review of #151).
+_PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
 #: Issues that inform rather than block: shown as warnings.
 _WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
@@ -78,6 +82,7 @@ def async_raise_issue(
         DOMAIN,
         issue_id(kind, entry),
         is_fixable=kind in FIXABLE,
+        is_persistent=kind in _PERSISTENT,
         # The repair flow finds the entry by this (repairs.py).
         data={"entry_id": entry.entry_id} if kind in FIXABLE else None,
         severity=severity,

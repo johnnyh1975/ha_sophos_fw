@@ -300,7 +300,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
 
 
-@callback
 async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     """Pin the certificate of an entry set up before pinning existed (#151).
 
@@ -330,6 +329,7 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     )
 
 
+@callback
 def _async_clear_issues_when_disabled(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     """Delete the entry's repair issues once the user disables the entry.
 
