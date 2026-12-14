@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Consenti modifiche",
-        "description": "Solo gli amministratori di Home Assistant possono usare questi interruttori e queste azioni; le automazioni possono farlo, chiunque le abbia avviate.",
+        "description": "Gli amministratori di Home Assistant possono usare questi interruttori e queste azioni, e così le persone scelte in *Consentito anche a*. Le automazioni possono farlo, chiunque le abbia avviate.",
         "data": {
-          "write_access": "Consenti modifiche"
+          "write_access": "Consenti modifiche",
+          "allowed_users": "Consentito anche a"
         },
         "data_description": {
-          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless e le connessioni IPsec, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura."
+          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless e le connessioni IPsec, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura.",
+          "allowed_users": "Persone senza diritti di amministratore che possono usare anch'esse questi interruttori e queste azioni. Il permesso appartiene all'account, non al dispositivo: chiunque abbia effettuato l'accesso con quell'account può usarli."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} non consente modifiche. Attiva «Consenti modifiche» nelle opzioni dell'integrazione."
     },
     "admin_required": {
-      "message": "Solo un amministratore di Home Assistant può modificare il firewall. Le automazioni non sono interessate."
+      "message": "Solo un amministratore di Home Assistant, o qualcuno a cui un amministratore lo ha consentito in *Consenti modifiche*, può modificare il firewall. Le automazioni non sono interessate."
     },
     "group_not_found": {
       "message": "{name} non esiste sul firewall. Crealo prima lì."

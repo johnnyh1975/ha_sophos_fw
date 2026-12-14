@@ -46,6 +46,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -55,6 +56,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_ALLOWED_USERS,
     CONF_INTERVAL_FAST,
     CONF_INTERVAL_OPERATIVE,
     CONF_INTERVAL_REALTIME,
@@ -801,18 +803,50 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_write_access(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Allow changes: one switch."""
+        """Allow changes, and who besides the admins may use them (#104).
+
+        "Also allowed for" lists the active users without admin rights that
+        are not system users, by name. It is left out when there is nobody
+        to list. Deleted users and users who became admins drop out of the
+        stored list the next time this page is saved.
+        """
+        candidates = await self._allowed_user_candidates()
         if user_input is not None:
-            return await self._update(user_input)
+            chosen = user_input.get(CONF_ALLOWED_USERS, ())
+            return await self._update({
+                CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS],
+                CONF_ALLOWED_USERS: [uid for uid in candidates if uid in chosen],
+            })
         options = self._options
-        return self.async_show_form(
-            step_id="write_access",
-            data_schema=vol.Schema({
-                vol.Required(
-                    CONF_WRITE_ACCESS, default=options.get(CONF_WRITE_ACCESS, False)
-                ): bool,
-            }),
-        )
+        schema: dict[vol.Marker, Any] = {
+            vol.Required(
+                CONF_WRITE_ACCESS, default=options.get(CONF_WRITE_ACCESS, False)
+            ): bool,
+        }
+        if candidates:
+            stored = options.get(CONF_ALLOWED_USERS, ())
+            schema[vol.Optional(
+                CONF_ALLOWED_USERS, default=[uid for uid in candidates if uid in stored]
+            )] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=uid, label=name)
+                        for uid, name in candidates.items()
+                    ],
+                    multiple=True,
+                    mode=SelectSelectorMode.LIST,
+                )
+            )
+        return self.async_show_form(step_id="write_access", data_schema=vol.Schema(schema))
+
+    async def _allowed_user_candidates(self) -> dict[str, str]:
+        """User ID to name of everyone "Also allowed for" can list, sorted by name."""
+        users = [
+            user for user in await self.hass.auth.async_get_users()
+            if user.is_active and not user.system_generated and not user.is_admin
+        ]
+        users.sort(key=lambda user: ((user.name or "").casefold(), user.id))
+        return {user.id: user.name or user.id for user in users}
 
     async def async_step_data(
         self, user_input: dict[str, Any] | None = None

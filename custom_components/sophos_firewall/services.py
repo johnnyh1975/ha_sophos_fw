@@ -402,10 +402,18 @@ def async_setup_services(hass: HomeAssistant) -> None:
 def _admin_only(
     hass: HomeAssistant, handler: Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]
 ) -> Callable[[ServiceCall], Coroutine[Any, Any, ServiceResponse]]:
-    """Check the caller before anything else, even the entry."""
+    """Check the caller before anything else, even whether the entry is loaded.
+
+    The entry is only looked up for its list of allowed users (#104): an
+    unknown entry gives a user without admin rights the same refusal as a
+    known one, so the check reveals nothing about which entries exist.
+    """
 
     async def checked(call: ServiceCall) -> ServiceResponse:
-        await async_require_admin(hass, call.context)
+        entry = hass.config_entries.async_get_entry(call.data.get(ATTR_CONFIG_ENTRY_ID, ""))
+        if entry is not None and entry.domain != DOMAIN:
+            entry = None
+        await async_require_admin(hass, call.context, entry)
         return await handler(call)
 
     return checked

@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
-        "description": "Tylko administratorzy Home Assistant mogą używać tych przełączników i akcji; automatyzacje mogą, niezależnie od tego, kto je uruchomił.",
+        "description": "Administratorzy Home Assistant mogą używać tych przełączników i akcji, a także osoby wybrane w polu *Dozwolone także dla*. Automatyzacje mogą, niezależnie od tego, kto je uruchomił.",
         "data": {
-          "write_access": "Zezwalaj na zmiany"
+          "write_access": "Zezwalaj na zmiany",
+          "allowed_users": "Dozwolone także dla"
         },
         "data_description": {
-          "write_access": "Tworzy przełączniki dla reguł zapory, zasad filtra WWW, sieci bezprzewodowych i połączeń IPsec oraz zezwala na akcje, które dodają coś do reguły lub grupy albo to z niej usuwają. Bez tej opcji czujniki pokazują stan reguł i sieci bezprzewodowych. Konto zapory wymaga uprawnień do zapisu."
+          "write_access": "Tworzy przełączniki dla reguł zapory, zasad filtra WWW, sieci bezprzewodowych i połączeń IPsec oraz zezwala na akcje, które dodają coś do reguły lub grupy albo to z niej usuwają. Bez tej opcji czujniki pokazują stan reguł i sieci bezprzewodowych. Konto zapory wymaga uprawnień do zapisu.",
+          "allowed_users": "Osoby bez uprawnień administratora, które również mogą używać tych przełączników i akcji. Uprawnienie należy do konta, nie do urządzenia: każdy zalogowany na tym koncie może przełączać."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "Wpis {title} nie zezwala na zmiany. Włącz „Zezwalaj na zmiany” w opcjach integracji."
     },
     "admin_required": {
-      "message": "Tylko administrator Home Assistant może zmieniać zaporę. Nie dotyczy to automatyzacji."
+      "message": "Tylko administrator Home Assistant albo osoba, której administrator na to zezwolił w *Zezwalaj na zmiany*, może zmieniać zaporę. Nie dotyczy to automatyzacji."
     },
     "group_not_found": {
       "message": "{name} nie istnieje na zaporze. Najpierw utwórz ten obiekt na zaporze."

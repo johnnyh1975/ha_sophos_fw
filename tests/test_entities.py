@@ -361,6 +361,40 @@ async def test_admin_and_automation_may_switch(
     assert xml_api.records["FirewallRule"][1]["Status"] == "Disable"
 
 
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_allowed_user_may_switch(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """#104: a partner without admin rights, chosen under *Also allowed
+    for*, may block the kids' tablet; someone not chosen still may not."""
+    sam = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
+    kid = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, allowed_users=[sam.id])
+    )
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    await hass.services.async_call(
+        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: entity_id},
+        blocking=True, context=Context(user_id=sam.id),
+    )
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            SWITCH_DOMAIN, SERVICE_TURN_OFF, {ATTR_ENTITY_ID: entity_id},
+            blocking=True, context=Context(user_id=kid.id),
+        )
+    assert err.value.translation_key == "admin_required"
+    assert xml_api.records["FirewallRule"][1]["Status"] == "Enable"
+
+
+async def test_diagnostics_redact_the_allowed_users(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True, allowed_users=["user-id-of-sam"])
+    await setup_entry(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert "user-id-of-sam" not in str(diag)
+    assert diag["entry"]["options"]["allowed_users"] == "**REDACTED**"
+
+
 async def test_switch_reports_back_before_the_reread(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

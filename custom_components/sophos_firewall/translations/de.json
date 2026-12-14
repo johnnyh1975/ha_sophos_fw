@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
-        "description": "Nur Administratoren von Home Assistant können diese Schalter und Aktionen nutzen; Automatisierungen können es, egal wer sie gestartet hat.",
+        "description": "Administratoren von Home Assistant können diese Schalter und Aktionen nutzen, ebenso die unter *Auch erlaubt für* ausgewählten Personen. Automatisierungen können es, egal wer sie gestartet hat.",
         "data": {
-          "write_access": "Änderungen erlauben"
+          "write_access": "Änderungen erlauben",
+          "allowed_users": "Auch erlaubt für"
         },
         "data_description": {
-          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht."
+          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
+          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} erlaubt keine Änderungen. „Änderungen erlauben“ in den Optionen der Integration einschalten."
     },
     "admin_required": {
-      "message": "Nur ein Administrator von Home Assistant kann die Firewall ändern. Automatisierungen sind davon nicht betroffen."
+      "message": "Nur ein Administrator von Home Assistant oder jemand, dem ein Administrator es unter *Änderungen erlauben* erlaubt hat, kann die Firewall ändern. Automatisierungen sind davon nicht betroffen."
     },
     "group_not_found": {
       "message": "{name} gibt es auf der Firewall nicht. Bitte dort zuerst anlegen."

@@ -232,6 +232,84 @@ async def test_actions_need_an_admin(
     assert not [r for r in xml_api.requests if r[0] == "set"]
 
 
+@pytest.mark.usefixtures("hass_owner_user")
+@pytest.mark.parametrize(("service", "data"), _EVERY_ACTION[:6])
+async def test_allowed_user_may_call_actions(
+    hass: HomeAssistant, xml_api: FakeSophosApi, service: str, data: dict[str, str]
+) -> None:
+    """#104: a user without admin rights whom an admin chose under
+    *Allow changes → Also allowed for* gets past the check. The MAC host
+    actions need a real device or MAC and are covered by the shared check."""
+    user = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, allowed_users=[user.id])
+    )
+    response = await hass.services.async_call(
+        DOMAIN, service, {"config_entry_id": ENTRY_ID, **data},
+        blocking=True, return_response=True, context=Context(user_id=user.id),
+    )
+    assert "changed" in response
+
+
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_allowed_user_list_is_per_firewall(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Someone allowed on one firewall is not allowed on another, and an
+    unknown entry gets the same refusal as a known one."""
+    user = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    data = {"url_group": "HA Blocked Sites", "url": "a.example"}
+    for entry_id in (ENTRY_ID, "no-such-entry"):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                DOMAIN, "block_url", {"config_entry_id": entry_id, **data},
+                blocking=True, return_response=True, context=Context(user_id=user.id),
+            )
+        assert err.value.translation_key == "admin_required"
+    assert not [r for r in xml_api.requests if r[0] == "set"]
+
+
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_allowed_user_who_is_deactivated_or_a_system_user_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The options page lists neither, but a stored ID may still point at one."""
+    inactive = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
+    await hass.auth.async_deactivate_user(inactive)
+    system = await hass.auth.async_create_system_user("Voice", group_ids=[GROUP_ID_USER])
+    await setup_entry(
+        hass,
+        make_entry(snmp_enabled=False, write_access=True, allowed_users=[inactive.id, system.id]),
+    )
+    data = {"url_group": "HA Blocked Sites", "url": "a.example"}
+    for user in (inactive, system):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                DOMAIN, "block_url", {"config_entry_id": ENTRY_ID, **data},
+                blocking=True, return_response=True, context=Context(user_id=user.id),
+            )
+        assert err.value.translation_key == "admin_required"
+    assert not [r for r in xml_api.requests if r[0] == "set"]
+
+
+@pytest.mark.usefixtures("writable")
+async def test_deleted_allowed_user_is_refused(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "allowed_users": ["deleted-user"]}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "block_url",
+            {"config_entry_id": ENTRY_ID, "url_group": "HA Blocked Sites", "url": "a.example"},
+            blocking=True, return_response=True, context=Context(user_id="deleted-user"),
+        )
+    assert err.value.translation_key == "admin_required"
+
+
 @pytest.mark.usefixtures("hass_owner_user", "writable")
 async def test_automation_may_call_actions(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     """An automation's context carries no user, even when a non-admin

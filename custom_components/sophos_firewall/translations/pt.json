@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Permitir alterações",
-        "description": "Apenas os administradores do Home Assistant podem usar estes interruptores e ações; as automatizações podem, seja quem for que as iniciou.",
+        "description": "Os administradores do Home Assistant podem usar estes interruptores e ações, tal como as pessoas escolhidas em *Também permitido para*. As automatizações podem, seja quem for que as iniciou.",
         "data": {
-          "write_access": "Permitir alterações"
+          "write_access": "Permitir alterações",
+          "allowed_users": "Também permitido para"
         },
         "data_description": {
-          "write_access": "Cria interruptores para regras da firewall, políticas do filtro web, redes sem fios e ligações IPsec, e permite as ações que acrescentam algo a uma regra ou grupo ou o retiram. Sem esta opção, sensores mostram o estado das regras e das redes sem fios. A conta da firewall precisa de permissão de escrita."
+          "write_access": "Cria interruptores para regras da firewall, políticas do filtro web, redes sem fios e ligações IPsec, e permite as ações que acrescentam algo a uma regra ou grupo ou o retiram. Sem esta opção, sensores mostram o estado das regras e das redes sem fios. A conta da firewall precisa de permissão de escrita.",
+          "allowed_users": "Pessoas sem direitos de administrador que também podem usar estes interruptores e ações. A permissão pertence à conta, não ao dispositivo: quem tiver sessão iniciada com essa conta pode usá-los."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} não permite alterações. Ative «Permitir alterações» nas opções da integração."
     },
     "admin_required": {
-      "message": "Apenas um administrador do Home Assistant pode alterar a firewall. As automatizações não são afetadas."
+      "message": "Apenas um administrador do Home Assistant, ou alguém a quem um administrador o permitiu em *Permitir alterações*, pode alterar a firewall. As automatizações não são afetadas."
     },
     "group_not_found": {
       "message": "{name} não existe na firewall. Crie primeiro esse objeto na firewall."

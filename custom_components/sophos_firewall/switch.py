@@ -192,7 +192,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
 
     async def _set(self, on: bool) -> None:
         # HA sets the caller's context on the entity before calling turn_on/off.
-        await async_require_admin(self.hass, self._context)
+        await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
         done: asyncio.Future[None] = self.hass.loop.create_future()
         self._waiters.append((on, done))
         self._optimistic = on

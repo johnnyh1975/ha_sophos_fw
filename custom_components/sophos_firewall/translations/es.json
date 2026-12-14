@@ -191,12 +191,14 @@
       },
       "write_access": {
         "title": "Permitir cambios",
-        "description": "Solo los administradores de Home Assistant pueden usar estos interruptores y acciones; las automatizaciones sí pueden, las haya iniciado quien las haya iniciado.",
+        "description": "Los administradores de Home Assistant pueden usar estos interruptores y acciones, y también las personas elegidas en *Permitido también para*. Las automatizaciones sí pueden, las haya iniciado quien las haya iniciado.",
         "data": {
-          "write_access": "Permitir cambios"
+          "write_access": "Permitir cambios",
+          "allowed_users": "Permitido también para"
         },
         "data_description": {
-          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas y conexiones IPsec, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura."
+          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas y conexiones IPsec, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura.",
+          "allowed_users": "Personas sin derechos de administrador que también pueden usar estos interruptores y acciones. El permiso es de la cuenta, no del dispositivo: cualquiera que haya iniciado sesión con esa cuenta puede usarlos."
         }
       },
       "data": {
@@ -522,7 +524,7 @@
       "message": "{title} no permite cambios. Activa «Permitir cambios» en las opciones de la integración."
     },
     "admin_required": {
-      "message": "Solo un administrador de Home Assistant puede cambiar el firewall. Las automatizaciones no se ven afectadas."
+      "message": "Solo un administrador de Home Assistant, o alguien a quien un administrador se lo haya permitido en *Permitir cambios*, puede cambiar el firewall. Las automatizaciones no se ven afectadas."
     },
     "group_not_found": {
       "message": "{name} no existe en el firewall. Créalo allí primero."
