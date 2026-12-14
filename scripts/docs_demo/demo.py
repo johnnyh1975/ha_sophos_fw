@@ -161,6 +161,10 @@ def shots(demo: Path, chrome: str) -> None:
             await page.get_by_role("textbox", name="Host").fill("127.0.0.1")
             await page.get_by_role("textbox", name="Password").fill("secret")
             await next_step(page)
+            # Verification off: the certificate is shown before the login (#151).
+            await page.get_by_text("Confirm the firewall's certificate").wait_for(timeout=30000)
+            await dialog(page, "setup_certificate")
+            await next_step(page)
             await page.get_by_text("SNMPv3 (recommended)").wait_for(timeout=30000)
             await dialog(page, "setup_snmp")
             await page.get_by_text("SNMPv3 (recommended)").click()
@@ -207,6 +211,7 @@ def shots(demo: Path, chrome: str) -> None:
 
 #: shot: file in docs/images, width in pixels
 IMAGES: dict[str, tuple[str, int]] = {
+    "setup_certificate": ("setup-certificate.png", 900),
     "setup_snmp": ("setup-snmp.png", 900),
     "setup_snmpv3": ("setup-snmpv3.png", 900),
     "setup_done": ("setup-done.png", 900),
