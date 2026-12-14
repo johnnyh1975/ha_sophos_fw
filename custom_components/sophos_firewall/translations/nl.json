@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "De naam van {device} is niet bruikbaar voor een MAC-host (max. 60 tekens, geen komma). Voer een naam in."
+    },
+    "certificate_changed": {
+      "message": "De Sophos Firewall op {host} toont een ander certificaat dan het voor hem bevestigde. Bevestig het nieuwe certificaat onder Instellingen > Reparaties."
     }
   },
   "issues": {
@@ -597,6 +600,24 @@
     "certificate_pinned": {
       "title": "{title}: certificaat onthouden",
       "description": "‘TLS-certificaat verifiëren’ staat uit voor de Sophos Firewall op {host}. Vanaf deze versie onthoudt Home Assistant het certificaat dat de firewall toonde en maakt alleen verbinding met een firewall die het toont:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het niet overeen, dan toont iets tussen Home Assistant en de firewall een eigen certificaat: controleer je netwerk en kies daarna **Opnieuw configureren** in het menu van de integratie om het certificaat van de firewall te bevestigen.\n\nKomt het overeen, negeer dan dit bericht."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificaat gewijzigd",
+      "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft. Daarom maakt de integratie geen verbinding en zijn de entiteiten niet beschikbaar.\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nKies **Repareren** om het nieuwe certificaat te vergelijken en te bevestigen.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Nieuw certificaat van de firewall bevestigen",
+            "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft:\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nDit is te verwachten nadat het certificaat op de firewall is vervangen of vernieuwd. Vergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole. Verstuur alleen als het overeenkomt. Heeft niemand het certificaat gewijzigd, dan toont misschien iets tussen Home Assistant en de firewall een eigen certificaat.\n\nWordt **TLS-certificaat verifiëren** getoond, dan vertrouwt Home Assistant het nieuwe certificaat. Laat het aan: de verificatie blijft werken als het certificaat wordt vernieuwd.",
+            "data": {
+              "verify_ssl": "TLS-certificaat verifiëren"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "De firewall is niet bereikbaar om zijn certificaat te lezen. Probeer het opnieuw zodra hij bereikbaar is."
+        }
+      }
     }
   },
   "services": {

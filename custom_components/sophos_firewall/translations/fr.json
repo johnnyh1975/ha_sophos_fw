@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Le nom de {device} ne convient pas pour un hôte MAC (60 caractères max., sans virgule). Saisissez un nom."
+    },
+    "certificate_changed": {
+      "message": "Le Sophos Firewall à {host} présente un autre certificat que celui confirmé pour lui. Confirmez le nouveau certificat dans Paramètres > Réparations."
     }
   },
   "issues": {
@@ -597,6 +600,24 @@
     "certificate_pinned": {
       "title": "{title} : certificat mémorisé",
       "description": "« Vérifier le certificat TLS » est désactivé pour le Sophos Firewall à {host}. À partir de cette version, Home Assistant mémorise le certificat présenté par le pare-feu et ne se connecte qu'à un pare-feu qui le présente :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il ne correspond pas, quelque chose entre Home Assistant et le pare-feu présente son propre certificat : vérifiez votre réseau, puis choisissez **Reconfigurer** dans le menu de l'intégration pour confirmer le certificat du pare-feu.\n\nS'il correspond, ignorez ce message."
+    },
+    "certificate_changed": {
+      "title": "{title} : certificat modifié",
+      "description": "Le Sophos Firewall à {host} présente un autre certificat que celui mémorisé par Home Assistant : l'intégration ne se connecte donc pas et ses entités sont indisponibles.\n\nMémorisé : `{pinned}`\nPrésenté maintenant : `{presented}`\n\nChoisissez **Réparer** pour comparer le nouveau certificat et le confirmer.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmer le nouveau certificat du pare-feu",
+            "description": "Le Sophos Firewall à {host} présente un autre certificat que celui mémorisé par Home Assistant :\n\nMémorisé : `{pinned}`\nPrésenté maintenant : `{presented}`\n\nC'est normal après le remplacement ou le renouvellement du certificat sur le pare-feu. Comparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration. Validez seulement s'il correspond. Si personne n'a changé le certificat, quelque chose entre Home Assistant et le pare-feu présente peut-être le sien.\n\nSi **Vérifier le certificat TLS** est affiché, Home Assistant fait confiance au nouveau certificat. Laissez-le activé : la vérification continue de fonctionner quand le certificat est renouvelé.",
+            "data": {
+              "verify_ssl": "Vérifier le certificat TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossible de joindre le pare-feu pour lire son certificat. Réessayez quand il sera joignable."
+        }
+      }
     }
   },
   "services": {

@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "The name of {device} cannot be used for a MAC host (max. 60 characters, no comma). Enter a name."
+    },
+    "certificate_changed": {
+      "message": "The Sophos Firewall at {host} presents a different certificate than the one confirmed for it. Confirm the new certificate under Settings > Repairs."
     }
   },
   "issues": {
@@ -597,6 +600,24 @@
     "certificate_pinned": {
       "title": "{title}: certificate remembered",
       "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificate changed",
+      "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers, so the integration does not connect and its entities are unavailable.\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nSelect **Fix** to compare the new certificate and confirm it.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirm the firewall's new certificate",
+            "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers:\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nThis is expected after the certificate was replaced or renewed on the firewall. Compare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console. Submit only if it matches. If nobody changed the certificate, something between Home Assistant and the firewall may present its own.\n\nIf **Verify TLS certificate** is shown, Home Assistant trusts the new certificate. Keep it on: verification keeps working when the certificate is renewed.",
+            "data": {
+              "verify_ssl": "Verify TLS certificate"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Cannot reach the firewall to read its certificate. Try again once it is reachable."
+        }
+      }
     }
   },
   "services": {

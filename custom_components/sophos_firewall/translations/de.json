@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Der Name von {device} taugt nicht als Name eines MAC-Hosts (höchstens 60 Zeichen, kein Komma). Gib einen Namen ein."
+    },
+    "certificate_changed": {
+      "message": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das für sie bestätigte. Das neue Zertifikat unter Einstellungen > Reparaturen bestätigen."
     }
   },
   "issues": {
@@ -597,6 +600,24 @@
     "certificate_pinned": {
       "title": "{title}: Zertifikat gemerkt",
       "description": "„TLS-Zertifikat prüfen“ ist für die Sophos Firewall unter {host} aus. Ab dieser Version merkt sich Home Assistant das Zertifikat, das die Firewall gezeigt hat, und verbindet sich nur mit einer Firewall, die es zeigt:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es nicht überein, zeigt etwas zwischen Home Assistant und der Firewall ein eigenes Zertifikat: Prüfe dein Netzwerk und wähle dann im Menü der Integration **Neu konfigurieren**, um das Zertifikat der Firewall zu bestätigen.\n\nStimmt es überein, diese Meldung ignorieren."
+    },
+    "certificate_changed": {
+      "title": "{title}: Zertifikat geändert",
+      "description": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das, das Home Assistant sich gemerkt hat. Darum verbindet sich die Integration nicht, und ihre Entitäten sind nicht verfügbar.\n\nGemerkt: `{pinned}`\nJetzt gezeigt: `{presented}`\n\n**Beheben** wählen, um das neue Zertifikat zu vergleichen und zu bestätigen.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neues Zertifikat der Firewall bestätigen",
+            "description": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das, das Home Assistant sich gemerkt hat:\n\nGemerkt: `{pinned}`\nJetzt gezeigt: `{presented}`\n\nDas ist zu erwarten, nachdem das Zertifikat auf der Firewall ersetzt oder erneuert wurde. Vergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole. Nur absenden, wenn es übereinstimmt. Hat niemand das Zertifikat geändert, zeigt vielleicht etwas zwischen Home Assistant und der Firewall ein eigenes.\n\nWird **TLS-Zertifikat prüfen** angezeigt, vertraut Home Assistant dem neuen Zertifikat. Lass es an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter.",
+            "data": {
+              "verify_ssl": "TLS-Zertifikat prüfen"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Die Firewall ist nicht erreichbar, ihr Zertifikat kann nicht gelesen werden. Erneut versuchen, sobald sie erreichbar ist."
+        }
+      }
     }
   },
   "services": {

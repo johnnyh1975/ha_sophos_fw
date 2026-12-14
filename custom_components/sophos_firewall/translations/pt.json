@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "O nome de {device} não serve para um host MAC (máx. 60 caracteres, sem vírgulas). Introduza um nome."
+    },
+    "certificate_changed": {
+      "message": "A Sophos Firewall em {host} apresenta um certificado diferente do confirmado para ela. Confirme o novo certificado em Definições > Reparações."
     }
   },
   "issues": {
@@ -597,6 +600,24 @@
     "certificate_pinned": {
       "title": "{title}: certificado memorizado",
       "description": "«Verificar certificado TLS» está desligado para a Sophos Firewall em {host}. A partir desta versão, o Home Assistant memoriza o certificado que a firewall apresentou e só se liga a uma firewall que o apresente:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração (por omissão ApplianceCertificate). Se não corresponder, algo entre o Home Assistant e a firewall apresenta um certificado próprio: verifique a sua rede e depois escolha **Reconfigurar** no menu da integração para confirmar o certificado da firewall.\n\nSe corresponder, ignore esta mensagem."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificado alterado",
+      "description": "A Sophos Firewall em {host} apresenta um certificado diferente do que o Home Assistant memorizou, por isso a integração não se liga e as suas entidades estão indisponíveis.\n\nMemorizado: `{pinned}`\nApresentado agora: `{presented}`\n\nEscolha **Corrigir** para comparar o novo certificado e confirmá-lo.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmar o novo certificado da firewall",
+            "description": "A Sophos Firewall em {host} apresenta um certificado diferente do que o Home Assistant memorizou:\n\nMemorizado: `{pinned}`\nApresentado agora: `{presented}`\n\nIsto é esperado depois de o certificado ter sido substituído ou renovado na firewall. Compare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração. Submeta apenas se corresponder. Se ninguém alterou o certificado, talvez algo entre o Home Assistant e a firewall apresente um certificado próprio.\n\nSe for mostrado **Verificar certificado TLS**, o Home Assistant confia no novo certificado. Mantenha-o ligado: a verificação continua a funcionar quando o certificado é renovado.",
+            "data": {
+              "verify_ssl": "Verificar certificado TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Não é possível contactar a firewall para ler o seu certificado. Tente novamente quando estiver acessível."
+        }
+      }
     }
   },
   "services": {
