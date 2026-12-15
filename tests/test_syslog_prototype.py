@@ -13,7 +13,7 @@ from typing import Any
 
 import aio_syslog_netflow as asnf
 import pytest
-from aio_syslog_netflow import parsers
+from aio_syslog_netflow import parsers, testing
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
@@ -106,40 +106,19 @@ async def test_every_gateway_change_is_an_event(
     assert receiver.handle is not None and receiver.handle.closed
 
 
-def test_event_detector_would_lose_the_last_transition() -> None:
-    """Why the receiver does not use EventDetector for gateway state.
-
-    The preset keys by message text with a 30 s cooldown: Down, Up, Down
-    within 30 s gives two events, and a state built from them ends on Up.
-    """
-    sfos = parsers.SOPHOS_SFOS
-    rule = next(r for r in sfos.rules if r.name == "gateway_status")
-    detector = asnf.EventDetector([rule])
-    messages = [
-        asnf.SyslogMessage(
-            received_at=1000.0 + n,
-            source="192.0.2.1",
-            transport=asnf.Transport.UDP,
-            facility=None,
-            severity=None,
-            format=asnf.Format.NONE,
-            timestamp=None,
-            hostname=None,
-            app_name=None,
-            procid=None,
-            msgid=None,
-            structured_data={},
-            msg="",
-            fields={
-                "log_type": "Event",
-                "log_component": "Gateway",
-                "message": f"Gateway WAN2 is {state}",
-            },
-        )
-        for n, state in enumerate(("Down", "Up", "Down"))
+def test_the_preset_rule_follows_each_change() -> None:
+    """Down, Up, Down within the cooldown: three events, the last is Down."""
+    detector = asnf.EventDetector([parsers.SOPHOS_SFOS.rule("gateway_status")])
+    lines = [("Down", 0), ("Down", 1), ("Up", 2), ("Down", 3)]
+    events = detector.feed(
+        testing.message(gateway_line("WAN2", state), parser=parsers.SOPHOS_SFOS, received_at=1000.0 + n)
+        for state, n in lines
+    )
+    assert [(event.key, event.state) for event in events] == [
+        ("WAN2", "Down"),
+        ("WAN2", "Up"),
+        ("WAN2", "Down"),
     ]
-    events = detector.feed(messages)
-    assert [event.key for event in events] == ["Gateway WAN2 is Down", "Gateway WAN2 is Up"]
 
 
 async def test_silence_raises_an_issue_and_a_line_clears_it(
@@ -152,18 +131,9 @@ async def test_silence_raises_an_issue_and_a_line_clears_it(
     receiver: SyslogReceiver = entry.runtime_data.syslog
     await send(hass, health_line())
 
-    # The library's health runs on its own monotonic clock, bound when the
-    # listener is made: freezegun does not move it, so the test reaches
-    # into an internal attribute to move time on.
-    listener = receiver.handle._listener  # noqa: SLF001
-    offset = 0.0
-    real = listener._clock  # noqa: SLF001
-    listener._clock = lambda: real() + offset  # noqa: SLF001
-
     async def minutes(n: int) -> None:
-        nonlocal offset
         for _ in range(n):
-            offset += 60
+            testing.advance_clock(receiver.handle, 60)
             # Home Assistant's timer is not moved (PHCC's freezer also
             # freezes the loop, so no datagram would arrive): the read the
             # timer makes is called directly.

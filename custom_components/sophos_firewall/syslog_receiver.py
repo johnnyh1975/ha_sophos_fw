@@ -12,15 +12,14 @@ Not reviewed, not for main: an experiment against a receiver library's
 API (no release, no docs).
 
 Sources (not checked on a device, see the CLAUDE.md rule 2):
-- Gateway lines: SFOS syslog guides 19.0 to 23.0, message ID 17814,
-  log_type "Event", log_component "Gateway"; the message text
-  "Gateway <name> is <Up|Down>" is the shape the guides' samples show. No
-  real line has been captured yet: this needs a capture of a real failover.
+- Gateway lines: the library's preset rule ``gateway_status`` (SFOS syslog
+  guides 19.0 to 23.0, message ID 17814, "Gateway <name> is <Up|Down>").
+  No real line has been captured yet: this needs a capture of a real
+  failover.
 """
 from __future__ import annotations
 
 import logging
-import re
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -66,19 +65,7 @@ SILENT_AFTER: Final = 600.0
 HEALTH_INTERVAL: Final = timedelta(seconds=60)
 HEALTH_CONFIRM: Final = 3
 
-_GATEWAY_RULE: Final = "gateway_status"
-# See the module docstring: guide sample shape, not a captured line.
-_GATEWAY_MESSAGE = re.compile(r"\AGateway (?P<name>.+?) is (?P<state>Up|Down)\Z", re.IGNORECASE)
-
 _SILENCE = frozenset({asnf.HealthProblem.SILENT, asnf.HealthProblem.SENDER_SILENT})
-
-
-def _gateway_rule() -> asnf.EventRule:
-    """The preset's gateway rule (no lookup by name in the preset)."""
-    for rule in parsers.SOPHOS_SFOS.rules:
-        if rule.name == _GATEWAY_RULE:
-            return rule
-    raise LookupError(_GATEWAY_RULE)
 
 
 def owner(entry: ConfigEntry) -> str:
@@ -103,10 +90,10 @@ class SyslogReceiver:
         self.port = port
         self.source = source
         self._clock = clock
-        self._rule = _gateway_rule()
+        # Only the gateway rule: the others are for later uses.
+        self._events = asnf.EventDetector([parsers.SOPHOS_SFOS.rule("gateway_status")])
         self.gateways: dict[str, str] = {}
         self.gateway_changes = 0
-        self.unparsed_gateway_lines = 0
         self._handle: asnf.SubscriptionHandle | None = None
         self._silent_reads = 0
         self._unsub: list[Callable[[], None]] = []
@@ -148,31 +135,23 @@ class SyslogReceiver:
 
     @callback
     def _on_batch(self, batch: asnf.Batch) -> None:
-        # Not EventDetector: its per-key cooldown drops a repeat of the same
-        # text, so Down, Up, Down within the cooldown would end on "Up".
-        # A gateway state needs every transition; the rule's match is used,
-        # its timing is not.
-        for message in batch.messages:
-            if not self._rule.matches(message):
+        for event in self._events.feed(batch):
+            # A state rule's event is a change, or a repeat once the
+            # cooldown is over: only a change goes on the bus.
+            if event.key is None or event.state is None:
+                continue  # a gateway line of another form
+            state = event.state.lower()
+            if self.gateways.get(event.key) == state:
                 continue
-            text = message.fields.get("message", "")
-            found = _GATEWAY_MESSAGE.match(text)
-            if found is None:
-                self.unparsed_gateway_lines += 1
-                _LOGGER.debug("Gateway line not understood: %r", text)
-                continue
-            name, state = found["name"], found["state"].lower()
-            if self.gateways.get(name) == state:
-                continue
-            self.gateways[name] = state
+            self.gateways[event.key] = state
             self.gateway_changes += 1
             self.hass.bus.async_fire(
                 EVENT_GATEWAY,
                 {
                     "entry_id": self.entry.entry_id,
-                    "gateway": name,
+                    "gateway": event.key,
                     "state": state,
-                    "at": message.received_at,
+                    "at": event.last,
                 },
             )
 
@@ -180,6 +159,9 @@ class SyslogReceiver:
     def _async_check_health(self, _now: Any = None) -> None:
         if self._handle is None:
             return
+        # Detector groups past their cooldown; prune keeps no state for
+        # them, so the next line of a gateway is an event again.
+        self._events.prune()
         health = self._handle.health()
         if _SILENCE.intersection(health.problems):
             self._silent_reads += 1
@@ -216,7 +198,8 @@ class SyslogReceiver:
             "stats": self._handle.stats(),
             "gateways": len(self.gateways),
             "gateway_changes": self.gateway_changes,
-            "unparsed_gateway_lines": self.unparsed_gateway_lines,
+            "events_limited": self._events.limited,
+            "events_suppressed": self._events.suppressed,
         }
 
 
