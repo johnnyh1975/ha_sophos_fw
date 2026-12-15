@@ -107,6 +107,20 @@ class SophosCertificateError(SophosConnectionError):
     """
 
 
+class SophosCertificateChangedError(SophosError):
+    """The firewall presented another certificate than the pinned one (#151).
+
+    No request was sent: aiohttp checks the pin right after the handshake.
+    Not a connection error, so the coordinator doesn't treat it as an
+    outage that retrying fixes; the user has to confirm the new certificate.
+    """
+
+    def __init__(self, message: str, *, expected: str, got: str) -> None:
+        super().__init__(message)
+        self.expected = expected
+        self.got = got
+
+
 class SophosTimeoutError(SophosConnectionError):
     """The firewall did not answer in time.
 
@@ -524,6 +538,13 @@ class SophosClient:
             # the total timeout expires — it must not escape as a raw exception.
             raise SophosTimeoutError(
                 f"Timeout talking to {self._host}:{self._port}"
+            ) from exc
+        except aiohttp.ServerFingerprintMismatch as exc:
+            # A ServerConnectionError: caught before ClientError, or a changed
+            # certificate would look like an outage (#151).
+            raise SophosCertificateChangedError(
+                f"Certificate of {self._host}:{self._port} has changed",
+                expected=exc.expected.hex(), got=exc.got.hex(),
             ) from exc
         except aiohttp.ClientConnectorCertificateError as exc:
             raise SophosCertificateError(

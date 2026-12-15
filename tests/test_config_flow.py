@@ -25,7 +25,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import CONNECTION, make_entry, setup_entry
 from .fake_snmp import FakeSnmpAgent
-from .fake_sophos import HOST, PORT, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
 INTERVALS: dict[str, Any] = {
     "interval_realtime": 30, "interval_fast": 120, "interval_operative": 600,
@@ -46,6 +46,10 @@ SNMP_DATA: dict[str, Any] = {
                "poll_snmp_health": True, "poll_snmp_ha": False, "poll_snmp_licenses": True},
 }
 
+
+#: What a setup without verification stores: the connection and the pin of
+#: the certificate the user confirmed (#151).
+PINNED: dict[str, Any] = {**CONNECTION, "certificate_sha256": CERTIFICATE_SHA256}
 
 V3_USER: dict[str, Any] = {
     "snmp_v3_user": "ha", "snmp_v3_auth_protocol": "sha256", "snmp_v3_auth_key": "authpass1",
@@ -72,7 +76,15 @@ async def _user_step(hass: HomeAssistant, user_input: dict[str, Any] = CONNECTIO
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
-    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    return await _confirm_certificate(hass, result)
+
+
+async def _confirm_certificate(hass: HomeAssistant, result: dict[str, Any]) -> dict[str, Any]:
+    """Without verification, setup shows the certificate first (#151): confirm it."""
+    if result.get("step_id") != "certificate":
+        return result
+    return await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
 
 async def _pick(hass: HomeAssistant, result: dict[str, Any], option: str) -> dict[str, Any]:
@@ -142,7 +154,7 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
     assert entry.title == "MyFirewall"  # the firewall's hostname, not the IP
     assert entry.unique_id == f"{HOST}:{PORT}"
     assert entry.version == 2
-    assert dict(entry.data) == CONNECTION  # only connection settings in data
+    assert dict(entry.data) == PINNED  # only connection settings in data
     assert result["description"] == "without_snmp"
     assert result["description_placeholders"] == {"name": "MyFirewall"}
     assert entry.options["write_access"] is False

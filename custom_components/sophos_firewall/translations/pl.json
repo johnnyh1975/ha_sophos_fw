@@ -19,6 +19,17 @@
           "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Potwierdź certyfikat zapory",
+        "description": "„Weryfikuj certyfikat TLS” jest wyłączone, więc Home Assistant rozpoznaje zaporę pod adresem {host} po jej certyfikacie. Zapora przedstawia ten certyfikat:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się zgadza, zatwierdź. Home Assistant zapamiętuje ten certyfikat i łączy się tylko z zaporą, która go przedstawia."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant ufa certyfikatowi zapory",
+        "description": "Certyfikat przedstawiany przez zaporę pod adresem {host} przechodzi weryfikację zaufanymi certyfikatami Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nPozostaw „Weryfikuj certyfikat TLS” włączone: weryfikacja działa dalej po odnowieniu certyfikatu. Wyłącz je, aby zamiast tego zapamiętać dokładnie ten certyfikat.",
+        "data": {
+          "verify_ssl": "Weryfikuj certyfikat TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opcjonalnie)",
         "description": "SNMP dodaje to, czego nie oferuje XML API: statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wybierz wersję skonfigurowaną na zaporze. Można to później zmienić w opcjach integracji.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz **Skonfiguruj ponownie**, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port."
     },
     "abort": {
@@ -567,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Nazwy urządzenia {device} nie można użyć dla hosta MAC (maks. 60 znaków, bez przecinka). Wpisz nazwę."
+    },
+    "certificate_changed": {
+      "message": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż potwierdzony dla niej. Potwierdź nowy certyfikat w Ustawienia > Naprawy."
     }
   },
   "issues": {
@@ -585,6 +600,27 @@
     "deprecated_typed_fields": {
       "title": "{title}: wpisane nazwy w automatyzacji",
       "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certyfikat zapamiętany",
+      "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Skonfiguruj ponownie** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
+    },
+    "certificate_changed": {
+      "title": "{title}: certyfikat się zmienił",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Potwierdź nowy certyfikat zapory",
+            "description": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż zapamiętany przez Home Assistant:\n\nZapamiętany: `{pinned}`\nPrzedstawiany teraz: `{presented}`\n\nTo normalne po wymianie lub odnowieniu certyfikatu na zaporze. Porównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej. Zatwierdź tylko, jeśli się zgadza. Jeśli nikt nie zmieniał certyfikatu, być może coś między Home Assistant a zaporą przedstawia własny.\n\nJeśli widać **Weryfikuj certyfikat TLS**, Home Assistant ufa nowemu certyfikatowi. Pozostaw to włączone: weryfikacja działa dalej po odnowieniu certyfikatu.",
+            "data": {
+              "verify_ssl": "Weryfikuj certyfikat TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nie można połączyć się z zaporą, aby odczytać jej certyfikat. Spróbuj ponownie, gdy będzie osiągalna."
+        }
+      }
     }
   },
   "services": {

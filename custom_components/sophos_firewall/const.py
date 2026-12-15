@@ -24,6 +24,10 @@ CONFIG_ENTRY_VERSION = 2
 
 # CONF_HOST, CONF_PORT, CONF_USERNAME, CONF_PASSWORD come from homeassistant.const.
 CONF_VERIFY_SSL     = "verify_ssl"
+# SHA-256 of the firewall's certificate (DER), lower-case hex without
+# colons, pinned while "Verify TLS certificate" is off (#151). Absent: not
+# pinned yet, or verification on.
+CONF_CERTIFICATE_SHA256 = "certificate_sha256"
 CONF_SNMP_ENABLED   = "snmp_enabled"
 CONF_SNMP_COMMUNITY = "snmp_community"
 CONF_SNMP_VERSION   = "snmp_version"  # 1.0.x only, see OBSOLETE_KEYS
