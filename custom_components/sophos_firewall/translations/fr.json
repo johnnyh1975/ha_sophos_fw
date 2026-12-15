@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title} : noms saisis dans une automatisation",
-      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message ; il revient si un appel avec des noms saisis s'exécute à nouveau."
+      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "Appareils hôte MAC",
-          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC ». Utilisez ceci ou « Objet hôte »."
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "Appareils hôte MAC",
-          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC ». Utilisez ceci ou « Objet hôte »."
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },

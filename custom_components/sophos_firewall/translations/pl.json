@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title}: wpisane nazwy w automatyzacji",
-      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość; wróci, jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami."
+      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "Urządzenia hostów MAC",
-          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "Urządzenia hostów MAC",
-          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },

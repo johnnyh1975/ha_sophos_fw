@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title}: getypte namen in een automatisering",
-      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen zijn verouderd en worden in de volgende release verwijderd.\n\nPas de automatisering aan: kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. Negeer daarna dit bericht; het komt terug als er weer een getypte aanroep wordt uitgevoerd."
+      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen zijn verouderd en worden in de volgende release verwijderd.\n\nPas de automatisering aan: kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. Negeer daarna dit bericht. Eenmaal genegeerd blijft het verborgen, ook als er weer een getypte aanroep wordt uitgevoerd; na elke start noemt het logboek elke actie die nog getypte namen gebruikt."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
         },
         "network": {
           "name": "Hostobject",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "MAC-hostapparaten",
-          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’. Gebruik dit of ‘Hostobject’."
+          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
         },
         "network": {
           "name": "Hostobject",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "MAC-hostapparaten",
-          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’. Gebruik dit of ‘Hostobject’."
+          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’."
         }
       }
     },

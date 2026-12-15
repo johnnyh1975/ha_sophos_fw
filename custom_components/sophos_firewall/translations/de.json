@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title}: getippte Namen in einer Automation",
-      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren; sie kommt wieder, wenn erneut ein getippter Aufruf läuft."
+      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
-          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“. Entweder dies oder „Host-Objekt“ verwenden."
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
-          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“. Entweder dies oder „Host-Objekt“ verwenden."
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },

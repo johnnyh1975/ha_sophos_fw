@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sophos_firewall.const import DOMAIN
-from custom_components.sophos_firewall.issues import ISSUE_DEPRECATED_TYPED_FIELDS, issue_id
+from custom_components.sophos_firewall.issues import deprecated_typed_fields, issue_id
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
@@ -1081,13 +1081,61 @@ async def test_typed_names_still_work_with_a_warning(
 ) -> None:
     with caplog.at_level(logging.WARNING):
         await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    issue = ir.async_get(hass).async_get_issue(
-        DOMAIN, issue_id(ISSUE_DEPRECATED_TYPED_FIELDS, hass.config_entries.async_get_entry(ENTRY_ID))
-    )
+    issue = _typed_issue(hass, "add_to_rule")
     assert issue is not None
     assert issue.severity is ir.IssueSeverity.WARNING
+    assert issue.translation_key == "deprecated_typed_fields"
     assert issue.translation_placeholders["action"] == "add_to_rule"
     assert 'typed "rule" and "network" is deprecated' in caplog.text
+
+
+def _typed_issue(hass: HomeAssistant, action: str) -> ir.IssueEntry | None:
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    return ir.async_get(hass).async_get_issue(
+        DOMAIN, issue_id(deprecated_typed_fields(action), entry)
+    )
+
+
+@pytest.mark.usefixtures("writable")
+async def test_typed_names_get_one_notice_per_action(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Each action names itself; one shared issue showed whichever ran last (#173 review)."""
+    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
+    await _call(hass, "remove_from_rule", rule="Block Guest", network="Shelly Plug")
+    added, removed = _typed_issue(hass, "add_to_rule"), _typed_issue(hass, "remove_from_rule")
+    assert added is not None and removed is not None
+    assert added.translation_placeholders["action"] == "add_to_rule"
+    assert removed.translation_placeholders["action"] == "remove_from_rule"
+
+
+@pytest.mark.usefixtures("writable")
+async def test_typed_names_are_logged_once_per_action(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An automation running every few minutes must not fill the log (#173 review)."""
+    with caplog.at_level(logging.WARNING):
+        for _ in range(3):
+            await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
+        await _call(hass, "remove_from_rule", rule="Block Guest", network="Shelly Plug")
+    assert caplog.text.count("add_to_rule with a typed") == 1
+    assert caplog.text.count("remove_from_rule with a typed") == 1
+
+
+@pytest.mark.usefixtures("writable")
+async def test_an_ignored_typed_names_notice_stays_ignored(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """What the notice's text promises: HA keeps it ignored when it is raised again."""
+    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
+    issue = _typed_issue(hass, "add_to_rule")
+    assert issue is not None
+    ir.async_get(hass).async_ignore(DOMAIN, issue.issue_id, True)
+    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
+    issue = _typed_issue(hass, "add_to_rule")
+    assert issue is not None
+    assert issue.dismissed_version is not None
 
 
 async def test_picked_rule_and_devices_raise_no_warning(
