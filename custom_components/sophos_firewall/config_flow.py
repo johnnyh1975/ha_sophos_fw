@@ -57,6 +57,7 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_ALLOWED_USERS,
+    CONF_CERTIFICATE_SHA256,
     CONF_INTERVAL_FAST,
     CONF_INTERVAL_OPERATIVE,
     CONF_INTERVAL_REALTIME,
@@ -125,12 +126,15 @@ from .const import (
     SNMP_V3,
     SNMP_V3_KEYS,
 )
+from . import certificate
 from . import session as xml_session
+from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
     SophosAPIError,
     SophosAuthError,
+    SophosCertificateChangedError,
     SophosCertificateError,
     SophosClient,
     SophosError,
@@ -421,7 +425,9 @@ async def _async_try_xml[T](
     data: Mapping[str, Any], attempt: Callable[[SophosClient], Awaitable[T]]
 ) -> tuple[dict[str, str], T | None]:
     """Run ``attempt`` on a client for these settings; map failures to errors."""
-    session = xml_session.create_xml_session(data.get(CONF_VERIFY_SSL, False))
+    session = xml_session.create_xml_session(
+        data.get(CONF_VERIFY_SSL, False), fingerprint=data.get(CONF_CERTIFICATE_SHA256)
+    )
     client = SophosClient(
         session,
         host=data[CONF_HOST],
@@ -435,6 +441,8 @@ async def _async_try_xml[T](
         return {"base": "invalid_auth"}, None
     except SophosAccessError:
         return {"base": "api_access_denied"}, None
+    except SophosCertificateChangedError:
+        return {"base": "certificate_changed"}, None
     except SophosCertificateError:
         return {"base": "certificate_not_trusted"}, None
     except SophosError:
@@ -515,6 +523,16 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         self._connection: dict[str, Any] = {}
         self._options: dict[str, Any] = {}
         self._title = ""
+        # The certificate step (#151): the form the user came from, what
+        # they entered there, and the certificate read before any login.
+        self._back_to = "user"
+        self._entered: dict[str, Any] = {}
+        self._pending: dict[str, Any] = {}
+        self._fingerprint = ""
+        self._verifies = False
+        # (host, port, fingerprint) the user confirmed in this flow: a retry
+        # after a wrong password does not ask again for the same certificate.
+        self._confirmed: tuple[str, int, str] | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -522,6 +540,7 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         """Step 1: connection settings."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            self._entered = dict(user_input)
             connection, errors = _connection_input(user_input)
             if not errors:
                 if _host_in_use(
@@ -530,16 +549,20 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
                     connection[CONF_PORT],
                 ):
                     return self.async_abort(reason="already_configured")
-                errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
-            if not errors:
                 await self.async_set_unique_id(
                     f"{connection[CONF_HOST]}:{connection[CONF_PORT]}"
                 )
                 self._abort_if_unique_id_configured()
-                self._connection = connection
-                self._title = hostname or connection[CONF_HOST]
-                return await self.async_step_snmp()
+                if not connection[CONF_VERIFY_SSL]:
+                    # Verification off: the user confirms the certificate
+                    # before the credentials are sent (#151).
+                    return await self._async_start_certificate_step("user", user_input, connection)
+                return await self._async_setup_login(connection)
+        return self._async_show_user(user_input, errors)
 
+    def _async_show_user(
+        self, user_input: Mapping[str, Any] | None, errors: dict[str, str]
+    ) -> ConfigFlowResult:
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
@@ -549,6 +572,105 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             # The URL stays out of the eight translated texts.
             description_placeholders={"docs_url": SETUP_GUIDE_URL},
         )
+
+    async def _async_setup_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
+        """The login test of setup; on success the SNMP menu."""
+        errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
+        if errors == {"base": "certificate_changed"}:
+            return await self._async_certificate_changed("user", connection)
+        if errors:
+            return self._async_show_user(self._entered or connection, errors)
+        self._connection = connection
+        self._title = hostname or connection[CONF_HOST]
+        return await self.async_step_snmp()
+
+    # ── The certificate step (#151) ──────────────────────────────────────────
+
+    async def _async_start_certificate_step(
+        self, back_to: str, entered: Mapping[str, Any], connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Read the certificate (no request, no credentials) and show it.
+
+        Verification first: if Home Assistant trusts the certificate, the
+        step recommends turning verification on instead of pinning.
+        """
+        self._back_to, self._entered, self._pending = back_to, dict(entered), connection
+        host, port = connection[CONF_HOST], connection[CONF_PORT]
+        try:
+            self._fingerprint = await certificate.async_read_fingerprint(host, port)
+            self._verifies = await certificate.async_certificate_verifies(host, port)
+        except SophosError:
+            return self._async_show_back({"base": "cannot_connect"})
+        if self._confirmed == (host, port, self._fingerprint):
+            return await self._async_continue(self._pinned())
+        return self._async_show_certificate()
+
+    def _pinned(self) -> dict[str, Any]:
+        """The pending connection with the shown certificate pinned."""
+        pending = self._pending
+        self._confirmed = (pending[CONF_HOST], pending[CONF_PORT], self._fingerprint)
+        return {**pending, CONF_CERTIFICATE_SHA256: self._fingerprint}
+
+    async def _async_certificate_changed(
+        self, back_to: str, connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """The certificate changed between the step and the login: show the
+        step again with the certificate presented now, instead of an error
+        that points to Reconfigure (review of #151)."""
+        unpinned = {k: v for k, v in connection.items() if k != CONF_CERTIFICATE_SHA256}
+        # Always ask: if the handshake keeps reading a certificate the session
+        # then refuses (a host with several addresses), skipping the step for
+        # an already confirmed certificate would loop.
+        self._confirmed = None
+        return await self._async_start_certificate_step(back_to, self._entered or unpinned, unpinned)
+
+    def _async_show_certificate(self) -> ConfigFlowResult:
+        placeholders = {
+            "host": self._pending[CONF_HOST],
+            "fingerprint": certificate.format_fingerprint(self._fingerprint),
+        }
+        if self._verifies:
+            return self.async_show_form(
+                step_id="certificate_trusted",
+                data_schema=vol.Schema({vol.Required(CONF_VERIFY_SSL, default=True): bool}),
+                description_placeholders=placeholders,
+            )
+        return self.async_show_form(
+            step_id="certificate", data_schema=vol.Schema({}),
+            description_placeholders=placeholders,
+        )
+
+    def _async_show_back(self, errors: dict[str, str]) -> ConfigFlowResult:
+        """The form the certificate step came from, with an error."""
+        if self._back_to == "reconfigure":
+            return self._async_show_reconfigure(self._entered, errors)
+        return self._async_show_user(self._entered, errors)
+
+    async def async_step_certificate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The user confirmed the certificate: pin it, then log in with it."""
+        if user_input is None:
+            return self._async_show_certificate()
+        return await self._async_continue(self._pinned())
+
+    async def async_step_certificate_trusted(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The certificate verifies: turn verification on, or pin it anyway."""
+        if user_input is None:
+            return self._async_show_certificate()
+        if user_input[CONF_VERIFY_SSL]:
+            connection = {**self._pending, CONF_VERIFY_SSL: True}
+            connection.pop(CONF_CERTIFICATE_SHA256, None)
+        else:
+            connection = self._pinned()
+        return await self._async_continue(connection)
+
+    async def _async_continue(self, connection: dict[str, Any]) -> ConfigFlowResult:
+        if self._back_to == "reconfigure":
+            return await self._async_reconfigure_login(connection)
+        return await self._async_setup_login(connection)
 
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
@@ -674,6 +796,7 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
+            self._entered = dict(user_input)
             connection, errors = _connection_input(user_input)
             # An empty password keeps the stored one (#71): the form cannot
             # show it, and retyping it only to change the host is a trap.
@@ -685,21 +808,65 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             ):
                 return self.async_abort(reason="already_configured")
             if not errors:
-                errors = await async_test_xml_connection(self.hass, connection)
-            if not errors:
-                return self._async_update_and_finish(
-                    entry,
-                    unique_id=f"{host}:{port}",
-                    title=host if entry.title == entry.data[CONF_HOST] else entry.title,
-                    data={**entry.data, **connection},
+                if connection[CONF_VERIFY_SSL]:
+                    # A pin only applies without verification: drop it, so an
+                    # old one can't come back if verification is turned off
+                    # again later (#151).
+                    return await self._async_reconfigure_login(connection)
+                stored = entry.data.get(CONF_CERTIFICATE_SHA256)
+                if stored and not entry.data.get(CONF_VERIFY_SSL, False):
+                    try:
+                        same = await certificate.async_read_fingerprint(host, port) == stored
+                    except SophosError:
+                        same = False  # the certificate step reports it
+                    if same:  # the confirmed certificate: nothing to confirm again
+                        return await self._async_reconfigure_login(
+                            {**connection, CONF_CERTIFICATE_SHA256: stored}
+                        )
+                return await self._async_start_certificate_step(
+                    "reconfigure", user_input, connection
                 )
+        return self._async_show_reconfigure(user_input, errors)
+
+    def _async_show_reconfigure(
+        self, user_input: Mapping[str, Any] | None, errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        schema = _connection_schema(
+            lambda key, default: entry.data.get(key, default), keep_password=True
+        )
+        if user_input:
+            # Keep what was typed, except the password field (never shown).
+            shown = {k: v for k, v in user_input.items() if k != CONF_PASSWORD}
+            schema = self.add_suggested_values_to_schema(schema, shown)
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=_connection_schema(
-                lambda key, default: entry.data.get(key, default), keep_password=True
-            ),
+            data_schema=schema,
             description_placeholders={"host": entry.data[CONF_HOST]},
             errors=errors,
+        )
+
+    async def _async_reconfigure_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
+        """Test the new connection and store it; the pin goes with it."""
+        entry = self._get_reconfigure_entry()
+        errors = await async_test_xml_connection(self.hass, connection)
+        if errors == {"base": "certificate_changed"}:
+            return await self._async_certificate_changed("reconfigure", connection)
+        if errors:
+            return self._async_show_reconfigure(self._entered or connection, errors)
+        host = connection[CONF_HOST]
+        data = {**entry.data, **connection}
+        if CONF_CERTIFICATE_SHA256 not in connection:
+            data.pop(CONF_CERTIFICATE_SHA256, None)
+        if data.get(CONF_CERTIFICATE_SHA256) != entry.data.get(CONF_CERTIFICATE_SHA256):
+            # The notice of the first pin shows a fingerprint that is no
+            # longer the one in use (review of #151).
+            async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
+        return self._async_update_and_finish(
+            entry,
+            unique_id=f"{host}:{connection[CONF_PORT]}",
+            title=host if entry.title == entry.data[CONF_HOST] else entry.title,
+            data=data,
         )
 
     def _async_update_and_finish(

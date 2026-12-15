@@ -12,6 +12,11 @@ unavailable and are logged once:
   ignores a wrong community). A warning, not an error: SNMP is optional.
   With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
   names the SNMPv3 user and its passwords instead of a community.
+* ``certificate_pinned`` — a one-time notice: an entry set up without
+  certificate verification before pinning existed now remembers the
+  certificate the firewall presented (trust on first use, #151). It shows
+  the fingerprint to compare with the firewall. A warning; the user
+  dismisses it, nothing clears it except removing the entry.
 
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
@@ -28,7 +33,14 @@ from .const import DOMAIN
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
-ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE)
+ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
+ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED)
+#: Issues raised once and never again: kept across restarts. Home Assistant
+#: reloads an issue that is not persistent as inactive, so a one-time notice
+#: would vanish at the next restart before the user saw it (review of #151).
+_PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
+#: Issues that inform rather than block: shown as warnings.
+_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
@@ -52,14 +64,13 @@ def async_raise_issue(
 
     ``text`` picks another translation than the one named like the kind.
     """
-    severity = (
-        ir.IssueSeverity.WARNING if kind == ISSUE_SNMP_UNREACHABLE else ir.IssueSeverity.ERROR
-    )
+    severity = ir.IssueSeverity.WARNING if kind in _WARNINGS else ir.IssueSeverity.ERROR
     ir.async_create_issue(
         hass,
         DOMAIN,
         issue_id(kind, entry),
         is_fixable=False,
+        is_persistent=kind in _PERSISTENT,
         severity=severity,
         translation_key=text or kind,
         translation_placeholders={

@@ -19,6 +19,17 @@
           "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirmer le certificat du pare-feu",
+        "description": "« Vérifier le certificat TLS » est désactivé, Home Assistant reconnaît donc le pare-feu à {host} par son certificat. Le pare-feu présente ce certificat :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il correspond, validez. Home Assistant mémorise ce certificat et ne se connecte qu'à un pare-feu qui le présente."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant fait confiance au certificat du pare-feu",
+        "description": "Le certificat présenté par le pare-feu à {host} est vérifié par les certificats de confiance de Home Assistant :\n\nSHA-256 `{fingerprint}`\n\nLaissez « Vérifier le certificat TLS » activé : la vérification continue de fonctionner quand le certificat est renouvelé. Désactivez-le pour mémoriser exactement ce certificat.",
+        "data": {
+          "verify_ssl": "Vérifier le certificat TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (optionnel)",
         "description": "SNMP ajoute ce que la XML API ne propose pas : statistiques système, services, connexions VPN, état du matériel et licences. Choisissez la version configurée sur le pare-feu. Vous pourrez la modifier plus tard dans les options de l'intégration.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
+      "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez **Reconfigurer** pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title} : l'agent SNMP ne répond pas",
       "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond."
+    },
+    "certificate_pinned": {
+      "title": "{title} : certificat mémorisé",
+      "description": "« Vérifier le certificat TLS » est désactivé pour le Sophos Firewall à {host}. À partir de cette version, Home Assistant mémorise le certificat présenté par le pare-feu et ne se connecte qu'à un pare-feu qui le présente :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il ne correspond pas, quelque chose entre Home Assistant et le pare-feu présente son propre certificat : vérifiez votre réseau, puis choisissez **Reconfigurer** dans le menu de l'intégration pour confirmer le certificat du pare-feu.\n\nS'il correspond, ignorez ce message."
     }
   },
   "services": {

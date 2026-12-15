@@ -35,6 +35,7 @@ from homeassistant.const import (
     EVENT_HOMEASSISTANT_CLOSE,
 )
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
@@ -53,14 +54,21 @@ from .const import (
     OBSOLETE_KEYS,
     PLATFORMS,
 )
+from . import certificate
 from . import session as xml_session
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
-from .issues import ISSUE_SNMP_UNREACHABLE, async_clear_all_issues, async_clear_issue
+from .issues import (
+    ISSUE_CERTIFICATE_PINNED,
+    ISSUE_SNMP_UNREACHABLE,
+    async_clear_all_issues,
+    async_clear_issue,
+    async_raise_issue,
+)
 from .mac_hosts import device_removable
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient, url_host
+from .sophos_client import SophosClient, SophosConnectionError, url_host
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     started = time.monotonic()
     _async_clear_issues_when_disabled(hass, entry)
     host: str = entry.data[CONF_HOST]
+    await _async_pin_first_certificate(hass, entry)
     session = xml_session.create_xml_session(
         entry.data.get(CONF_VERIFY_SSL, False),
         fingerprint=entry.data.get(CONF_CERTIFICATE_SHA256),
@@ -289,6 +298,35 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     """Delete the entry's repair issues when the entry is deleted."""
     async_clear_all_issues(hass, entry)
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
+
+
+async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
+    """Pin the certificate of an entry set up before pinning existed (#151).
+
+    Trust on first use: without verification, an entry from before 1.5.0
+    accepted any certificate. Its first setup with this version stores the
+    certificate the firewall presents now, and a one-time notice shows the
+    fingerprint so the user can compare it with the firewall (agreed in #151).
+    Runs before the update listener is added, so storing the pin does not
+    reload the entry.
+    """
+    if entry.data.get(CONF_VERIFY_SSL, False) or entry.data.get(CONF_CERTIFICATE_SHA256):
+        return
+    host = entry.data[CONF_HOST]
+    try:
+        fingerprint = await certificate.async_read_fingerprint(
+            host, entry.data.get(CONF_PORT, DEFAULT_PORT)
+        )
+    except SophosConnectionError as exc:
+        raise ConfigEntryNotReady(str(exc)) from exc
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_CERTIFICATE_SHA256: fingerprint}
+    )
+    _LOGGER.info("Pinned the certificate of %s (SHA-256 %s)", host, fingerprint)
+    async_raise_issue(
+        hass, entry, ISSUE_CERTIFICATE_PINNED,
+        fingerprint=certificate.format_fingerprint(fingerprint),
+    )
 
 
 @callback

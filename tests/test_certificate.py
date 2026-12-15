@@ -29,7 +29,7 @@ from custom_components.sophos_firewall.sophos_client import (
 )
 
 from .conftest import make_entry, setup_entry
-from .fake_sophos import PASSWORD, USERNAME, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, PASSWORD, USERNAME, FakeSophosApi
 from .tls_server import Cert, TlsServer, make_cert
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
@@ -207,24 +207,17 @@ async def test_setup_passes_the_stored_pin(hass: HomeAssistant, xml_api: FakeSop
         calls.append({"verify_ssl": verify_ssl, **kwargs})
         return create(verify_ssl, **kwargs)
 
-    entry = make_entry(snmp_enabled=False)
+    entry = make_entry(snmp_enabled=False)  # carries the fake firewall's pin
     entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(
-        entry, data={**entry.data, "certificate_sha256": "ab" * 32}
-    )
     with patch.object(session_module, "create_xml_session", side_effect=capture):
         await setup_entry(hass, entry)
-    assert calls == [{"verify_ssl": False, "fingerprint": "ab" * 32}]
+    assert calls == [{"verify_ssl": False, "fingerprint": CERTIFICATE_SHA256}]
 
 
 async def test_diagnostics_redact_the_pin(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     """The fingerprint identifies the device, like a serial."""
     entry = make_entry(snmp_enabled=False)
-    entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(
-        entry, data={**entry.data, "certificate_sha256": "ab" * 32}
-    )
     await setup_entry(hass, entry)
     diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert "ab" * 32 not in str(diag)
+    assert CERTIFICATE_SHA256 not in str(diag)
     assert diag["entry"]["data"]["certificate_sha256"] == "**REDACTED**"

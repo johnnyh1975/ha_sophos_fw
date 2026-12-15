@@ -19,6 +19,17 @@
           "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
         }
       },
+      "certificate": {
+        "title": "Certificaat van de firewall bevestigen",
+        "description": "‘TLS-certificaat verifiëren’ staat uit, dus herkent Home Assistant de firewall op {host} aan zijn certificaat. De firewall toont dit certificaat:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het overeen, verstuur dan. Home Assistant onthoudt dit certificaat en maakt alleen verbinding met een firewall die het toont."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant vertrouwt het certificaat van de firewall",
+        "description": "Het certificaat dat de firewall op {host} toont, wordt geverifieerd met de vertrouwde certificaten van Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nLaat ‘TLS-certificaat verifiëren’ aan: de verificatie blijft werken als het certificaat wordt vernieuwd. Zet het uit om in plaats daarvan precies dit certificaat te onthouden.",
+        "data": {
+          "verify_ssl": "TLS-certificaat verifiëren"
+        }
+      },
       "snmp": {
         "title": "SNMP (optioneel)",
         "description": "SNMP voegt toe wat de XML API niet biedt: systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties. Kies de versie die op de firewall is ingesteld. Je kunt dit later wijzigen in de opties van de integratie.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
+      "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies **Opnieuw configureren** om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-agent reageert niet",
       "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv3-gebruiker met **Accept queries** ingeschakeld, de gebruikersnaam die in Home Assistant is ingesteld, hetzelfde authenticatie-algoritme en -wachtwoord en hetzelfde versleutelingsalgoritme en -wachtwoord. Is het versleutelingswachtwoord of -algoritme fout, dan antwoordt de firewall helemaal niet.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nOm de gebruiker of de wachtwoorden te wijzigen, open je de opties van de integratie en kies je **SNMP**. Gebruik je geen SNMP, schakel het daar dan uit. Deze melding verdwijnt zodra de agent reageert."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificaat onthouden",
+      "description": "‘TLS-certificaat verifiëren’ staat uit voor de Sophos Firewall op {host}. Vanaf deze versie onthoudt Home Assistant het certificaat dat de firewall toonde en maakt alleen verbinding met een firewall die het toont:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het niet overeen, dan toont iets tussen Home Assistant en de firewall een eigen certificaat: controleer je netwerk en kies daarna **Opnieuw configureren** in het menu van de integratie om het certificaat van de firewall te bevestigen.\n\nKomt het overeen, negeer dan dit bericht."
     }
   },
   "services": {

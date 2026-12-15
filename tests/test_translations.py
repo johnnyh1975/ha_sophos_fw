@@ -210,4 +210,4 @@ def test_issue_translations_exist() -> None:
         issue = STRINGS["issues"][kind]
         for field in ("title", "description"):
             placeholders = set(re.findall(r"{(\w+)}", issue[field]))
-            assert placeholders <= {"title", "host", "code"}, f"{kind}.{field}: {placeholders}"
+            assert placeholders <= {"title", "host", "code", "fingerprint"}, f"{kind}.{field}: {placeholders}"

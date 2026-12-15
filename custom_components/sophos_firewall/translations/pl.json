@@ -19,6 +19,17 @@
           "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Potwierdź certyfikat zapory",
+        "description": "„Weryfikuj certyfikat TLS” jest wyłączone, więc Home Assistant rozpoznaje zaporę pod adresem {host} po jej certyfikacie. Zapora przedstawia ten certyfikat:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się zgadza, zatwierdź. Home Assistant zapamiętuje ten certyfikat i łączy się tylko z zaporą, która go przedstawia."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant ufa certyfikatowi zapory",
+        "description": "Certyfikat przedstawiany przez zaporę pod adresem {host} przechodzi weryfikację zaufanymi certyfikatami Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nPozostaw „Weryfikuj certyfikat TLS” włączone: weryfikacja działa dalej po odnowieniu certyfikatu. Wyłącz je, aby zamiast tego zapamiętać dokładnie ten certyfikat.",
+        "data": {
+          "verify_ssl": "Weryfikuj certyfikat TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opcjonalnie)",
         "description": "SNMP dodaje to, czego nie oferuje XML API: statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wybierz wersję skonfigurowaną na zaporze. Można to później zmienić w opcjach integracji.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz **Skonfiguruj ponownie**, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: agent SNMP nie odpowiada",
       "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certyfikat zapamiętany",
+      "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Skonfiguruj ponownie** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
     }
   },
   "services": {

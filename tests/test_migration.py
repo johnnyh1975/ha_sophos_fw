@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import CONNECTION, ENTRY_ID, setup_entry
 from .fake_snmp import FakeSnmpAgent
-from .fake_sophos import HOST, PORT, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
 # What v1.0.x stored: everything in data, options only after the options flow.
 V1_DATA = {
@@ -64,7 +64,8 @@ async def test_migration_keeps_entity_ids_and_customisations(
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.version == 2
-    assert dict(entry.data) == CONNECTION
+    # Verification off and no pin yet: setup pinned the certificate (#151).
+    assert dict(entry.data) == {**CONNECTION, "certificate_sha256": CERTIFICATE_SHA256}
     assert entry.options == {
         "snmp_enabled": True,
         "snmp_community": "public",

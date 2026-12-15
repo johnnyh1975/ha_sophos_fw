@@ -19,6 +19,17 @@
           "verify_ssl": "Déjalo desactivado con el certificado autofirmado del firewall. Actívalo si el firewall usa un certificado en el que confía Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirmar el certificado del firewall",
+        "description": "«Verificar el certificado TLS» está desactivado, así que Home Assistant reconoce el firewall en {host} por su certificado. El firewall presenta este certificado:\n\nSHA-256 `{fingerprint}`\n\nCompárelo con el firewall: en su consola web de administración, abra **Certificates** y el certificado de la consola de administración (por defecto ApplianceCertificate). Si coincide, envíe. Home Assistant recuerda este certificado y solo se conecta a un firewall que lo presente."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant confía en el certificado del firewall",
+        "description": "El certificado que presenta el firewall en {host} se verifica con los certificados de confianza de Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nDeje «Verificar el certificado TLS» activado: la verificación sigue funcionando cuando se renueva el certificado. Desactívelo para recordar exactamente este certificado.",
+        "data": {
+          "verify_ssl": "Verificar el certificado TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opcional)",
         "description": "SNMP añade lo que la XML API no ofrece: estadísticas del sistema, servicios, conexiones VPN, estado del hardware y licencias. Elige la versión configurada en el firewall. Puedes cambiarlo más tarde en las opciones de la integración.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
       "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS».",
+      "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija **Reconfigurar** para confirmar el nuevo.",
       "invalid_host": "Host no válido: introduzca una dirección IP o un nombre de host, opcionalmente con :puerto."
     },
     "abort": {
@@ -581,6 +593,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: el agente SNMP no responde",
       "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificado recordado",
+      "description": "«Verificar el certificado TLS» está desactivado para el Sophos Firewall en {host}. A partir de esta versión, Home Assistant recuerda el certificado que presentó el firewall y solo se conecta a un firewall que lo presente:\n\nSHA-256 `{fingerprint}`\n\nCompárelo con el firewall: en su consola web de administración, abra **Certificates** y el certificado de la consola de administración (por defecto ApplianceCertificate). Si no coincide, algo entre Home Assistant y el firewall presenta su propio certificado: revise su red y luego elija **Reconfigurar** en el menú de la integración para confirmar el certificado del firewall.\n\nSi coincide, ignore este mensaje."
     }
   },
   "services": {

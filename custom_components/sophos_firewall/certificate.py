@@ -19,8 +19,11 @@ from homeassistant.util.ssl import get_default_context, get_default_no_verify_co
 
 from .sophos_client import SophosConnectionError
 
-# A handshake is one round trip or two; the firewall answers it at once even
-# while an XML request is in progress (it is the web server, not the API).
+# A handshake is one round trip or two. Three handshakes on SFOS 22.0.1
+# answered at once (#151), but none was timed while an XML request, above all
+# a write of up to 60 s, was in progress: unmeasured. Reconfigure runs one
+# while the entry polls; if the firewall held it behind a write, it would end
+# here as "cannot connect".
 HANDSHAKE_TIMEOUT = 10
 
 
@@ -31,6 +34,16 @@ def fingerprint_of(der: bytes) -> str:
     the colons, and what aiohttp.Fingerprint compares (it hashes the DER).
     """
     return hashlib.sha256(der).hexdigest()
+
+
+def format_fingerprint(fingerprint: str) -> str:
+    """Upper-case hex in colon-separated pairs, as SFOS and browsers show it.
+
+    SFOS shows the certificate's SHA-256 this way under Certificates (field
+    check on SFOS 22.0.1 MR-1, #151), so the user can compare the two.
+    """
+    hex_upper = fingerprint.upper()
+    return ":".join(hex_upper[i:i + 2] for i in range(0, len(hex_upper), 2))
 
 
 async def async_read_fingerprint(host: str, port: int) -> str:
