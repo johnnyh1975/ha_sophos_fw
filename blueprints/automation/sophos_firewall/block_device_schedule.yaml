@@ -1,9 +1,10 @@
 blueprint:
-  name: Sophos Firewall – block a device on a schedule
+  name: Sophos Firewall – block devices on a schedule
   description: >
-    Blocks a device at a set time on chosen weekdays and unblocks it again,
-    also across midnight (e.g. 21:00 to 07:00). It adds the device's MAC host
-    to a blocking rule on the firewall and takes it out again.
+    Blocks one or more devices at a set time on chosen weekdays and unblocks
+    them again, also across midnight (e.g. 21:00 to 07:00). It adds the
+    devices' MAC hosts to a blocking rule on the firewall and takes them out
+    again.
 
 
     **Set up once on the firewall** (README, "Block a device by MAC"): a MAC

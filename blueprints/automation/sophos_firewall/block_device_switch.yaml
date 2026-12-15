@@ -1,10 +1,10 @@
 blueprint:
-  name: Sophos Firewall – block a device with a switch
+  name: Sophos Firewall – block devices with a switch
   description: >
-    A helper switch (toggle) blocks or unblocks a device: on means blocked.
-    Put the helper on a dashboard, and anyone in the household can block a
-    device without the Sophos web interface. It adds the device's MAC host
-    to a blocking rule on the firewall and takes it out again.
+    A helper switch (toggle) blocks or unblocks one or more devices: on means
+    blocked. Put the helper on a dashboard, and anyone in the household can
+    block devices without the Sophos web interface. It adds the devices' MAC
+    hosts to a blocking rule on the firewall and takes them out again.
 
 
     **Set up once on the firewall** (README, "Block a device by MAC"): a MAC

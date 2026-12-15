@@ -21,7 +21,7 @@ The integration talks **only to the firewall you configure**, from Home Assistan
 | XML API over HTTPS, port 4444 by default | reads the firewall's state; writes only with "Allow changes" turned on |
 | SNMP over UDP port 161 (v2c or v3), if turned on | reads system data, traffic, VPN and hardware status |
 
-There is no cloud service, no Sophos Central, no telemetry and no update check of its own. Home Assistant and HACS download the integration and its Python requirements (listed in `manifest.json`); the integration itself downloads nothing.
+There is no cloud service, no Sophos Fusion (formerly Sophos Central), no telemetry and no update check of its own. Home Assistant and HACS download the integration and its Python requirements (listed in `manifest.json`); the integration itself downloads nothing.
 
 ## What you should know
 

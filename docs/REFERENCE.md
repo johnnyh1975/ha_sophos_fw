@@ -438,13 +438,14 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   and wireless network switches cover what the firewall manages itself: the
   APX series and, untested, the built-in radio of XGS models with Wi-Fi. The
   current **AP6**
-  series is managed only from Sophos Central; "AP6 Series access points
+  series is managed only from Sophos Fusion (formerly Sophos Central), or one
+  AP at a time through its local user interface; "AP6 Series access points
   cannot be managed from any Sophos firewall"
   ([Sophos tech specs](https://www.sophos.com/en-us/products/secure-wifi/tech-specs)),
   so the firewall reports nothing about them. The APX series has not been
   sold since 31 March 2024 and reaches end of life on 31 December 2027
   ([Avanet](https://www.avanet.com/en/blog/sophos-apx-access-points-end-of-life-and-end-of-sale-date/)).
-  Sophos Central has its own API, which this integration does not use
+  Sophos Fusion has its own API, which this integration does not use
   ([#156](https://github.com/johnnyh1975/ha_sophos_fw/issues/156)).
 - **Actions for IPv4 devices only:** `block_device` takes IPv4 addresses and
   IPv4 groups.

@@ -13,7 +13,7 @@
 **Your Sophos Firewall in Home Assistant, locally.** Interfaces and traffic,
 rules, VPN connections, services, licenses and hardware of a firewall running
 Sophos Firewall OS (SFOS), read over its XML API and SNMP, without the cloud
-and without Sophos Central. If you allow it, Home Assistant also switches
+and without Sophos Fusion (formerly Sophos Central). If you allow it, Home Assistant also switches
 rules and blocks sites and devices.
 
 **[Install](#installation)** · **[User guide](docs/USER_GUIDE.md)** ·
@@ -74,7 +74,7 @@ UniFi, FRITZ!Box and others:
 Which firmware versions Sophos still supports, and until when, is in Sophos'
 [retirement calendar](https://support.sophos.com/support/s/article/KBA-000003353).
 
-Not supported: the older Sophos UTM (SG), and Sophos Central. Some parts are
+Not supported: the older Sophos UTM (SG), and Sophos Fusion (formerly Sophos Central). Some parts are
 marked ⚗️ in the documentation: built from Sophos documentation, the MIB or
 the Sophos SDK, but not yet checked on a real firewall. If you have one with
 access points, PoE or IPsec connections, an
