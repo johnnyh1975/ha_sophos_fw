@@ -365,9 +365,11 @@ data:
 ```
 
 Typing the rule name (`rule`) or a host object's name (`network`) still works
-in 1.5.0 but is deprecated: each such call shows a repair notice naming the
-action. Pick the rule and the devices instead; typed names will be removed in
-the next release.
+in 1.5.0 but is deprecated: such a call shows a repair notice for its action
+(*Add to rule* or *Remove from rule*). Pick the rule and the devices instead;
+typed names will be removed in the next release. Once you ignore the notice,
+it stays hidden even if a typed call runs again; the log then still names the
+action once after each start.
 
 ### Block a device by its MAC address
 

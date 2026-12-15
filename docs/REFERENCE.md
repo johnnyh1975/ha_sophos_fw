@@ -288,10 +288,11 @@ rule; nothing is written then:
   would then apply to everyone ("Any").
 
 *Deprecated:* the typed `rule` (the rule's name) and `network` (one host
-object's name: IP host, host group or MAC host) still work in 1.5.0. Each such
-call logs a warning and shows the repair notice "typed names in an
-automation", which names the action. They will be removed in the next
-release.
+object's name: IP host, host group or MAC host) still work in 1.5.0. Such a
+call shows the repair notice "typed names in an automation", one per action,
+and logs a warning once per action after each start. Home Assistant keeps an
+ignored notice hidden when it is raised again, so after ignoring it only the
+log names the action. They will be removed in the next release.
 
 **`create_mac_host` / `create_mac_host_from_device`** create a MAC host
 with one address, e.g. for `add_to_rule`. `create_mac_host` takes the address

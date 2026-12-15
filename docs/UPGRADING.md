@@ -31,8 +31,9 @@ Release notes, with everything that changed in each version:
 rule*.
 
 - **Typed names are deprecated.** A typed rule name (`rule`) or host object
-  name (`network`) still works in 1.5.0, but each such call shows a repair
-  notice naming the action. Edit the automation: pick the rule's switch
+  name (`network`) still works in 1.5.0, but such a call shows a repair
+  notice for its action, and the log names it once after each start. Edit the
+  automation: pick the rule's switch
   (`rule_entity`) and the MAC host devices (`network_device`). Typed names
   will be removed in the next release
   ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
