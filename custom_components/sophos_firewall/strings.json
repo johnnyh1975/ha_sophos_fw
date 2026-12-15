@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title}: typed names in an automation",
-      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message; it comes back if a typed call runs again."
+      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
+          "description": "Pick the rule by its switch instead of typing its name."
         },
         "network": {
           "name": "Host object",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "MAC host devices",
-          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
+          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\"."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
+          "description": "Pick the rule by its switch instead of typing its name."
         },
         "network": {
           "name": "Host object",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "MAC host devices",
-          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
+          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\"."
         }
       }
     },

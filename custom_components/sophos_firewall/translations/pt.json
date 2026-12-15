@@ -584,7 +584,7 @@
     },
     "deprecated_typed_fields": {
       "title": "{title}: nomes escritos numa automação",
-      "description": "Uma automação ou um script executa **{action}** com «Regra da firewall» ou «Objeto host» escritos. Os nomes escritos estão obsoletos e serão removidos na próxima versão.\n\nEdite a automação: escolha a regra em «Interruptor da regra da firewall» e os dispositivos em «Dispositivos de host MAC». Depois ignore esta mensagem; volta se for executada de novo uma chamada com nomes escritos."
+      "description": "Uma automação ou um script executa **{action}** com «Regra da firewall» ou «Objeto host» escritos. Os nomes escritos estão obsoletos e serão removidos na próxima versão.\n\nEdite a automação: escolha a regra em «Interruptor da regra da firewall» e os dispositivos em «Dispositivos de host MAC». Depois ignore esta mensagem. Depois de ignorada, fica oculta mesmo que seja executada de novo uma chamada com nomes escritos; após cada arranque, o registo indica cada ação que ainda usa nomes escritos."
     }
   },
   "services": {
@@ -678,7 +678,7 @@
         },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome. Use isto ou «Regra da firewall»."
+          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
         },
         "network": {
           "name": "Objeto host",
@@ -686,7 +686,7 @@
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
-          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC». Use isto ou «Objeto host»."
+          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC»."
         }
       }
     },
@@ -704,7 +704,7 @@
         },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome. Use isto ou «Regra da firewall»."
+          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
         },
         "network": {
           "name": "Objeto host",
@@ -712,7 +712,7 @@
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
-          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC». Use isto ou «Objeto host»."
+          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC»."
         }
       }
     },

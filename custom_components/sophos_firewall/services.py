@@ -30,11 +30,13 @@ from homeassistant.util.json import JsonValueType
 
 from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
-from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue
+from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
 from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
 
 _LOGGER = logging.getLogger(__name__)
+#: hass.data key: (entry id, action) pairs whose typed-names warning was logged.
+_TYPED_FIELDS_LOGGED = f"{DOMAIN}_typed_fields_logged"
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_URL_GROUP = "url_group"
@@ -315,16 +317,22 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
 def _deprecated_typed_fields(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
     """Typed rule and host names still work for one release (#165).
 
-    A warning repair issue and one log line per call name the action, so
-    the user finds the automation to change.
+    A warning repair issue per action, and one log line per action and
+    entry after each start: an automation running every few minutes would
+    otherwise fill the log, and an ignored issue stays hidden (#173 review).
     """
+    kind = deprecated_typed_fields(call.service)
+    async_raise_issue(hass, entry, kind, text=ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
+    logged: set[tuple[str, str]] = hass.data.setdefault(_TYPED_FIELDS_LOGGED, set())
+    if (entry.entry_id, call.service) in logged:
+        return
+    logged.add((entry.entry_id, call.service))
     _LOGGER.warning(
         "%s.%s with a typed %s is deprecated; pick the rule switch and MAC host "
-        "devices instead (#165)",
+        "devices instead (#165). Logged once per start",
         DOMAIN, call.service,
         " and ".join(f'"{f}"' for f in (ATTR_RULE, ATTR_NETWORK) if f in call.data),
     )
-    async_raise_issue(hass, entry, ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
 
 
 def _picked_device_mac(hass: HomeAssistant, device_id: str) -> tuple[str, str | None]:
