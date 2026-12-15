@@ -17,6 +17,10 @@ unavailable and are logged once:
   certificate the firewall presented (trust on first use, #151). It shows
   the fingerprint to compare with the firewall. A warning; the user
   dismisses it, nothing clears it except removing the entry.
+* ``certificate_changed`` — the firewall presents another certificate than
+  the pinned one, so the XML API is not used (#151). Fixable: the repair
+  flow (``repairs.py``) shows both fingerprints and pins the new one once
+  the user confirms it. Cleared as soon as the XML API answers again.
 
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
@@ -34,7 +38,15 @@ from .const import DOMAIN
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
-ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED)
+ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
+ISSUES = (
+    ISSUE_API_ACCESS_DENIED,
+    ISSUE_SNMP_UNREACHABLE,
+    ISSUE_CERTIFICATE_PINNED,
+    ISSUE_CERTIFICATE_CHANGED,
+)
+#: Issues with a repair flow in repairs.py.
+FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
 #: Issues raised once and never again: kept across restarts. Home Assistant
 #: reloads an issue that is not persistent as inactive, so a one-time notice
 #: would vanish at the next restart before the user saw it (review of #151).
@@ -69,8 +81,10 @@ def async_raise_issue(
         hass,
         DOMAIN,
         issue_id(kind, entry),
-        is_fixable=False,
+        is_fixable=kind in FIXABLE,
         is_persistent=kind in _PERSISTENT,
+        # The repair flow finds the entry by this (repairs.py).
+        data={"entry_id": entry.entry_id} if kind in FIXABLE else None,
         severity=severity,
         translation_key=text or kind,
         translation_placeholders={

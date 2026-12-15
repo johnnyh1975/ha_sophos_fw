@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Nazwy urządzenia {device} nie można użyć dla hosta MAC (maks. 60 znaków, bez przecinka). Wpisz nazwę."
+    },
+    "certificate_changed": {
+      "message": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż potwierdzony dla niej. Potwierdź nowy certyfikat w Ustawienia > Naprawy."
     }
   },
   "issues": {
@@ -597,6 +600,23 @@
     "certificate_pinned": {
       "title": "{title}: certyfikat zapamiętany",
       "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Skonfiguruj ponownie** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
+    },
+    "certificate_changed": {
+      "title": "{title}: certyfikat się zmienił",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Potwierdź nowy certyfikat zapory",
+            "description": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż zapamiętany przez Home Assistant:\n\nZapamiętany: `{pinned}`\nPrzedstawiany teraz: `{presented}`\n\nTo normalne po wymianie lub odnowieniu certyfikatu na zaporze. Porównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej. Zatwierdź tylko, jeśli się zgadza. Jeśli nikt nie zmieniał certyfikatu, być może coś między Home Assistant a zaporą przedstawia własny.\n\nJeśli widać **Weryfikuj certyfikat TLS**, Home Assistant ufa nowemu certyfikatowi. Pozostaw to włączone: weryfikacja działa dalej po odnowieniu certyfikatu.",
+            "data": {
+              "verify_ssl": "Weryfikuj certyfikat TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nie można połączyć się z zaporą, aby odczytać jej certyfikat. Spróbuj ponownie, gdy będzie osiągalna."
+        }
+      }
     }
   },
   "services": {

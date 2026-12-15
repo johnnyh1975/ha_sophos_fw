@@ -290,6 +290,19 @@ async def test_old_entry_is_pinned_once_with_a_notice(
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue.issue_id) is None
 
 
+async def test_first_pin_does_not_log_the_fingerprint(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Diagnostics redact the fingerprint; a posted debug log must not carry it (#170)."""
+    caplog.set_level("DEBUG", logger="custom_components.sophos_firewall")
+    entry = _old_entry(hass)
+    await setup_entry(hass, entry)
+    assert entry.data[PIN] == CERTIFICATE_SHA256
+    assert "Pinned the certificate" in caplog.text
+    assert CERTIFICATE_SHA256 not in caplog.text
+    assert SHOWN not in caplog.text
+
+
 async def test_confirming_another_certificate_removes_the_first_notice(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

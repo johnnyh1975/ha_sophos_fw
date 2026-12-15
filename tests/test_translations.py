@@ -208,6 +208,13 @@ def test_issue_translations_exist() -> None:
 
     for kind in (*ISSUES, SNMP_UNREACHABLE_V3_TEXT):
         issue = STRINGS["issues"][kind]
-        for field in ("title", "description"):
-            placeholders = set(re.findall(r"{(\w+)}", issue[field]))
-            assert placeholders <= {"title", "host", "code", "fingerprint"}, f"{kind}.{field}: {placeholders}"
+        # A fixable issue has a fix flow instead of a description (hassfest:
+        # the two exclude each other).
+        texts = [issue["title"]]
+        if "fix_flow" in issue:
+            texts += [step["description"] for step in issue["fix_flow"]["step"].values()]
+        else:
+            texts.append(issue["description"])
+        for field, text in enumerate(texts):
+            placeholders = set(re.findall(r"{(\w+)}", text))
+            assert placeholders <= {"title", "host", "code", "fingerprint", "pinned", "presented"}, f"{kind}.{field}: {placeholders}"

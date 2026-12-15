@@ -579,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Il nome di {device} non è valido per un host MAC (max. 60 caratteri, senza virgole). Inserisci un nome."
+    },
+    "certificate_changed": {
+      "message": "Il Sophos Firewall su {host} presenta un certificato diverso da quello confermato per esso. Conferma il nuovo certificato in Impostazioni > Riparazioni."
     }
   },
   "issues": {
@@ -597,6 +600,23 @@
     "certificate_pinned": {
       "title": "{title}: certificato memorizzato",
       "description": "«Verifica il certificato TLS» è disattivato per il Sophos Firewall su {host}. Da questa versione Home Assistant memorizza il certificato presentato dal firewall e si connette solo a un firewall che lo presenta:\n\nSHA-256 `{fingerprint}`\n\nConfrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione (predefinito ApplianceCertificate). Se non corrisponde, qualcosa tra Home Assistant e il firewall presenta un proprio certificato: controlla la rete, poi scegli **Riconfigura** nel menu dell'integrazione per confermare il certificato del firewall.\n\nSe corrisponde, ignora questo messaggio."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificato cambiato",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Conferma il nuovo certificato del firewall",
+            "description": "Il Sophos Firewall su {host} presenta un certificato diverso da quello memorizzato da Home Assistant:\n\nMemorizzato: `{pinned}`\nPresentato ora: `{presented}`\n\nÈ normale dopo aver sostituito o rinnovato il certificato sul firewall. Confrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione. Invia solo se corrisponde. Se nessuno ha cambiato il certificato, forse qualcosa tra Home Assistant e il firewall presenta un proprio certificato.\n\nSe viene mostrato **Verifica il certificato TLS**, Home Assistant considera attendibile il nuovo certificato. Lascialo attivo: la verifica continua a funzionare quando il certificato viene rinnovato.",
+            "data": {
+              "verify_ssl": "Verifica il certificato TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossibile raggiungere il firewall per leggerne il certificato. Riprova quando è raggiungibile."
+        }
+      }
     }
   },
   "services": {
