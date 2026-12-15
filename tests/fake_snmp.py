@@ -24,6 +24,8 @@ Test controls (applied per request, after the message is decoded):
     agent.drop_prefixes = {oid}  → ignore requests touching these subtrees
     agent.serial_delay = s       → answer one request at a time, s seconds
                                    each (like the SFOS agent under load)
+    agent.reply_delay = s        → send every reply s seconds late, reports
+                                   included (a busy machine or network)
 """
 from __future__ import annotations
 
@@ -135,6 +137,7 @@ class FakeSnmpAgent:
         self.drop_next = 0
         self.drop_prefixes: set[str] = set()
         self.serial_delay = 0.0
+        self.reply_delay = 0.0
         self.requests: list[str] = []
         self.port = 0
         self._engine: Any = None
@@ -154,8 +157,23 @@ class FakeSnmpAgent:
         send = transport.send_message
 
         def send_unless_decryption_report(message: Any, address: Any) -> None:
-            if _DECRYPTION_ERRORS_OID not in bytes(message):
+            if _DECRYPTION_ERRORS_OID in bytes(message):
+                return
+            if self.reply_delay:
+                loop = asyncio.get_running_loop()
+                handle = loop.call_later(self.reply_delay, lambda: send_later(message, address))
+                self._pending.add(handle)
+                late.append(handle)
+            else:
                 send(message, address)
+
+        late: list[asyncio.TimerHandle] = []
+
+        def send_later(message: Any, address: Any) -> None:
+            for handle in [h for h in late if h.when() <= asyncio.get_running_loop().time()]:
+                self._pending.discard(handle)
+                late.remove(handle)
+            send(message, address)
 
         transport.send_message = send_unless_decryption_report
         config.add_transport(snmp_engine, udp.DOMAIN_NAME, transport)

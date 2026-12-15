@@ -12,6 +12,15 @@ unavailable and are logged once:
   ignores a wrong community). A warning, not an error: SNMP is optional.
   With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
   names the SNMPv3 user and its passwords instead of a community.
+* ``certificate_pinned`` — a one-time notice: an entry set up without
+  certificate verification before pinning existed now remembers the
+  certificate the firewall presented (trust on first use, #151). It shows
+  the fingerprint to compare with the firewall. A warning; the user
+  dismisses it, nothing clears it except removing the entry.
+* ``certificate_changed`` — the firewall presents another certificate than
+  the pinned one, so the XML API is not used (#151). Fixable: the repair
+  flow (``repairs.py``) shows both fingerprints and pins the new one once
+  the user confirms it. Cleared as soon as the XML API answers again.
 * ``deprecated_typed_fields_<action>`` — an automation or script called
   *Add to rule* or *Remove from rule* with a typed rule or host name (#165).
   They still work for one release. One issue per action, so each names its
@@ -49,9 +58,23 @@ def deprecated_typed_fields(action: str) -> str:
 
 
 _DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS)
-ISSUES = (ISSUE_API_ACCESS_DENIED, ISSUE_SNMP_UNREACHABLE, *_DEPRECATED)
+ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
+ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
+ISSUES = (
+    ISSUE_API_ACCESS_DENIED,
+    ISSUE_SNMP_UNREACHABLE,
+    ISSUE_CERTIFICATE_PINNED,
+    ISSUE_CERTIFICATE_CHANGED,
+    *_DEPRECATED,
+)
+#: Issues with a repair flow in repairs.py.
+FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
+#: Issues raised once and never again: kept across restarts. Home Assistant
+#: reloads an issue that is not persistent as inactive, so a one-time notice
+#: would vanish at the next restart before the user saw it (review of #151).
+_PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
 #: Issues that inform rather than block: shown as warnings.
-_WARNINGS = (ISSUE_SNMP_UNREACHABLE, *_DEPRECATED)
+_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED, *_DEPRECATED)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
@@ -80,7 +103,10 @@ def async_raise_issue(
         hass,
         DOMAIN,
         issue_id(kind, entry),
-        is_fixable=False,
+        is_fixable=kind in FIXABLE,
+        is_persistent=kind in _PERSISTENT,
+        # The repair flow finds the entry by this (repairs.py).
+        data={"entry_id": entry.entry_id} if kind in FIXABLE else None,
         severity=severity,
         translation_key=text or kind,
         translation_placeholders={

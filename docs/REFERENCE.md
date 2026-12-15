@@ -377,7 +377,8 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 *Settings → Devices & services → Sophos Firewall → ⋮ → Download diagnostics*.
 
 - **Left out:** password, user name, the SNMPv2c community, the SNMPv3 user
-  and passwords, the host, the firewall's hostname and serial number. Of the
+  and passwords, the host, the fingerprint of the remembered certificate,
+  the firewall's hostname and serial number. Of the
   static DHCP leases, only the count and the field names are included.
 - **NAT rules:** a list without names; the server is left out too, because
   the firewall's NAT wizard names a rule after its server's address and name.
@@ -394,6 +395,12 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 
 ## Known limitations
 
+- **Remembered certificate and several addresses:** *Applies to:* "Verify TLS
+  certificate" off, with a host name that resolves to more than one address
+  (IPv4 and IPv6, say). If one address presents a changed certificate and the
+  other cannot be reached, the integration reports the firewall as
+  unreachable, not as a changed certificate, and no repair appears. Nothing
+  is sent either way. Enter the firewall's IP address to avoid this.
 - **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and
   it handles them one after the other. The XML intervals are therefore
   deliberately long, and after startup it takes about 35 seconds until all

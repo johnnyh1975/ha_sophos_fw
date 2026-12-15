@@ -27,7 +27,22 @@ Release notes, with everything that changed in each version:
 
 ## To 1.5.0 (from 1.4.0)
 
-*Applies to:* automations or scripts that call *Add to rule* or *Remove from
+**Certificate.** *Applies to:* "Verify TLS certificate" off, the usual setting with the
+firewall's own certificate.
+
+- **Compare one fingerprint.** At the first start, the integration remembers
+  the certificate the firewall presents and shows its SHA-256 fingerprint in
+  a repair notice, "certificate remembered". Compare it with the firewall
+  (web admin console, **Certificates**, the certificate of the admin
+  console), then ignore the notice. If it does not match, see
+  "certificate changed" in [Troubleshooting](USER_GUIDE.md#7-troubleshooting)
+  ([#151](https://github.com/johnnyh1975/ha_sophos_fw/issues/151)).
+- **After renewing or replacing the firewall's certificate**, confirm the new
+  one under *Settings → Repairs*. Until then the XML entities are
+  unavailable. A certificate from a CA that Home Assistant trusts avoids
+  this: turn "Verify TLS certificate" on under *Reconfigure*.
+
+**Rule actions.** *Applies to:* automations or scripts that call *Add to rule* or *Remove from
 rule*.
 
 - **Typed names are deprecated.** A typed rule name (`rule`) or host object

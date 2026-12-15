@@ -23,6 +23,7 @@ from homeassistant.core import HomeAssistant
 from . import SophosConfigEntry
 from .const import (
     CONF_ALLOWED_USERS,
+    CONF_CERTIFICATE_SHA256,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
@@ -46,6 +47,8 @@ TO_REDACT = {
     "translated_destination",
     # Home Assistant user IDs of the people allowed to switch (#104).
     CONF_ALLOWED_USERS,
+    # Identifies the device, like a serial (#151).
+    CONF_CERTIFICATE_SHA256,
 }
 
 

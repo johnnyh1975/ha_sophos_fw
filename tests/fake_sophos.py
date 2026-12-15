@@ -15,7 +15,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
-from aiohttp import ClientSession, ServerDisconnectedError
+from aiohttp import ClientSession, ServerDisconnectedError, ServerFingerprintMismatch
 from yarl import URL
 
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -28,6 +28,10 @@ PORT = 4444
 URL_API = f"https://{HOST}:{PORT}/webconsole/APIController"
 USERNAME = "admin"
 PASSWORD = "secret"
+#: SHA-256 of the fake firewall's certificate (invented). The handshake
+#: helpers of certificate.py are replaced by the xml_api fixture and answer
+#: with FakeSophosApi.certificate_sha256.
+CERTIFICATE_SHA256 = "5f" * 32
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -218,14 +222,26 @@ class FakeSophosApi:
         self.session: ClientSession | None = None
         self._closing: dict[int, asyncio.Event] = {}
         self.on_closed_session = 0  # requests made on a closed session
+        # The certificate the firewall presents, whether Home Assistant's
+        # trust store verifies it, whether a TLS handshake works at all,
+        # and how often it was read (certificate pinning, #151).
+        self.certificate_sha256 = CERTIFICATE_SHA256
+        self.certificate_verifies = False
+        self.handshake_fails = False
+        self.certificate_reads = 0
+        self._pins: dict[int, str | None] = {}  # session → pinned SHA-256
         self.dropped = 0            # requests in flight when their session closed
 
     def register(self, aioclient_mock: AiohttpClientMocker) -> FakeSophosApi:
         aioclient_mock.post(URL_API, side_effect=self.handle)
         return self
 
-    def track(self, session: ClientSession) -> ClientSession:
+    def track(self, session: ClientSession, *, fingerprint: str | None = None) -> ClientSession:
         """Make a closed session fail like aiohttp's (#133).
+
+        A session pinned to a certificate other than ``certificate_sha256``
+        fails every request with ServerFingerprintMismatch, as aiohttp's
+        TCPConnector does right after the handshake (#151).
 
         A request on a closed session raises "Session is closed"
         (aiohttp ClientSession._request), and a request in flight when the
@@ -241,6 +257,7 @@ class FakeSophosApi:
             await close()
 
         object.__setattr__(session, "close", close_and_abort)
+        self._pins[id(session)] = fingerprint
         self.session = session
         return session
 
@@ -252,6 +269,13 @@ class FakeSophosApi:
         if session is not None and session.closed:
             self.on_closed_session += 1
             raise RuntimeError("Session is closed")
+        pin = self._pins.get(id(session)) if session is not None else None
+        if pin is not None and pin != self.certificate_sha256:
+            # aiohttp.connector.TCPConnector._create_direct_connection:
+            # Fingerprint.check raises this after closing the transport.
+            raise ServerFingerprintMismatch(
+                bytes.fromhex(pin), bytes.fromhex(self.certificate_sha256), HOST, PORT
+            )
         self.in_flight += 1
         self.peak_in_flight = max(self.peak_in_flight, self.in_flight)
         try:

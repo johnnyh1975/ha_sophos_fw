@@ -19,6 +19,17 @@
           "verify_ssl": "Lascia disattivato per il certificato autofirmato del firewall. Attivalo se il firewall usa un certificato considerato attendibile da Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Conferma il certificato del firewall",
+        "description": "«Verifica il certificato TLS» è disattivato, quindi Home Assistant riconosce il firewall su {host} dal suo certificato. Il firewall presenta questo certificato:\n\nSHA-256 `{fingerprint}`\n\nConfrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione (predefinito ApplianceCertificate). Se corrisponde, invia. Home Assistant memorizza questo certificato e si connette solo a un firewall che lo presenta."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant considera attendibile il certificato del firewall",
+        "description": "Il certificato presentato dal firewall su {host} è verificato dai certificati attendibili di Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nLascia attivo «Verifica il certificato TLS»: la verifica continua a funzionare quando il certificato viene rinnovato. Disattivalo per memorizzare invece esattamente questo certificato.",
+        "data": {
+          "verify_ssl": "Verifica il certificato TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opzionale)",
         "description": "SNMP aggiunge ciò che la XML API non offre: statistiche di sistema, servizi, connessioni VPN, stato dell'hardware e licenze. Scegli la versione configurata sul firewall. Potrai cambiarla in seguito nelle opzioni dell'integrazione.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "L'agente SNMP non risponde. O SNMP non è abilitato sul firewall o non è consentito per la zona di Home Assistant in Device access, oppure la password o l'algoritmo di cifratura sono errati: in tal caso il firewall non risponde affatto.",
       "snmp_v3_key_missing": "Inserisci il nome utente, la password di autenticazione e, tranne con la cifratura Nessuna, la password di cifratura.",
       "certificate_not_trusted": "Home Assistant non considera attendibile il certificato del firewall. Con il certificato autofirmato del firewall, disattiva «Verifica il certificato TLS».",
+      "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli **Riconfigura** per confermare quello nuovo.",
       "invalid_host": "Host non valido: inserire un indirizzo IP o un nome host, eventualmente con :porta."
     },
     "abort": {
@@ -567,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "Il nome di {device} non è valido per un host MAC (max. 60 caratteri, senza virgole). Inserisci un nome."
+    },
+    "certificate_changed": {
+      "message": "Il Sophos Firewall su {host} presenta un certificato diverso da quello confermato per esso. Conferma il nuovo certificato in Impostazioni > Riparazioni."
     }
   },
   "issues": {
@@ -585,6 +600,27 @@
     "deprecated_typed_fields": {
       "title": "{title}: nomi digitati in un'automazione",
       "description": "Un'automazione o uno script esegue **{action}** con «Regola del firewall» o «Oggetto host» digitati. I nomi digitati sono deprecati e verranno rimossi nella prossima versione.\n\nModifica l'automazione: scegli la regola in «Interruttore della regola del firewall» e i dispositivi in «Dispositivi host MAC». Poi ignora questo messaggio. Una volta ignorato, resta nascosto anche se viene eseguita di nuovo una chiamata con nomi digitati; dopo ogni avvio, il log indica ogni azione che usa ancora nomi digitati."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificato memorizzato",
+      "description": "«Verifica il certificato TLS» è disattivato per il Sophos Firewall su {host}. Da questa versione Home Assistant memorizza il certificato presentato dal firewall e si connette solo a un firewall che lo presenta:\n\nSHA-256 `{fingerprint}`\n\nConfrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione (predefinito ApplianceCertificate). Se non corrisponde, qualcosa tra Home Assistant e il firewall presenta un proprio certificato: controlla la rete, poi scegli **Riconfigura** nel menu dell'integrazione per confermare il certificato del firewall.\n\nSe corrisponde, ignora questo messaggio."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificato cambiato",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Conferma il nuovo certificato del firewall",
+            "description": "Il Sophos Firewall su {host} presenta un certificato diverso da quello memorizzato da Home Assistant:\n\nMemorizzato: `{pinned}`\nPresentato ora: `{presented}`\n\nÈ normale dopo aver sostituito o rinnovato il certificato sul firewall. Confrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione. Invia solo se corrisponde. Se nessuno ha cambiato il certificato, forse qualcosa tra Home Assistant e il firewall presenta un proprio certificato.\n\nSe viene mostrato **Verifica il certificato TLS**, Home Assistant considera attendibile il nuovo certificato. Lascialo attivo: la verifica continua a funzionare quando il certificato viene rinnovato.",
+            "data": {
+              "verify_ssl": "Verifica il certificato TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossibile raggiungere il firewall per leggerne il certificato. Riprova quando è raggiungibile."
+        }
+      }
     }
   },
   "services": {

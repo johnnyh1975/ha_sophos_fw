@@ -289,8 +289,8 @@ async def test_xml_session_is_closed_when_setup_is_cancelled(
     sessions = []
     create = session_module.create_xml_session  # the fixture's patched factory
 
-    def _capture(verify_ssl: bool):
-        sessions.append(create(verify_ssl))
+    def _capture(verify_ssl: bool, **kwargs):
+        sessions.append(create(verify_ssl, **kwargs))
         return sessions[-1]
 
     entry = make_entry(snmp_enabled=False)

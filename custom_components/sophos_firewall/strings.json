@@ -19,6 +19,17 @@
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirm the firewall's certificate",
+        "description": "\"Verify TLS certificate\" is off, so Home Assistant recognises the firewall at {host} by its certificate instead. The firewall presents this certificate:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it matches, submit. Home Assistant remembers this certificate and connects only to a firewall that presents it."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant trusts the firewall's certificate",
+        "description": "The certificate the firewall at {host} presents verifies with Home Assistant's trusted certificates:\n\nSHA-256 `{fingerprint}`\n\nKeep \"Verify TLS certificate\" on: verification keeps working when the certificate is renewed. Turn it off to remember this exact certificate instead.",
+        "data": {
+          "verify_ssl": "Verify TLS certificate"
+        }
+      },
       "snmp": {
         "title": "SNMP (optional)",
         "description": "SNMP adds what the XML API does not offer: system statistics, services, VPN connections, hardware health and licenses. Choose the version set up on the firewall. You can change this later in the integration's options.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
+      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose **Reconfigure** to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
@@ -567,6 +579,9 @@
     },
     "device_name_invalid": {
       "message": "The name of {device} cannot be used for a MAC host (max. 60 characters, no comma). Enter a name."
+    },
+    "certificate_changed": {
+      "message": "The Sophos Firewall at {host} presents a different certificate than the one confirmed for it. Confirm the new certificate under Settings > Repairs."
     }
   },
   "issues": {
@@ -585,6 +600,27 @@
     "deprecated_typed_fields": {
       "title": "{title}: typed names in an automation",
       "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificate remembered",
+      "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificate changed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirm the firewall's new certificate",
+            "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers:\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nThis is expected after the certificate was replaced or renewed on the firewall. Compare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console. Submit only if it matches. If nobody changed the certificate, something between Home Assistant and the firewall may present its own.\n\nIf **Verify TLS certificate** is shown, Home Assistant trusts the new certificate. Keep it on: verification keeps working when the certificate is renewed.",
+            "data": {
+              "verify_ssl": "Verify TLS certificate"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Cannot reach the firewall to read its certificate. Try again once it is reachable."
+        }
+      }
     }
   },
   "services": {
