@@ -364,23 +364,36 @@ You select the entry ID in the action editor with the "Firewall" field.
 
 1. The rule already exists on the firewall, with at least one host object as
    its source, e.g. a rule "Kids internet" with the MAC host "Kids Tablet".
-2. `add_to_rule` adds another host object to the rule's source networks: IP
-   host, host group or MAC host, with the name as on the firewall.
-   `remove_from_rule` takes it out again.
-3. In the action editor you can pick instead of typing: the rule by its
-   switch, and a MAC host by its device (needs the "MAC hosts" source).
+2. Pick the rule by its switch, and one or more MAC host devices (needs the
+   "MAC hosts" source). `add_to_rule` adds them to the rule's source
+   networks, `remove_from_rule` takes them out again. Several devices go
+   into one change on the firewall, so blocking three tablets takes one
+   write, not three.
+3. The response says, per device, whether it had to change (`networks`), and
+   overall (`changed`).
 
 The action refuses two changes that would reverse the meaning of the rule:
-adding to a rule with the source "Any", and removing its last source object.
+adding to a rule with the source "Any", and a removal that would leave the
+rule without a source object. Then nothing is changed, for none of the
+devices.
 
 ```yaml
-# let the Shelly reach the internet for a firmware update
+# let the Shelly and the TV reach the internet for a firmware update
 action: sophos_firewall.add_to_rule
 data:
   config_entry_id: 0123456789abcdef0123456789abcdef
-  rule: IoT Internet
-  network: Shelly Plug
+  rule_entity: switch.myfirewall_switch_fwrule_iot_internet
+  network_device:
+    - 0a1b2c3d4e5f60718293a4b5c6d7e8f9   # Shelly Plug
+    - 1b2c3d4e5f60718293a4b5c6d7e8f90a   # TV
 ```
+
+Typing the rule name (`rule`) or a host object's name (`network`) still works
+in 1.5.0 but is deprecated: such a call shows a repair notice for its action
+(*Add to rule* or *Remove from rule*). Pick the rule and the devices instead;
+typed names will be removed in the next release. Once you ignore the notice,
+it stays hidden even if a typed call runs again; the log then still names the
+action once after each start.
 
 ### Block a device by its MAC address
 

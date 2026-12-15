@@ -250,7 +250,7 @@ action editor.
 |---|---|---|
 | `sophos_firewall.block_url` / `unblock_url` | a domain in a URL group | `url_group`, `url` |
 | `sophos_firewall.block_device` / `unblock_device` | an IPv4 device in an IP host group | `host_group`, `ip_address`; `block_device` also `host_name` |
-| `sophos_firewall.add_to_rule` / `remove_from_rule` | a host object in a rule's source networks | `rule` or `rule_entity`, `network` or `network_device` |
+| `sophos_firewall.add_to_rule` / `remove_from_rule` | host objects in a rule's source networks | `rule_entity` (or `rule`, deprecated), `network_device`: one or more (or `network`, deprecated) |
 | `sophos_firewall.create_mac_host` / `create_mac_host_from_device` | creates a MAC host | `mac` or `device`; `name` |
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
@@ -269,17 +269,30 @@ If `host_name` is already taken by a host with a different address, the
 action stops with a message. `unblock_device` removes every IP host with this
 address from the group (response `hosts`); the IP hosts themselves remain.
 
-**`add_to_rule` / `remove_from_rule`.** The object is an IP host, host group
-or MAC host, with the name as on the firewall. Instead of typing, pick the
-rule by its switch (`rule_entity`) and a MAC host or MAC list by its device
-(`network_device`, needs the "MAC hosts" source); use either the name or the
-pick for each. The action rejects two changes, because they would reverse the
-meaning of the rule:
+**`add_to_rule` / `remove_from_rule`.** Pick the rule by its switch
+(`rule_entity`) and one or more MAC hosts or MAC lists by their devices
+(`network_device`, needs the "MAC hosts" source). All of them change in one
+read-modify-write: one read, one write, one read-back that checks every
+device ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
+The same device twice counts once. A device that is not a MAC host of this
+firewall refuses the whole call before anything is written. The response
+holds `changed` (anything changed) and `networks` (per name, whether it had
+to change).
+
+The action rejects two changes, because they would reverse the meaning of the
+rule; nothing is written then:
 
 - adding to a rule with the source "Any": the rule would then apply only to
-  this one object;
-- removing the last source object: the rule would then apply to everyone
-  ("Any").
+  the added objects;
+- a removal that would leave the rule without a source object: the rule
+  would then apply to everyone ("Any").
+
+*Deprecated:* the typed `rule` (the rule's name) and `network` (one host
+object's name: IP host, host group or MAC host) still work in 1.5.0. Such a
+call shows the repair notice "typed names in an automation", one per action,
+and logs a warning once per action after each start. Home Assistant keeps an
+ignored notice hidden when it is raised again, so after ignoring it only the
+log names the action. They will be removed in the next release.
 
 **`create_mac_host` / `create_mac_host_from_device`** create a MAC host
 with one address, e.g. for `add_to_rule`. `create_mac_host` takes the address

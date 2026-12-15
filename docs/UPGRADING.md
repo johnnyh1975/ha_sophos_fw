@@ -27,7 +27,7 @@ Release notes, with everything that changed in each version:
 
 ## To 1.5.0 (from 1.4.0)
 
-*Applies to:* "Verify TLS certificate" off, the usual setting with the
+**Certificate.** *Applies to:* "Verify TLS certificate" off, the usual setting with the
 firewall's own certificate.
 
 - **Compare one fingerprint.** At the first start, the integration remembers
@@ -41,6 +41,21 @@ firewall's own certificate.
   one under *Settings → Repairs*. Until then the XML entities are
   unavailable. A certificate from a CA that Home Assistant trusts avoids
   this: turn "Verify TLS certificate" on under *Reconfigure*.
+
+**Rule actions.** *Applies to:* automations or scripts that call *Add to rule* or *Remove from
+rule*.
+
+- **Typed names are deprecated.** A typed rule name (`rule`) or host object
+  name (`network`) still works in 1.5.0, but such a call shows a repair
+  notice for its action, and the log names it once after each start. Edit the
+  automation: pick the rule's switch
+  (`rule_entity`) and the MAC host devices (`network_device`). Typed names
+  will be removed in the next release
+  ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
+- **Several devices at once.** `network_device` now takes a list, and the
+  two blueprints let you pick several devices. Existing automations with one
+  device keep working. The response has a new `networks` field next to
+  `changed`.
 
 ## To 1.4.0 (from 1.4.0rc1)
 

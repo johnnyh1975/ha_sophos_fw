@@ -45,10 +45,13 @@ blueprint:
             integration: sophos_firewall
             domain: switch
     device:
-      name: Device
-      description: The device's MAC host (or a MAC host list).
+      name: Devices
+      description: >-
+        The devices' MAC hosts (or MAC host lists). Several are blocked and
+        unblocked together, in one change on the firewall.
       selector:
         device:
+          multiple: true
           filter:
             - integration: sophos_firewall
               model: MAC host
