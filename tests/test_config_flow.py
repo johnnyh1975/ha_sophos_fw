@@ -255,7 +255,19 @@ async def test_snmp_v3_errors_and_recovery(
 ) -> None:
     from custom_components.sophos_firewall import snmp_client
 
-    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)  # the silent cases time out
+    if error == "snmp_v3_no_answer":
+        # Only the silent cases wait out the timeout, so only they get a short
+        # one. The others need the agent's report back within it: engine
+        # discovery and the authenticated request, two round trips through an
+        # event loop shared with Home Assistant, in a single attempt
+        # (conftest's SNMP_RETRIES = 1). 0.3 s is three pysnmp timer ticks; on
+        # a busy CI runner that was sometimes too short, and the flow said
+        # "no answer" instead of "authentication failed" (main 13.12.2026,
+        # #173 15.12.2026). They keep conftest's 1 s and return at once.
+        monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)
+    # Replies come later than the silent cases' timeout, as on a busy runner:
+    # an answer must still count as one.
+    v3_agent.reply_delay = 0.35
     result = await _pick(hass, await _user_step(hass), "snmp_v3")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**V3_USER, **change}
@@ -263,6 +275,7 @@ async def test_snmp_v3_errors_and_recovery(
     assert result["errors"] == {"base": error}
     # the re-shown form keeps what was typed, passwords included
     assert _suggested(result) == {k: v for k, v in {**V3_USER, **change}.items() if v}
+    v3_agent.reply_delay = 0
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
