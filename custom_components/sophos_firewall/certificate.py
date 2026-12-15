@@ -19,8 +19,11 @@ from homeassistant.util.ssl import get_default_context, get_default_no_verify_co
 
 from .sophos_client import SophosConnectionError
 
-# A handshake is one round trip or two; the firewall answers it at once even
-# while an XML request is in progress (it is the web server, not the API).
+# A handshake is one round trip or two. Three handshakes on SFOS 22.0.1
+# answered at once (#151), but none was timed while an XML request, above all
+# a write of up to 60 s, was in progress: unmeasured. Reconfigure runs one
+# while the entry polls; if the firewall held it behind a write, it would end
+# here as "cannot connect".
 HANDSHAKE_TIMEOUT = 10
 
 

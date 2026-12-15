@@ -322,7 +322,8 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, CONF_CERTIFICATE_SHA256: fingerprint}
     )
-    _LOGGER.info("Pinned the certificate of %s (SHA-256 %s)", host, fingerprint)
+    # Without the value: diagnostics redact it, and the notice shows it (#170).
+    _LOGGER.info("Pinned the certificate of %s", host)
     async_raise_issue(
         hass, entry, ISSUE_CERTIFICATE_PINNED,
         fingerprint=certificate.format_fingerprint(fingerprint),
