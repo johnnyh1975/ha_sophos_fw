@@ -111,7 +111,9 @@ as the firewall later. When the certificate changes, Home Assistant asks
 again ("certificate changed" in [Troubleshooting](#7-troubleshooting)).
 
 If Home Assistant already trusts the certificate, for example one from Let's
-Encrypt, the step suggests turning "Verify TLS certificate" on instead.
+Encrypt, the step suggests turning "Verify TLS certificate" on instead. This
+needs the firewall's name as host, the one in the certificate; with its IP
+address the certificate is remembered instead.
 Verification keeps working when the certificate is renewed; a remembered
 certificate has to be confirmed again after every renewal.
 
@@ -252,7 +254,7 @@ What this does not cover:
       # ...
   ```
 - **A helper that drives a block can be toggled by every user who sees it.**
-  That is the point of *Block a device with a switch*: the automation reacts
+  That is the point of *Block devices with a switch*: the automation reacts
   to the helper, and the admin check doesn't cover the helper. For a device a
   child shouldn't control, use the schedule blueprint, or keep the helper off
   the child's dashboards.
@@ -429,8 +431,8 @@ MAC host. They need *Allow changes* and the "MAC hosts" source.
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| [Block a device on a schedule](../blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). Outside the chosen days' windows the start and end times change nothing; a Home Assistant start, the firewall coming back, or a manual run set the scheduled state (unblocked, unless an overnight block from the day before is still running). | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
-| [Block a device with a switch](../blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the device while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
+| [Block devices on a schedule](../blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). Outside the chosen days' windows the start and end times change nothing; a Home Assistant start, the firewall coming back, or a manual run set the scheduled state (unblocked, unless an overnight block from the day before is still running). | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
+| [Block devices with a switch](../blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the devices while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
 
 - **Catching up:** when Home Assistant starts, and when the firewall is
   reachable again after an outage (30 seconds after its rule switch is back),
