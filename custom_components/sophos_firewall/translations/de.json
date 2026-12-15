@@ -554,10 +554,10 @@
       "message": "{name}: Die Firewall hat die Änderung bestätigt, aber beim Nachlesen ist sie nicht da. Bitte prüfe die Gruppe in der Weboberfläche."
     },
     "source_any": {
-      "message": "Die Quelle der Regel {name} ist „Any“. Mit {network} gälte die Regel nur noch für dieses Objekt, deshalb wurde nichts geändert."
+      "message": "Die Quelle der Regel {name} ist „Any“. {network} hinzuzufügen würde die Regel auf das Hinzugefügte beschränken, darum wurde nichts geändert."
     },
     "last_source": {
-      "message": "{network} ist das letzte Quell-Netz der Regel {name}. Ohne es gälte die Regel für „Any“, deshalb wurde nichts geändert."
+      "message": "{network} zu entfernen würde die Regel {name} ohne Quellnetzwerke lassen und für „Any“ öffnen, darum wurde nichts geändert."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} ist kein Schalter einer Firewall-Regel von {title}."
@@ -596,6 +596,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-Agent antwortet nicht",
       "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: getippte Namen in einer Automation",
+      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
     },
     "certificate_pinned": {
       "title": "{title}: Zertifikat gemerkt",
@@ -698,7 +702,7 @@
     },
     "add_to_rule": {
       "name": "Zu Regel hinzufügen",
-      "description": "Nimmt ein Host-Objekt (IP-Host, Host-Gruppe, MAC-Host …) in die Quell-Netze einer Firewall-Regel auf. Wird abgelehnt, wenn die Quelle der Regel „Any“ ist, weil die Regel dann nur noch für dieses Objekt gälte. Braucht die Option „Änderungen erlauben“.",
+      "description": "Fügt Host-Objekte den Quellnetzwerken einer Firewall-Regel hinzu, alle in einer Änderung. Wird abgelehnt, wenn die Quelle der Regel „Any“ ist, weil die Regel dann nur noch für diese Objekte gilt. Braucht die Option „Änderungen erlauben“.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -706,25 +710,25 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
         },
         "network_device": {
-          "name": "MAC-Host-Gerät",
-          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
+          "name": "MAC-Host-Geräte",
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },
     "remove_from_rule": {
       "name": "Aus Regel entfernen",
-      "description": "Entfernt ein Host-Objekt aus den Quell-Netzen einer Firewall-Regel. Für das letzte wird es abgelehnt, weil die Regel dann für „Any“ gälte. Braucht die Option „Änderungen erlauben“.",
+      "description": "Entfernt Host-Objekte aus den Quellnetzwerken einer Firewall-Regel, alle in einer Änderung. Wird abgelehnt, wenn keines übrig bliebe, weil die Regel dann für „Any“ gilt. Braucht die Option „Änderungen erlauben“.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -732,19 +736,19 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
         },
         "network_device": {
-          "name": "MAC-Host-Gerät",
-          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
+          "name": "MAC-Host-Geräte",
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },

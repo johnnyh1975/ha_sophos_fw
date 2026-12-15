@@ -35,7 +35,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -851,24 +851,30 @@ class SophosClient:
 
     # ── Firewall rules: source networks ───────────────────────────────────────
 
-    async def set_rule_source(self, rule: str, network: str, present: bool) -> bool:
-        """Add a network object to a firewall rule's source networks, or remove it.
+    async def set_rule_source(
+        self, rule: str, networks: Sequence[str], present: bool
+    ) -> dict[str, bool]:
+        """Add network objects to a firewall rule's source networks, or remove them.
 
-        ``network`` is the name of any host object the firewall offers there
-        (IP host, IP host group, MAC host …). Shape: the rule's NetworkPolicy
+        ``networks`` are names of host objects the firewall offers there
+        (IP host, IP host group, MAC host …), all changed in one
+        read-modify-write: one read, one write, one read-back (#165).
+        Duplicates count once. Shape: the rule's NetworkPolicy
         (or UserPolicy) holds <SourceNetworks><Network>name</Network>…; no
         SourceNetworks means "Any" (Sophos API docs, firewall rule; field data
         behind ha-sophos `modify_firewall_rule_source_networks`, SFOS 22.0.1).
 
         Two changes are refused because they would change what the rule
-        means (guards from ha-sophos, field-proven):
-        - adding to a rule whose source is "Any": it would then match this
-          one object only (code "source_any")
-        - removing the last source network: the rule would match "Any"
-          (code "last_source")
-        Returns False if nothing had to change.
+        means (guards from ha-sophos, field-proven); they apply to the
+        result of the whole call, and nothing is written then:
+        - adding to a rule whose source is "Any": it would then match the
+          added objects only (code "source_any")
+        - removing every remaining source network: the rule would match
+          "Any" (code "last_source")
+        Returns, per network, whether it had to change.
         """
-        changed = True
+        wanted = list(dict.fromkeys(networks))  # dedupe, keep the order
+        changed: dict[str, bool] = dict.fromkeys(wanted, False)
 
         def sources(elem: ET.Element) -> list[str]:
             networks = _rule_policy(elem).find("SourceNetworks")
@@ -877,38 +883,37 @@ class SophosClient:
             return [(n.text or "").strip() for n in networks.findall("Network") if (n.text or "").strip()]
 
         def change(elem: ET.Element) -> bool:
-            nonlocal changed
             current = sources(elem)
-            networks = _rule_policy(elem).find("SourceNetworks")
+            source = _rule_policy(elem).find("SourceNetworks")
             if present:
-                if network in current:
-                    changed = False
-                    return False
-                if networks is None or not current:
-                    raise SophosWriteError(
-                        f"The source of rule {rule!r} is 'Any'; adding {network!r} would "
-                        "restrict it to that object only",
-                        code="source_any",
-                    )
-                ET.SubElement(networks, "Network").text = network
-                return True
-            if network not in current or networks is None:
-                changed = False
-                return False
-            if len(current) == 1:
-                raise SophosWriteError(
-                    f"{network!r} is the last source network of rule {rule!r}; removing "
-                    "it would open the rule to 'Any'",
-                    code="last_source",
-                )
-            for entry in networks.findall("Network"):
-                if (entry.text or "").strip() == network:
-                    networks.remove(entry)
-            return True
+                todo = [n for n in wanted if n not in current]
+                if todo:
+                    if source is None or not current:
+                        raise SophosWriteError(
+                            f"The source of rule {rule!r} is 'Any'; adding {todo!r} would "
+                            "restrict it to these objects only",
+                            code="source_any",
+                        )
+                    for name in todo:
+                        ET.SubElement(source, "Network").text = name
+            else:
+                todo = [n for n in wanted if n in current]
+                if todo and source is not None:  # todo implies source (current is not empty)
+                    if not set(current) - set(todo):
+                        raise SophosWriteError(
+                            f"Removing {todo!r} would leave rule {rule!r} without source "
+                            "networks and open it to 'Any'",
+                            code="last_source",
+                        )
+                    for entry in source.findall("Network"):
+                        if (entry.text or "").strip() in todo:
+                            source.remove(entry)
+            changed.update({n: n in todo for n in wanted})
+            return bool(todo)
 
         await self._modify_record(
             XML_TAG_FIREWALL_RULE, rule, change,
-            verify=lambda e: (network in sources(e)) == present,
+            verify=lambda e: all((n in sources(e)) == present for n in wanted),
         )
         return changed
 

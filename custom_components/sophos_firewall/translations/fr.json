@@ -554,10 +554,10 @@
       "message": "{name} : le pare-feu a confirmé la modification, mais la relecture du groupe montre qu'elle n'a pas été appliquée. Vérifiez le groupe dans l'interface d'administration web."
     },
     "source_any": {
-      "message": "La source de la règle {name} est « Any ». Ajouter {network} limiterait la règle à ce seul objet, rien n'a donc été modifié."
+      "message": "La source de la règle {name} est « Any ». Ajouter {network} limiterait la règle à ce qui est ajouté, donc rien n'a été modifié."
     },
     "last_source": {
-      "message": "{network} est le dernier réseau source de la règle {name}. Le retirer ouvrirait la règle à « Any », rien n'a donc été modifié."
+      "message": "Retirer {network} laisserait la règle {name} sans réseau source et l'ouvrirait à « Any », donc rien n'a été modifié."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} n'est pas un interrupteur de règle de pare-feu de {title}."
@@ -596,6 +596,10 @@
     "snmp_unreachable_v3": {
       "title": "{title} : l'agent SNMP ne répond pas",
       "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title} : noms saisis dans une automatisation",
+      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."
     },
     "certificate_pinned": {
       "title": "{title} : certificat mémorisé",
@@ -698,7 +702,7 @@
     },
     "add_to_rule": {
       "name": "Ajouter à une règle",
-      "description": "Ajoute un objet hôte (hôte IP, groupe d'hôtes, hôte MAC…) aux réseaux source d'une règle de pare-feu. Refusé si la source de la règle est « Any », car la règle ne s'appliquerait alors plus qu'à cet objet. Nécessite l'option « Autoriser les modifications ».",
+      "description": "Ajoute des objets hôte aux réseaux source d'une règle du pare-feu, tous en une seule modification. Refusé si la source de la règle est « Any », car la règle ne s'appliquerait plus qu'à ces objets. Nécessite l'option « Autoriser les modifications ».",
       "fields": {
         "config_entry_id": {
           "name": "Pare-feu",
@@ -706,25 +710,25 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
         },
         "network_device": {
-          "name": "Appareil hôte MAC",
-          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
+          "name": "Appareils hôte MAC",
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },
     "remove_from_rule": {
       "name": "Retirer d'une règle",
-      "description": "Retire un objet hôte des réseaux source d'une règle de pare-feu. Refusé pour le dernier, car la règle s'appliquerait alors à « Any ». Nécessite l'option « Autoriser les modifications ».",
+      "description": "Retire des objets hôte des réseaux source d'une règle du pare-feu, tous en une seule modification. Refusé s'il n'en resterait aucun, car la règle s'appliquerait alors à « Any ». Nécessite l'option « Autoriser les modifications ».",
       "fields": {
         "config_entry_id": {
           "name": "Pare-feu",
@@ -732,19 +736,19 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
         },
         "network_device": {
-          "name": "Appareil hôte MAC",
-          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
+          "name": "Appareils hôte MAC",
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },

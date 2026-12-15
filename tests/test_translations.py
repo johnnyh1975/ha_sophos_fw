@@ -204,9 +204,18 @@ def test_no_hard_coded_icons(platform: str) -> None:
 def test_issue_translations_exist() -> None:
     import re
 
-    from custom_components.sophos_firewall.issues import ISSUES, SNMP_UNREACHABLE_V3_TEXT
+    from custom_components.sophos_firewall.issues import (
+        DEPRECATED_TYPED_ACTIONS,
+        ISSUE_DEPRECATED_TYPED_FIELDS,
+        ISSUES,
+        SNMP_UNREACHABLE_V3_TEXT,
+        deprecated_typed_fields,
+    )
 
-    for kind in (*ISSUES, SNMP_UNREACHABLE_V3_TEXT):
+    # The per-action deprecation issues share one text.
+    per_action = {deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS}
+    kinds = [kind for kind in ISSUES if kind not in per_action]
+    for kind in (*kinds, SNMP_UNREACHABLE_V3_TEXT, ISSUE_DEPRECATED_TYPED_FIELDS):
         issue = STRINGS["issues"][kind]
         # A fixable issue has a fix flow instead of a description (hassfest:
         # the two exclude each other).
@@ -217,4 +226,5 @@ def test_issue_translations_exist() -> None:
             texts.append(issue["description"])
         for field, text in enumerate(texts):
             placeholders = set(re.findall(r"{(\w+)}", text))
-            assert placeholders <= {"title", "host", "code", "fingerprint", "pinned", "presented"}, f"{kind}.{field}: {placeholders}"
+            allowed = {"title", "host", "code", "action", "fingerprint", "pinned", "presented"}
+            assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"

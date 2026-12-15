@@ -554,10 +554,10 @@
       "message": "{name}: zapora potwierdziła zmianę, ale ponowny odczyt grupy pokazuje, że nie została zastosowana. Sprawdź grupę w panelu administracyjnym WWW."
     },
     "source_any": {
-      "message": "Źródłem reguły {name} jest „Any”. Dodanie {network} ograniczyłoby regułę tylko do tego obiektu, więc niczego nie zmieniono."
+      "message": "Źródłem reguły {name} jest „Any”. Dodanie {network} ograniczyłoby regułę do tego, co dodano, więc nic nie zmieniono."
     },
     "last_source": {
-      "message": "{network} to ostatnia sieć źródłowa reguły {name}. Jej usunięcie otworzyłoby regułę na „Any”, więc niczego nie zmieniono."
+      "message": "Usunięcie {network} zostawiłoby regułę {name} bez sieci źródłowych i otworzyło ją na „Any”, więc nic nie zmieniono."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} nie jest przełącznikiem reguły zapory we wpisie {title}."
@@ -596,6 +596,10 @@
     "snmp_unreachable_v3": {
       "title": "{title}: agent SNMP nie odpowiada",
       "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: wpisane nazwy w automatyzacji",
+      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."
     },
     "certificate_pinned": {
       "title": "{title}: certyfikat zapamiętany",
@@ -698,7 +702,7 @@
     },
     "add_to_rule": {
       "name": "Dodaj do reguły",
-      "description": "Dodaje obiekt hosta (host IP, grupa hostów, host MAC …) do sieci źródłowych reguły zapory. Odrzucane, jeśli źródłem reguły jest „Any”, bo reguła dotyczyłaby wtedy tylko tego obiektu. Wymaga opcji „Zezwalaj na zmiany”.",
+      "description": "Dodaje obiekty hostów do sieci źródłowych reguły zapory, wszystkie w jednej zmianie. Odrzucane, jeśli źródłem reguły jest „Any”, bo reguła obejmowałaby wtedy tylko te obiekty. Wymaga opcji „Zezwalaj na zmiany”.",
       "fields": {
         "config_entry_id": {
           "name": "Zapora",
@@ -706,25 +710,25 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
         },
         "network_device": {
-          "name": "Urządzenie hosta MAC",
-          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "name": "Urządzenia hostów MAC",
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },
     "remove_from_rule": {
       "name": "Usuń z reguły",
-      "description": "Usuwa obiekt hosta z sieci źródłowych reguły zapory. Odrzucane dla ostatniego, bo reguła dotyczyłaby wtedy „Any”. Wymaga opcji „Zezwalaj na zmiany”.",
+      "description": "Usuwa obiekty hostów z sieci źródłowych reguły zapory, wszystkie w jednej zmianie. Odrzucane, jeśli nie zostałby żaden, bo reguła obejmowałaby wtedy „Any”. Wymaga opcji „Zezwalaj na zmiany”.",
       "fields": {
         "config_entry_id": {
           "name": "Zapora",
@@ -732,19 +736,19 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
         },
         "network_device": {
-          "name": "Urządzenie hosta MAC",
-          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "name": "Urządzenia hostów MAC",
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },

@@ -21,6 +21,15 @@ unavailable and are logged once:
   the pinned one, so the XML API is not used (#151). Fixable: the repair
   flow (``repairs.py``) shows both fingerprints and pins the new one once
   the user confirms it. Cleared as soon as the XML API answers again.
+* ``deprecated_typed_fields_<action>`` — an automation or script called
+  *Add to rule* or *Remove from rule* with a typed rule or host name (#165).
+  They still work for one release. One issue per action, so each names its
+  own; both share the text ``deprecated_typed_fields``. It is not cleared by
+  the integration: the user ignores it after changing the automation. Once
+  ignored it stays hidden, also when a typed call runs again: Home Assistant
+  keeps ``dismissed_version`` when an issue is created again
+  (``issue_registry.async_get_or_create``, HA 2026.10), so the log warning,
+  once per action and entry after each start, is what remains (#173 review).
 
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
@@ -37,6 +46,18 @@ from .const import DOMAIN
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
+#: Text of the deprecated-typed-fields issues; see deprecated_typed_fields().
+ISSUE_DEPRECATED_TYPED_FIELDS = "deprecated_typed_fields"
+#: The actions that still accept typed names (#165).
+DEPRECATED_TYPED_ACTIONS = ("add_to_rule", "remove_from_rule")
+
+
+def deprecated_typed_fields(action: str) -> str:
+    """The issue kind for typed names in one action."""
+    return f"{ISSUE_DEPRECATED_TYPED_FIELDS}_{action}"
+
+
+_DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS)
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
 ISSUES = (
@@ -44,6 +65,7 @@ ISSUES = (
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_CERTIFICATE_CHANGED,
+    *_DEPRECATED,
 )
 #: Issues with a repair flow in repairs.py.
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
@@ -52,7 +74,7 @@ FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
 #: would vanish at the next restart before the user saw it (review of #151).
 _PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
 #: Issues that inform rather than block: shown as warnings.
-_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED)
+_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED, *_DEPRECATED)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"

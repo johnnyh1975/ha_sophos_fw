@@ -96,7 +96,8 @@ add_to_rule:
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
-          # MAC lists are valid rule sources too.
+          # MAC lists are valid rule sources too. Several go into one write (#165).
+          multiple: true
           filter:
             - integration: sophos_firewall
               model: MAC host
@@ -127,7 +128,8 @@ remove_from_rule:
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
-          # MAC lists are valid rule sources too.
+          # MAC lists are valid rule sources too. Several go into one write (#165).
+          multiple: true
           filter:
             - integration: sophos_firewall
               model: MAC host
