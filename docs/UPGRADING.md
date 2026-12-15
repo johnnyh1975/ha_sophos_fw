@@ -10,7 +10,8 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
-| 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code |
+| 1.4.0 | [1.5.0](#to-150-from-140) |
+| 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code, then 1.5.0 |
 | 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
 | 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2), then 1.4.0rc1 |
 | 1.4.0b1 | [1.4.0b2](#to-140b2-from-140b1), then 1.4.0b3 and 1.4.0rc1 |
@@ -23,6 +24,23 @@ Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
 
 ---
+
+## To 1.5.0 (from 1.4.0)
+
+*Applies to:* "Verify TLS certificate" off, the usual setting with the
+firewall's own certificate.
+
+- **Compare one fingerprint.** At the first start, the integration remembers
+  the certificate the firewall presents and shows its SHA-256 fingerprint in
+  a repair notice, "certificate remembered". Compare it with the firewall
+  (web admin console, **Certificates**, the certificate of the admin
+  console), then ignore the notice. If it does not match, see
+  "certificate changed" in [Troubleshooting](USER_GUIDE.md#7-troubleshooting)
+  ([#151](https://github.com/johnnyh1975/ha_sophos_fw/issues/151)).
+- **After renewing or replacing the firewall's certificate**, confirm the new
+  one under *Settings → Repairs*. Until then the XML entities are
+  unavailable. A certificate from a CA that Home Assistant trusts avoids
+  this: turn "Verify TLS certificate" on under *Reconfigure*.
 
 ## To 1.4.0 (from 1.4.0rc1)
 

@@ -94,6 +94,27 @@ Then *Settings → Devices & services → Add integration → "Sophos Firewall"*
 The connection is checked at once. Wrong credentials, an unreachable firewall,
 denied API access and an untrusted certificate are reported in the form.
 
+### The firewall's certificate
+
+*Applies to:* "Verify TLS certificate" off.
+
+Before the password is sent, the integration shows the certificate the
+firewall presents, as its SHA-256 fingerprint:
+
+<img src="images/setup-certificate.png" alt="Confirm the firewall's certificate: its SHA-256 fingerprint and where to compare it" width="450">
+
+Compare it with the firewall: in its web admin console, open **Certificates**
+and the certificate of the admin console (by default ApplianceCertificate).
+If it matches, submit. Home Assistant remembers the certificate and connects
+only to a firewall that presents it, so nothing on the network path can pose
+as the firewall later. When the certificate changes, Home Assistant asks
+again ("certificate changed" in [Troubleshooting](#7-troubleshooting)).
+
+If Home Assistant already trusts the certificate, for example one from Let's
+Encrypt, the step suggests turning "Verify TLS certificate" on instead.
+Verification keeps working when the certificate is renewed; a remembered
+certificate has to be confirmed again after every renewal.
+
 ### Step 2: SNMP
 
 <img src="images/setup-snmp.png" alt="The SNMP step: SNMPv3 (recommended), SNMPv2c or without SNMP" width="450">
@@ -269,7 +290,10 @@ Every source with its default, and every interval with its range:
 
 - **Host, port, credentials, TLS verification:** *⋮ → Reconfigure*. Entities
   and their history are kept. Leave the password empty to keep the stored
-  one, for example when only the address changed.
+  one, for example when only the address changed. With verification off, a
+  certificate that differs from the remembered one is shown to confirm, as
+  in [setup](#the-firewalls-certificate); turning verification on forgets
+  the remembered certificate.
 - **Password rejected:** Home Assistant starts re-authentication by itself.
 
 ---
@@ -547,6 +571,29 @@ XML queries pause until then; SNMP keeps running.
 "Verify TLS certificate" is on, and the firewall presents a certificate Home
 Assistant does not trust, such as its own self-signed one. Turn the option
 off, or give the firewall a certificate from a CA that Home Assistant trusts.
+
+**Repair "certificate changed"**
+The firewall presents a different certificate than the one Home Assistant
+remembers. The integration sends nothing and its XML entities are
+unavailable; SNMP keeps running. Expected after you replaced or renewed the
+certificate on the firewall. Choose *Fix*: it shows the remembered and the
+new fingerprint. Compare the new one with the firewall as in
+[setup](#the-firewalls-certificate) and submit only if it matches. If nobody
+changed the certificate, something between Home Assistant and the firewall
+may present its own: check your network first. *Reconfigure* confirms a new
+certificate as well.
+
+**Repair notice "certificate remembered"**
+Shown once after updating to 1.5.0 when "Verify TLS certificate" is off: the
+integration remembered the certificate the firewall presented at the first
+start and shows its fingerprint. Compare it with the firewall, then ignore
+the notice. If it does not match, see
+"certificate changed" in [Troubleshooting](#7-troubleshooting).
+
+**"The firewall presents a different certificate than the one confirmed for it"**
+Shown when re-entering the password while the certificate has changed.
+Confirm the new certificate first, with *Fix* under *Settings → Repairs* or
+with *Reconfigure*.
 
 **Setup fails with "Cannot reach the firewall"**
 Check host, port (usually 4444) and HTTPS under *Administration → Device
