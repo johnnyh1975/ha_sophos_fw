@@ -42,6 +42,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
+    CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
     CONFIG_ENTRY_VERSION,
@@ -94,7 +95,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     started = time.monotonic()
     _async_clear_issues_when_disabled(hass, entry)
     host: str = entry.data[CONF_HOST]
-    session = xml_session.create_xml_session(entry.data.get(CONF_VERIFY_SSL, False))
+    session = xml_session.create_xml_session(
+        entry.data.get(CONF_VERIFY_SSL, False),
+        fingerprint=entry.data.get(CONF_CERTIFICATE_SHA256),
+    )
     entry.async_on_unload(session.close)
 
     async def _close_session(_: Event) -> None:

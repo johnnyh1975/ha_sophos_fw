@@ -79,7 +79,7 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
     """
     api = FakeSophosApi().register(aioclient_mock)
 
-    def create_session(verify_ssl: bool) -> Any:
+    def create_session(verify_ssl: bool, **_: Any) -> Any:
         return api.track(aioclient_mock.create_session(hass.loop))
 
     with patch(
