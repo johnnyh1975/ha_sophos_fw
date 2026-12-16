@@ -8,7 +8,7 @@ blueprint:
 
 
     **Set up once on the firewall** (README, "Block a device by MAC"): a MAC
-    host for the device, a placeholder MAC host, and a "Drop" rule at the top
+    host for each device, a placeholder MAC host, and a "Drop" rule at the top
     with only the placeholder as its source.
 
 
