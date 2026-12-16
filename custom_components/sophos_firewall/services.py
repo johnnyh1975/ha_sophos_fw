@@ -28,6 +28,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.json import JsonValueType
 
+from .changes import (
+    KIND_HOST_GROUP,
+    KIND_MAC_HOST,
+    KIND_RULE_SOURCE,
+    KIND_URL_GROUP,
+    async_fire_change,
+)
 from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
 from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
@@ -191,12 +198,6 @@ def _entry(hass: HomeAssistant, call: ServiceCall) -> ConfigEntry:
     return entry
 
 
-def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
-    """The XML client of the targeted entry, if it is loaded and may write."""
-    client: SophosClient = _entry(hass, call).runtime_data.xml.client
-    return client
-
-
 def _picked_rule(hass: HomeAssistant, entry: ConfigEntry, entity_id: str) -> str:
     """The exact rule name behind a firewall rule switch of this entry.
 
@@ -259,17 +260,24 @@ def _raise(
 
 
 async def _set_url(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_URL_GROUP]
     try:
         changed = await client.set_url_in_group(group, call.data[ATTR_URL], present)
     except SophosError as err:
         _raise(err, group)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_URL_GROUP, group, context=call.context,
+            details={"url": call.data[ATTR_URL], "added": present},
+        )
     return {"changed": changed}
 
 
 async def _block_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_HOST_GROUP]
     ip = call.data[ATTR_IP_ADDRESS]
     name = call.data.get(ATTR_HOST_NAME) or f"HA {ip}"
@@ -277,16 +285,27 @@ async def _block_device(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
         changed, host = await client.block_ip_in_group(group, ip, name)
     except SophosError as err:
         _raise(err, group, host_name=name)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_HOST_GROUP, group, context=call.context,
+            details={"ip_address": ip, "added": True},
+        )
     return {"changed": changed, "host": host}
 
 
 async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_HOST_GROUP]
     try:
         changed, hosts = await client.unblock_ip_in_group(group, call.data[ATTR_IP_ADDRESS])
     except SophosError as err:
         _raise(err, group)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_HOST_GROUP, group, context=call.context,
+            details={"ip_address": call.data[ATTR_IP_ADDRESS], "added": False},
+        )
     removed: list[JsonValueType] = list(hosts)
     return {"changed": changed, "hosts": removed}
 
@@ -311,6 +330,11 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
     except SophosError as err:
         _raise(err, rule, network=", ".join(dict.fromkeys(networks)))
     result: dict[str, JsonValueType] = dict(per_network)
+    if changed_networks := [name for name, changed in per_network.items() if changed]:
+        async_fire_change(
+            hass, entry, KIND_RULE_SOURCE, rule, context=call.context,
+            details={"networks": changed_networks, "added": present},
+        )
     return {"changed": any(per_network.values()), "networks": result}
 
 
@@ -388,6 +412,11 @@ async def _create_mac_host(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
         _raise(err, name)
     except SophosError as err:
         _raise(err, name)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_MAC_HOST, host, context=call.context,
+            details={"mac_address": mac},
+        )
     # MAC hosts are in the static tier (30 min): show the new one right away
     if changed and coordinator.endpoint_configured(EP_MAC_HOSTS):
         coordinator.async_schedule_refresh_endpoints(EP_MAC_HOSTS)
