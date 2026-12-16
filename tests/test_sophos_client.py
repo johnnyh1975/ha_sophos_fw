@@ -92,8 +92,28 @@ async def test_parses_all_record_types(client: SophosClient) -> None:
         "PortB": Interface("PortB", False, "WAN", "DHCP", "Auto Negotiate", "1500", "PortB"),
     }
     assert await client.get_firewall_rules() == {
-        "Allow LAN to IoT": FirewallRule("Allow LAN to IoT", True, "Accept", "Network", "IPv4"),
-        "Block Guest": FirewallRule("Block Guest", False, "Drop", "Network", "IPv4"),
+        "Allow LAN to IoT": FirewallRule(
+            "Allow LAN to IoT", True, "Accept", "Network", "IPv4",
+            position="Top",
+            fields=(
+                "Description", "IPFamily", "Name", "NetworkPolicy/Action",
+                "NetworkPolicy/DestinationZones/Zone", "NetworkPolicy/LogTraffic",
+                "NetworkPolicy/Schedule", "NetworkPolicy/SkipLocalDestined",
+                "NetworkPolicy/SourceZones/Zone", "PolicyType", "Position", "Status",
+            ),
+        ),
+        "Block Guest": FirewallRule(
+            "Block Guest", False, "Drop", "Network", "IPv4",
+            source_networks=("Guest Devices", "Kids Tablet"),
+            position="After",
+            after="Allow LAN to IoT",
+            fields=(
+                "After/Name", "Description", "IPFamily", "Name", "NetworkPolicy/Action",
+                "NetworkPolicy/LogTraffic", "NetworkPolicy/Schedule",
+                "NetworkPolicy/SkipLocalDestined", "NetworkPolicy/SourceNetworks/Network",
+                "NetworkPolicy/SourceZones/Zone", "PolicyType", "Position", "Status",
+            ),
+        ),
     }
     assert await client.get_web_filter_policies() == {
         "Kids": WebFilterPolicy("Kids", "Deny"),

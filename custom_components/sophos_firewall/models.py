@@ -45,6 +45,15 @@ class FirewallRule:
     action: str | None = None
     policy_type: str | None = None
     ip_family: str | None = None
+    # Read for the diagnostics only, to answer #175 from real firewalls: the
+    # rule's source networks (empty: none listed, which SFOS reads as
+    # "Any"), its position as sent (the update templates use "Top",
+    # "Bottom" and "After" with <After><Name>), the rule it follows, and
+    # the paths of all fields the firewall sent.
+    source_networks: tuple[str, ...] = ()
+    position: str | None = None
+    after: str | None = None
+    fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
