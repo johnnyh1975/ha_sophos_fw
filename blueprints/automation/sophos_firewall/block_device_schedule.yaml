@@ -8,7 +8,7 @@ blueprint:
 
 
     **Set up once on the firewall** (README, "Block a device by MAC"): a MAC
-    host for the device, a placeholder MAC host, and a "Drop" rule at the top
+    host for each device, a placeholder MAC host, and a "Drop" rule at the top
     with only the placeholder as its source.
 
 
@@ -18,7 +18,7 @@ blueprint:
 
     When Home Assistant starts, and when the firewall becomes reachable
     again, the blueprint sets the state that should apply right now, so a
-    missed unblock time does not leave the device blocked.
+    missed unblock time does not leave the devices blocked.
 
 
     **Use a block rule of its own for this schedule.** At the end of the

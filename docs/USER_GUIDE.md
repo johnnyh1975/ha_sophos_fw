@@ -114,6 +114,12 @@ If Home Assistant already trusts the certificate, for example one from Let's
 Encrypt, the step suggests turning "Verify TLS certificate" on instead. This
 needs the firewall's name as host, the one in the certificate; with its IP
 address the certificate is remembered instead.
+A certificate from elsewhere, such as another Let's Encrypt client or a
+company CA, works the same way once you select it as the admin console
+certificate under **Certificates**. The name has to resolve, from Home
+Assistant, to an address where the firewall answers on the API port:
+preferably its LAN address, through local DNS. A public name that points to
+the WAN address works too, but only while that address stays the same.
 Verification keeps working when the certificate is renewed; a remembered
 certificate has to be confirmed again after every renewal.
 
