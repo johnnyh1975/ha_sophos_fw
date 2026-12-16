@@ -23,6 +23,7 @@ from .const import (
     CONF_WRITE_ACCESS,
     DOMAIN,
     EP_FIREWALL_RULES,
+    EP_MAC_HOSTS,
     EP_TUNNELS,
     EP_WEB_FILTER,
     EP_WIRELESS,
@@ -30,6 +31,7 @@ from .const import (
 )
 from .changes import (
     KIND_FIREWALL_RULE,
+    KIND_INTERNET_ACCESS,
     KIND_IPSEC_CONNECTION,
     KIND_WEB_FILTER,
     KIND_WIRELESS_NETWORK,
@@ -43,7 +45,17 @@ from .entity import (
     async_require_admin,
     async_setup_dynamic_entities,
 )
-from .models import FirewallRule, SnmpData, VpnTunnel, WebFilterPolicy, WirelessNetwork, XmlData
+from .mac_hosts import mac_host_device_info
+from .models import (
+    FirewallRule,
+    MacHost,
+    SnmpData,
+    VpnTunnel,
+    WebFilterPolicy,
+    WirelessNetwork,
+    XmlData,
+)
+from .parental import async_check_rule, parental_devices, parental_rule
 from .sophos_client import SophosAPIError, SophosClient, SophosError
 
 # No limit here: SophosClient sends one request at a time anyway (its request
@@ -62,11 +74,16 @@ async def async_setup_entry(
     if not entry.options.get(CONF_WRITE_ACCESS, False):
         # Switches from a period with write access would otherwise linger as
         # unavailable entities. Configuration-driven, so remove_all is safe.
-        for family in ("switch_fwrule_", "switch_webfilter_", "switch_wlan_", "switch_ipsec_"):
+        for family in (
+            "switch_fwrule_", "switch_webfilter_", "switch_wlan_", "switch_ipsec_",
+            "internet_access_",
+        ):
             async_remove_stale_entities(hass, entry, "switch", family, (), remove_all=True)
+        async_check_rule(hass, entry, entry.runtime_data.xml)  # clears its issues
         return
 
     runtime = entry.runtime_data
+    _setup_parental_control(hass, entry, async_add_entities)
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "switch", async_add_entities,
         [
@@ -98,6 +115,39 @@ async def async_setup_entry(
             ),
         ],
     )
+
+
+def _setup_parental_control(
+    hass: HomeAssistant, entry: SophosConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """The "Internet access" switches and the rule checks (R12, R9a, #175)."""
+    xml = entry.runtime_data.xml
+    rule = parental_rule(entry)
+    chosen = frozenset(parental_devices(entry))
+    if rule is None or not chosen:
+        async_remove_stale_entities(hass, entry, "switch", "internet_access_", (), remove_all=True)
+    else:
+
+        def items(data: XmlData) -> dict[str, MacHost] | None:
+            if data.mac_hosts is None:
+                return None
+            return {
+                f"internet_access_{name}": host
+                for name, host in data.mac_hosts.items()
+                if name in chosen and host.macs
+            }
+
+        async_setup_dynamic_entities(
+            hass, entry, xml, "switch", async_add_entities,
+            [
+                DynamicFamily(
+                    "internet_access_", EP_MAC_HOSTS, items,
+                    lambda coordinator, host: SophosInternetAccessSwitch(coordinator, host, rule),
+                ),
+            ],
+        )
+    async_check_rule(hass, entry, xml)
+    entry.async_on_unload(xml.async_add_listener(lambda: async_check_rule(hass, entry, xml)))
 
 
 def _rule_items(data: XmlData) -> dict[str, FirewallRule] | None:
@@ -137,7 +187,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     its real result.
     """
 
-    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
     # The kind of change in the logbook event (R13).
     _change_kind: str
     # Means something only while a write is pending.
@@ -440,3 +490,46 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
         if tunnel is None or not tunnel.name:
             raise SophosAPIError(f"IPsec connection #{self._index} is no longer reported")
         await self._client.set_ipsec_connection_active(tunnel.name, on, slot_held=True)
+
+
+class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
+    """"Internet access" of a MAC host or MAC list (R12, #175); on = allowed.
+
+    Off while the object is a source of the parental-control rule. A tap
+    blocks or allows it in that rule, which the integration enables and
+    disables with it (``SophosClient.set_internet_access``). On the device
+    of the MAC host or list, not a config entity: it is for dashboards,
+    Assist and the watch.
+    """
+
+    _attr_translation_key = "internet_access"
+    _attr_entity_category = None
+    _change_kind = KIND_INTERNET_ACCESS
+
+    def __init__(self, coordinator: SophosXmlCoordinator, host: MacHost, rule: str) -> None:
+        super().__init__(coordinator, f"internet_access_{host.name}", EP_FIREWALL_RULES)
+        self._name = host.name
+        self._rule = rule
+        self._attr_device_info = mac_host_device_info(
+            coordinator.hass, coordinator.config_entry, host
+        )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name (the host) is prepended by Home Assistant."""
+        return "internet_access"
+
+    @property
+    def _object_name(self) -> str:
+        return self._name
+
+    def _actual(self) -> bool | None:
+        rule = (self.coordinator.data.firewall_rules or {}).get(self._rule)
+        return None if rule is None else self._name not in rule.source_networks
+
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
+
+    async def _write(self, on: bool) -> None:
+        await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)

@@ -226,5 +226,9 @@ def test_issue_translations_exist() -> None:
             texts.append(issue["description"])
         for field, text in enumerate(texts):
             placeholders = set(re.findall(r"{(\w+)}", text))
-            allowed = {"title", "host", "code", "action", "fingerprint", "pinned", "presented"}
+            allowed = {
+                "title", "host", "code", "action", "fingerprint", "pinned", "presented",
+                # parental control (parental.py)
+                "rule", "devices", "after", "objects",
+            }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"

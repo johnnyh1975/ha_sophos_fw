@@ -55,6 +55,11 @@ CONF_WRITE_ACCESS   = "write_access"
 # Users without admin rights who may still use the write switches and
 # actions (#104): a list of Home Assistant user IDs.
 CONF_ALLOWED_USERS  = "allowed_users"
+# Parental control (R12, #175): the firewall rule the integration manages
+# as its block rule, and the MAC hosts and MAC lists that get an "Internet
+# access" switch (names of the firewall objects).
+CONF_PARENTAL_RULE    = "parental_rule"
+CONF_PARENTAL_DEVICES = "parental_devices"
 
 # Polling tier intervals (seconds)
 CONF_INTERVAL_REALTIME  = "interval_realtime"

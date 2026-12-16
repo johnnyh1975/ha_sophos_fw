@@ -24,6 +24,8 @@ from . import SophosConfigEntry
 from .const import (
     CONF_ALLOWED_USERS,
     CONF_CERTIFICATE_SHA256,
+    CONF_PARENTAL_DEVICES,
+    CONF_PARENTAL_RULE,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
@@ -49,6 +51,10 @@ TO_REDACT = {
     CONF_ALLOWED_USERS,
     # Identifies the device, like a serial (#151).
     CONF_CERTIFICATE_SHA256,
+    # Parental control (R12): the children's names, and the rule's name,
+    # which the firewall rules show only as placeholders (#127).
+    CONF_PARENTAL_DEVICES,
+    CONF_PARENTAL_RULE,
 }
 
 

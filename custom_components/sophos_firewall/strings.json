@@ -131,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Allow changes",
+          "parental_control": "Parental control",
           "data": "Data and intervals",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
+          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch.",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
@@ -147,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Allow changes",
+          "parental_control": "Parental control",
           "data": "Data and intervals",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
+          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch.",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; the integration reloads once."
         }
@@ -296,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Parental control",
+        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "data": {
+          "parental_rule": "Block rule",
+          "parental_devices": "Internet access switches"
+        },
+        "data_description": {
+          "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
+          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts."
+        }
       }
     },
     "error": {
@@ -304,7 +320,9 @@
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
-      "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s."
+      "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s.",
+      "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
+      "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu."
     }
   },
   "entity": {
@@ -501,6 +519,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Internet access"
       }
     }
   },
@@ -621,6 +642,26 @@
           "cannot_connect": "Cannot reach the firewall to read its certificate. Try again once it is reachable."
         }
       }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: parental-control rule not found",
+      "description": "The rule **{rule}** chosen for parental control is no longer on the firewall at {host}, so the *Internet access* switches can't block anything.\n\nCreate the rule again with this name, or choose another rule in the integration's options under **Parental control**. This message disappears once the rule is found."
+    },
+    "parental_rule_off": {
+      "title": "{title}: blocking has no effect",
+      "description": "The parental-control rule **{rule}** is switched off on the firewall, so {devices} still have internet access although their switches show them blocked.\n\nTurn the rule on in the firewall's web admin (**Rules and policies > Firewall rules**), or turn one of these *Internet access* switches off again: Home Assistant turns the rule on with every block."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: parental-control rule does not block",
+      "description": "The action of the parental-control rule **{rule}** is *{action}*, so the devices in it are let through, not blocked.\n\nSet the action to *Drop* or *Reject* in the firewall's web admin (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: parental-control rule is not the first rule",
+      "description": "The parental-control rule **{rule}** comes after **{after}**. A rule above it that allows the same traffic wins, and a blocked device keeps its internet access.\n\nMove **{rule}** to the top in the firewall's web admin (**Rules and policies > Firewall rules**). This message disappears when the firewall rules are read next."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: parental-control rule holds other objects",
+      "description": "The parental-control rule **{rule}** has source networks that were not chosen in Home Assistant: {objects}. They are blocked whenever the rule is on, and no switch shows it.\n\nRemove them from the rule on the firewall, or choose them under **Parental control** in the integration's options if they should get a switch."
     }
   },
   "services": {

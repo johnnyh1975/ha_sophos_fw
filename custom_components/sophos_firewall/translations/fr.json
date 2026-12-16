@@ -131,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
+          "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur *Accès à Internet*.",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
@@ -147,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
+          "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur *Accès à Internet*.",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
@@ -296,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Contrôle parental",
+        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
+        "data": {
+          "parental_rule": "Règle de blocage",
+          "parental_devices": "Interrupteurs d'accès à Internet"
+        },
+        "data_description": {
+          "parental_rule": "La règle que gère Home Assistant. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
+          "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC."
+        }
       }
     },
     "error": {
@@ -304,7 +320,9 @@
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
-      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s."
+      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s.",
+      "parental_overlap": "{names} : figure aussi dans une liste MAC choisie. Son propre interrupteur pourrait indiquer « autorisé » alors que la liste le bloque ; choisissez soit l'appareil, soit la liste.",
+      "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu."
     }
   },
   "entity": {
@@ -501,6 +519,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Accès à Internet"
       }
     }
   },
@@ -621,6 +642,26 @@
           "cannot_connect": "Impossible de joindre le pare-feu pour lire son certificat. Réessayez quand il sera joignable."
         }
       }
+    },
+    "parental_rule_missing": {
+      "title": "{title} : règle de contrôle parental introuvable",
+      "description": "La règle **{rule}** choisie pour le contrôle parental n'existe plus sur le pare-feu {host}, donc les interrupteurs *Accès à Internet* ne peuvent rien bloquer.\n\nRecréez la règle sous ce nom ou choisissez une autre règle dans les options de l'intégration, sous **Contrôle parental**. Ce message disparaît dès que la règle est trouvée."
+    },
+    "parental_rule_off": {
+      "title": "{title} : le blocage est sans effet",
+      "description": "La règle de contrôle parental **{rule}** est désactivée sur le pare-feu, donc {devices} ont toujours accès à Internet alors que leurs interrupteurs les indiquent bloqués.\n\nActivez la règle dans l'interface web du pare-feu (**Rules and policies > Firewall rules**) ou désactivez à nouveau l'un de ces interrupteurs *Accès à Internet* : Home Assistant active la règle à chaque blocage."
+    },
+    "parental_not_blocking": {
+      "title": "{title} : la règle de contrôle parental ne bloque pas",
+      "description": "L'action de la règle de contrôle parental **{rule}** est *{action}*, donc les appareils qu'elle contient passent au lieu d'être bloqués.\n\nRéglez l'action sur *Drop* ou *Reject* dans l'interface web du pare-feu (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title} : la règle de contrôle parental n'est pas la première",
+      "description": "La règle de contrôle parental **{rule}** vient après **{after}**. Une règle au-dessus qui autorise le même trafic l'emporte, et un appareil bloqué garde son accès à Internet.\n\nPlacez **{rule}** tout en haut dans l'interface web du pare-feu (**Rules and policies > Firewall rules**). Ce message disparaît à la prochaine lecture des règles du pare-feu."
+    },
+    "parental_foreign_source": {
+      "title": "{title} : la règle de contrôle parental contient d'autres objets",
+      "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
     }
   },
   "services": {

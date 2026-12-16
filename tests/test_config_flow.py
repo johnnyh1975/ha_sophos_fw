@@ -690,7 +690,8 @@ async def test_options_change_several_pages_and_save_once(
     )
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "unsaved"
-    assert result["menu_options"] == ["snmp", "write_access", "data", "save"]
+    # Allow changes brings the parental-control page (R12).
+    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "save"]
     assert dict(entry.options) == before  # nothing written yet
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "data"}

@@ -45,11 +45,11 @@ class FirewallRule:
     action: str | None = None
     policy_type: str | None = None
     ip_family: str | None = None
-    # Read for the diagnostics only, to answer #175 from real firewalls: the
-    # rule's source networks (empty: none listed, which SFOS reads as
-    # "Any"), its position as sent (the update templates use "Top",
-    # "Bottom" and "After" with <After><Name>), the rule it follows, and
-    # the paths of all fields the firewall sent.
+    # The rule's source networks (empty: none listed, which SFOS reads as
+    # "Any"), its position as sent ("Top" for the first rule, "After" with
+    # <After><Name> for every other: field data SFOS 22.0.3, #175), the rule
+    # it follows, and the paths of all fields the firewall sent (diagnostics).
+    # Parental control (R12) reads the first three.
     source_networks: tuple[str, ...] = ()
     position: str | None = None
     after: str | None = None

@@ -131,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
+          "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -147,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
+          "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -296,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Kontrola rodzicielska",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "data": {
+          "parental_rule": "Reguła blokująca",
+          "parental_devices": "Przełączniki dostępu do internetu"
+        },
+        "data_description": {
+          "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
+          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
+        }
       }
     },
     "error": {
@@ -304,7 +320,9 @@
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
-      "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s."
+      "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s.",
+      "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
+      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu."
     }
   },
   "entity": {
@@ -501,6 +519,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Dostęp do internetu"
       }
     }
   },
@@ -621,6 +642,26 @@
           "cannot_connect": "Nie można połączyć się z zaporą, aby odczytać jej certyfikat. Spróbuj ponownie, gdy będzie osiągalna."
         }
       }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: nie znaleziono reguły kontroli rodzicielskiej",
+      "description": "Wybranej do kontroli rodzicielskiej reguły **{rule}** nie ma już na zaporze {host}, więc przełączniki *Dostęp do internetu* niczego nie zablokują.\n\nUtwórz regułę ponownie pod tą nazwą lub wybierz inną regułę w opcjach integracji, w sekcji **Kontrola rodzicielska**. Ten komunikat zniknie, gdy reguła zostanie znaleziona."
+    },
+    "parental_rule_off": {
+      "title": "{title}: blokowanie nie działa",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** jest wyłączona na zaporze, więc {devices} nadal mają dostęp do internetu, chociaż ich przełączniki pokazują blokadę.\n\nWłącz regułę w interfejsie WWW zapory (**Rules and policies > Firewall rules**) albo ponownie wyłącz jeden z tych przełączników *Dostęp do internetu*: Home Assistant włącza regułę przy każdej blokadzie."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: reguła kontroli rodzicielskiej nie blokuje",
+      "description": "Akcja reguły kontroli rodzicielskiej **{rule}** to *{action}*, więc urządzenia w niej są przepuszczane, a nie blokowane.\n\nUstaw akcję na *Drop* lub *Reject* w interfejsie WWW zapory (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: reguła kontroli rodzicielskiej nie jest pierwsza",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** stoi za **{after}**. Reguła powyżej, która zezwala na ten sam ruch, ma pierwszeństwo, a zablokowane urządzenie zachowuje dostęp do internetu.\n\nPrzesuń **{rule}** na samą górę w interfejsie WWW zapory (**Rules and policies > Firewall rules**). Ten komunikat zniknie przy następnym odczycie reguł zapory."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: reguła kontroli rodzicielskiej zawiera inne obiekty",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** ma sieci źródłowe, których nie wybrano w Home Assistant: {objects}. Są blokowane zawsze, gdy reguła jest włączona, i żaden przełącznik tego nie pokazuje.\n\nUsuń je z reguły na zaporze albo wybierz je w opcjach integracji, w sekcji **Kontrola rodzicielska**, jeśli mają dostać przełącznik."
     }
   },
   "services": {

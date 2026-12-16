@@ -954,6 +954,86 @@ class SophosClient:
         )
         return changed
 
+    # ── Parental control: the integration's own block rule (R12) ──────────────
+
+    async def set_internet_access(
+        self, rule: str, network: str, allowed: bool, *, slot_held: bool = False
+    ) -> bool:
+        """Block a MAC host or MAC list in the parental-control rule, or allow it.
+
+        The rule is the integration's own (agreed in #175): its source
+        networks are the blocked objects and its status follows them, both in
+        the one read-modify-write:
+        - blocking puts ``network`` into the sources and enables the rule;
+        - allowing takes it out; when no source is left, the rule is
+          disabled and its <SourceNetworks> block dropped.
+        The rule is never left enabled without sources: SFOS stores a rule
+        whose sources were emptied without a <SourceNetworks> block, the
+        shape of a rule with source "Any" (field data SFOS 22.0.3, #175), so
+        it would block every device. A rule found in that state is disabled
+        by the next allow, too.
+
+        Source and status in one update, a missing <SourceNetworks> block
+        appended to the policy, and a MAC list as source were all accepted
+        and read back as sent on SFOS 22.0.3 (write test, #175). Whether a
+        MAC list then blocks traffic was not tested (the test rule was off).
+        Returns False if the firewall already had the target.
+        """
+        blocked = not allowed
+
+        def sources(elem: ET.Element) -> list[str]:
+            block = _rule_policy(elem).find("SourceNetworks")
+            if block is None:
+                return []
+            return [(n.text or "").strip() for n in block.findall("Network") if (n.text or "").strip()]
+
+        def enabled(elem: ET.Element) -> bool:
+            return (_child_text(elem, "Status") or "").lower() == "enable"
+
+        def done(elem: ET.Element) -> bool:
+            current = sources(elem)
+            if blocked:
+                return network in current and enabled(elem)
+            return network not in current and (bool(current) or not enabled(elem))
+
+        def change(elem: ET.Element) -> bool:
+            if done(elem):
+                return False
+            status = elem.find("Status")
+            if status is None:
+                raise SophosAPIError(f"FirewallRule {rule!r} has no <Status> element")
+            policy = _rule_policy(elem)
+            block = policy.find("SourceNetworks")
+            if blocked:
+                if block is None:
+                    block = ET.SubElement(policy, "SourceNetworks")
+                if network not in sources(elem):
+                    ET.SubElement(block, "Network").text = network
+                status.text = "Enable"
+                return True
+            if block is not None:
+                for entry in block.findall("Network"):
+                    if (entry.text or "").strip() == network:
+                        block.remove(entry)
+            if not sources(elem):
+                if block is not None:
+                    policy.remove(block)
+                status.text = "Disable"
+            return True
+
+        changed = True
+
+        def tracked(elem: ET.Element) -> bool:
+            nonlocal changed
+            changed = change(elem)
+            return changed
+
+        await self._modify_record(
+            XML_TAG_FIREWALL_RULE, rule, tracked, verify=done, slot_held=slot_held
+        )
+        _LOGGER.debug("Parental rule %r: %r %s", rule, network, "blocked" if blocked else "allowed")
+        return changed
+
     # ── URL groups: block / unblock a site ────────────────────────────────────
 
     async def set_url_in_group(self, group: str, url: str, present: bool) -> bool:

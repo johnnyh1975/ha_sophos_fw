@@ -131,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Permitir cambios",
+          "parental_control": "Control parental",
           "data": "Datos e intervalos",
           "save": "Guardar y cerrar"
         },
         "menu_option_descriptions": {
           "snmp": "Versión y credenciales, o sin SNMP.",
           "write_access": "Interruptores y acciones que cambian el firewall.",
+          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor *Acceso a internet*.",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "save": "Aplica todos los cambios hechos aquí; si algo ha cambiado, la integración se recarga una vez."
         }
@@ -147,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Permitir cambios",
+          "parental_control": "Control parental",
           "data": "Datos e intervalos",
           "save": "Guardar y cerrar"
         },
         "menu_option_descriptions": {
           "snmp": "Versión y credenciales, o sin SNMP.",
           "write_access": "Interruptores y acciones que cambian el firewall.",
+          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor *Acceso a internet*.",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
@@ -296,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Control parental",
+        "description": "Prepara en el firewall una regla solo para Home Assistant: acción *Drop* o *Reject*, el destino que se bloquea (por ejemplo la zona WAN), por encima de todas las reglas, desactivada. Home Assistant pone en esta regla la lista MAC de un niño o el host MAC de un dispositivo para bloquearlo, y activa y desactiva la regla con ello. No cambies nada más de la regla en el firewall.",
+        "data": {
+          "parental_rule": "Regla de bloqueo",
+          "parental_devices": "Interruptores de acceso a internet"
+        },
+        "data_description": {
+          "parental_rule": "La regla que gestiona Home Assistant. Déjala vacía para desactivar el control parental; entonces se quitan los interruptores.",
+          "parental_devices": "Cada lista MAC (número de direcciones entre paréntesis) o host MAC elegido aquí recibe un interruptor *Acceso a internet* en su dispositivo; encendido significa permitido. Usa una lista MAC por miembro de la familia y hosts MAC sueltos para los dispositivos compartidos. Elegir una regla activa la lectura de reglas del firewall y hosts MAC."
+        }
       }
     },
     "error": {
@@ -304,7 +320,9 @@
       "snmp_auth_failed": "El firewall rechazó el usuario SNMPv3. Comprueba el nombre de usuario, la contraseña de autenticación y el algoritmo de autenticación.",
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
-      "interval_out_of_range": "Un intervalo de consulta está fuera de su rango: {value} s, permitido {min}–{max} s."
+      "interval_out_of_range": "Un intervalo de consulta está fuera de su rango: {value} s, permitido {min}–{max} s.",
+      "parental_overlap": "{names}: también está en una lista MAC elegida. Su propio interruptor podría mostrar «permitido» mientras la lista lo bloquea, así que elige el dispositivo o la lista.",
+      "parental_cannot_read": "No se pudieron leer las reglas y los hosts MAC del firewall. Comprueba que la integración está en marcha y el firewall accesible, y vuelve a abrir esta página. Enviar vuelve al menú."
     }
   },
   "entity": {
@@ -501,6 +519,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Acceso a internet"
       }
     }
   },
@@ -621,6 +642,26 @@
           "cannot_connect": "No se puede acceder al firewall para leer su certificado. Inténtelo de nuevo cuando esté accesible."
         }
       }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: no se encuentra la regla de control parental",
+      "description": "La regla **{rule}** elegida para el control parental ya no está en el firewall en {host}, así que los interruptores *Acceso a internet* no pueden bloquear nada.\n\nVuelve a crear la regla con este nombre o elige otra regla en las opciones de la integración, en **Control parental**. Este mensaje desaparece en cuanto se encuentra la regla."
+    },
+    "parental_rule_off": {
+      "title": "{title}: el bloqueo no tiene efecto",
+      "description": "La regla de control parental **{rule}** está desactivada en el firewall, así que {devices} siguen teniendo acceso a internet aunque sus interruptores los muestran bloqueados.\n\nActiva la regla en la interfaz web del firewall (**Rules and policies > Firewall rules**) o vuelve a apagar uno de estos interruptores *Acceso a internet*: Home Assistant activa la regla con cada bloqueo."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: la regla de control parental no bloquea",
+      "description": "La acción de la regla de control parental **{rule}** es *{action}*, así que los dispositivos que contiene pasan, no se bloquean.\n\nCambia la acción a *Drop* o *Reject* en la interfaz web del firewall (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: la regla de control parental no es la primera",
+      "description": "La regla de control parental **{rule}** va después de **{after}**. Una regla por encima que permita el mismo tráfico tiene prioridad, y un dispositivo bloqueado conserva su acceso a internet.\n\nMueve **{rule}** arriba del todo en la interfaz web del firewall (**Rules and policies > Firewall rules**). Este mensaje desaparece la próxima vez que se lean las reglas del firewall."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: la regla de control parental contiene otros objetos",
+      "description": "La regla de control parental **{rule}** tiene redes de origen que no se eligieron en Home Assistant: {objects}. Quedan bloqueadas siempre que la regla está activa, y ningún interruptor lo muestra.\n\nQuítalas de la regla en el firewall, o elígelas en las opciones de la integración, en **Control parental**, si deben tener un interruptor."
     }
   },
   "services": {

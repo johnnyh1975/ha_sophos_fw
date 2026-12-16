@@ -179,6 +179,12 @@
       },
       "ipsec_connection": {
         "default": "mdi:vpn"
+      },
+      "internet_access": {
+        "default": "mdi:web",
+        "state": {
+          "off": "mdi:web-cancel"
+        }
       }
     }
   },
