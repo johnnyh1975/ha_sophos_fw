@@ -57,6 +57,12 @@ rule*.
   device keep working. The response has a new `networks` field next to
   `changed`.
 
+**Parental control.** *Applies to:* *Allow changes*. Nothing to do: the
+new options page *Parental control* is off until you pick a rule. Set-up in
+the [user guide](USER_GUIDE.md#parental-control). If you block by MAC with
+the placeholder rule or the blueprints, that keeps working; the new switches
+need their own rule without a placeholder.
+
 ## To 1.4.0 (from 1.4.0rc1)
 
 Nothing to do: 1.4.0 is the code of 1.4.0rc1.
