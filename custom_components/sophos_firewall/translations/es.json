@@ -705,6 +705,14 @@
       "title": "{title}: el agente SNMP no responde",
       "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda."
     },
+    "license_expiring": {
+      "title": "{title}: la suscripción {name} vence el {date}",
+      "description": "La suscripción {name} del Sophos Firewall en {host} vence el {date}, dentro de {days} días. Después, el firewall deja de recibir actualizaciones para este módulo y puede dejar de proteger con él.\n\nRenuévala con tu partner de Sophos y luego sincroniza las licencias en el firewall en **Administration > Licensing**. Este mensaje desaparece cuando el firewall informa de la nueva fecha.\n\nSi dejas que la suscripción venza a propósito, ignora este mensaje."
+    },
+    "license_expired": {
+      "title": "{title}: la suscripción {name} ha vencido",
+      "description": "El Sophos Firewall en {host} informa de que la suscripción {name} ha vencido. El firewall ya no recibe actualizaciones para este módulo y puede que ya no proteja con él.\n\nRenuévala con tu partner de Sophos y luego sincroniza las licencias en el firewall en **Administration > Licensing**. Este mensaje desaparece cuando el firewall informa de que la suscripción vuelve a estar activa.\n\nSi cancelaste la suscripción a propósito, ignora este mensaje."
+    },
     "deprecated_typed_fields": {
       "title": "{title}: nombres escritos en una automatización",
       "description": "Una automatización o un script ejecuta **{action}** con «Regla del firewall» u «Objeto host» escritos a mano. Los nombres escritos están obsoletos y se eliminarán en la próxima versión.\n\nEdite la automatización: elija la regla en «Interruptor de regla del firewall» y los dispositivos en «Dispositivos de host MAC». Después ignore este mensaje. Una vez ignorado, permanece oculto aunque se ejecute otra llamada con nombres escritos; tras cada inicio, el registro nombra cada acción que aún usa nombres escritos."

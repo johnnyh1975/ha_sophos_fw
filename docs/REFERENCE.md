@@ -230,6 +230,15 @@ view: on the WAN port, "received" is your download; on the LAN port, it is
 Temperature, fan and power supply entities are only created once the firewall
 reports values. They do not exist on the virtual appliance.
 
+**Licenses** (with SNMP, the license poll on) also raise repair notices: a
+warning when a subscribed or evaluating module expires within 30 days, an
+error when the firewall reports a module as expired. One notice per module,
+so a subscription dropped on purpose can be ignored on its own. Each
+disappears once the firewall reports the module renewed; modules never
+licensed raise nothing. ⚗️ The date format comes from a home license valid
+until 2999; a real date close to expiry has not been seen on a firewall yet
+([#187](https://github.com/johnnyh1975/ha_sophos_fw/pull/187)).
+
 ---
 
 ## Actions

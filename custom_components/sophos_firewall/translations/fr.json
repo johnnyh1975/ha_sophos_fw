@@ -705,6 +705,14 @@
       "title": "{title} : l'agent SNMP ne répond pas",
       "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond."
     },
+    "license_expiring": {
+      "title": "{title} : l'abonnement {name} expire le {date}",
+      "description": "L'abonnement {name} du Sophos Firewall à {host} expire le {date}, dans {days} jours. Ensuite, le pare-feu ne reçoit plus de mises à jour pour ce module et peut cesser de protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique la nouvelle date.\n\nSi vous laissez l'abonnement expirer volontairement, ignorez ce message."
+    },
+    "license_expired": {
+      "title": "{title} : l'abonnement {name} a expiré",
+      "description": "Le Sophos Firewall à {host} indique que l'abonnement {name} a expiré. Le pare-feu ne reçoit plus de mises à jour pour ce module et peut ne plus protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique que l'abonnement est de nouveau actif.\n\nSi vous avez résilié l'abonnement volontairement, ignorez ce message."
+    },
     "deprecated_typed_fields": {
       "title": "{title} : noms saisis dans une automatisation",
       "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."

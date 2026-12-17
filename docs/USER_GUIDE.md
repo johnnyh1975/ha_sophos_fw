@@ -490,6 +490,11 @@ actions:
       message: "The firewall's internet connection is down."
 ```
 
+You don't need an automation to hear about a license running out: a repair
+notice appears 30 days before a module expires, and an error once it has
+(see [Reference](REFERENCE.md#from-snmp)). The automation below adds a phone
+notification.
+
 **Report when a license becomes invalid** (with SNMP). The summary sensor
 counts the valid licenses. If the number drops, a module has expired or
 become invalid. (The `problem` attribute is not suitable for this, because it

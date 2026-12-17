@@ -12,6 +12,12 @@ unavailable and are logged once:
   ignores a wrong community). A warning, not an error: SNMP is optional.
   With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
   names the SNMPv3 user and its passwords instead of a community.
+* ``license_expiring_<module>``, ``license_expired_<module>`` — a
+  subscription module runs out within 30 days (a warning) or has expired
+  (an error), one issue per module (R3, ``licenses.py``). Each clears once
+  the firewall reports the module renewed, or when SNMP or the licence poll
+  is switched off. They share the texts ``license_expiring`` and
+  ``license_expired``.
 * ``certificate_pinned`` — a one-time notice: an entry set up without
   certificate verification before pinning existed now remembers the
   certificate the firewall presented (trust on first use, #151). It shows
@@ -51,7 +57,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
-from .const import DOMAIN
+from .const import DOMAIN, LICENSE_OIDS
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
@@ -107,6 +113,24 @@ _WARNINGS = (
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
 
+#: Texts of the licence issues (R3); the issues are per module, see
+#: license_issue() and licenses.py.
+LICENSE_EXPIRING = "license_expiring"
+LICENSE_EXPIRED = "license_expired"
+
+
+def license_issue(text: str, module: str) -> str:
+    """The issue kind of one subscription module."""
+    return f"{text}_{module}"
+
+
+LICENSE_ISSUES = tuple(
+    license_issue(text, module)
+    for text in (LICENSE_EXPIRING, LICENSE_EXPIRED)
+    for module, _, _ in LICENSE_OIDS.values()
+)
+_WARNINGS = (*_WARNINGS, *(license_issue(LICENSE_EXPIRING, m) for m, _, _ in LICENSE_OIDS.values()))
+
 
 def issue_id(kind: str, entry: ConfigEntry) -> str:
     """Return the issue id of this kind for one config entry."""
@@ -154,5 +178,5 @@ def async_clear_issue(hass: HomeAssistant, entry: ConfigEntry, kind: str) -> Non
 @callback
 def async_clear_all_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete every issue of the entry (when it is disabled or removed)."""
-    for kind in ISSUES:
+    for kind in (*ISSUES, *LICENSE_ISSUES):
         async_clear_issue(hass, entry, kind)
