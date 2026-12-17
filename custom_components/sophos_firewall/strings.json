@@ -373,7 +373,8 @@
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
       "parental_create_failed": "The firewall refused: {error}",
       "parental_list_empty": "Choose at least one device or type a MAC address.",
-      "parental_bad_mac": "Not a MAC address: {mac}"
+      "parental_bad_mac": "Not a MAC address: {mac}",
+      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left."
     }
   },
   "entity": {
@@ -745,6 +746,10 @@
     "parental_rule_off": {
       "title": "{title}: blocking has no effect",
       "description": "The parental-control rule **{rule}** is switched off on the firewall, so {devices} still have internet access although their switches show them blocked.\n\nTurn the rule on in the firewall's web admin (**Rules and policies > Firewall rules**), or turn one of these *Internet access* switches off again: Home Assistant turns the rule on with every block."
+    },
+    "parental_rule_open": {
+      "title": "{title}: the block rule blocks everyone",
+      "description": "The parental-control rule **{rule}** is switched on but has no source networks. The firewall reads that as \"Any\", so it blocks every device of its source zone, while all *Internet access* switches show allowed.\n\nSwitch the rule off in the firewall's web admin (**Rules and policies > Firewall rules**), or turn one *Internet access* switch off and on again: Home Assistant switches the rule off with the last allow."
     },
     "parental_not_blocking": {
       "title": "{title}: parental-control rule does not block",

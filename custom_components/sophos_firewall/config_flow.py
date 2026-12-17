@@ -137,7 +137,7 @@ from . import certificate
 from . import session as xml_session
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .models import FirewallRule, MacHost
-from .parental import overlaps
+from .parental import overlaps, stranded
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
@@ -1046,8 +1046,11 @@ class SophosOptionsFlow(OptionsFlow):
         so objects made on the firewall a minute ago are offered. Leaving the
         rule empty turns parental control off. Picking a rule turns on the
         polling of firewall rules and MAC hosts, which the switches read.
+        They are read again on saving: who is blocked may have changed
+        since the page opened, and the check for stranded children needs
+        the rule as it is now.
         """
-        if self._parental_objects is None:
+        if self._parental_objects is None or user_input is not None:
             try:
                 self._parental_objects = await self._read_parental_objects()
             except SophosError as err:
@@ -1071,6 +1074,13 @@ class SophosOptionsFlow(OptionsFlow):
                 errors["base"] = "parental_overlap"
                 placeholders["names"] = ", ".join(clash)
                 options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
+            elif left := stranded(
+                rules, options.get(CONF_PARENTAL_RULE),
+                options.get(CONF_PARENTAL_DEVICES, ()), rule, chosen,
+            ):
+                errors["base"] = "parental_still_blocked"
+                placeholders["names"] = ", ".join(left)
+                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
             else:
                 changes: dict[str, Any] = {
                     CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
@@ -1083,8 +1093,11 @@ class SophosOptionsFlow(OptionsFlow):
                     changes |= {CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True}
                 return await self._update(changes)
         stored_rule = options.get(CONF_PARENTAL_RULE) or ""
+        # A suggested value, not a default: the frontend leaves a cleared
+        # field out, and a default would put the old rule back, so parental
+        # control could never be turned off from here (#185 review).
         rule_key = (
-            vol.Optional(CONF_PARENTAL_RULE, default=stored_rule)
+            vol.Optional(CONF_PARENTAL_RULE, description={"suggested_value": stored_rule})
             if stored_rule in rules else vol.Optional(CONF_PARENTAL_RULE)
         )
         stored = options.get(CONF_PARENTAL_DEVICES, ())

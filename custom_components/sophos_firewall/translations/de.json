@@ -373,7 +373,8 @@
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
       "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
-      "parental_bad_mac": "Keine MAC-Adresse: {mac}"
+      "parental_bad_mac": "Keine MAC-Adresse: {mac}",
+      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline."
     }
   },
   "entity": {
@@ -745,6 +746,10 @@
     "parental_rule_off": {
       "title": "{title}: Sperren wirkt nicht",
       "description": "Die Jugendschutz-Regel **{rule}** ist auf der Firewall ausgeschaltet, daher haben {devices} weiter Internetzugang, obwohl ihre Schalter sie als gesperrt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall ein (**Rules and policies > Firewall rules**) oder schalte einen dieser Schalter *Internetzugang* noch einmal aus: Home Assistant schaltet die Regel bei jedem Sperren ein."
+    },
+    "parental_rule_open": {
+      "title": "{title}: Die Sperrregel sperrt alle",
+      "description": "Die Jugendschutz-Regel **{rule}** ist eingeschaltet, hat aber keine Quellnetzwerke. Die Firewall liest das als „Any“ und sperrt damit jedes Gerät ihrer Quellzone, während alle Schalter *Internetzugang* erlaubt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall aus (**Rules and policies > Firewall rules**), oder schalte einen Schalter *Internetzugang* aus und wieder an: Home Assistant schaltet die Regel mit dem letzten Erlauben aus."
     },
     "parental_not_blocking": {
       "title": "{title}: Jugendschutz-Regel sperrt nicht",

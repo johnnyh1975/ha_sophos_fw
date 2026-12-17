@@ -373,7 +373,8 @@
       "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_create_failed": "De firewall weigerde: {error}",
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
-      "parental_bad_mac": "Geen MAC-adres: {mac}"
+      "parental_bad_mac": "Geen MAC-adres: {mac}",
+      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar."
     }
   },
   "entity": {
@@ -745,6 +746,10 @@
     "parental_rule_off": {
       "title": "{title}: blokkeren heeft geen effect",
       "description": "De regel voor ouderlijk toezicht **{rule}** is op de firewall uitgeschakeld, dus {devices} hebben nog steeds internettoegang, hoewel hun schakelaars ze als geblokkeerd tonen.\n\nSchakel de regel in via de webinterface van de firewall (**Rules and policies > Firewall rules**) of zet een van deze schakelaars *Internettoegang* nog eens uit: Home Assistant schakelt de regel bij elke blokkering in."
+    },
+    "parental_rule_open": {
+      "title": "{title}: de blokkeerregel blokkeert iedereen",
+      "description": "De regel voor ouderlijk toezicht **{rule}** staat aan maar heeft geen bronnetwerken. De firewall leest dat als \"Any\" en blokkeert dus elk apparaat in de bronzone, terwijl alle schakelaars *Internettoegang* toegestaan tonen.\n\nZet de regel uit in de webinterface van de firewall (**Rules and policies > Firewall rules**), of zet één schakelaar *Internettoegang* uit en weer aan: Home Assistant zet de regel uit bij de laatste toestemming."
     },
     "parental_not_blocking": {
       "title": "{title}: regel voor ouderlijk toezicht blokkeert niet",

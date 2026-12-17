@@ -373,7 +373,8 @@
       "parental_needs_write": "El control parental modifica el firewall, por lo que requiere «Permitir cambios». Actívalo primero en el menú y vuelve a abrir esta página. Enviar vuelve al menú.",
       "parental_create_failed": "El firewall lo rechazó: {error}",
       "parental_list_empty": "Elige al menos un dispositivo o escribe una dirección MAC.",
-      "parental_bad_mac": "No es una dirección MAC: {mac}"
+      "parental_bad_mac": "No es una dirección MAC: {mac}",
+      "parental_still_blocked": "{names}: todavía bloqueados por la regla actual. Enciende primero sus interruptores «Acceso a internet»; si no, quedarían sin conexión y sin interruptor."
     }
   },
   "entity": {
@@ -745,6 +746,10 @@
     "parental_rule_off": {
       "title": "{title}: el bloqueo no tiene efecto",
       "description": "La regla de control parental **{rule}** está desactivada en el firewall, así que {devices} siguen teniendo acceso a internet aunque sus interruptores los muestran bloqueados.\n\nActiva la regla en la interfaz web del firewall (**Rules and policies > Firewall rules**) o vuelve a apagar uno de estos interruptores *Acceso a internet*: Home Assistant activa la regla con cada bloqueo."
+    },
+    "parental_rule_open": {
+      "title": "{title}: la regla de bloqueo bloquea a todos",
+      "description": "La regla de control parental **{rule}** está activada pero no tiene redes de origen. El firewall lo interpreta como \"Any\", así que bloquea todos los dispositivos de su zona de origen, mientras todos los interruptores *Acceso a internet* muestran permitido.\n\nDesactiva la regla en la interfaz web del firewall (**Rules and policies > Firewall rules**), o apaga y vuelve a encender un interruptor *Acceso a internet*: Home Assistant desactiva la regla con el último permiso."
     },
     "parental_not_blocking": {
       "title": "{title}: la regla de control parental no bloquea",

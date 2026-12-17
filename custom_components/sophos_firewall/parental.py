@@ -34,6 +34,7 @@ from .issues import (
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_RULE_MISSING,
     ISSUE_PARENTAL_RULE_OFF,
+    ISSUE_PARENTAL_RULE_OPEN,
     PARENTAL_ISSUES,
     async_clear_issue,
     async_raise_issue,
@@ -122,6 +123,30 @@ def overlaps(hosts: Mapping[str, MacHost], chosen: Iterable[str]) -> list[str]:
 
 
 @callback
+def stranded(
+    rules: Mapping[str, FirewallRule],
+    old_rule: str | None,
+    old_devices: Iterable[str],
+    new_rule: str,
+    new_devices: Iterable[str],
+) -> list[str]:
+    """Blocked children who would lose their switch with a new choice.
+
+    Those in the old rule's sources while it is on, that the new choice no
+    longer covers: another rule, no rule, or not chosen any more. They would
+    stay offline with nothing in Home Assistant to let them back in (#185
+    review), so the options refuse the change until they are allowed.
+    """
+    rule = rules.get(old_rule or "")
+    if rule is None or rule.enabled is False:
+        return []
+    keep = set(new_devices) if new_rule == old_rule else set()
+    return [
+        name for name in rule.source_networks
+        if name in set(old_devices) and name not in keep
+    ]
+
+
 def async_check_rule(
     hass: HomeAssistant, entry: ConfigEntry, coordinator: SophosXmlCoordinator
 ) -> None:
@@ -161,6 +186,12 @@ def _rule_problems(rule: FirewallRule, devices: tuple[str, ...]) -> dict[str, di
     blocked = [name for name in rule.source_networks if name in devices]
     if blocked and rule.enabled is False:
         found[ISSUE_PARENTAL_RULE_OFF] = {"devices": ", ".join(blocked)}
+    # On without source networks: SFOS reads that as "Any" (field data SFOS
+    # 22.0.3, #175), so it blocks every device of the source zone while all
+    # switches show "allowed" (#185 review). The integration never writes
+    # it that way; it can only be found like this.
+    if rule.enabled is True and not rule.source_networks:
+        found[ISSUE_PARENTAL_RULE_OPEN] = {}
     if rule.action is not None and rule.action.lower() not in BLOCKING_ACTIONS:
         found[ISSUE_PARENTAL_NOT_BLOCKING] = {"action": rule.action}
     # The first rule is sent as Position "Top", every other one as "After"

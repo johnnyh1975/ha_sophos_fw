@@ -173,9 +173,12 @@ async def test_allow_disables_a_rule_left_on_without_sources(
     next allow turns it off instead of leaving it."""
     _add_rule(xml_api, Status="Enable")
     await setup_entry(hass, _entry())
+    assert set(_issues(hass)) == {"parental_rule_open"}  # #185 review
+    await _switch(hass, KIDS, False)
     await _switch(hass, KIDS, True)
     assert _rule(xml_api)["Status"] == "Disable"
-    assert xml_api.count("set", "FirewallRule") == 1
+    await _poll(hass)
+    assert _issues(hass) == {}
 
 
 async def test_block_again_turns_a_switched_off_rule_back_on(
@@ -394,6 +397,8 @@ async def test_diagnostics_hide_the_children_and_the_rule(
          "parental_foreign_source", ir.IssueSeverity.WARNING, {"objects": "Guest Devices"}),
         ({"NetworkPolicy": {"Action": "Drop", "SourceNetworks": {"Network": "Kids Devices"}}},
          "parental_rule_off", ir.IssueSeverity.ERROR, {"devices": "Kids Devices"}),
+        # On without sources = "Any": blocks everyone, switches say allowed.
+        ({"Status": "Enable"}, "parental_rule_open", ir.IssueSeverity.ERROR, {}),
     ],
 )
 async def test_rule_checks(
@@ -517,6 +522,52 @@ async def test_options_page_lists_rules_and_hosts_and_saves(
     assert hass.states.get(KIDS) is not None
 
 
+@pytest.mark.parametrize(
+    ("rule", "devices"),
+    [
+        ("", ["Kids Devices", "Shelly Plug"]),  # parental control off
+        ("Block Guest", ["Kids Devices", "Shelly Plug"]),  # another rule
+        (RULE, ["Shelly Plug"]),  # the blocked list no longer chosen
+    ],
+)
+async def test_options_refuse_to_strand_a_blocked_child(
+    hass: HomeAssistant, xml_api: FakeSophosApi, rule: str, devices: list[str]
+) -> None:
+    """A blocked child would stay offline with no switch left (#185 review)."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    data: dict[str, Any] = {"parental_devices": devices}
+    if rule:
+        data["parental_rule"] = rule
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_settings")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "parental_still_blocked"}
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    assert entry.options["parental_rule"] == RULE
+
+    # Allowed again: the same change goes through.
+    await _switch(hass, KIDS, True)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["type"] is FlowResultType.MENU
+
+
+async def test_options_keep_a_blocked_child_that_stays_chosen(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_settings")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+    )
+    assert result["type"] is FlowResultType.MENU
+
+
 async def test_options_refuse_a_device_that_is_also_in_a_list(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -581,7 +632,7 @@ async def test_create_the_block_rule_at_the_top(
     # Next: pick who gets a switch, with the new rule already chosen.
     assert result["step_id"] == "parental_settings"
     schema = {str(key): key for key in result["data_schema"].schema}
-    assert schema["parental_rule"].default() == RULE
+    assert schema["parental_rule"].description == {"suggested_value": RULE}
     rule = _rule(xml_api)
     assert xml_api.records["FirewallRule"][0] is rule
     assert rule["Status"] == "Disable"
