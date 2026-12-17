@@ -277,6 +277,58 @@ write, and the opposite state replaces it if it hasn't gone out yet, or
 follows it if it has. An automation that switches it waits for the
 confirmation, as before.
 
+### Parental control
+
+**Applies to:** with *Allow changes*.
+
+An *Internet access* switch for each child or device, with no blueprint
+and no automation. The page appears in the menu once *Allow changes* is on.
+
+**On the firewall, once:**
+
+1. Group each child's devices in a MAC list under *Hosts and services →
+   MAC host* ("Anna": tablet, phone, console). For a shared device such as
+   the TV, a single MAC host. Or let Home Assistant create the MAC hosts with
+   [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
+2. Create a firewall rule for Home Assistant alone, e.g. "HA Parental
+   control": action *Drop* or *Reject*, source zone LAN, destination zone
+   WAN (or what is to be blocked), **at the top of all rules**, switched off,
+   no source networks. Home Assistant manages its source networks and turns
+   it on and off; change nothing else in it.
+
+**In the options, page *Parental control*:** pick the rule under *Block
+rule*, and the MAC lists and MAC hosts that get a switch. The lists show
+their number of addresses. A device that is also in a chosen MAC list is
+refused: its own switch could show "allowed" while the list blocks it, so
+choose either the device or the list. Picking a rule turns on reading
+firewall rules and MAC hosts. An empty *Block rule* turns parental control
+off and removes the switches.
+
+**The switch.** Each chosen list or host gets **Internet access** on its
+device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
+on a tile, with Assist ("turn off Anna's internet access") or on the watch.
+Like the other switches it shows the new state at once with an hourglass and
+flips back if the firewall refuses. Who may switch is set under [*Allow
+changes*](#allow-changes).
+
+- **The first block turns the rule on, the last unblock turns it off,** in
+  the same write. A rule without source networks would apply to every device,
+  so it is never left on without them.
+- **The logbook says who did it,** e.g. "Anna: Internet access blocked",
+  triggered by a person or an automation. Only changes the firewall
+  confirmed appear there.
+- **Repair notices** say when blocking can't work as the switches show: the
+  rule is gone, it is off while someone is blocked, its action doesn't drop or
+  reject, it is not the first rule, or it holds objects not chosen here. They
+  are checked after each read of the firewall rules (every 10 minutes by
+  default) and disappear once fixed.
+- **Directly connected networks only,** as with [blocking by
+  MAC](#block-a-device-by-its-mac-address).
+- **⚗️ Untested on a real firewall:** the switches and checks are tested
+  against the test fakes. On SFOS 22.0.3 the firewall accepted a source and
+  status change in one write, and a MAC list as a rule's source. That a MAC
+  list then really blocks traffic is not yet confirmed.
+
 ### Data and intervals
 
 What is read from the firewall, by topic: *Network*, *Rules and web filter*,
@@ -471,8 +523,9 @@ What people use it for:
   longer valid.
 - **Scheduled rules:** guest internet only during the day, a tighter web
   filter for the children in the evening (*Allow changes*).
-- **Parental control:** block a child's tablet at bedtime, or with a switch on
-  the dashboard ([blueprints](#blueprints-for-blocking-by-mac)).
+- **Parental control:** an *Internet access* switch per child
+  ([parental control](#parental-control)), or block a child's tablet at
+  bedtime ([blueprints](#blueprints-for-blocking-by-mac)).
 - **Firewall health:** a warning on high CPU load, a full disk or a stopped
   service.
 
