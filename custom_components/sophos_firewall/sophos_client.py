@@ -740,17 +740,17 @@ class SophosClient:
         applied: Callable[[ET.Element], bool] | None = None,
         *,
         slot_held: bool = False,
-    ) -> None:
+    ) -> bool:
         """Read one record unparsed, let ``change`` edit it, write it all back.
 
         ``change`` returns False when there is nothing to write (e.g. the URL
-        is already in the group); then no Set is sent.
+        is already in the group); then no Set is sent. Returns whether a Set
+        was sent (and confirmed), so callers report only real changes.
         """
         if slot_held:
-            await self._modify_record_held(tag, name, change, verify, applied)
-            return
+            return await self._modify_record_held(tag, name, change, verify, applied)
         async with self._semaphore:
-            await self._modify_record_held(tag, name, change, verify, applied)
+            return await self._modify_record_held(tag, name, change, verify, applied)
 
     async def _modify_record_held(
         self,
@@ -759,7 +759,7 @@ class SophosClient:
         change: Callable[[ET.Element], bool],
         verify: Callable[[ET.Element], bool] | None = None,
         applied: Callable[[ET.Element], bool] | None = None,
-    ) -> None:
+    ) -> bool:
         """``_modify_record`` for a caller that already holds the request slot.
 
         ``verify`` (group memberships) reads the record again after the
@@ -775,7 +775,7 @@ class SophosClient:
         """
         elem = await self._get_record_element(tag, name)
         if not change(elem):
-            return
+            return False
         body = ET.tostring(elem, encoding="unicode")
         try:
             root = await self._post(
@@ -790,21 +790,22 @@ class SophosClient:
                 return check(await self._get_record_element(tag, name))
 
             await self._read_back_after_timeout(f"{tag} {name!r}", probe, err)
-            return
+            return True
         self._confirm(root, f"Set {tag} {name!r}", f"{tag}/Status")
         if verify is None:
-            return
+            return True
         try:
             after = await self._get_record_element(tag, name)
         except SophosError as err:
             _LOGGER.warning("Could not read %s %r back after the change: %s", tag, name, err)
-            return
+            return True
         if not verify(after):
             raise SophosWriteError(
                 f"{tag} {name!r}: the firewall confirmed the change, "
                 "but reading it back shows it was not applied",
                 code="not_applied",
             )
+        return True
 
     async def _read_back_after_timeout(
         self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosTimeoutError
@@ -833,8 +834,11 @@ class SophosClient:
 
     async def _update_field(
         self, tag: str, name: str, field: str, value: str, *, slot_held: bool = False
-    ) -> None:
+    ) -> bool:
         """Change one field of a record and write the whole record back.
+
+        Returns whether it was written: False when the record already held
+        the value.
 
         SFOS updates replace the object: the API documentation marks fields
         such as a rule's PolicyType and Position or a web filter policy's
@@ -862,30 +866,32 @@ class SophosClient:
             target.text = value
             return True
 
-        await self._modify_record(
+        return await self._modify_record(
             tag, name, change, applied=lambda e: (_child_text(e, field) or "") == value,
             slot_held=slot_held,
         )
 
     async def set_firewall_rule_status(
         self, name: str, enable: bool, *, slot_held: bool = False
-    ) -> None:
-        """Enable or disable a firewall rule by name."""
+    ) -> bool:
+        """Enable or disable a firewall rule by name; False: it already was."""
         status = "Enable" if enable else "Disable"
-        await self._update_field(
+        written = await self._update_field(
             XML_TAG_FIREWALL_RULE, name, "Status", status, slot_held=slot_held
         )
         _LOGGER.debug("FirewallRule %r → %s", name, status)
+        return written
 
     async def set_web_filter_default_action(
         self, name: str, allow: bool, *, slot_held: bool = False
-    ) -> None:
-        """Set the DefaultAction of a web filter policy."""
+    ) -> bool:
+        """Set the DefaultAction of a web filter policy; False: it already was."""
         action = "Allow" if allow else "Deny"
-        await self._update_field(
+        written = await self._update_field(
             XML_TAG_WEB_FILTER, name, "DefaultAction", action, slot_held=slot_held
         )
         _LOGGER.debug("WebFilterPolicy %r → %s", name, action)
+        return written
 
     # ── Firewall rules: source networks ───────────────────────────────────────
 

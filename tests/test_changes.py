@@ -86,17 +86,14 @@ async def test_a_failed_switch_write_is_not_a_change(
     assert changes == []
 
 
-async def test_quick_taps_are_one_change_of_the_last_caller(
-    hass: HomeAssistant, xml_api: FakeSophosApi, changes: list[Event]
+async def _quick_taps(
+    hass: HomeAssistant, taps: tuple[tuple[str, Context], ...]
 ) -> None:
-    """Taps served by one write (#94) give one entry, with the last tap's
-    target and context."""
-    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    """Taps that reach the switch while the request slot is busy (#94)."""
     client = hass.config_entries.async_get_entry(ENTRY_ID).runtime_data.xml.client
-    first, last = Context(), Context()
     calls = []
     async with client.request_slot():
-        for service, context in ((SERVICE_TURN_ON, first), (SERVICE_TURN_OFF, last)):
+        for service, context in taps:
             calls.append(hass.async_create_task(hass.services.async_call(
                 SWITCH_DOMAIN, service, {ATTR_ENTITY_ID: RULE_SWITCH},
                 blocking=True, context=context,
@@ -105,7 +102,45 @@ async def test_quick_taps_are_one_change_of_the_last_caller(
                 await asyncio.sleep(0)
     await asyncio.gather(*calls)
     await hass.async_block_till_done()
-    assert [(e.data["state"], e.context.id) for e in changes] == [("off", last.id)]
+
+
+async def test_quick_taps_are_one_change_of_the_last_caller(
+    hass: HomeAssistant, xml_api: FakeSophosApi, changes: list[Event]
+) -> None:
+    """Taps served by one write (#94) give one entry, with the last tap's
+    target and context. "Block Guest" starts disabled."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    first, last = Context(), Context()
+    await _quick_taps(hass, ((SERVICE_TURN_OFF, first), (SERVICE_TURN_ON, last)))
+    assert [(e.data["state"], e.context.id) for e in changes] == [("on", last.id)]
+
+
+async def test_on_then_off_before_the_write_is_no_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, changes: list[Event]
+) -> None:
+    """Back to the firewall's state before anything was sent: no Set, and
+    the logbook names nobody for a write that never happened (#183 review)."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    await _quick_taps(hass, ((SERVICE_TURN_ON, Context()), (SERVICE_TURN_OFF, Context())))
+    assert xml_api.count("set", "FirewallRule") == 0
+    assert changes == []
+
+
+async def test_a_state_the_firewall_already_has_is_no_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, changes: list[Event]
+) -> None:
+    """An automation that re-asserts a state every evening, or a rule
+    changed in the web admin and credited to whoever taps next (#183
+    review): no Set, no entry."""
+    rule = next(r for r in xml_api.records["FirewallRule"] if r["Name"] == "Block Guest")
+    rule["Status"] = "Enable"  # changed on the firewall, not yet polled
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    await hass.services.async_call(
+        SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: RULE_SWITCH}, blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert xml_api.count("set", "FirewallRule") == 0
+    assert changes == []
 
 
 async def test_actions_log_what_changed(
@@ -163,7 +198,7 @@ async def test_actions_log_what_changed(
         ({"kind": "firewall_rule", "state": "off"}, "disabled on the firewall"),
         ({"kind": "web_filter", "state": "on"}, "set to allow on the firewall"),
         ({"kind": "web_filter", "state": "off"}, "set to deny on the firewall"),
-        ({"kind": "wireless_network", "state": "on"}, "switched on on the firewall"),
+        ({"kind": "wireless_network", "state": "on"}, "enabled on the firewall"),
         ({"kind": "ipsec_connection", "state": "off"}, "deactivated on the firewall"),
         ({"kind": "something new"}, "changed on the firewall"),
     ],

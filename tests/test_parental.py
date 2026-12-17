@@ -262,8 +262,11 @@ async def test_a_target_the_firewall_has_is_not_written(
 ) -> None:
     _add_rule(xml_api)
     await setup_entry(hass, _entry())
+    events: list[Event] = []
+    _collect(hass, events)
     await _switch(hass, KIDS, True)
     assert xml_api.count("set", "FirewallRule") == 0
+    assert events == []  # nothing changed, so nobody is named (#183 review)
 
 
 async def test_a_refused_write_flips_back_and_fires_nothing(
