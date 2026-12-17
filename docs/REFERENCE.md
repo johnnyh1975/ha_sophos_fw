@@ -61,7 +61,7 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with three pages (four with *Allow changes*) and *Save and close*, which
+with four pages and *Save and close*, which
 saves all changes at once.
 Pictures and what to choose:
 [user guide](USER_GUIDE.md#4-tailor-it-in-the-options).
