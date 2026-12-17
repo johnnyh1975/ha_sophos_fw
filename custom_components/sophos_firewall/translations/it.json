@@ -306,11 +306,15 @@
         "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall.",
         "data": {
           "parental_rule": "Regola di blocco",
-          "parental_devices": "Interruttori di accesso a internet"
+          "parental_devices": "Interruttori di accesso a internet",
+          "parental_pause_minutes": "Durata della pausa (minuti)",
+          "parental_select": "Selettore per bambino"
         },
         "data_description": {
           "parental_rule": "La regola gestita da Home Assistant. Lasciala vuota per disattivare il controllo parentale; gli interruttori vengono allora rimossi.",
-          "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC."
+          "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC.",
+          "parental_pause_minutes": "Per quanto tempo il pulsante *Metti in pausa internet* di un bambino blocca internet.",
+          "parental_select": "Dà a ogni bambino anche un selettore con durate, come *Bloccato 1 ora*. L'azione *Imposta accesso a internet* funziona anche senza."
         }
       }
     },
@@ -352,6 +356,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Metti in pausa internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Consentito",
+          "blocked": "Bloccato",
+          "blocked_30m": "Bloccato 30 minuti",
+          "blocked_1h": "Bloccato 1 ora",
+          "blocked_2h": "Bloccato 2 ore",
+          "allowed_30m": "Consentito 30 minuti",
+          "allowed_1h": "Consentito 1 ora"
+        }
       }
     },
     "sensor": {
@@ -526,7 +549,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Accesso a internet"
+        "name": "Accesso a internet",
+        "state_attributes": {
+          "until": {
+            "name": "Fino a"
+          }
+        }
       }
     }
   },
@@ -608,6 +636,15 @@
     },
     "certificate_changed": {
       "message": "Il Sophos Firewall su {host} presenta un certificato diverso da quello confermato per esso. Conferma il nuovo certificato in Impostazioni > Riparazioni."
+    },
+    "internet_access_switch_missing": {
+      "message": "L'interruttore Accesso a internet di {name} è disattivato. Attivalo per usare questa funzione."
+    },
+    "not_internet_access": {
+      "message": "{entity} non è un interruttore Accesso a internet di un Sophos Firewall caricato."
+    },
+    "no_internet_access_target": {
+      "message": "Scegli almeno un interruttore Accesso a internet."
     }
   },
   "issues": {
@@ -843,6 +880,20 @@
         "name": {
           "name": "Nome (sostituisce)",
           "description": "Lascia vuoto per usare il nome del dispositivo (quello che gli hai dato, altrimenti quello dell'integrazione). Max. 60 caratteri, senza virgole."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Imposta accesso a internet",
+      "description": "Consente o blocca internet ai bambini del controllo parentale, se si vuole per un po': allo scadere viene riscritto il contrario. Le destinazioni sono interruttori Accesso a internet. Richiede il controllo parentale nelle opzioni.",
+      "fields": {
+        "allowed": {
+          "name": "Consentito",
+          "description": "Acceso consente internet, spento lo blocca."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "Per quanto tempo, da 1 minuto a 7 giorni. Poi viene riscritto il contrario. Vuoto: fino alla prossima modifica."
         }
       }
     }

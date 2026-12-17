@@ -169,3 +169,22 @@ create_mac_host_from_device:
       example: "Kids Tablet"
       selector:
         text:
+
+set_internet_access:
+  target:
+    entity:
+      integration: sophos_firewall
+      domain: switch
+  fields:
+    allowed:
+      required: true
+      default: false
+      selector:
+        boolean:
+    duration:
+      # Optional: when the time is up, the switch writes the opposite back
+      # (R19). Between 1 minute and 7 days.
+      example: "01:00:00"
+      selector:
+        duration:
+          enable_day: true

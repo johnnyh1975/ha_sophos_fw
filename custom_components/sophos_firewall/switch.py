@@ -9,14 +9,22 @@ actually been re-read from the firewall.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_point_in_utc_time
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from . import SophosConfigEntry
 from .const import (
@@ -55,7 +63,13 @@ from .models import (
     WirelessNetwork,
     XmlData,
 )
-from .parental import async_check_rule, parental_devices, parental_rule
+from .parental import (
+    async_check_rule,
+    internet_access_signal,
+    parental_devices,
+    parental_items,
+    parental_rule,
+)
 from .sophos_client import SophosAPIError, SophosClient, SophosError
 
 # No limit here: SophosClient sends one request at a time anyway (its request
@@ -63,6 +77,8 @@ from .sophos_client import SophosAPIError, SophosClient, SophosError
 # was confirmed, 10-60 s later, so the switch could neither show the new
 # target nor merge the two requests (#94).
 PARALLEL_UPDATES = 0
+
+_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -123,25 +139,14 @@ def _setup_parental_control(
     """The "Internet access" switches and the rule checks (R12, R9a, #175)."""
     xml = entry.runtime_data.xml
     rule = parental_rule(entry)
-    chosen = frozenset(parental_devices(entry))
-    if rule is None or not chosen:
+    if rule is None or not parental_devices(entry):
         async_remove_stale_entities(hass, entry, "switch", "internet_access_", (), remove_all=True)
     else:
-
-        def items(data: XmlData) -> dict[str, MacHost] | None:
-            if data.mac_hosts is None:
-                return None
-            return {
-                f"internet_access_{name}": host
-                for name, host in data.mac_hosts.items()
-                if name in chosen and host.macs
-            }
-
         async_setup_dynamic_entities(
             hass, entry, xml, "switch", async_add_entities,
             [
                 DynamicFamily(
-                    "internet_access_", EP_MAC_HOSTS, items,
+                    "internet_access_", EP_MAC_HOSTS, parental_items(entry, "internet_access_"),
                     lambda coordinator, host: SophosInternetAccessSwitch(coordinator, host, rule),
                 ),
             ],
@@ -505,7 +510,9 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
         return True
 
 
-class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
+class SophosInternetAccessSwitch(
+    _SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity
+):
     """"Internet access" of a MAC host or MAC list (R12, #175); on = allowed.
 
     Off while the object is a source of the parental-control rule. A tap
@@ -513,6 +520,12 @@ class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     disables with it (``SophosClient.set_internet_access``). On the device
     of the MAC host or list, not a config entity: it is for dashboards,
     Assist and the watch.
+
+    A change can be timed (R19): the pause button, the select and the
+    ``set_internet_access`` action set it for a while, and when the time is
+    up the switch writes the opposite back, unless the state was changed in
+    between. The end time survives a restart (restore data); a tap on the
+    switch cancels it.
     """
 
     _attr_translation_key = "internet_access"
@@ -526,6 +539,8 @@ class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
         self._attr_device_info = mac_host_device_info(
             coordinator.hass, coordinator.config_entry, host
         )
+        self._timed: TimedAccess | None = None
+        self._unsub_timer: CALLBACK_TYPE | None = None
 
     @property
     def suggested_object_id(self) -> str:
@@ -546,3 +561,139 @@ class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
 
     async def _write(self, on: bool) -> bool:
         return await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)
+
+    @property
+    def timed(self) -> TimedAccess | None:
+        """The running timed change, if any (R19)."""
+        return self._timed
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        until = self._timed.until if self._timed else None
+        return {**super().extra_state_attributes, "until": until}
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        return RestoredExtraData(self._timed.as_dict() if self._timed else {})
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        switches = self.coordinator.config_entry.runtime_data.internet_access
+        switches[self._name] = self
+
+        @callback
+        def _forget() -> None:
+            if switches.get(self._name) is self:
+                del switches[self._name]
+            self._cancel_timer()
+
+        self.async_on_remove(_forget)
+        # The select of this child may have been added first (R19).
+        async_dispatcher_send(self.hass, internet_access_signal(self.coordinator.config_entry, self._name))
+        last = await self.async_get_last_extra_data()
+        if last is not None and (timed := TimedAccess.from_dict(last.as_dict())) is not None:
+            # Also when the time ran out while Home Assistant was down: then
+            # the timer fires at once and writes the end state.
+            self._start_timer(timed)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._cancel_timer()
+        await super().async_turn_on(**kwargs)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._cancel_timer()
+        await super().async_turn_off(**kwargs)
+
+    async def async_set_access(
+        self, allowed: bool, duration: timedelta | None, context: Context | None
+    ) -> None:
+        """Allow or block, for ``duration`` if given (button, select, action).
+
+        ``context`` is the caller's: the admin check and the logbook use it.
+        A failed write drops the timer again, so nothing is undone later
+        that never happened.
+        """
+        self._cancel_timer()
+        if context is not None:
+            self.async_set_context(context)
+        if duration is not None:
+            self._start_timer(TimedAccess(
+                until=dt_util.utcnow() + duration, duration=duration, revert_to=not allowed,
+            ))
+        try:
+            await self._set(allowed)
+        except HomeAssistantError:
+            self._cancel_timer()
+            self.async_write_ha_state()
+            raise
+
+    @callback
+    def _start_timer(self, timed: TimedAccess) -> None:
+        self._cancel_timer()
+        self._timed = timed
+        self._unsub_timer = async_track_point_in_utc_time(self.hass, self._expired, timed.until)
+
+    @callback
+    def _cancel_timer(self) -> None:
+        if self._unsub_timer is not None:
+            self._unsub_timer()
+            self._unsub_timer = None
+        self._timed = None
+
+    @callback
+    def _expired(self, _now: datetime) -> None:
+        self._unsub_timer = None
+        timed, self._timed = self._timed, None
+        if timed is None:
+            return
+        if self.is_on == timed.revert_to:
+            # Changed in between, on the firewall or by a write that this
+            # timer did not see: nothing to undo.
+            self.async_write_ha_state()
+            return
+        self.hass.async_create_background_task(
+            self._revert(timed.revert_to), f"sophos_firewall timer {self.entity_id}"
+        )
+
+    async def _revert(self, target: bool) -> None:
+        # No user: the time running out is the integration's own doing.
+        self.async_set_context(Context())
+        try:
+            await self._set(target)
+        except HomeAssistantError as err:
+            _LOGGER.warning(
+                "Could not %s %s when its time ran out: %s",
+                "allow" if target else "block", self._name, err,
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class TimedAccess:
+    """A timed change of an "Internet access" switch (R19)."""
+
+    until: datetime
+    duration: timedelta
+    #: the state written when the time is up
+    revert_to: bool
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "until": self.until.isoformat(),
+            "duration": self.duration.total_seconds(),
+            "revert_to": self.revert_to,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> TimedAccess | None:
+        """The restored timer, or None if there was none (or it is unreadable)."""
+        try:
+            until = dt_util.parse_datetime(str(data["until"]))
+            if until is None:
+                return None
+            return cls(
+                until=until,
+                duration=timedelta(seconds=float(data["duration"])),
+                revert_to=bool(data["revert_to"]),
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
