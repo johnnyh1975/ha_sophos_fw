@@ -42,6 +42,20 @@
         }
       }
     },
+    "button": {
+      "internet_access_pause": {
+        "default": "mdi:timer-pause-outline"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "default": "mdi:web-clock",
+        "state": {
+          "allowed": "mdi:web",
+          "blocked": "mdi:web-cancel"
+        }
+      }
+    },
     "sensor": {
       "backup_frequency": {
         "default": "mdi:backup-restore"
@@ -154,6 +168,9 @@
       },
       "open_port_forwards": {
         "default": "mdi:server-network"
+      },
+      "parental_blocked": {
+        "default": "mdi:web-cancel"
       }
     },
     "switch": {
@@ -212,6 +229,9 @@
     },
     "create_mac_host_from_device": {
       "service": "mdi:card-plus-outline"
+    },
+    "set_internet_access": {
+      "service": "mdi:web-clock"
     }
   }
 }

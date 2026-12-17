@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
-      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz **Skonfiguruj ponownie**, aby potwierdzić nowy.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
-          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
-          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -303,14 +303,61 @@
       },
       "parental_control": {
         "title": "Kontrola rodzicielska",
-        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "description": "Wybierz regułę blokującą i kto dostaje przełącznik albo pozwól Home Assistant najpierw utworzyć regułę i listę MAC dziecka.",
+        "menu_options": {
+          "parental_settings": "Reguła blokująca i przełączniki",
+          "parental_new_rule": "Utwórz regułę blokującą",
+          "parental_new_list": "Dodaj dziecko",
+          "back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "Reguła zarządzana przez Home Assistant oraz dzieci i urządzenia z przełącznikiem „Dostęp do internetu”.",
+          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
+          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
+          "back": "Do menu opcji; nic się nie zmienia."
+        }
+      },
+      "parental_settings": {
+        "title": "Kontrola rodzicielska",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze. Albo pozwól Home Assistant ją utworzyć przez *Utwórz regułę blokującą* w menu kontroli rodzicielskiej.",
         "data": {
           "parental_rule": "Reguła blokująca",
-          "parental_devices": "Przełączniki dostępu do internetu"
+          "parental_devices": "Przełączniki dostępu do internetu",
+          "parental_pause_minutes": "Długość przerwy (minuty)",
+          "parental_select": "Lista wyboru dla dziecka"
         },
         "data_description": {
           "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
-          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
+          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC.",
+          "parental_pause_minutes": "Jak długo przycisk *Wstrzymaj internet* dziecka blokuje internet.",
+          "parental_select": "Daje każdemu dziecku także listę wyboru z czasami, np. *Zablokowany na 1 godzinę*. Akcja *Ustaw dostęp do internetu* działa też bez niej."
+        }
+      },
+      "parental_new_rule": {
+        "title": "Utwórz regułę blokującą",
+        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\n⚗️ Jeszcze nie testowane na zaporze: jeśli zapora odmówi, komunikat poda przyczynę.",
+        "data": {
+          "name": "Nazwa reguły",
+          "source_zone": "Ze strefy",
+          "destination_zone": "Do strefy"
+        },
+        "data_description": {
+          "source_zone": "Gdzie są urządzenia dzieci, zwykle LAN.",
+          "destination_zone": "Co blokować, zwykle WAN (internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Dodaj dziecko",
+        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\n⚗️ Jeszcze nie testowane na zaporze.",
+        "data": {
+          "name": "Nazwa",
+          "devices": "Urządzenia znane Home Assistant",
+          "other_macs": "Inne adresy MAC"
+        },
+        "data_description": {
+          "name": "Widoczna na zaporze i jako urządzenie przełącznika, na przykład imię dziecka.",
+          "devices": "Urządzenia innych integracji (router, UniFi, ESPHome …) z adresem MAC.",
+          "other_macs": "Rozdzielone przecinkami, na przykład AA:BB:CC:DD:EE:FF."
         }
       }
     },
@@ -322,7 +369,11 @@
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s.",
       "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
-      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu."
+      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_create_failed": "Zapora odmówiła: {error}",
+      "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
+      "parental_bad_mac": "To nie jest adres MAC: {mac}"
     }
   },
   "entity": {
@@ -350,6 +401,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Wstrzymaj internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Dozwolony",
+          "blocked": "Zablokowany",
+          "blocked_30m": "Zablokowany na 30 minut",
+          "blocked_1h": "Zablokowany na 1 godzinę",
+          "blocked_2h": "Zablokowany na 2 godziny",
+          "allowed_30m": "Dozwolony na 30 minut",
+          "allowed_1h": "Dozwolony na 1 godzinę"
+        }
       }
     },
     "sensor": {
@@ -505,6 +575,9 @@
       },
       "open_port_forwards": {
         "name": "Otwarte"
+      },
+      "parental_blocked": {
+        "name": "Internet zablokowany"
       }
     },
     "switch": {
@@ -521,7 +594,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Dostęp do internetu"
+        "name": "Dostęp do internetu",
+        "state_attributes": {
+          "until": {
+            "name": "Do"
+          }
+        }
       }
     }
   },
@@ -603,6 +681,15 @@
     },
     "certificate_changed": {
       "message": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż potwierdzony dla niej. Potwierdź nowy certyfikat w Ustawienia > Naprawy."
+    },
+    "internet_access_switch_missing": {
+      "message": "Przełącznik Dostęp do internetu dla {name} jest wyłączony. Włącz go, aby z tego korzystać."
+    },
+    "not_internet_access": {
+      "message": "{entity} nie jest przełącznikiem Dostęp do internetu załadowanego Sophos Firewall."
+    },
+    "no_internet_access_target": {
+      "message": "Wybierz co najmniej jeden przełącznik Dostęp do internetu."
     }
   },
   "issues": {
@@ -826,6 +913,20 @@
         "name": {
           "name": "Nazwa (zastępuje)",
           "description": "Zostaw puste, aby użyć nazwy urządzenia (nadanej przez ciebie, a w przeciwnym razie nazwy z integracji). Maks. 60 znaków, bez przecinka."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Ustaw dostęp do internetu",
+      "description": "Zezwala na internet lub go blokuje dla dzieci w kontroli rodzicielskiej, w razie potrzeby na pewien czas: po jego upływie zapisywany jest stan przeciwny. Celami są przełączniki Dostęp do internetu. Wymaga kontroli rodzicielskiej w opcjach.",
+      "fields": {
+        "allowed": {
+          "name": "Dozwolony",
+          "description": "Włączone zezwala na internet, wyłączone go blokuje."
+        },
+        "duration": {
+          "name": "Czas trwania",
+          "description": "Jak długo, od 1 minuty do 7 dni. Potem zapisywany jest stan przeciwny. Puste: do następnej zmiany."
         }
       }
     }

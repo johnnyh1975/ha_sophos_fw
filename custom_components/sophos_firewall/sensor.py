@@ -36,6 +36,7 @@ from .const import (
     EP_CPU,
     EP_DEVICE,
     EP_DHCP_SERVERS,
+    EP_FIREWALL_RULES,
     EP_HA,
     EP_HEALTH,
     EP_INTERFACES,
@@ -64,7 +65,13 @@ from .entity import (
     async_remove_stale_entities,
     async_setup_dynamic_entities,
 )
-from .mac_hosts import async_remove_stale_mac_host_devices, mac_host_device_info
+from .devices import entry_device
+from .mac_hosts import (
+    async_remove_stale_mac_host_devices,
+    device_identifier,
+    mac_host_device_info,
+)
+from .parental import parental_devices, parental_rule
 from .nat import ExposedService, nat_items
 from .port_forwards import async_remove_port_forwards_device, port_forwards_device_info
 from .models import (
@@ -338,6 +345,12 @@ async def async_setup_entry(
             SophosOpenPortForwardsSensor(runtime.xml),
         ],
     )
+    if parental_rule(entry) is not None:
+        async_add_static_entities(
+            hass, entry, "sensor", async_add_entities, [SophosParentalBlockedSensor(runtime.xml)]
+        )
+    else:  # parental control off: no "Blocked" sensor
+        async_remove_entities(hass, entry, "sensor", [PARENTAL_BLOCKED])
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "sensor", async_add_entities,
         [
@@ -688,6 +701,50 @@ class SophosOpenPortForwardsSensor(SophosXmlEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         found = self._open() or []
         return {"open": [f"{item.server} · {item.service}" for item in found]}
+
+
+PARENTAL_BLOCKED = "parental_blocked"
+
+
+class SophosParentalBlockedSensor(SophosXmlEntity, SensorEntity):
+    """How many of the parental-control devices are blocked now (R12).
+
+    A device counts while it is in the block rule and the rule is on. The
+    attribute ``blocked`` names them as their devices are called in Home
+    Assistant, so a dashboard shows who is offline at a glance.
+    """
+
+    _attr_translation_key = PARENTAL_BLOCKED
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: SophosXmlCoordinator) -> None:
+        super().__init__(coordinator, PARENTAL_BLOCKED, EP_FIREWALL_RULES)
+
+    def _blocked(self) -> list[str] | None:
+        entry = self.coordinator.config_entry
+        name = parental_rule(entry)
+        rule = (self.xml.firewall_rules or {}).get(name or "")
+        if rule is None:
+            return None
+        if rule.enabled is False:
+            return []
+        devices = parental_devices(entry)
+        blocked: list[str] = []
+        for source in rule.source_networks:
+            if source not in devices:
+                continue
+            device = entry_device(self.hass, entry, device_identifier(entry, source))
+            blocked.append((device.name_by_user or device.name or source) if device else source)
+        return blocked
+
+    @property
+    def native_value(self) -> StateType:
+        blocked = self._blocked()
+        return None if blocked is None else len(blocked)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"blocked": self._blocked() or []}
 
 
 # ── SNMP sensors ──────────────────────────────────────────────────────────────

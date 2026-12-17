@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
-      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose **Reconfigure** to confirm the new one.",
+      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
-          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
-          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; the integration reloads once."
         }
@@ -303,14 +303,61 @@
       },
       "parental_control": {
         "title": "Parental control",
-        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "description": "Pick the block rule and who gets a switch, or let Home Assistant create the rule and a child's MAC list first.",
+        "menu_options": {
+          "parental_settings": "Block rule and switches",
+          "parental_new_rule": "Create the block rule",
+          "parental_new_list": "Add a child",
+          "back": "Back"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "The rule Home Assistant manages, and the children and devices that get an \"Internet access\" switch.",
+          "parental_new_rule": "Home Assistant creates a rule that drops traffic, first of all rules, switched off. Not yet tested on a firewall.",
+          "parental_new_list": "A MAC list with a child's devices, from the devices Home Assistant knows or typed addresses. Not yet tested on a firewall.",
+          "back": "To the options menu; nothing changes."
+        }
+      },
+      "parental_settings": {
+        "title": "Parental control",
+        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall. Or let Home Assistant create it with *Create the block rule* in the parental-control menu.",
         "data": {
           "parental_rule": "Block rule",
-          "parental_devices": "Internet access switches"
+          "parental_devices": "Internet access switches",
+          "parental_pause_minutes": "Pause length (minutes)",
+          "parental_select": "Select per child"
         },
         "data_description": {
           "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
-          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts."
+          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts.",
+          "parental_pause_minutes": "How long the *Pause internet* button of a child blocks the internet.",
+          "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*. The *Set internet access* action works without it."
+        }
+      },
+      "parental_new_rule": {
+        "title": "Create the block rule",
+        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
+        "data": {
+          "name": "Rule name",
+          "source_zone": "From zone",
+          "destination_zone": "To zone"
+        },
+        "data_description": {
+          "source_zone": "Where the children's devices are, usually LAN.",
+          "destination_zone": "What to block, usually WAN (the internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Add a child",
+        "description": "Creates a MAC list on the firewall with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets use a private Wi-Fi address for each network. Take the address the device shows in its Wi-Fi settings for your network, and set the private address there to fixed, not rotating.\n\n⚗️ Not yet tested on a firewall.",
+        "data": {
+          "name": "Name",
+          "devices": "Devices Home Assistant knows",
+          "other_macs": "Other MAC addresses"
+        },
+        "data_description": {
+          "name": "Shown on the firewall and as the switch's device, for example the child's name.",
+          "devices": "Devices of other integrations (router, UniFi, ESPHome …) with a MAC address.",
+          "other_macs": "Separated by commas, for example AA:BB:CC:DD:EE:FF."
         }
       }
     },
@@ -322,7 +369,11 @@
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s.",
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
-      "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu."
+      "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
+      "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
+      "parental_create_failed": "The firewall refused: {error}",
+      "parental_list_empty": "Choose at least one device or type a MAC address.",
+      "parental_bad_mac": "Not a MAC address: {mac}"
     }
   },
   "entity": {
@@ -350,6 +401,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Pause internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Allowed",
+          "blocked": "Blocked",
+          "blocked_30m": "Blocked for 30 minutes",
+          "blocked_1h": "Blocked for 1 hour",
+          "blocked_2h": "Blocked for 2 hours",
+          "allowed_30m": "Allowed for 30 minutes",
+          "allowed_1h": "Allowed for 1 hour"
+        }
       }
     },
     "sensor": {
@@ -505,6 +575,9 @@
       },
       "open_port_forwards": {
         "name": "Open"
+      },
+      "parental_blocked": {
+        "name": "Internet blocked"
       }
     },
     "switch": {
@@ -521,7 +594,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Internet access"
+        "name": "Internet access",
+        "state_attributes": {
+          "until": {
+            "name": "Until"
+          }
+        }
       }
     }
   },
@@ -603,6 +681,15 @@
     },
     "certificate_changed": {
       "message": "The Sophos Firewall at {host} presents a different certificate than the one confirmed for it. Confirm the new certificate under Settings > Repairs."
+    },
+    "internet_access_switch_missing": {
+      "message": "The Internet access switch of {name} is disabled. Enable it to use this."
+    },
+    "not_internet_access": {
+      "message": "{entity} is not an Internet access switch of a loaded Sophos Firewall."
+    },
+    "no_internet_access_target": {
+      "message": "Choose at least one Internet access switch."
     }
   },
   "issues": {
@@ -826,6 +913,20 @@
         "name": {
           "name": "Name (override)",
           "description": "Leave empty to use the device's name (the name you gave it, otherwise the integration's). Max. 60 characters, no comma."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Set internet access",
+      "description": "Allows or blocks the internet of parental-control children, optionally for a while: when the time is up, the opposite is written back. Targets are Internet access switches. Needs parental control in the options.",
+      "fields": {
+        "allowed": {
+          "name": "Allowed",
+          "description": "On allows the internet, off blocks it."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long, from 1 minute to 7 days. Afterwards the opposite is written back. Empty: until changed again."
         }
       }
     }

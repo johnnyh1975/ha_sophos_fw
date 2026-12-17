@@ -23,8 +23,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -70,6 +70,9 @@ from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient, SophosConnectionError, url_host
 
+if TYPE_CHECKING:
+    from .switch import SophosInternetAccessSwitch
+
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -87,6 +90,9 @@ class SophosRuntimeData:
     #: data and options the entry was set up with (see _async_update_listener)
     settings: tuple[dict[str, Any], dict[str, Any]] | None = None
     device_snapshot: tuple[object, ...] | None = None
+    #: "Internet access" switches by MAC host name, for the pause button,
+    #: the select and the set_internet_access action (R19)
+    internet_access: dict[str, SophosInternetAccessSwitch] = field(default_factory=dict)
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
