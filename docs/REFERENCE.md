@@ -51,7 +51,7 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* ⚗️ |
 | Logbook | — | An entry for each change the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
