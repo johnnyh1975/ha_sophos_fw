@@ -506,6 +506,9 @@
       },
       "open_port_forwards": {
         "name": "Open"
+      },
+      "parental_blocked": {
+        "name": "Internet geblokkeerd"
       }
     },
     "switch": {

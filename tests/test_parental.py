@@ -12,6 +12,7 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
     STATE_OFF,
     STATE_ON,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
@@ -188,6 +189,71 @@ async def test_block_again_turns_a_switched_off_rule_back_on(
     assert _sources(xml_api) == ["Kids Devices"]
     await _poll(hass)
     assert "parental_rule_off" not in _issues(hass)
+
+
+BLOCKED = "sensor.myfirewall_parental_blocked"
+
+
+async def test_blocked_sensor_counts_and_names_who_is_offline(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    state = hass.states.get(BLOCKED)
+    assert state is not None
+    assert state.state == "0"
+    assert state.attributes["blocked"] == []
+
+    await _switch(hass, KIDS, False)
+    await _poll(hass)
+    assert hass.states.get(BLOCKED).state == "1"
+    assert hass.states.get(BLOCKED).attributes["blocked"] == ["Kids Devices"]
+
+    # Shown by the name the device has in Home Assistant.
+    registry = dr.async_get(hass)
+    device = next(
+        d for d in dr.async_entries_for_config_entry(registry, ENTRY_ID)
+        if d.name == "Kids Devices"
+    )
+    registry.async_update_device(device.id, name_by_user="Anna")
+    await _poll(hass)
+    assert hass.states.get(BLOCKED).attributes["blocked"] == ["Anna"]
+
+
+async def test_blocked_sensor_with_the_rule_off_or_gone(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Sources in a rule that is off block nobody; a missing rule is unknown.
+    Objects not picked in the options are not counted."""
+    _add_rule(xml_api, Status="Disable")
+    _rule(xml_api)["NetworkPolicy"]["SourceNetworks"] = {
+        "Network": ["Kids Devices", "Kids Tablet"],
+    }
+    await setup_entry(hass, _entry())
+    assert hass.states.get(BLOCKED).state == "0"
+
+    _rule(xml_api)["Status"] = "Enable"
+    await _poll(hass)
+    assert hass.states.get(BLOCKED).attributes["blocked"] == ["Kids Devices"]
+
+    xml_api.records["FirewallRule"].remove(_rule(xml_api))
+    await _poll(hass)
+    assert hass.states.get(BLOCKED).state == STATE_UNKNOWN
+
+
+async def test_no_blocked_sensor_without_parental_control(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    assert hass.states.get(BLOCKED) is not None
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "parental_rule": ""}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(BLOCKED) is None
+    assert er.async_get(hass).async_get(BLOCKED) is None
 
 
 async def test_a_target_the_firewall_has_is_not_written(

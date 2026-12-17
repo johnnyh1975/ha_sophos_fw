@@ -154,6 +154,9 @@
       },
       "open_port_forwards": {
         "default": "mdi:server-network"
+      },
+      "parental_blocked": {
+        "default": "mdi:web-cancel"
       }
     },
     "switch": {
