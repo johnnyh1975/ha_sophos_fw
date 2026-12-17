@@ -493,6 +493,7 @@ class SophosClient:
         username: str,
         password: str,
         timeout: float = DEFAULT_TIMEOUT,
+        slot: asyncio.Semaphore | None = None,
     ) -> None:
         self._session = session
         self._host = host
@@ -502,7 +503,10 @@ class SophosClient:
         self._url = f"https://{url_host(host)}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
-        self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        # One request at a time. The integration passes its entry's slot, which
+        # outlives a reload, so a write of the old client still running holds
+        # off the new one (#143).
+        self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.
