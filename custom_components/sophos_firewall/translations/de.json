@@ -322,15 +322,11 @@
         "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall. Oder Home Assistant legt sie an, mit *Sperrregel anlegen* im Jugendschutz-Menü.",
         "data": {
           "parental_rule": "Sperrregel",
-          "parental_devices": "Schalter für den Internetzugang",
-          "parental_pause_minutes": "Pausendauer (Minuten)",
-          "parental_select": "Auswahlfeld je Kind"
+          "parental_devices": "Schalter für den Internetzugang"
         },
         "data_description": {
           "parental_rule": "Die Regel, die Home Assistant verwaltet. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
-          "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet.",
-          "parental_pause_minutes": "Wie lange der Knopf *Internet pausieren* eines Kindes das Internet sperrt.",
-          "parental_select": "Gibt jedem Kind zusätzlich ein Auswahlfeld mit Zeiten, etwa *1 Stunde gesperrt*. Die Aktion *Internetzugang setzen* geht auch ohne."
+          "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet."
         }
       },
       "parental_new_rule": {
@@ -402,25 +398,6 @@
       },
       "port_forward": {
         "name": "{name}"
-      }
-    },
-    "button": {
-      "internet_access_pause": {
-        "name": "Internet pausieren"
-      }
-    },
-    "select": {
-      "internet_access_mode": {
-        "name": "Internet",
-        "state": {
-          "allowed": "Erlaubt",
-          "blocked": "Gesperrt",
-          "blocked_30m": "30 Minuten gesperrt",
-          "blocked_1h": "1 Stunde gesperrt",
-          "blocked_2h": "2 Stunden gesperrt",
-          "allowed_30m": "30 Minuten erlaubt",
-          "allowed_1h": "1 Stunde erlaubt"
-        }
       }
     },
     "sensor": {
@@ -595,12 +572,7 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Internetzugang",
-        "state_attributes": {
-          "until": {
-            "name": "Bis"
-          }
-        }
+        "name": "Internetzugang"
       }
     }
   },
@@ -682,15 +654,6 @@
     },
     "certificate_changed": {
       "message": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das für sie bestätigte. Das neue Zertifikat unter Einstellungen > Reparaturen bestätigen."
-    },
-    "internet_access_switch_missing": {
-      "message": "Der Schalter Internetzugang von {name} ist deaktiviert. Aktiviere ihn, um das zu nutzen."
-    },
-    "not_internet_access": {
-      "message": "{entity} ist kein Schalter Internetzugang einer geladenen Sophos Firewall."
-    },
-    "no_internet_access_target": {
-      "message": "Wähle mindestens einen Schalter Internetzugang."
     }
   },
   "issues": {
@@ -926,20 +889,6 @@
         "name": {
           "name": "Name (überschreibt)",
           "description": "Leer lassen, um den Namen des Geräts zu verwenden (den von dir vergebenen, sonst den der Integration). Höchstens 60 Zeichen, kein Komma."
-        }
-      }
-    },
-    "set_internet_access": {
-      "name": "Internetzugang setzen",
-      "description": "Erlaubt oder sperrt das Internet von Kindern im Jugendschutz, auf Wunsch für eine Weile: Ist die Zeit um, wird das Gegenteil zurückgeschrieben. Ziele sind Schalter Internetzugang. Braucht den Jugendschutz in den Optionen.",
-      "fields": {
-        "allowed": {
-          "name": "Erlaubt",
-          "description": "An erlaubt das Internet, aus sperrt es."
-        },
-        "duration": {
-          "name": "Dauer",
-          "description": "Wie lange, von 1 Minute bis 7 Tage. Danach wird das Gegenteil zurückgeschrieben. Leer: bis zur nächsten Änderung."
         }
       }
     }

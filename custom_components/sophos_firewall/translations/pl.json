@@ -322,15 +322,11 @@
         "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze. Albo pozwól Home Assistant ją utworzyć przez *Utwórz regułę blokującą* w menu kontroli rodzicielskiej.",
         "data": {
           "parental_rule": "Reguła blokująca",
-          "parental_devices": "Przełączniki dostępu do internetu",
-          "parental_pause_minutes": "Długość przerwy (minuty)",
-          "parental_select": "Lista wyboru dla dziecka"
+          "parental_devices": "Przełączniki dostępu do internetu"
         },
         "data_description": {
           "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
-          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC.",
-          "parental_pause_minutes": "Jak długo przycisk *Wstrzymaj internet* dziecka blokuje internet.",
-          "parental_select": "Daje każdemu dziecku także listę wyboru z czasami, np. *Zablokowany na 1 godzinę*. Akcja *Ustaw dostęp do internetu* działa też bez niej."
+          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
         }
       },
       "parental_new_rule": {
@@ -402,25 +398,6 @@
       },
       "port_forward": {
         "name": "{name}"
-      }
-    },
-    "button": {
-      "internet_access_pause": {
-        "name": "Wstrzymaj internet"
-      }
-    },
-    "select": {
-      "internet_access_mode": {
-        "name": "Internet",
-        "state": {
-          "allowed": "Dozwolony",
-          "blocked": "Zablokowany",
-          "blocked_30m": "Zablokowany na 30 minut",
-          "blocked_1h": "Zablokowany na 1 godzinę",
-          "blocked_2h": "Zablokowany na 2 godziny",
-          "allowed_30m": "Dozwolony na 30 minut",
-          "allowed_1h": "Dozwolony na 1 godzinę"
-        }
       }
     },
     "sensor": {
@@ -595,12 +572,7 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Dostęp do internetu",
-        "state_attributes": {
-          "until": {
-            "name": "Do"
-          }
-        }
+        "name": "Dostęp do internetu"
       }
     }
   },
@@ -682,15 +654,6 @@
     },
     "certificate_changed": {
       "message": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż potwierdzony dla niej. Potwierdź nowy certyfikat w Ustawienia > Naprawy."
-    },
-    "internet_access_switch_missing": {
-      "message": "Przełącznik Dostęp do internetu dla {name} jest wyłączony. Włącz go, aby z tego korzystać."
-    },
-    "not_internet_access": {
-      "message": "{entity} nie jest przełącznikiem Dostęp do internetu załadowanego Sophos Firewall."
-    },
-    "no_internet_access_target": {
-      "message": "Wybierz co najmniej jeden przełącznik Dostęp do internetu."
     }
   },
   "issues": {
@@ -926,20 +889,6 @@
         "name": {
           "name": "Nazwa (zastępuje)",
           "description": "Zostaw puste, aby użyć nazwy urządzenia (nadanej przez ciebie, a w przeciwnym razie nazwy z integracji). Maks. 60 znaków, bez przecinka."
-        }
-      }
-    },
-    "set_internet_access": {
-      "name": "Ustaw dostęp do internetu",
-      "description": "Zezwala na internet lub go blokuje dla dzieci w kontroli rodzicielskiej, w razie potrzeby na pewien czas: po jego upływie zapisywany jest stan przeciwny. Celami są przełączniki Dostęp do internetu. Wymaga kontroli rodzicielskiej w opcjach.",
-      "fields": {
-        "allowed": {
-          "name": "Dozwolony",
-          "description": "Włączone zezwala na internet, wyłączone go blokuje."
-        },
-        "duration": {
-          "name": "Czas trwania",
-          "description": "Jak długo, od 1 minuty do 7 dni. Potem zapisywany jest stan przeciwny. Puste: do następnej zmiany."
         }
       }
     }

@@ -44,7 +44,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
-    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -65,9 +64,7 @@ from .const import (
     CONF_INTERVAL_REALTIME,
     CONF_INTERVAL_STATIC,
     CONF_PARENTAL_DEVICES,
-    CONF_PARENTAL_PAUSE_MINUTES,
     CONF_PARENTAL_RULE,
-    CONF_PARENTAL_SELECT,
     CONF_POLL_SNMP_HA,
     CONF_POLL_SNMP_HEALTH,
     CONF_POLL_SNMP_LICENSES,
@@ -117,7 +114,6 @@ from .const import (
     DEFAULT_POLL_XML_FW_RULES,
     DEFAULT_POLL_XML_INTERFACES,
     DEFAULT_POLL_XML_WEBFILTER,
-    DEFAULT_PARENTAL_PAUSE_MINUTES,
     DEFAULT_PORT,
     DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
@@ -1084,10 +1080,6 @@ class SophosOptionsFlow(OptionsFlow):
             else:
                 changes: dict[str, Any] = {
                     CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
-                    CONF_PARENTAL_PAUSE_MINUTES: int(user_input.get(
-                        CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES
-                    )),
-                    CONF_PARENTAL_SELECT: bool(user_input.get(CONF_PARENTAL_SELECT, False)),
                 }
                 if rule:
                     changes |= {CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True}
@@ -1117,20 +1109,6 @@ class SophosOptionsFlow(OptionsFlow):
                 multiple=True,
                 mode=SelectSelectorMode.LIST,
             )),
-            # R19: the "Pause internet" button's time, and the select per child.
-            vol.Optional(
-                CONF_PARENTAL_PAUSE_MINUTES,
-                default=options.get(CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES),
-            ): vol.All(
-                NumberSelector(NumberSelectorConfig(
-                    min=1, max=1440, step=1, mode=NumberSelectorMode.BOX,
-                    unit_of_measurement="min",
-                )),
-                vol.Coerce(int),
-            ),
-            vol.Optional(
-                CONF_PARENTAL_SELECT, default=options.get(CONF_PARENTAL_SELECT, False)
-            ): BooleanSelector(),
         }
         return self.async_show_form(
             step_id="parental_settings", data_schema=vol.Schema(schema),

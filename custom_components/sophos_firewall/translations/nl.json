@@ -322,15 +322,11 @@
         "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall. Of laat Home Assistant hem aanmaken met *Blokkeerregel aanmaken* in het menu ouderlijk toezicht.",
         "data": {
           "parental_rule": "Blokkeerregel",
-          "parental_devices": "Schakelaars voor internettoegang",
-          "parental_pause_minutes": "Pauzeduur (minuten)",
-          "parental_select": "Keuzelijst per kind"
+          "parental_devices": "Schakelaars voor internettoegang"
         },
         "data_description": {
           "parental_rule": "De regel die Home Assistant beheert. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
-          "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan.",
-          "parental_pause_minutes": "Hoe lang de knop *Internet pauzeren* van een kind het internet blokkeert.",
-          "parental_select": "Geeft elk kind ook een keuzelijst met tijden, zoals *1 uur geblokkeerd*. De actie *Internettoegang instellen* werkt ook zonder."
+          "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan."
         }
       },
       "parental_new_rule": {
@@ -402,25 +398,6 @@
       },
       "port_forward": {
         "name": "{name}"
-      }
-    },
-    "button": {
-      "internet_access_pause": {
-        "name": "Internet pauzeren"
-      }
-    },
-    "select": {
-      "internet_access_mode": {
-        "name": "Internet",
-        "state": {
-          "allowed": "Toegestaan",
-          "blocked": "Geblokkeerd",
-          "blocked_30m": "30 minuten geblokkeerd",
-          "blocked_1h": "1 uur geblokkeerd",
-          "blocked_2h": "2 uur geblokkeerd",
-          "allowed_30m": "30 minuten toegestaan",
-          "allowed_1h": "1 uur toegestaan"
-        }
       }
     },
     "sensor": {
@@ -595,12 +572,7 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Internettoegang",
-        "state_attributes": {
-          "until": {
-            "name": "Tot"
-          }
-        }
+        "name": "Internettoegang"
       }
     }
   },
@@ -682,15 +654,6 @@
     },
     "certificate_changed": {
       "message": "De Sophos Firewall op {host} toont een ander certificaat dan het voor hem bevestigde. Bevestig het nieuwe certificaat onder Instellingen > Reparaties."
-    },
-    "internet_access_switch_missing": {
-      "message": "De schakelaar Internettoegang van {name} is uitgeschakeld. Schakel hem in om dit te gebruiken."
-    },
-    "not_internet_access": {
-      "message": "{entity} is geen schakelaar Internettoegang van een geladen Sophos Firewall."
-    },
-    "no_internet_access_target": {
-      "message": "Kies minstens één schakelaar Internettoegang."
     }
   },
   "issues": {
@@ -926,20 +889,6 @@
         "name": {
           "name": "Naam (vervangt)",
           "description": "Laat leeg om de naam van het apparaat te gebruiken (de naam die jij het gaf, anders die van de integratie). Max. 60 tekens, geen komma."
-        }
-      }
-    },
-    "set_internet_access": {
-      "name": "Internettoegang instellen",
-      "description": "Staat internet toe of blokkeert het voor kinderen in ouderlijk toezicht, desgewenst voor een tijd: daarna wordt het tegenovergestelde teruggeschreven. Doelen zijn schakelaars Internettoegang. Vereist ouderlijk toezicht in de opties.",
-      "fields": {
-        "allowed": {
-          "name": "Toegestaan",
-          "description": "Aan staat internet toe, uit blokkeert het."
-        },
-        "duration": {
-          "name": "Duur",
-          "description": "Hoe lang, van 1 minuut tot 7 dagen. Daarna wordt het tegenovergestelde teruggeschreven. Leeg: tot de volgende wijziging."
         }
       }
     }

@@ -11,20 +11,15 @@ can't work as the switches show it (R9a). They only read.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from datetime import timedelta
+from collections.abc import Iterable, Mapping
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from .const import (
     CONF_PARENTAL_DEVICES,
-    CONF_PARENTAL_PAUSE_MINUTES,
     CONF_PARENTAL_RULE,
-    CONF_PARENTAL_SELECT,
     CONF_WRITE_ACCESS,
-    DEFAULT_PARENTAL_PAUSE_MINUTES,
-    DOMAIN,
     EP_FIREWALL_RULES,
 )
 from .coordinator import SophosXmlCoordinator
@@ -39,7 +34,7 @@ from .issues import (
     async_clear_issue,
     async_raise_issue,
 )
-from .models import FirewallRule, MacHost, XmlData
+from .models import FirewallRule, MacHost
 
 #: Rule actions that block (Sophos API docs, firewall rule: Accept, Drop,
 #: Reject; compared case-insensitively).
@@ -63,44 +58,6 @@ def parental_devices(entry: ConfigEntry) -> tuple[str, ...]:
     if parental_rule(entry) is None:
         return ()
     return tuple(entry.options.get(CONF_PARENTAL_DEVICES, ()))
-
-
-def parental_pause(entry: ConfigEntry) -> timedelta:
-    """How long the "Pause" button blocks (R19)."""
-    minutes = entry.options.get(CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES)
-    return timedelta(minutes=int(minutes))
-
-
-def parental_select(entry: ConfigEntry) -> bool:
-    """Whether each child also gets the select with timed choices (R19)."""
-    return bool(entry.options.get(CONF_PARENTAL_SELECT, False))
-
-
-def parental_items(
-    entry: ConfigEntry, prefix: str
-) -> Callable[[XmlData], dict[str, MacHost] | None]:
-    """The MAC hosts and lists that get parental-control entities, keyed for
-    ``DynamicFamily`` (one per child and platform: switch, button, select).
-
-    Only objects with addresses: an empty MAC list has nothing to block.
-    """
-    chosen = frozenset(parental_devices(entry))
-
-    def items(data: XmlData) -> dict[str, MacHost] | None:
-        if data.mac_hosts is None:
-            return None
-        return {
-            f"{prefix}{name}": host
-            for name, host in data.mac_hosts.items()
-            if name in chosen and host.macs
-        }
-
-    return items
-
-
-def internet_access_signal(entry: ConfigEntry, name: str) -> str:
-    """Dispatcher signal: the "Internet access" switch of ``name`` was added."""
-    return f"{DOMAIN}_internet_access_{entry.entry_id}_{name}"
 
 
 def _mac(text: str) -> str:
