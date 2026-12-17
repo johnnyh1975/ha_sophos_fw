@@ -303,14 +303,61 @@
       },
       "parental_control": {
         "title": "Controllo parentale",
-        "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall.",
+        "description": "Scegli la regola di blocco e chi riceve un interruttore, oppure lascia che Home Assistant crei prima la regola e la lista MAC di un bambino.",
+        "menu_options": {
+          "parental_settings": "Regola di blocco e interruttori",
+          "parental_new_rule": "Crea la regola di blocco",
+          "parental_new_list": "Aggiungi un bambino",
+          "back": "Indietro"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "La regola gestita da Home Assistant, e i bambini e i dispositivi con un interruttore «Accesso a internet».",
+          "parental_new_rule": "Home Assistant crea una regola che scarta il traffico, prima di tutte le altre, disattivata. Non ancora provato su un firewall.",
+          "parental_new_list": "Una lista MAC con i dispositivi di un bambino, tra i dispositivi noti a Home Assistant o indirizzi digitati. Non ancora provato su un firewall.",
+          "back": "Al menu delle opzioni; non cambia nulla."
+        }
+      },
+      "parental_settings": {
+        "title": "Controllo parentale",
+        "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall. Oppure lascia che la crei Home Assistant con *Crea la regola di blocco* nel menu del controllo parentale.",
         "data": {
           "parental_rule": "Regola di blocco",
-          "parental_devices": "Interruttori di accesso a internet"
+          "parental_devices": "Interruttori di accesso a internet",
+          "parental_pause_minutes": "Durata della pausa (minuti)",
+          "parental_select": "Selettore per bambino"
         },
         "data_description": {
           "parental_rule": "La regola gestita da Home Assistant. Lasciala vuota per disattivare il controllo parentale; gli interruttori vengono allora rimossi.",
-          "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC."
+          "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC.",
+          "parental_pause_minutes": "Per quanto tempo il pulsante *Metti in pausa internet* di un bambino blocca internet.",
+          "parental_select": "Dà a ogni bambino anche un selettore con durate, come *Bloccato 1 ora*. L'azione *Imposta accesso a internet* funziona anche senza."
+        }
+      },
+      "parental_new_rule": {
+        "title": "Crea la regola di blocco",
+        "description": "Home Assistant crea una regola del firewall per il controllo parentale: azione *Drop*, dalla prima zona alla seconda, prima di tutte le altre regole, disattivata. Resta disattivata finché il primo bambino non viene bloccato. Non modificare nient'altro in questa regola sul firewall.\n\n⚗️ Non ancora provato su un firewall: se il firewall rifiuta, il messaggio dice perché.",
+        "data": {
+          "name": "Nome della regola",
+          "source_zone": "Dalla zona",
+          "destination_zone": "Alla zona"
+        },
+        "data_description": {
+          "source_zone": "Dove si trovano i dispositivi dei bambini, di solito LAN.",
+          "destination_zone": "Cosa bloccare, di solito WAN (internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Aggiungi un bambino",
+        "description": "Crea sul firewall una lista MAC con i dispositivi del bambino e le dà un interruttore *Accesso a internet*.\n\nTelefoni e tablet usano un indirizzo Wi-Fi privato per ogni rete. Usa l'indirizzo che il dispositivo mostra nelle impostazioni Wi-Fi per la tua rete e imposta lì l'indirizzo privato come fisso, non a rotazione.\n\n⚗️ Non ancora provato su un firewall.",
+        "data": {
+          "name": "Nome",
+          "devices": "Dispositivi noti a Home Assistant",
+          "other_macs": "Altri indirizzi MAC"
+        },
+        "data_description": {
+          "name": "Mostrato sul firewall e come dispositivo dell'interruttore, per esempio il nome del bambino.",
+          "devices": "Dispositivi di altre integrazioni (router, UniFi, ESPHome …) con un indirizzo MAC.",
+          "other_macs": "Separati da virgole, per esempio AA:BB:CC:DD:EE:FF."
         }
       }
     },
@@ -323,7 +370,10 @@
       "interval_out_of_range": "Un intervallo di interrogazione è fuori dai limiti: {value} s, consentito {min}–{max} s.",
       "parental_overlap": "{names}: è anche in una lista MAC scelta. Il suo interruttore potrebbe mostrare «consentito» mentre la lista lo blocca, quindi scegli o il dispositivo o la lista.",
       "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu.",
-      "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu."
+      "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
+      "parental_create_failed": "Il firewall ha rifiutato: {error}",
+      "parental_list_empty": "Scegli almeno un dispositivo o digita un indirizzo MAC.",
+      "parental_bad_mac": "Non è un indirizzo MAC: {mac}"
     }
   },
   "entity": {
@@ -351,6 +401,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Metti in pausa internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Consentito",
+          "blocked": "Bloccato",
+          "blocked_30m": "Bloccato 30 minuti",
+          "blocked_1h": "Bloccato 1 ora",
+          "blocked_2h": "Bloccato 2 ore",
+          "allowed_30m": "Consentito 30 minuti",
+          "allowed_1h": "Consentito 1 ora"
+        }
       }
     },
     "sensor": {
@@ -525,7 +594,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Accesso a internet"
+        "name": "Accesso a internet",
+        "state_attributes": {
+          "until": {
+            "name": "Fino a"
+          }
+        }
       }
     }
   },
@@ -607,6 +681,15 @@
     },
     "certificate_changed": {
       "message": "Il Sophos Firewall su {host} presenta un certificato diverso da quello confermato per esso. Conferma il nuovo certificato in Impostazioni > Riparazioni."
+    },
+    "internet_access_switch_missing": {
+      "message": "L'interruttore Accesso a internet di {name} è disattivato. Attivalo per usare questa funzione."
+    },
+    "not_internet_access": {
+      "message": "{entity} non è un interruttore Accesso a internet di un Sophos Firewall caricato."
+    },
+    "no_internet_access_target": {
+      "message": "Scegli almeno un interruttore Accesso a internet."
     }
   },
   "issues": {
@@ -830,6 +913,20 @@
         "name": {
           "name": "Nome (sostituisce)",
           "description": "Lascia vuoto per usare il nome del dispositivo (quello che gli hai dato, altrimenti quello dell'integrazione). Max. 60 caratteri, senza virgole."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Imposta accesso a internet",
+      "description": "Consente o blocca internet ai bambini del controllo parentale, se si vuole per un po': allo scadere viene riscritto il contrario. Le destinazioni sono interruttori Accesso a internet. Richiede il controllo parentale nelle opzioni.",
+      "fields": {
+        "allowed": {
+          "name": "Consentito",
+          "description": "Acceso consente internet, spento lo blocca."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "Per quanto tempo, da 1 minuto a 7 giorni. Poi viene riscritto il contrario. Vuoto: fino alla prossima modifica."
         }
       }
     }

@@ -13,10 +13,13 @@ option and, when a user calls them, an administrator, like the switches.
 """
 from __future__ import annotations
 
+import asyncio
+import inspect
 import ipaddress
 import logging
 import re
 from collections.abc import Callable, Coroutine
+from datetime import timedelta
 from typing import Any, NoReturn
 
 import voluptuous as vol
@@ -26,6 +29,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service import async_extract_entity_ids
 from homeassistant.util.json import JsonValueType
 
 from .changes import (
@@ -67,6 +71,11 @@ SERVICE_ADD_TO_RULE = "add_to_rule"
 SERVICE_REMOVE_FROM_RULE = "remove_from_rule"
 SERVICE_CREATE_MAC_HOST = "create_mac_host"
 SERVICE_CREATE_MAC_HOST_FROM_DEVICE = "create_mac_host_from_device"
+SERVICE_SET_INTERNET_ACCESS = "set_internet_access"
+ATTR_ALLOWED = "allowed"
+ATTR_DURATION = "duration"
+#: Longest timed change: a week covers "until Monday" (R19).
+MAX_DURATION = timedelta(days=7)
 
 # SFOS accepts domain names only in URL groups: "You must enter a valid domain
 # name. Regular expressions aren't allowed." (SFOS 22 help); Sophos' migration
@@ -173,6 +182,22 @@ CREATE_MAC_HOST_SCHEMA = vol.Schema(
 )
 CREATE_MAC_HOST_FROM_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_DEVICE): cv.string, vol.Optional(ATTR_NAME): _mac_host_name}
+)
+
+
+
+def _duration(value: Any) -> timedelta:
+    period: timedelta = cv.time_period(value)
+    if not timedelta(minutes=1) <= period <= MAX_DURATION:
+        raise vol.Invalid("duration must be between 1 minute and 7 days")
+    return period
+
+
+# Parental control (R19): the targets are "Internet access" switches.
+SET_INTERNET_ACCESS_SCHEMA = vol.Schema(
+    cv.make_entity_service_schema(
+        {vol.Required(ATTR_ALLOWED): cv.boolean, vol.Optional(ATTR_DURATION): _duration}
+    )
 )
 
 
@@ -423,6 +448,59 @@ async def _create_mac_host(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
     return {"changed": changed, "host": host}
 
 
+async def _targets(hass: HomeAssistant, call: ServiceCall) -> set[str]:
+    """The entities a call targets, areas and devices expanded.
+
+    The helper lost its ``hass`` argument after HA 2025.8 (the call carries
+    it now); both forms are supported.
+    """
+    extract: Any = async_extract_entity_ids
+    if "hass" in inspect.signature(extract).parameters:
+        return set(await extract(hass, call))
+    return set(await extract(call))
+
+
+async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Allow or block parental-control children, optionally for a while (R19).
+
+    Every target must be an "Internet access" switch of a loaded entry; the
+    switches then write one after another (the client's request slot) and
+    each undoes its change when the time is up.
+    """
+    registry = er.async_get(hass)
+    switches = []
+    for entity_id in sorted(await _targets(hass, call)):
+        switch = None
+        entity = registry.async_get(entity_id)
+        if entity is not None and entity.platform == DOMAIN and entity.domain == "switch":
+            entry = hass.config_entries.async_get_entry(entity.config_entry_id or "")
+            if entry is not None and entry.state is ConfigEntryState.LOADED:
+                prefix = build_unique_id(entry, "internet_access_")
+                if entity.unique_id.startswith(prefix):
+                    name = entity.unique_id.removeprefix(prefix)
+                    switch = entry.runtime_data.internet_access.get(name)
+        if switch is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="not_internet_access",
+                translation_placeholders={"entity": entity_id},
+            )
+        switches.append(switch)
+    if not switches:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_internet_access_target",
+        )
+    allowed: bool = call.data[ATTR_ALLOWED]
+    duration: timedelta | None = call.data.get(ATTR_DURATION)
+    results = await asyncio.gather(
+        *(switch.async_set_access(allowed, duration, call.context) for switch in switches),
+        return_exceptions=True,
+    )
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions (once, in async_setup)."""
 
@@ -447,6 +525,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def create_mac_host(call: ServiceCall) -> ServiceResponse:
         return await _create_mac_host(hass, call)
 
+    async def set_internet_access(call: ServiceCall) -> None:
+        await _set_internet_access(hass, call)
+
+    # Not through _admin_only: each switch checks the caller against its own
+    # entry's allowed users when it writes.
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_INTERNET_ACCESS, set_internet_access, schema=SET_INTERNET_ACCESS_SCHEMA,
+    )
     for service, handler, schema in (
         (SERVICE_BLOCK_URL, block_url, URL_SCHEMA),
         (SERVICE_UNBLOCK_URL, unblock_url, URL_SCHEMA),

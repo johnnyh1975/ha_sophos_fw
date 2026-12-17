@@ -60,6 +60,7 @@ from .const import (
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
     XML_TAG_NAT_RULE,
+    XML_TAG_ZONE,
     XML_TAG_WEB_FILTER,
 )
 from .models import (
@@ -1281,6 +1282,93 @@ class SophosClient:
                 return True, name
             self._confirm(root, f"Add MAC host {name!r}", f"{XML_TAG_MAC_HOST}/Status")
         return True, name
+
+    # ── Objects for parental control (⚗️ untested on a firewall) ──────────────
+
+    async def get_zone_names(self) -> list[str]:
+        """Names of the firewall's zones, in the firewall's order.
+
+        Entity "Zone" with a Name (Sophos API documentation, Zone; SFOS ships
+        the zones LAN, WAN, DMZ, VPN, WiFi). Untested on a firewall.
+        """
+        return [
+            name for record in await self._get_records(XML_TAG_ZONE)
+            if (name := str(record.get("Name") or "").strip())
+        ]
+
+    async def create_block_rule(self, name: str, source_zone: str, destination_zone: str) -> None:
+        """Add the parental-control block rule: first of all rules, Drop, off.
+
+        ⚗️ Untested on a firewall. Fields as every rule carries them on
+        SFOS 22.0.3 (Name, Description, IPFamily, Status, Position, PolicyType,
+        NetworkPolicy with Action, LogTraffic, SkipLocalDestined, zones and
+        Schedule; field data #175); "Position Top" places it before all
+        others (Sophos API documentation, FirewallRule: Top, Bottom, After,
+        Before). Created switched off and without source networks: the first
+        "Internet access" switch turned off fills and enables it
+        (set_internet_access). A missing mandatory field is named by SFOS in
+        <Params> of a 501 answer, which _confirm passes on.
+        """
+        async with self._semaphore:
+            try:
+                root = await self._post(
+                    self._request(
+                        f'<Set operation="add"><{XML_TAG_FIREWALL_RULE}>'
+                        f"<Name>{_xml_escape(name)}</Name>"
+                        "<Description>Parental control of Home Assistant</Description>"
+                        "<IPFamily>IPv4</IPFamily><Status>Disable</Status>"
+                        "<Position>Top</Position><PolicyType>Network</PolicyType>"
+                        "<NetworkPolicy><Action>Drop</Action><LogTraffic>Disable</LogTraffic>"
+                        "<SkipLocalDestined>Disable</SkipLocalDestined>"
+                        f"<SourceZones><Zone>{_xml_escape(source_zone)}</Zone></SourceZones>"
+                        "<DestinationZones>"
+                        f"<Zone>{_xml_escape(destination_zone)}</Zone></DestinationZones>"
+                        "<Schedule>All The Time</Schedule></NetworkPolicy>"
+                        f"</{XML_TAG_FIREWALL_RULE}></Set>"
+                    ),
+                    label=f"Set {XML_TAG_FIREWALL_RULE}", slot_held=True, write=True,
+                )
+            except SophosTimeoutError as err:
+
+                async def probe() -> bool:
+                    records = await self._get_records(XML_TAG_FIREWALL_RULE, slot_held=True)
+                    return any(record.get("Name") == name for record in records)
+
+                await self._read_back_after_timeout(f"Firewall rule {name!r}", probe, err)
+                return
+            self._confirm(root, f"Add firewall rule {name!r}", f"{XML_TAG_FIREWALL_RULE}/Status")
+
+    async def create_mac_list(self, name: str, macs: list[str]) -> None:
+        """Add a MAC list ``name`` with ``macs`` (uppercase with colons).
+
+        ⚗️ Untested on a firewall. Shape per the Sophos API documentation
+        "Add/Edit Mac Host": Type "MACLIST" (the value a real firewall
+        returns for lists, SFOS 22.0.1 MR-1, #47) and MACList/MACAddress per
+        address. SFOS stores MACs uppercase with colons (#49). A name any IP
+        or MAC host already has is refused with 502 (field data, #52).
+        """
+        addresses = "".join(f"<MACAddress>{_xml_escape(mac)}</MACAddress>" for mac in macs)
+        async with self._semaphore:
+            try:
+                root = await self._post(
+                    self._request(
+                        f'<Set operation="add"><{XML_TAG_MAC_HOST}>'
+                        f"<Name>{_xml_escape(name)}</Name>"
+                        "<Description>Created by Home Assistant</Description>"
+                        f"<Type>MACLIST</Type><MACList>{addresses}</MACList>"
+                        f"</{XML_TAG_MAC_HOST}></Set>"
+                    ),
+                    label=f"Set {XML_TAG_MAC_HOST}", slot_held=True, write=True,
+                )
+            except SophosTimeoutError as err:
+
+                async def probe() -> bool:
+                    records = await self._get_records(XML_TAG_MAC_HOST, slot_held=True)
+                    return any(record.get("Name") == name for record in records)
+
+                await self._read_back_after_timeout(f"MAC list {name!r}", probe, err)
+                return
+            self._confirm(root, f"Add MAC list {name!r}", f"{XML_TAG_MAC_HOST}/Status")
 
     # ── Wireless networks (untested: no appliance with wireless available) ────
 

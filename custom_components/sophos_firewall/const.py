@@ -13,7 +13,9 @@ from homeassistant.const import Platform
 
 # ── Integration identity ──────────────────────────────────────────────────────
 DOMAIN: Final = "sophos_firewall"
-PLATFORMS: Final = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS: Final = [
+    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+]
 MANUFACTURER: Final = "Sophos"
 
 # ── Config entry ──────────────────────────────────────────────────────────────
@@ -60,6 +62,11 @@ CONF_ALLOWED_USERS  = "allowed_users"
 # access" switch (names of the firewall objects).
 CONF_PARENTAL_RULE    = "parental_rule"
 CONF_PARENTAL_DEVICES = "parental_devices"
+# How long the "Pause" button blocks (minutes), and whether each child also
+# gets a select with timed choices (R19). The action works either way.
+CONF_PARENTAL_PAUSE_MINUTES = "parental_pause_minutes"
+CONF_PARENTAL_SELECT        = "parental_select"
+DEFAULT_PARENTAL_PAUSE_MINUTES: Final = 60
 
 # Polling tier intervals (seconds)
 CONF_INTERVAL_REALTIME  = "interval_realtime"
@@ -216,6 +223,7 @@ XML_TAG_IP_HOST_GROUP  = "IPHostGroup"
 XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
+XML_TAG_ZONE           = "Zone"
 
 # ── SNMP OIDs (Sophos MIB: enterprises.2604.5.1.x) ───────────────────────────
 _BASE = "1.3.6.1.4.1.2604.5.1"
