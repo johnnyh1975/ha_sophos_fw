@@ -621,6 +621,16 @@ Shown when re-entering the password while the certificate has changed.
 Confirm the new certificate first, with *Fix* under *Settings → Repairs* or
 with *Reconfigure*.
 
+**Repair notices "subscription expires on …" and "subscription has expired"**
+Shown with SNMP, one per license module: a warning from 30 days before the
+end, an error once the firewall reports the module as expired. Renew it with
+your Sophos partner, then synchronise the licenses on the firewall under
+*Administration → Licensing*; the notice goes away once the firewall
+reports the new state. For a subscription you dropped on purpose, choose
+*Ignore*. ⚗️ On hardware, an expired trial of a module never bought may
+show up as "has expired" too
+([details](REFERENCE.md#entities)).
+
 **Setup fails with "Cannot reach the firewall"**
 Check host, port (usually 4444) and HTTPS under *Administration → Device
 access* for the Home Assistant zone, and submit the dialog again. If the

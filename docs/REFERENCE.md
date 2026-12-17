@@ -235,8 +235,11 @@ warning when a subscribed or evaluating module expires within 30 days, an
 error when the firewall reports a module as expired. One notice per module,
 so a subscription dropped on purpose can be ignored on its own. Each
 disappears once the firewall reports the module renewed; modules never
-licensed raise nothing. ⚗️ The date format comes from a home license valid
-until 2999; a real date close to expiry has not been seen on a firewall yet
+licensed raise nothing (status *none*, *not subscribed* or *deactivated*).
+⚗️ Untested on hardware with expired trials: a hardware firewall may report
+the 30-day trials of modules never bought as *expired* and then show an
+error for each. ⚗️ The date format comes from a home license valid until
+2999; a real date close to expiry has not been seen on a firewall yet
 ([#187](https://github.com/johnnyh1975/ha_sophos_fw/pull/187)).
 
 ---
