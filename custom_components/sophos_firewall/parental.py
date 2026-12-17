@@ -11,20 +11,15 @@ can't work as the switches show it (R9a). They only read.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from datetime import timedelta
+from collections.abc import Iterable, Mapping
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from .const import (
     CONF_PARENTAL_DEVICES,
-    CONF_PARENTAL_PAUSE_MINUTES,
     CONF_PARENTAL_RULE,
-    CONF_PARENTAL_SELECT,
     CONF_WRITE_ACCESS,
-    DEFAULT_PARENTAL_PAUSE_MINUTES,
-    DOMAIN,
     EP_FIREWALL_RULES,
 )
 from .coordinator import SophosXmlCoordinator
@@ -34,11 +29,12 @@ from .issues import (
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_RULE_MISSING,
     ISSUE_PARENTAL_RULE_OFF,
+    ISSUE_PARENTAL_RULE_OPEN,
     PARENTAL_ISSUES,
     async_clear_issue,
     async_raise_issue,
 )
-from .models import FirewallRule, MacHost, XmlData
+from .models import FirewallRule, MacHost
 
 #: Rule actions that block (Sophos API docs, firewall rule: Accept, Drop,
 #: Reject; compared case-insensitively).
@@ -64,44 +60,6 @@ def parental_devices(entry: ConfigEntry) -> tuple[str, ...]:
     return tuple(entry.options.get(CONF_PARENTAL_DEVICES, ()))
 
 
-def parental_pause(entry: ConfigEntry) -> timedelta:
-    """How long the "Pause" button blocks (R19)."""
-    minutes = entry.options.get(CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES)
-    return timedelta(minutes=int(minutes))
-
-
-def parental_select(entry: ConfigEntry) -> bool:
-    """Whether each child also gets the select with timed choices (R19)."""
-    return bool(entry.options.get(CONF_PARENTAL_SELECT, False))
-
-
-def parental_items(
-    entry: ConfigEntry, prefix: str
-) -> Callable[[XmlData], dict[str, MacHost] | None]:
-    """The MAC hosts and lists that get parental-control entities, keyed for
-    ``DynamicFamily`` (one per child and platform: switch, button, select).
-
-    Only objects with addresses: an empty MAC list has nothing to block.
-    """
-    chosen = frozenset(parental_devices(entry))
-
-    def items(data: XmlData) -> dict[str, MacHost] | None:
-        if data.mac_hosts is None:
-            return None
-        return {
-            f"{prefix}{name}": host
-            for name, host in data.mac_hosts.items()
-            if name in chosen and host.macs
-        }
-
-    return items
-
-
-def internet_access_signal(entry: ConfigEntry, name: str) -> str:
-    """Dispatcher signal: the "Internet access" switch of ``name`` was added."""
-    return f"{DOMAIN}_internet_access_{entry.entry_id}_{name}"
-
-
 def _mac(text: str) -> str:
     """A MAC address in one notation, for comparing (the firewall's may vary)."""
     return "".join(ch for ch in text.lower() if ch in "0123456789abcdef")
@@ -122,6 +80,30 @@ def overlaps(hosts: Mapping[str, MacHost], chosen: Iterable[str]) -> list[str]:
 
 
 @callback
+def stranded(
+    rules: Mapping[str, FirewallRule],
+    old_rule: str | None,
+    old_devices: Iterable[str],
+    new_rule: str,
+    new_devices: Iterable[str],
+) -> list[str]:
+    """Blocked children who would lose their switch with a new choice.
+
+    Those in the old rule's sources while it is on, that the new choice no
+    longer covers: another rule, no rule, or not chosen any more. They would
+    stay offline with nothing in Home Assistant to let them back in (#185
+    review), so the options refuse the change until they are allowed.
+    """
+    rule = rules.get(old_rule or "")
+    if rule is None or rule.enabled is False:
+        return []
+    keep = set(new_devices) if new_rule == old_rule else set()
+    return [
+        name for name in rule.source_networks
+        if name in set(old_devices) and name not in keep
+    ]
+
+
 def async_check_rule(
     hass: HomeAssistant, entry: ConfigEntry, coordinator: SophosXmlCoordinator
 ) -> None:
@@ -161,6 +143,12 @@ def _rule_problems(rule: FirewallRule, devices: tuple[str, ...]) -> dict[str, di
     blocked = [name for name in rule.source_networks if name in devices]
     if blocked and rule.enabled is False:
         found[ISSUE_PARENTAL_RULE_OFF] = {"devices": ", ".join(blocked)}
+    # On without source networks: SFOS reads that as "Any" (field data SFOS
+    # 22.0.3, #175), so it blocks every device of the source zone while all
+    # switches show "allowed" (#185 review). The integration never writes
+    # it that way; it can only be found like this.
+    if rule.enabled is True and not rule.source_networks:
+        found[ISSUE_PARENTAL_RULE_OPEN] = {}
     if rule.action is not None and rule.action.lower() not in BLOCKING_ACTIONS:
         found[ISSUE_PARENTAL_NOT_BLOCKING] = {"action": rule.action}
     # The first rule is sent as Position "Top", every other one as "After"

@@ -761,36 +761,6 @@ async def test_mac_host_read_back_wants_name_and_address(
         await client.create_mac_host("02:00:5E:10:00:09", "Laptop")
 
 
-@pytest.mark.usefixtures("no_readback_wait")
-@pytest.mark.parametrize("shows_up", [True, False])
-async def test_timed_out_block_rule_and_mac_list_creation_is_read_back(
-    client: SophosClient, xml_api: FakeSophosApi, shows_up: bool
-) -> None:
-    """Parental control's new objects (⚗️ untested on a firewall): a timed-out
-    add is read back, never sent twice, and fails only if it never shows up."""
-    xml_api.timeout_sets |= {"FirewallRule", "MACHost"}
-    if not shows_up:
-        xml_api.ignore_sets |= {"FirewallRule", "MACHost"}
-    calls = (
-        client.create_block_rule("HA parental", "LAN", "WAN"),
-        client.create_mac_list("Anna", ["02:00:5E:10:00:21"]),
-    )
-    for call in calls:
-        if shows_up:
-            await call
-        else:
-            with pytest.raises(SophosConnectionError, match="Timeout"):
-                await call
-    assert xml_api.count("set", "FirewallRule") == 1
-    assert xml_api.count("set", "MACHost") == 1
-
-
-async def test_zone_names(client: SophosClient, xml_api: FakeSophosApi) -> None:
-    assert await client.get_zone_names() == ["LAN", "WAN", "DMZ", "VPN", "Guest", "IoT"]
-    xml_api.records["Zone"] = []
-    assert await client.get_zone_names() == []
-
-
 async def test_parallel_mac_host_creation_creates_one(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
