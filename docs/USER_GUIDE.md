@@ -228,6 +228,11 @@ wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them.
 
+**Turning it off undoes nothing.** Every change Home Assistant made stays on
+the firewall: blocked devices stay blocked, and the switches that showed it
+disappear. Allow them first if that isn't what you want. The same applies to
+removing the integration.
+
 **Who can make changes.** Home Assistant administrators can use the switches
 and actions that change the firewall. On the same page, **Also allowed for**
 lists everyone without admin rights; tick the people who may use them too,
@@ -306,6 +311,10 @@ firewall rules and MAC hosts. An empty *Block rule* turns parental control
 off and removes the switches. If a change would leave a child blocked in the
 old rule (another rule, a child taken off the list, parental control off),
 the page refuses to save and names who: turn their switches on first.
+Turning *Allow changes* off or removing the integration is not checked
+like this: a child blocked then stays blocked, and the switches, the
+"Internet blocked" sensor and the repair notices disappear. Allow everyone
+first.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
 device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
