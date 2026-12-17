@@ -331,7 +331,7 @@
       },
       "parental_new_rule": {
         "title": "Crea la regola di blocco",
-        "description": "Home Assistant crea una regola del firewall per il controllo parentale: azione *Drop*, dalla prima zona alla seconda, prima di tutte le altre regole, disattivata. Resta disattivata finché il primo bambino non viene bloccato. Non modificare nient'altro in questa regola sul firewall.\n\n⚗️ Non ancora provato su un firewall: se il firewall rifiuta, il messaggio dice perché.",
+        "description": "Home Assistant crea una regola del firewall per il controllo parentale: azione *Drop*, dalla prima zona alla seconda, prima di tutte le altre regole, disattivata. Resta disattivata finché il primo bambino non viene bloccato. Non modificare nient'altro in questa regola sul firewall.\n\nViene creata subito sul firewall: chiudere le opzioni senza salvare non la rimuove.\n\n⚗️ Non ancora provato su un firewall: se il firewall rifiuta, il messaggio dice perché.",
         "data": {
           "name": "Nome della regola",
           "source_zone": "Dalla zona",
@@ -344,7 +344,7 @@
       },
       "parental_new_list": {
         "title": "Aggiungi un bambino",
-        "description": "Crea sul firewall una lista MAC con i dispositivi del bambino e le dà un interruttore *Accesso a internet*.\n\nTelefoni e tablet usano un indirizzo Wi-Fi privato per ogni rete. Usa l'indirizzo che il dispositivo mostra nelle impostazioni Wi-Fi per la tua rete e imposta lì l'indirizzo privato come fisso, non a rotazione.\n\n⚗️ Non ancora provato su un firewall.",
+        "description": "Crea sul firewall una lista MAC con i dispositivi del bambino e le dà un interruttore *Accesso a internet*.\n\nTelefoni e tablet usano un indirizzo Wi-Fi privato per ogni rete. Usa l'indirizzo che il dispositivo mostra nelle impostazioni Wi-Fi per la tua rete e imposta lì l'indirizzo privato come fisso, non a rotazione.\n\nViene creata subito sul firewall: chiudere le opzioni senza salvare non la rimuove.\n\n⚗️ Non ancora provato su un firewall.",
         "data": {
           "name": "Nome",
           "devices": "Dispositivi noti a Home Assistant",

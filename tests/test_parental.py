@@ -481,9 +481,8 @@ async def test_parental_control_without_allow_changes_says_what_to_turn_on(
         result["flow_id"], {"next_step_id": "parental_control"}
     )
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == [
-        "parental_settings", "parental_new_rule", "parental_new_list", "back",
-    ]
+    # Ticked but not saved: the creates, which write at once, stay hidden.
+    assert result["menu_options"] == ["parental_settings", "back"]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "back"}
     )
@@ -753,3 +752,30 @@ async def test_create_steps_need_a_running_entry(
     for step in ("parental_new_rule", "parental_new_list"):
         result = await _open(hass, entry.entry_id, "parental_control", step)
         assert result["errors"] == {"base": "parental_cannot_read"}
+
+
+async def test_creates_are_offered_once_allow_changes_is_saved(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control")
+    assert result["menu_options"] == [
+        "parental_settings", "parental_new_rule", "parental_new_list", "back",
+    ]
+
+
+async def test_add_a_child_refuses_a_chosen_device_in_the_new_list(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Shelly Plug is chosen on its own; a list with its MAC would overlap it."""
+    entry = _entry()
+    await setup_entry(hass, entry)
+    before = [h["Name"] for h in xml_api.records["MACHost"]]
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Anna", "other_macs": "02:00:5e:10:00:02"},
+    )
+    assert result["errors"] == {"base": "parental_overlap"}
+    assert result["description_placeholders"]["names"] == "Shelly Plug"
+    assert [h["Name"] for h in xml_api.records["MACHost"]] == before

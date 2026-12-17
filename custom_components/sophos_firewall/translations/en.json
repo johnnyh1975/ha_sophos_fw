@@ -331,7 +331,7 @@
       },
       "parental_new_rule": {
         "title": "Create the block rule",
-        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
+        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
         "data": {
           "name": "Rule name",
           "source_zone": "From zone",
@@ -344,7 +344,7 @@
       },
       "parental_new_list": {
         "title": "Add a child",
-        "description": "Creates a MAC list on the firewall with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets use a private Wi-Fi address for each network. Take the address the device shows in its Wi-Fi settings for your network, and set the private address there to fixed, not rotating.\n\n⚗️ Not yet tested on a firewall.",
+        "description": "Creates a MAC list on the firewall with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets use a private Wi-Fi address for each network. Take the address the device shows in its Wi-Fi settings for your network, and set the private address there to fixed, not rotating.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall.",
         "data": {
           "name": "Name",
           "devices": "Devices Home Assistant knows",

@@ -331,7 +331,7 @@
       },
       "parental_new_rule": {
         "title": "Blokkeerregel aanmaken",
-        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\n⚗️ Nog niet getest op een firewall: weigert de firewall, dan noemt de melding de reden.",
+        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\nZe wordt meteen op de firewall aangemaakt: de opties sluiten zonder opslaan verwijdert ze niet.\n\n⚗️ Nog niet getest op een firewall: weigert de firewall, dan noemt de melding de reden.",
         "data": {
           "name": "Naam van de regel",
           "source_zone": "Van zone",
@@ -344,7 +344,7 @@
       },
       "parental_new_list": {
         "title": "Kind toevoegen",
-        "description": "Maakt op de firewall een MAC-lijst met de apparaten van het kind en geeft die een schakelaar *Internettoegang*.\n\nTelefoons en tablets gebruiken per netwerk een privé-wifi-adres. Neem het adres dat het apparaat in zijn wifi-instellingen voor jouw netwerk toont, en zet het privé-adres daar op vast, niet wisselend.\n\n⚗️ Nog niet getest op een firewall.",
+        "description": "Maakt op de firewall een MAC-lijst met de apparaten van het kind en geeft die een schakelaar *Internettoegang*.\n\nTelefoons en tablets gebruiken per netwerk een privé-wifi-adres. Neem het adres dat het apparaat in zijn wifi-instellingen voor jouw netwerk toont, en zet het privé-adres daar op vast, niet wisselend.\n\nZe wordt meteen op de firewall aangemaakt: de opties sluiten zonder opslaan verwijdert ze niet.\n\n⚗️ Nog niet getest op een firewall.",
         "data": {
           "name": "Naam",
           "devices": "Apparaten die Home Assistant kent",

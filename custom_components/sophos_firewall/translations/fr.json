@@ -331,7 +331,7 @@
       },
       "parental_new_rule": {
         "title": "Créer la règle de blocage",
-        "description": "Home Assistant crée une règle de pare-feu pour le contrôle parental : action *Drop*, de la première zone vers la seconde, avant toutes les autres règles, désactivée. Elle reste désactivée jusqu'au blocage du premier enfant. Ne modifiez rien d'autre dans cette règle sur le pare-feu.\n\n⚗️ Pas encore testé sur un pare-feu : si le pare-feu refuse, le message en donne la raison.",
+        "description": "Home Assistant crée une règle de pare-feu pour le contrôle parental : action *Drop*, de la première zone vers la seconde, avant toutes les autres règles, désactivée. Elle reste désactivée jusqu'au blocage du premier enfant. Ne modifiez rien d'autre dans cette règle sur le pare-feu.\n\nElle est créée tout de suite sur le pare-feu : fermer les options sans enregistrer ne la supprime pas.\n\n⚗️ Pas encore testé sur un pare-feu : si le pare-feu refuse, le message en donne la raison.",
         "data": {
           "name": "Nom de la règle",
           "source_zone": "Depuis la zone",
@@ -344,7 +344,7 @@
       },
       "parental_new_list": {
         "title": "Ajouter un enfant",
-        "description": "Crée sur le pare-feu une liste MAC avec les appareils de l'enfant et lui donne un interrupteur *Accès à Internet*.\n\nLes téléphones et tablettes utilisent une adresse Wi-Fi privée par réseau. Prenez l'adresse que l'appareil affiche dans ses réglages Wi-Fi pour votre réseau et réglez-y l'adresse privée sur fixe, pas tournante.\n\n⚗️ Pas encore testé sur un pare-feu.",
+        "description": "Crée sur le pare-feu une liste MAC avec les appareils de l'enfant et lui donne un interrupteur *Accès à Internet*.\n\nLes téléphones et tablettes utilisent une adresse Wi-Fi privée par réseau. Prenez l'adresse que l'appareil affiche dans ses réglages Wi-Fi pour votre réseau et réglez-y l'adresse privée sur fixe, pas tournante.\n\nElle est créée tout de suite sur le pare-feu : fermer les options sans enregistrer ne la supprime pas.\n\n⚗️ Pas encore testé sur un pare-feu.",
         "data": {
           "name": "Nom",
           "devices": "Appareils connus de Home Assistant",

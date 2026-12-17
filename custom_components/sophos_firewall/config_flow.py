@@ -1028,9 +1028,15 @@ class SophosOptionsFlow(OptionsFlow):
                 step_id="parental_control", data_schema=vol.Schema({}),
                 errors={"base": "parental_needs_write"},
             )
+        # The creates write to the firewall at once, so they need "Allow
+        # changes" as saved, not just ticked in this dialog (#185 review).
+        creates = (
+            ["parental_new_rule", "parental_new_list"]
+            if self.config_entry.options.get(CONF_WRITE_ACCESS, False) else []
+        )
         return self.async_show_menu(
             step_id="parental_control",
-            menu_options=["parental_settings", "parental_new_rule", "parental_new_list", "back"],
+            menu_options=["parental_settings", *creates, "back"],
         )
 
     async def async_step_parental_settings(
@@ -1182,7 +1188,7 @@ class SophosOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         known = _known_macs(self.hass)
         errors: dict[str, str] = {}
-        placeholders = {"error": "", "mac": ""}
+        placeholders = {"error": "", "mac": "", "names": ""}
         if user_input is not None:
             name = str(user_input[CONF_NAME]).strip()
             macs = [mac for mac in user_input.get("devices", ()) if mac in known]
@@ -1198,11 +1204,20 @@ class SophosOptionsFlow(OptionsFlow):
             if not errors:
                 client: SophosClient = self.config_entry.runtime_data.xml.client
                 try:
-                    await client.create_mac_list(name, macs)
+                    # A chosen single device that is also in the new list
+                    # would get two switches that can disagree (#185 review).
+                    hosts = dict(await client.get_mac_hosts())
+                    hosts[name] = MacHost(name=name, description=None, is_list=True, macs=tuple(macs))
+                    chosen = [*self._options.get(CONF_PARENTAL_DEVICES, ()), name]
+                    if clash := overlaps(hosts, chosen):
+                        errors["base"] = "parental_overlap"
+                        placeholders["names"] = ", ".join(clash)
+                    else:
+                        await client.create_mac_list(name, macs)
                 except SophosError as err:
                     errors["base"] = "parental_create_failed"
                     placeholders["error"] = str(err)
-                else:
+                if not errors:
                     devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
                     self._working = {
                         **self._options, CONF_PARENTAL_DEVICES: [*devices, name],
@@ -1237,7 +1252,7 @@ class SophosOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id=step_id, data_schema=vol.Schema({}),
             errors={"base": "parental_cannot_read"},
-            description_placeholders={"error": "", "mac": ""},
+            description_placeholders={"error": "", "mac": "", "names": ""},
         )
 
     async def _read_parental_objects(
