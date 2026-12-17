@@ -718,6 +718,14 @@ let an automation do it
 Normal for about 35 seconds, see
 [how and when data is updated](REFERENCE.md#how-and-when-data-is-updated).
 
+**Entities "Unavailable" after saving the options, and "Setup … is taking over 10 seconds" in the log**
+Saving the options reloads the integration. If a switch or action was
+writing to the firewall at that moment, that write runs to its end first, so
+the firewall still gets one request at a time and you get its real result.
+Until then the entities show "Unavailable", and Home Assistant may log that
+the setup takes over 10 seconds. Both are harmless. It usually takes as long
+as the rest of that write; if the firewall hangs, at most about 4 minutes.
+
 **A group of entities stays "Unavailable"**
 The related query fails; the cause is logged once (`fetching … failed`).
 Often the API administrator lacks read permission for this area.
