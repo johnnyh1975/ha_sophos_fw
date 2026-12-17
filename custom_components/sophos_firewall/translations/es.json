@@ -322,11 +322,15 @@
         "description": "Prepara en el firewall una regla solo para Home Assistant: acción *Drop* o *Reject*, el destino que se bloquea (por ejemplo la zona WAN), por encima de todas las reglas, desactivada. Home Assistant pone en esta regla la lista MAC de un niño o el host MAC de un dispositivo para bloquearlo, y activa y desactiva la regla con ello. No cambies nada más de la regla en el firewall. O deja que Home Assistant la cree con *Crear la regla de bloqueo* en el menú de control parental.",
         "data": {
           "parental_rule": "Regla de bloqueo",
-          "parental_devices": "Interruptores de acceso a internet"
+          "parental_devices": "Interruptores de acceso a internet",
+          "parental_pause_minutes": "Duración de la pausa (minutos)",
+          "parental_select": "Selector por niño"
         },
         "data_description": {
           "parental_rule": "La regla que gestiona Home Assistant. Déjala vacía para desactivar el control parental; entonces se quitan los interruptores.",
-          "parental_devices": "Cada lista MAC (número de direcciones entre paréntesis) o host MAC elegido aquí recibe un interruptor *Acceso a internet* en su dispositivo; encendido significa permitido. Usa una lista MAC por miembro de la familia y hosts MAC sueltos para los dispositivos compartidos. Elegir una regla activa la lectura de reglas del firewall y hosts MAC."
+          "parental_devices": "Cada lista MAC (número de direcciones entre paréntesis) o host MAC elegido aquí recibe un interruptor *Acceso a internet* en su dispositivo; encendido significa permitido. Usa una lista MAC por miembro de la familia y hosts MAC sueltos para los dispositivos compartidos. Elegir una regla activa la lectura de reglas del firewall y hosts MAC.",
+          "parental_pause_minutes": "Cuánto tiempo bloquea internet el botón *Pausar internet* de un niño.",
+          "parental_select": "Da además a cada niño un selector con tiempos, como *Bloqueado 1 hora*. La acción *Establecer acceso a internet* funciona sin él."
         }
       },
       "parental_new_rule": {
@@ -397,6 +401,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Pausar internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Permitido",
+          "blocked": "Bloqueado",
+          "blocked_30m": "Bloqueado 30 minutos",
+          "blocked_1h": "Bloqueado 1 hora",
+          "blocked_2h": "Bloqueado 2 horas",
+          "allowed_30m": "Permitido 30 minutos",
+          "allowed_1h": "Permitido 1 hora"
+        }
       }
     },
     "sensor": {
@@ -571,7 +594,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Acceso a internet"
+        "name": "Acceso a internet",
+        "state_attributes": {
+          "until": {
+            "name": "Hasta"
+          }
+        }
       }
     }
   },
@@ -653,6 +681,15 @@
     },
     "certificate_changed": {
       "message": "El Sophos Firewall en {host} presenta un certificado distinto del confirmado para él. Confirme el nuevo certificado en Ajustes > Reparaciones."
+    },
+    "internet_access_switch_missing": {
+      "message": "El interruptor Acceso a internet de {name} está desactivado. Actívalo para usar esto."
+    },
+    "not_internet_access": {
+      "message": "{entity} no es un interruptor Acceso a internet de un Sophos Firewall cargado."
+    },
+    "no_internet_access_target": {
+      "message": "Elige al menos un interruptor Acceso a internet."
     }
   },
   "issues": {
@@ -876,6 +913,20 @@
         "name": {
           "name": "Nombre (sustituye)",
           "description": "Déjalo vacío para usar el nombre del dispositivo (el que le diste, si no el de la integración). Máx. 60 caracteres, sin comas."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Establecer acceso a internet",
+      "description": "Permite o bloquea internet a los niños del control parental, si se quiere por un tiempo: al terminar, se vuelve a escribir lo contrario. Los destinos son interruptores Acceso a internet. Necesita el control parental en las opciones.",
+      "fields": {
+        "allowed": {
+          "name": "Permitido",
+          "description": "Encendido permite internet, apagado lo bloquea."
+        },
+        "duration": {
+          "name": "Duración",
+          "description": "Cuánto tiempo, de 1 minuto a 7 días. Después se vuelve a escribir lo contrario. Vacío: hasta el próximo cambio."
         }
       }
     }

@@ -25,6 +25,8 @@ STRINGS = json.loads((COMPONENT / "strings.json").read_text(encoding="utf-8"))
 # Entity platform modules → the strings.json "entity.<platform>" section.
 PLATFORM_FILES = {
     "binary_sensor": "binary_sensor.py",
+    "button": "button.py",
+    "select": "select.py",
     "sensor": "sensor.py",
     "switch": "switch.py",
 }
@@ -143,6 +145,8 @@ VERIFIED_MDI = {
     "tag-outline", "tag-multiple-outline",
     # action icons (icons.json "services")
     "web-cancel", "lan-connect", "lan-disconnect",
+    # parental control timing (R19); checked in @mdi/svg 7.4.47 meta.json
+    "timer-pause-outline", "web-clock",
 }
 
 # Entities whose icon comes from their device class (temperature, power).
