@@ -597,6 +597,14 @@
       "title": "{title}: SNMP-Agent antwortet nicht",
       "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet."
     },
+    "license_expiring": {
+      "title": "{title}: Abonnement {name} läuft am {date} ab",
+      "description": "Das Abonnement {name} der Sophos Firewall unter {host} läuft am {date} ab, in {days} Tagen. Danach erhält die Firewall für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das neue Datum meldet.\n\nLäuft das Abonnement absichtlich aus, diese Meldung ignorieren."
+    },
+    "license_expired": {
+      "title": "{title}: Abonnement {name} ist abgelaufen",
+      "description": "Die Sophos Firewall unter {host} meldet das Abonnement {name} als abgelaufen. Die Firewall erhält für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das Abonnement wieder als aktiv meldet.\n\nWurde das Abonnement absichtlich beendet, diese Meldung ignorieren."
+    },
     "deprecated_typed_fields": {
       "title": "{title}: getippte Namen in einer Automation",
       "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
