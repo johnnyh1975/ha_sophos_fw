@@ -393,7 +393,9 @@ After every write the firewall confirmed (a 2xx answer, or the read-back
 after a timeout), the integration fires the event `sophos_firewall_change`,
 with the context of the call. The logbook shows it with the person or the
 automation behind it. Failed writes fire nothing; the caller gets the error.
-Changes made in the firewall's web admin are not seen.
+Nor does a tap or call that finds the firewall already in the target state,
+because nothing is written then. Changes made in the firewall's web admin
+are not seen.
 
 | Field | Content |
 |---|---|
@@ -403,6 +405,10 @@ Changes made in the firewall's web admin are not seen.
 | `state` | switches only: `on` or `off` |
 | `entity_id` | switches only |
 | `url`, `ip_address`, `networks`, `mac_address`, `added` | actions only: what changed |
+
+**Privacy:** the events hold IP and MAC addresses, URLs and the names of
+firewall objects. Home Assistant keeps them in the recorder's database for
+as long as it keeps states; they are not in the diagnostics file.
 
 The logbook texts are English: Home Assistant translates no logbook entries
 of an integration. Use the event in an automation trigger, e.g. to notify
