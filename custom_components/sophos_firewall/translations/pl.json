@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
-          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*. Wymaga *Zezwalaj na zmiany*.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
-          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik *Dostęp do internetu*. Wymaga *Zezwalaj na zmiany*.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -322,7 +322,8 @@
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s.",
       "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
-      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu."
+      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga *Zezwalaj na zmiany*. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu."
     }
   },
   "entity": {
@@ -505,6 +506,9 @@
       },
       "open_port_forwards": {
         "name": "Otwarte"
+      },
+      "parental_blocked": {
+        "name": "Internet zablokowany"
       }
     },
     "switch": {

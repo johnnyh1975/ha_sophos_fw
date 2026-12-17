@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
-          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter *Internetzugang* bekommen.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter *Internetzugang* bekommen. Braucht *Änderungen erlauben*.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
-          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter *Internetzugang* bekommen.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter *Internetzugang* bekommen. Braucht *Änderungen erlauben*.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
@@ -322,7 +322,8 @@
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
       "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s.",
       "parental_overlap": "{names}: steht auch in einer gewählten MAC-Liste. Sein eigener Schalter könnte „erlaubt“ zeigen, während die Liste es sperrt. Wähle entweder das Gerät oder die Liste.",
-      "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü."
+      "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
+      "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb *Änderungen erlauben*. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü."
     }
   },
   "entity": {
@@ -505,6 +506,9 @@
       },
       "open_port_forwards": {
         "name": "Offen"
+      },
+      "parental_blocked": {
+        "name": "Internet gesperrt"
       }
     },
     "switch": {
