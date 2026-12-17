@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
-          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore *Accesso a internet*.",
+          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore *Accesso a internet*. Richiede *Consenti modifiche*.",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "save": "Applica tutte le modifiche fatte qui; se qualcosa è cambiato, l'integrazione si ricarica una sola volta."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
-          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore *Accesso a internet*.",
+          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore *Accesso a internet*. Richiede *Consenti modifiche*.",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
@@ -322,7 +322,8 @@
       "snmp_v3_key_missing": "Inserisci il nome utente, la password di autenticazione e, tranne con la cifratura Nessuna, la password di cifratura.",
       "interval_out_of_range": "Un intervallo di interrogazione è fuori dai limiti: {value} s, consentito {min}–{max} s.",
       "parental_overlap": "{names}: è anche in una lista MAC scelta. Il suo interruttore potrebbe mostrare «consentito» mentre la lista lo blocca, quindi scegli o il dispositivo o la lista.",
-      "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu."
+      "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu.",
+      "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede *Consenti modifiche*. Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu."
     }
   },
   "entity": {

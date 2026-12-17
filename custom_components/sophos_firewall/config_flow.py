@@ -930,10 +930,9 @@ class SophosOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """The menu; with unsaved changes it says so (step "unsaved")."""
         unsaved = self._options != dict(self.config_entry.options)
-        menu = ["snmp", "write_access", "data", "save"]
-        if self._options.get(CONF_WRITE_ACCESS, False):
-            # Parental control writes the firewall: only with Allow changes.
-            menu.insert(2, "parental_control")
+        # Parental control is always listed, so it can be found; without
+        # Allow changes its page says what to turn on first.
+        menu = ["snmp", "write_access", "parental_control", "data", "save"]
         return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
@@ -1023,6 +1022,14 @@ class SophosOptionsFlow(OptionsFlow):
         rule empty turns parental control off. Picking a rule turns on the
         polling of firewall rules and MAC hosts, which the switches read.
         """
+        if not self._options.get(CONF_WRITE_ACCESS, False):
+            # Parental control writes the firewall: only with Allow changes.
+            if user_input is not None:
+                return await self.async_step_init()
+            return self.async_show_form(
+                step_id="parental_control", data_schema=vol.Schema({}),
+                errors={"base": "parental_needs_write"},
+            )
         if self._parental_objects is None:
             try:
                 self._parental_objects = await self._read_parental_objects()

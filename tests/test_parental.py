@@ -378,22 +378,35 @@ async def _open(hass: HomeAssistant, entry_id: str, *path: str) -> dict[str, Any
     return result
 
 
-async def test_menu_offers_parental_control_only_with_allow_changes(
+async def test_parental_control_without_allow_changes_says_what_to_turn_on(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
+    """Always in the menu, so it can be found; the page points to Allow changes."""
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id)
-    assert "parental_control" not in result["menu_options"]
+    assert result["menu_options"] == [
+        "snmp", "write_access", "parental_control", "data", "save",
+    ]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_control"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "parental_needs_write"}
+    assert result["data_schema"].schema == {}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "write_access"}
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"write_access": True}
     )
-    assert result["menu_options"] == [
-        "snmp", "write_access", "parental_control", "data", "save",
-    ]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_control"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {}
 
 
 async def test_options_page_lists_rules_and_hosts_and_saves(

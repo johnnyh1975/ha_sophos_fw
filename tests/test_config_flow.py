@@ -668,7 +668,7 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     result = await _options(hass, entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["snmp", "write_access", "data", "save"]
+    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "save"]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp", "back"]
