@@ -329,9 +329,19 @@ async def test_write_needs_an_explicit_success_code(
         await client.set_firewall_rule_status("Block Guest", True)
 
 
-async def test_empty_result_is_no_record(client: SophosClient, xml_api: FakeSophosApi) -> None:
-    """SFOS answers an empty table with <Status>Number of records Zero.</Status>
-    and no code; that is not a record."""
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "No. of records Zero.",      # SFOS 22.0.1 MR-1 (#176)
+        "Number of records Zero.",   # Sophos SDK test fixtures
+    ],
+)
+async def test_empty_result_is_no_record(
+    client: SophosClient, xml_api: FakeSophosApi, marker: str
+) -> None:
+    """SFOS answers an empty table with a <Status> without a code; its text
+    differs between sources (#176). Neither is a record."""
+    xml_api.empty_marker = marker
     xml_api.records["FirewallRule"] = []
     xml_api.records["BackupRestore"] = []
     assert await client.get_firewall_rules() == {}

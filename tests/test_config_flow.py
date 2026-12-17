@@ -200,7 +200,7 @@ async def test_snmp_menu_offers_v3_first(hass: HomeAssistant, xml_api: FakeSopho
 @pytest.mark.parametrize(
     "break_it",
     [
-        lambda api: api.records.__setitem__("AdminSettings", []),   # "Number of records Zero."
+        lambda api: api.records.__setitem__("AdminSettings", []),   # "No. of records Zero."
         lambda api: api.broken_gets.add("AdminSettings"),           # error answer
     ],
 )

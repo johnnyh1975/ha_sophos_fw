@@ -212,6 +212,11 @@ class FakeSophosApi:
         self.auth_failures_left = 0             # transient auth failures
         self.requests: list[tuple[str, str]] = []  # (operation, tag)
         self.delay = 0.0                        # seconds per request
+        # The text of an empty <Get>. SFOS 22.0.1 MR-1 sends "No. of records
+        # Zero." (capture on SFVH, APIVersion 2200.1, #176); the Sophos SDK
+        # test fixtures have "Number of records Zero.". Both are handled,
+        # because the client looks at the shape, not the text.
+        self.empty_marker = "No. of records Zero."
         # tags whose <Set> is processed (applied, unless in ignore_sets) but
         # whose reply never arrives in time: the client sees a timeout (#46)
         self.timeout_sets: set[str] = set()
@@ -338,8 +343,8 @@ class FakeSophosApi:
             if code := self.fail_tags.get(tag):
                 return reply(f'{login}<{tag} transactionid=""><Status code="{code}">failed</Status></{tag}>')
             records = self.records.get(tag, [])
-            if not records:  # as SFOS answers (Sophos SDK test fixtures): no code
-                return reply(f'{login}<{tag} transactionid=""><Status>Number of records Zero.</Status></{tag}>')
+            if not records:  # as SFOS answers: no code, only this text
+                return reply(f'{login}<{tag} transactionid=""><Status>{self.empty_marker}</Status></{tag}>')
             # as SFOS sends records: transactionid attribute, pretty-printed
             body = "".join(
                 _to_xml(tag, rec).replace(f"<{tag}>", f'\n  <{tag} transactionid="">', 1)
