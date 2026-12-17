@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
-      "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez **Reconfigurer** pour confirmer le nouveau.",
+      "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
-          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur *Accès à Internet*. Nécessite *Autoriser les modifications*.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
-          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur *Accès à Internet*. Nécessite *Autoriser les modifications*.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
@@ -323,7 +323,7 @@
       "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s.",
       "parental_overlap": "{names} : figure aussi dans une liste MAC choisie. Son propre interrupteur pourrait indiquer « autorisé » alors que la liste le bloque ; choisissez soit l'appareil, soit la liste.",
       "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
-      "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc *Autoriser les modifications*. Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu."
+      "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu."
     }
   },
   "entity": {

@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
-      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose **Reconfigure** to confirm the new one.",
+      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
-          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch. Needs *Allow changes*.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
-          "parental_control": "The block rule, and the children and devices that get an *Internet access* switch. Needs *Allow changes*.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; the integration reloads once."
         }
@@ -323,7 +323,7 @@
       "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s.",
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
-      "parental_needs_write": "Parental control changes the firewall, so it needs *Allow changes*. Turn it on in the menu first, then open this page again. Submit returns to the menu."
+      "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu."
     }
   },
   "entity": {
