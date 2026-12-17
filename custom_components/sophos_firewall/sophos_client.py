@@ -265,8 +265,41 @@ def parse_interface(record: Mapping[str, Any]) -> Interface | None:
     )
 
 
+def _field_paths(record: Mapping[str, Any], prefix: str = "") -> set[str]:
+    """Paths of all leaf fields of a record, without their values."""
+    paths: set[str] = set()
+    for key, value in record.items():
+        path = f"{prefix}{key}"
+        for item in value if isinstance(value, list) else [value]:
+            if isinstance(item, Mapping) and item:
+                paths |= _field_paths(item, f"{path}/")
+            else:
+                paths.add(path)
+    return paths
+
+
+def _rule_source_networks(record: Mapping[str, Any]) -> tuple[str, ...]:
+    """Names under <SourceNetworks><Network> in the policy block (SFOS 18+).
+
+    The same shape the rule writes use (Sophos API docs, firewall rule;
+    ha-sophos field data; see _rule_policy). No block means "Any".
+    """
+    for block in ("NetworkPolicy", "UserPolicy"):
+        if (policy := _path(record, block)):
+            networks = _path(policy, "SourceNetworks").get("Network")
+            items = networks if isinstance(networks, list) else [networks]
+            return tuple(n.strip() for n in items if isinstance(n, str) and n.strip())
+    return ()
+
+
 def parse_firewall_rule(record: Mapping[str, Any]) -> FirewallRule | None:
-    """Parse one <FirewallRule> record."""
+    """Parse one <FirewallRule> record.
+
+    Position and After are mandatory in an update (Sophos Migration Utility
+    tmpl/FirewallRule.tmpl, Sophos SDK updatefwrule.j2); whether a Get
+    returns them, and in which shape, is what the diagnostics are to show
+    from real firewalls (#175), so they are read leniently.
+    """
     if (name := _text(record, "Name")) is None:
         return None
     return FirewallRule(
@@ -278,6 +311,10 @@ def parse_firewall_rule(record: Mapping[str, Any]) -> FirewallRule | None:
         or _text(_path(record, "UserPolicy"), "Action"),
         policy_type=_text(record, "PolicyType"),
         ip_family=_text(record, "IPFamily"),
+        source_networks=_rule_source_networks(record),
+        position=_text(record, "Position"),
+        after=_text(_path(record, "After"), "Name"),
+        fields=tuple(sorted(_field_paths(record))),
     )
 
 
