@@ -71,7 +71,7 @@ Pictures and what to choose:
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
 | Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
-| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Rules and MAC hosts are read from the firewall when the page opens. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Rule and devices are redacted in diagnostics. The menu also has *Create the block rule* and *Add a child* (MAC list) ⚗️. [User guide](USER_GUIDE.md#parental-control). |
+| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first). Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
 
 ### Data sources
@@ -145,8 +145,6 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
 | `switch.<host>_internet_access` | Internet access | on | ⚗️ only with *Allow changes* and a [parental-control](#parental-control) rule, for each chosen MAC list or MAC host, on its device; on = allowed, off = the object is a source of the block rule |
-| `button.<host>_pause_internet` | Pause internet | on | ⚗️ beside each *Internet access* switch; blocks for the pause length, then allows again |
-| `select.<host>_internet` | Internet | on | ⚗️ only with *Select per child*; allowed, blocked, blocked for 30 min / 1 h / 2 h, allowed for 30 min / 1 h; mirrors the switch |
 | `sensor.myfirewall_parental_blocked` | Internet blocked | on | ⚗️ only with a [parental-control](#parental-control) rule; number of chosen MAC lists and hosts in the block rule while it is on; attribute `blocked` with their device names |
 | `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without *Allow changes* and with the "Wireless networks" source; attributes `ssid`, `interface` |
 | `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with *Allow changes* and the "Wireless networks" source; e.g. guest wireless on/off |
@@ -272,15 +270,6 @@ action editor.
 | `sophos_firewall.add_to_rule` / `remove_from_rule` | host objects in a rule's source networks | `rule_entity` (or `rule`, deprecated), `network_device`: one or more (or `network`, deprecated) |
 | `sophos_firewall.create_mac_host` / `create_mac_host_from_device` | creates a MAC host | `mac` or `device`; `name` |
 
-**`set_internet_access`** ⚗️ is the parental-control action and works
-differently: its targets are *Internet access* switches (entities, or areas
-and devices that hold them), not `config_entry_id`. `allowed`: true allows,
-false blocks; `duration` (optional, 1 minute to 7 days): afterwards the
-opposite is written back, as with the pause button. It returns nothing.
-Every target is checked first; one that isn't an *Internet access* switch of
-a loaded entry stops the call before anything is written. Each switch checks
-the caller against its own entry's *Also allowed for* list.
-
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
 accept paths, wildcards (`*.`) or regular expressions. The action strips an
@@ -364,24 +353,6 @@ source and status in one update, removing the last source removes the block
 accepted and read back as sent. Not tested: that a MAC list then blocks
 traffic.
 
-**Timed changes.** The pause button, the select and `set_internet_access`
-store an end time on the switch (attribute `until`, kept across restarts in
-Home Assistant's restore state). At that time the switch writes the opposite
-state, as a normal write without a user (the logbook shows no person). It
-writes nothing if the switch already shows that state, and a tap on the
-switch or a new timed change replaces the timer. A failed write keeps no
-timer; a failed write at the end time is logged as a warning and not
-retried.
-
-**Creating** ⚗️ (from the Sophos API documentation, not yet run on a
-firewall). *Create the block rule* sends `Add FirewallRule`: `Status`
-Disable, `Position` Top, `PolicyType` Network, `Action` Drop, `LogTraffic`
-Disable, `SkipLocalDestined` Disable, the chosen zones, `Schedule` "All The
-Time"; the zones offered are read from the firewall (`Zone`). *Add a child*
-sends `Add MACHost` with `Type` MACLIST and the addresses in upper case with
-colons. Both read back after a timeout instead of sending again, and show
-the firewall's reason when it refuses (e.g. a name already in use).
-
 **Repair notices**, checked after every read of the firewall rules; a failed
 read changes none of them:
 
@@ -392,6 +363,7 @@ read changes none of them:
 | Parental-control rule does not block | its action is not Drop or Reject | error |
 | Parental-control rule is not the first rule | its `Position` is not `Top`; names the rule before it | warning |
 | Parental-control rule holds other objects | source networks not chosen in Home Assistant | warning |
+| The block rule blocks everyone | the rule is on without source networks, so it matches any source | error |
 
 The first rule has `Position` `Top`, every other `After` with the rule before
 it (field data, all 18 rules of a firewall on SFOS 22.0.3, #175).

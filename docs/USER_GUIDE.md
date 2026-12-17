@@ -297,27 +297,15 @@ changes*, and says so while that is off.
    no source networks. Home Assistant manages its source networks and turns
    it on and off; change nothing else in it.
 
-**Or let Home Assistant do both** ⚗️ (untested on a real firewall; built
-from the Sophos API documentation). The *Parental control* page is a menu:
-
-- **Create the block rule** makes the rule above: a name (default "Home
-  Assistant parental control"), source and destination zone (LAN and WAN by
-  default), action *Drop*, at the top, switched off, logging off. It becomes
-  the picked rule.
-- **Add a child** makes a MAC list: a name, devices Home Assistant knows
-  with a MAC address (any integration, e.g. your router's), and addresses
-  you type. The list gets an *Internet access* switch right away.
-- **Settings** is the page described next.
-
 **In the options, page *Parental control*:** pick the rule under *Block
 rule*, and the MAC lists and MAC hosts that get a switch. The lists show
 their number of addresses. A device that is also in a chosen MAC list is
 refused: its own switch could show "allowed" while the list blocks it, so
 choose either the device or the list. Picking a rule turns on reading
 firewall rules and MAC hosts. An empty *Block rule* turns parental control
-off and removes the switches. *Pause length* sets how long the pause button
-blocks (60 minutes by default); *Select per child* adds the select described
-below.
+off and removes the switches. If a change would leave a child blocked in the
+old rule (another rule, a child taken off the list, parental control off),
+the page refuses to save and names who: turn their switches on first.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
 device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
@@ -326,17 +314,6 @@ Like the other switches it shows the new state at once with an hourglass and
 flips back if the firewall refuses. Who may switch is set under [*Allow
 changes*](#allow-changes).
 
-- **For a while:** each child also gets a **Pause internet** button
-  (`button.anna_pause_internet`): it blocks for the pause length and allows
-  again when the time is up. With *Select per child* on, a select **Internet**
-  (`select.anna_internet`) offers Allowed, Blocked, Blocked for 30 minutes,
-  1 hour or 2 hours, Allowed for 30 minutes or 1 hour. In automations and
-  scripts, the action [`set_internet_access`](REFERENCE.md#actions) takes any
-  duration from 1 minute to 7 days. The switch shows the end time in its
-  attribute `until` and keeps it across a restart; if the time ran out while
-  Home Assistant was down, the change is undone right after the start. A tap
-  on the switch cancels the timer, and nothing is undone if the state was
-  changed in between.
 - **Who is offline now:** the sensor **Internet blocked** on the firewall
   device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
   hosts and names them, by their device names, in the attribute `blocked`.
@@ -349,7 +326,8 @@ changes*](#allow-changes).
   confirmed appear there.
 - **Repair notices** say when blocking can't work as the switches show: the
   rule is gone, it is off while someone is blocked, its action doesn't drop or
-  reject, it is not the first rule, or it holds objects not chosen here. They
+  reject, it is not the first rule, it holds objects not chosen here, or it is
+on without any source and so blocks everyone. They
   are checked after each read of the firewall rules (every 10 minutes by
   default) and disappear once fixed.
 - **Directly connected networks only,** as with [blocking by
@@ -357,8 +335,7 @@ changes*](#allow-changes).
 - **⚗️ Untested on a real firewall:** the switches and checks are tested
   against the test fakes. On SFOS 22.0.3 the firewall accepted a source and
   status change in one write, and a MAC list as a rule's source. That a MAC
-  list then really blocks traffic is not yet confirmed, nor are the two
-  creates in the menu.
+  list then really blocks traffic is not yet confirmed.
 
 ### Data and intervals
 
