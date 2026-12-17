@@ -303,7 +303,23 @@
       },
       "parental_control": {
         "title": "Kontrola rodzicielska",
-        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "description": "Wybierz regułę blokującą i kto dostaje przełącznik albo pozwól Home Assistant najpierw utworzyć regułę i listę MAC dziecka.",
+        "menu_options": {
+          "parental_settings": "Reguła blokująca i przełączniki",
+          "parental_new_rule": "Utwórz regułę blokującą",
+          "parental_new_list": "Dodaj dziecko",
+          "back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "Reguła zarządzana przez Home Assistant oraz dzieci i urządzenia z przełącznikiem „Dostęp do internetu”.",
+          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
+          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
+          "back": "Do menu opcji; nic się nie zmienia."
+        }
+      },
+      "parental_settings": {
+        "title": "Kontrola rodzicielska",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze. Albo pozwól Home Assistant ją utworzyć przez *Utwórz regułę blokującą* w menu kontroli rodzicielskiej.",
         "data": {
           "parental_rule": "Reguła blokująca",
           "parental_devices": "Przełączniki dostępu do internetu"
@@ -311,6 +327,33 @@
         "data_description": {
           "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
           "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
+        }
+      },
+      "parental_new_rule": {
+        "title": "Utwórz regułę blokującą",
+        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\n⚗️ Jeszcze nie testowane na zaporze: jeśli zapora odmówi, komunikat poda przyczynę.",
+        "data": {
+          "name": "Nazwa reguły",
+          "source_zone": "Ze strefy",
+          "destination_zone": "Do strefy"
+        },
+        "data_description": {
+          "source_zone": "Gdzie są urządzenia dzieci, zwykle LAN.",
+          "destination_zone": "Co blokować, zwykle WAN (internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Dodaj dziecko",
+        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\n⚗️ Jeszcze nie testowane na zaporze.",
+        "data": {
+          "name": "Nazwa",
+          "devices": "Urządzenia znane Home Assistant",
+          "other_macs": "Inne adresy MAC"
+        },
+        "data_description": {
+          "name": "Widoczna na zaporze i jako urządzenie przełącznika, na przykład imię dziecka.",
+          "devices": "Urządzenia innych integracji (router, UniFi, ESPHome …) z adresem MAC.",
+          "other_macs": "Rozdzielone przecinkami, na przykład AA:BB:CC:DD:EE:FF."
         }
       }
     },
@@ -324,6 +367,9 @@
       "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
       "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_create_failed": "Zapora odmówiła: {error}",
+      "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
+      "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika."
     }
   },
