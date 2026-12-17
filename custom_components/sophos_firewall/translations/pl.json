@@ -705,6 +705,14 @@
       "title": "{title}: agent SNMP nie odpowiada",
       "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
     },
+    "license_expiring": {
+      "title": "{title}: subskrypcja {name} wygasa {date}",
+      "description": "Subskrypcja {name} zapory Sophos Firewall pod adresem {host} wygasa {date}, za {days} dni. Potem zapora przestaje otrzymywać aktualizacje dla tego modułu i może przestać nim chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora poda nową datę.\n\nJeśli celowo pozwalasz subskrypcji wygasnąć, zignoruj ten komunikat."
+    },
+    "license_expired": {
+      "title": "{title}: subskrypcja {name} wygasła",
+      "description": "Zapora Sophos Firewall pod adresem {host} zgłasza, że subskrypcja {name} wygasła. Zapora nie otrzymuje już aktualizacji dla tego modułu i może już nim nie chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora ponownie zgłosi subskrypcję jako aktywną.\n\nJeśli celowo zrezygnowano z subskrypcji, zignoruj ten komunikat."
+    },
     "deprecated_typed_fields": {
       "title": "{title}: wpisane nazwy w automatyzacji",
       "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."

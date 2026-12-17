@@ -705,6 +705,14 @@
       "title": "{title}: SNMP agent not answering",
       "description": "The SNMP agent of the Sophos Firewall at {host} has not answered for more than 10 minutes since the integration started, so all SNMP sensors are unavailable.\n\nCheck on the firewall:\n- **Administration > SNMP**: the SNMP agent is enabled, and an SNMPv3 user exists with **Accept queries** on, the user name configured in Home Assistant, the same authentication algorithm and password, and the same encryption algorithm and password. With a wrong encryption password or algorithm the firewall does not answer at all.\n- **Administration > Device access**: SNMP is allowed for the zone Home Assistant is in.\n\nTo change the user or the passwords, open the integration's options and choose **SNMP**. If you do not use SNMP, turn it off there. This message disappears as soon as the agent answers."
     },
+    "license_expiring": {
+      "title": "{title}: {name} subscription expires on {date}",
+      "description": "The {name} subscription of the Sophos Firewall at {host} expires on {date}, in {days} days. After that, the firewall stops getting updates for this module and may stop protecting with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the new date.\n\nIf you let the subscription run out on purpose, ignore this message."
+    },
+    "license_expired": {
+      "title": "{title}: {name} subscription has expired",
+      "description": "The Sophos Firewall at {host} reports the {name} subscription as expired. The firewall no longer gets updates for this module and may no longer protect with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the subscription active again.\n\nIf you dropped the subscription on purpose, ignore this message."
+    },
     "deprecated_typed_fields": {
       "title": "{title}: typed names in an automation",
       "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."

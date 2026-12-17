@@ -64,6 +64,7 @@ from .issues import (
     async_clear_issue,
     async_raise_issue,
 )
+from .licenses import async_check_licenses
 from .mac_hosts import device_removable
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
@@ -152,8 +153,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
             snmp = SophosSnmpCoordinator(hass, entry, snmp_client)
     snmp_done = time.monotonic()
 
-    if snmp is None:  # SNMP switched off (or not usable): its issue no longer applies
+    if snmp is None:  # SNMP switched off (or not usable): its issues no longer apply
         async_clear_issue(hass, entry, ISSUE_SNMP_UNREACHABLE)
+        async_check_licenses(hass, entry, None)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
 
     _async_update_device(hass, entry)
@@ -164,6 +166,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     if snmp is not None:
         entry.async_on_unload(
             snmp.async_add_listener(lambda: _async_update_device(hass, entry))
+        )
+        entry.async_on_unload(
+            snmp.async_add_listener(lambda: async_check_licenses(hass, entry, snmp))
         )
         entry.async_create_background_task(
             hass, snmp.async_refresh(), f"{DOMAIN} SNMP first refresh {host}"

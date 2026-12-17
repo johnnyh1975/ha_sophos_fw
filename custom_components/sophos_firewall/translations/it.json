@@ -705,6 +705,14 @@
       "title": "{title}: l'agente SNMP non risponde",
       "description": "L'agente SNMP del Sophos Firewall all'indirizzo {host} non risponde da oltre 10 minuti dall'avvio dell'integrazione, quindi tutti i sensori SNMP non sono disponibili.\n\nControlla sul firewall:\n- **Administration > SNMP**: l'agente SNMP è abilitato ed esiste un utente SNMPv3 con **Accept queries** attivato, il nome utente configurato in Home Assistant, lo stesso algoritmo e la stessa password di autenticazione e lo stesso algoritmo e la stessa password di cifratura. Se la password o l'algoritmo di cifratura sono errati, il firewall non risponde affatto.\n- **Administration > Device access**: SNMP è consentito per la zona in cui si trova Home Assistant.\n\nPer cambiare l'utente o le password, apri le opzioni dell'integrazione e scegli **SNMP**. Se non usi SNMP, disattivalo lì. Questo messaggio scompare non appena l'agente risponde."
     },
+    "license_expiring": {
+      "title": "{title}: l'abbonamento {name} scade il {date}",
+      "description": "L'abbonamento {name} del Sophos Firewall all'indirizzo {host} scade il {date}, tra {days} giorni. Dopo, il firewall non riceve più aggiornamenti per questo modulo e potrebbe smettere di proteggere con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta la nuova data.\n\nSe lasci scadere l'abbonamento di proposito, ignora questo messaggio."
+    },
+    "license_expired": {
+      "title": "{title}: l'abbonamento {name} è scaduto",
+      "description": "Il Sophos Firewall all'indirizzo {host} riporta l'abbonamento {name} come scaduto. Il firewall non riceve più aggiornamenti per questo modulo e potrebbe non proteggere più con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta di nuovo l'abbonamento come attivo.\n\nSe hai disdetto l'abbonamento di proposito, ignora questo messaggio."
+    },
     "deprecated_typed_fields": {
       "title": "{title}: nomi digitati in un'automazione",
       "description": "Un'automazione o uno script esegue **{action}** con «Regola del firewall» o «Oggetto host» digitati. I nomi digitati sono deprecati e verranno rimossi nella prossima versione.\n\nModifica l'automazione: scegli la regola in «Interruttore della regola del firewall» e i dispositivi in «Dispositivi host MAC». Poi ignora questo messaggio. Una volta ignorato, resta nascosto anche se viene eseguita di nuovo una chiamata con nomi digitati; dopo ogni avvio, il log indica ogni azione che usa ancora nomi digitati."
