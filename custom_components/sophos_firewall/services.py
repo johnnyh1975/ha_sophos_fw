@@ -490,6 +490,10 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="no_internet_access_target",
         )
+    # Every target's rights first: a user allowed on one firewall but not
+    # on another must get nothing written, not half (#185 review).
+    for switch in switches:
+        await async_require_admin(hass, call.context, switch.coordinator.config_entry)
     allowed: bool = call.data[ATTR_ALLOWED]
     duration: timedelta | None = call.data.get(ATTR_DURATION)
     results = await asyncio.gather(

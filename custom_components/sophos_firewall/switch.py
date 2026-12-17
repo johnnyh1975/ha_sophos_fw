@@ -585,7 +585,10 @@ class SophosInternetAccessSwitch(
         def _forget() -> None:
             if switches.get(self._name) is self:
                 del switches[self._name]
-            self._cancel_timer()
+            # Only the callback: the end time itself must stay, because
+            # Home Assistant saves the restore data after these callbacks,
+            # and a reload (saving an option) would lose it (#185 review).
+            self._stop_timer()
 
         self.async_on_remove(_forget)
         # The select of this child may have been added first (R19).
@@ -597,12 +600,10 @@ class SophosInternetAccessSwitch(
             self._start_timer(timed)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self._cancel_timer()
-        await super().async_turn_on(**kwargs)
+        await self._change(True, None, self._context)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self._cancel_timer()
-        await super().async_turn_off(**kwargs)
+        await self._change(False, None, self._context)
 
     async def async_set_access(
         self, allowed: bool, duration: timedelta | None, context: Context | None
@@ -610,21 +611,39 @@ class SophosInternetAccessSwitch(
         """Allow or block, for ``duration`` if given (button, select, action).
 
         ``context`` is the caller's: the admin check and the logbook use it.
-        A failed write drops the timer again, so nothing is undone later
-        that never happened.
         """
-        self._cancel_timer()
+        await self._change(allowed, duration, context)
+
+    async def _change(
+        self, allowed: bool, duration: timedelta | None, context: Context | None
+    ) -> None:
+        """A tap or a timed change; a new one replaces the running timer.
+
+        The caller's rights are checked before the timer is touched: a
+        refused call must not end a pause or an "allowed for a while"
+        (#185 review). A failed write puts the timer back that ran before,
+        because the switch flips back to the state it belongs to; a later
+        call's timer is left alone.
+        """
         if context is not None:
             self.async_set_context(context)
+        await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
+        before = self._timed
+        mine: TimedAccess | None = None
+        self._cancel_timer()
         if duration is not None:
-            self._start_timer(TimedAccess(
+            mine = TimedAccess(
                 until=dt_util.utcnow() + duration, duration=duration, revert_to=not allowed,
-            ))
+            )
+            self._start_timer(mine)
         try:
             await self._set(allowed)
         except HomeAssistantError:
-            self._cancel_timer()
-            self.async_write_ha_state()
+            if self._timed is mine:
+                self._cancel_timer()
+                if before is not None:
+                    self._start_timer(before)
+                self.async_write_ha_state()
             raise
 
     @callback
@@ -634,10 +653,14 @@ class SophosInternetAccessSwitch(
         self._unsub_timer = async_track_point_in_utc_time(self.hass, self._expired, timed.until)
 
     @callback
-    def _cancel_timer(self) -> None:
+    def _stop_timer(self) -> None:
         if self._unsub_timer is not None:
             self._unsub_timer()
             self._unsub_timer = None
+
+    @callback
+    def _cancel_timer(self) -> None:
+        self._stop_timer()
         self._timed = None
 
     @callback

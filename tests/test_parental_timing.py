@@ -2,6 +2,7 @@
 ``set_internet_access`` action (R19)."""
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any
 
@@ -427,7 +428,7 @@ async def test_options_save_the_pause_and_the_select(
     _add_rule(xml_api)
     entry = _entry()
     await setup_entry(hass, entry)
-    result = await _open(hass, entry.entry_id, "parental_control", "parental_settings")
+    result = await _open(hass, entry.entry_id, "parental_control")
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug"],
@@ -443,7 +444,7 @@ async def test_options_save_the_pause_and_the_select(
     assert hass.states.get(SELECT) is not None
 
     # Off again: the selects go, the buttons stay.
-    result = await _open(hass, entry.entry_id, "parental_control", "parental_settings")
+    result = await _open(hass, entry.entry_id, "parental_control")
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug"],
         "parental_pause_minutes": 30, "parental_select": False,
@@ -452,3 +453,121 @@ async def test_options_save_the_pause_and_the_select(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(SELECT) is None
     assert hass.states.get(PAUSE) is not None
+
+
+# ── Review of #185 ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_a_refused_call_keeps_the_running_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A child without rights can't end a pause, nor an "allowed for 30
+    minutes", by pressing, switching or picking (#185 review)."""
+    kid = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry(parental_select=True))
+    await _press(hass)
+    until = hass.states.get(KIDS).attributes["until"]
+    assert until is not None
+    as_kid = Context(user_id=kid.id)
+    with pytest.raises(ServiceValidationError):
+        await _press(hass, context=as_kid)
+    with pytest.raises(ServiceValidationError):
+        await _switch(hass, KIDS, True, context=as_kid)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: SELECT, "option": "allowed"},
+            blocking=True, context=as_kid,
+        )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(KIDS).attributes["until"] == until
+    assert xml_api.count("set", "FirewallRule") == 1
+
+
+async def test_a_failed_write_puts_the_earlier_timer_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _press(hass)
+    until = hass.states.get(KIDS).attributes["until"]
+    xml_api.reject_sets.add("FirewallRule")
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, KIDS, True)
+    state = hass.states.get(KIDS)
+    assert state.state == STATE_OFF
+    assert state.attributes["until"] == until
+
+
+async def test_a_failed_earlier_write_leaves_a_later_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The first write fails, a second call joined the next one and
+    succeeds: its end time stays (#185 review)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    switch = entry.runtime_data.internet_access["Kids Devices"]
+    xml_api.delay = 0.05
+    xml_api.reject_sets.add("FirewallRule")
+    answer = xml_api._answer
+
+    def reject_once(*args: Any) -> Any:
+        result = answer(*args)
+        if xml_api.requests[-1][0] == "set":
+            xml_api.reject_sets.discard("FirewallRule")
+        return result
+
+    xml_api._answer = reject_once  # type: ignore[method-assign]
+    first = hass.async_create_task(switch.async_set_access(False, timedelta(hours=1), None))
+    while xml_api.count("set", "FirewallRule") == 0 and xml_api.in_flight == 0:
+        await asyncio.sleep(0.01)
+    await asyncio.sleep(0.01)
+    second = hass.async_create_task(switch.async_set_access(False, timedelta(hours=2), None))
+    with pytest.raises(HomeAssistantError):
+        await first
+    await second
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _sources(xml_api) == ["Kids Devices"]
+    timed = switch.timed
+    assert timed is not None
+    assert timed.duration == timedelta(hours=2)
+
+
+async def test_a_pause_survives_a_reload(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """Saving any option reloads the entry; the pause must go on (#185 review)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _press(hass)
+    until = hass.states.get(KIDS).attributes["until"]
+    await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(KIDS).attributes["until"] == until
+    await _later(hass, freezer, 61)
+    assert _sources(xml_api) is None
+
+
+async def test_action_checks_every_target_before_writing(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rights are checked for all targets first, so a user refused on one
+    firewall gets nothing written on another (#185 review)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    checked: list[str] = []
+
+    async def refuse_second(hass: HomeAssistant, context: Any, entry: Any = None) -> None:
+        checked.append(entry.entry_id)
+        if len(checked) == 2:
+            raise ServiceValidationError("refused")
+
+    monkeypatch.setattr(
+        "custom_components.sophos_firewall.services.async_require_admin", refuse_second
+    )
+    with pytest.raises(ServiceValidationError):
+        await _action(hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": False})
+    assert xml_api.count("set", "FirewallRule") == 0
