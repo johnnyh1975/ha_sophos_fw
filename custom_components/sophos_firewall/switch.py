@@ -201,6 +201,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         # Who asked for each waiting write: the logbook names them (R13).
         self._callers: dict[asyncio.Future[None], Context | None] = {}
         self._writer: asyncio.Task[None] | None = None
+        # True while the writer holds the request slot: its write may be sent.
+        self._sending = False
+        self._removed = False
 
     @property
     def _client(self) -> SophosClient:
@@ -289,6 +292,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         try:
             while self._waiters:
                 async with self._client.request_slot():
+                    self._sending = True
                     # Everything requested until now is served by this write.
                     batch, self._waiters = self._waiters, []
                     try:
@@ -312,18 +316,23 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                     for _, done in batch:
                         self._callers.pop(done, None)
                     batch = []
+                    self._sending = False
         except asyncio.CancelledError:
-            # Unloaded while waiting or writing: no caller may wait forever.
-            # A write already sent is cancelled with its read-back, and the
-            # firewall may still apply it; the re-read after the reload shows
-            # the truth.
+            # Unloaded while waiting for the slot (nothing was sent), or Home
+            # Assistant stops: no caller may wait forever.
             for _, done in (*batch, *self._waiters):
                 done.cancel()
             self._waiters = []
             self._callers.clear()
             self._writer = None
             raise
+        finally:
+            self._sending = False
         self._writer = None
+        if self._removed:
+            # Unloaded while writing: the write ran to its end and its callers
+            # have the result. The reloaded entry reads the firewall itself.
+            return
         self.async_write_ha_state()
         # Reported back now; the re-read follows in the background (#40).
         self.coordinator.async_schedule_refresh_endpoints(self._endpoint or "")
@@ -337,8 +346,18 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         )
 
     async def async_will_remove_from_hass(self) -> None:
+        self._removed = True
         if self._writer is not None:
-            self._writer.cancel()
+            if self._sending:
+                # A write already sent is never called back: it runs to its
+                # end, read-back included, on a session that stays open until
+                # then (#143). Taps still waiting are dropped: not yet sent.
+                for _, done in self._waiters:
+                    done.cancel()
+                    self._callers.pop(done, None)
+                self._waiters = []
+            else:
+                self._writer.cancel()
         await super().async_will_remove_from_hass()
 
     @property

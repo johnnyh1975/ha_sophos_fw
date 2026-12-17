@@ -3,8 +3,11 @@
 Setup
 -----
 1. The XML API client uses a dedicated aiohttp session that never reuses a
-   connection (see session.py), closed on unload, on a failed or cancelled
-   setup and when Home Assistant stops.
+   connection (see session.py), closed on a failed or cancelled setup and
+   when Home Assistant stops. On unload it closes once a write still running
+   is done: the entry's request slot outlives a reload, and the reloaded
+   client waits for it, so the firewall still gets one request at a time
+   (#143).
 2. Setup waits for one XML request only — the admin settings: it proves
    connectivity, credentials and API access and yields the hostname the
    entity IDs of a new install are built from. On failure setup is retried
@@ -20,12 +23,14 @@ Setup
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
 from dataclasses import dataclass
 from typing import Any
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
@@ -50,6 +55,8 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
     EP_ADMIN,
+    XML_MAX_CONCURRENT_REQUESTS,
+    XML_SESSION_CLOSE_WAIT,
     MANUFACTURER,
     OBSOLETE_KEYS,
     PLATFORMS,
@@ -77,6 +84,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 #: Entries whose state is watched to clear their repair issues when disabled.
 _WATCHED: HassKey[set[str]] = HassKey(f"{DOMAIN}_watched_entries")
+# One request slot per entry, kept across reloads (#143).
+_SLOTS: HassKey[dict[str, asyncio.Semaphore]] = HassKey(f"{DOMAIN}_request_slots")
 
 
 @dataclass(slots=True)
@@ -109,7 +118,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         entry.data.get(CONF_VERIFY_SSL, False),
         fingerprint=entry.data.get(CONF_CERTIFICATE_SHA256),
     )
-    entry.async_on_unload(session.close)
+    slot = _request_slot(hass, entry)
+
+    @callback
+    def _close_session_when_free() -> None:
+        hass.async_create_background_task(
+            _async_close_when_free(session, slot, host), f"{DOMAIN} close session {host}"
+        )
+
+    entry.async_on_unload(_close_session_when_free)
 
     async def _close_session(_: Event) -> None:
         # Stopping Home Assistant does not unload config entries.
@@ -122,6 +139,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         port=entry.data.get(CONF_PORT, DEFAULT_PORT),
         username=entry.data[CONF_USERNAME],
         password=entry.data[CONF_PASSWORD],
+        slot=slot,
     )
     _migrate_unique_ids(hass, entry)
     _remove_backup_button(hass, entry)
@@ -300,9 +318,51 @@ async def async_unload_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
-    """Delete the entry's repair issues when the entry is deleted."""
+    """Delete the entry's repair issues and request slot when the entry is deleted.
+
+    The slot is kept on every other unload, Reconfigure to another host
+    included: that is usually the same firewall under another name (#143).
+    """
     async_clear_all_issues(hass, entry)
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
+    hass.data.get(_SLOTS, {}).pop(entry.entry_id, None)
+
+
+def _request_slot(hass: HomeAssistant, entry: SophosConfigEntry) -> asyncio.Semaphore:
+    """The entry's request slot, the same one after a reload (#143)."""
+    slots = hass.data.setdefault(_SLOTS, {})
+    if entry.entry_id not in slots:
+        slots[entry.entry_id] = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+    return slots[entry.entry_id]
+
+
+async def _async_close_when_free(
+    session: aiohttp.ClientSession, slot: asyncio.Semaphore, host: str
+) -> None:
+    """Close an unloaded entry's session once no write of it is running (#143).
+
+    A switch or action write already sent runs to its end, read-back
+    included, so its caller gets the real result: the firewall answers only
+    after applying a change (#46). Polls were stopped before (#133), so only
+    a write can hold the slot. Waits at most XML_SESSION_CLOSE_WAIT.
+    """
+    if session.closed:
+        return
+    try:
+        async with asyncio.timeout(XML_SESSION_CLOSE_WAIT):
+            await slot.acquire()
+    except TimeoutError:
+        _LOGGER.info(
+            "%s: a write was still running %d s after the entry was unloaded; "
+            "closing its connection. The next read shows whether it arrived",
+            host, XML_SESSION_CLOSE_WAIT,
+        )
+        await session.close()
+        return
+    try:
+        await session.close()
+    finally:
+        slot.release()
 
 
 async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigEntry) -> None:

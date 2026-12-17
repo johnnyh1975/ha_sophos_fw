@@ -115,6 +115,13 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 # field data as above; ha-sophos uses 6 x 5 s).
 WRITE_READBACK_ATTEMPTS = 6
 WRITE_READBACK_INTERVAL = 5.0  # seconds
+# How long the session of an unloaded entry stays open for a write still
+# running (#143): the record read, the write and every read-back, each with
+# its own timeout. Usually it is much shorter; then it closes at once.
+XML_SESSION_CLOSE_WAIT = (
+    DEFAULT_TIMEOUT + XML_WRITE_TIMEOUT
+    + WRITE_READBACK_ATTEMPTS * (WRITE_READBACK_INTERVAL + DEFAULT_TIMEOUT)
+)
 
 # SNMP timing. pysnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll
