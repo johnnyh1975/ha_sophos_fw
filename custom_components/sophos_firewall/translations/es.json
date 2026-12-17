@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "El agente SNMP no responde. O bien SNMP no está activado en el firewall o no está permitido para la zona de Home Assistant en Device access, o bien la contraseña o el algoritmo de cifrado son incorrectos: en ese caso el firewall no responde en absoluto.",
       "snmp_v3_key_missing": "Introduce el nombre de usuario, la contraseña de autenticación y, salvo con el cifrado Ninguno, la contraseña de cifrado.",
       "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS».",
-      "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija **Reconfigurar** para confirmar el nuevo.",
+      "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija «Reconfigurar» para confirmar el nuevo.",
       "invalid_host": "Host no válido: introduzca una dirección IP o un nombre de host, opcionalmente con :puerto."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Versión y credenciales, o sin SNMP.",
           "write_access": "Interruptores y acciones que cambian el firewall.",
-          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor *Acceso a internet*. Requiere *Permitir cambios*.",
+          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "save": "Aplica todos los cambios hechos aquí; si algo ha cambiado, la integración se recarga una vez."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Versión y credenciales, o sin SNMP.",
           "write_access": "Interruptores y acciones que cambian el firewall.",
-          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor *Acceso a internet*. Requiere *Permitir cambios*.",
+          "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
@@ -323,7 +323,7 @@
       "interval_out_of_range": "Un intervalo de consulta está fuera de su rango: {value} s, permitido {min}–{max} s.",
       "parental_overlap": "{names}: también está en una lista MAC elegida. Su propio interruptor podría mostrar «permitido» mientras la lista lo bloquea, así que elige el dispositivo o la lista.",
       "parental_cannot_read": "No se pudieron leer las reglas y los hosts MAC del firewall. Comprueba que la integración está en marcha y el firewall accesible, y vuelve a abrir esta página. Enviar vuelve al menú.",
-      "parental_needs_write": "El control parental modifica el firewall, por lo que requiere *Permitir cambios*. Actívalo primero en el menú y vuelve a abrir esta página. Enviar vuelve al menú."
+      "parental_needs_write": "El control parental modifica el firewall, por lo que requiere «Permitir cambios». Actívalo primero en el menú y vuelve a abrir esta página. Enviar vuelve al menú."
     }
   },
   "entity": {

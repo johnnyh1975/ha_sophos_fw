@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
-      "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies **Opnieuw configureren** om het nieuwe te bevestigen.",
+      "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort."
     },
     "abort": {
@@ -138,7 +138,7 @@
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
-          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar *Internettoegang* krijgen. Vereist *Wijzigingen toestaan*.",
+          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
@@ -156,7 +156,7 @@
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
-          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar *Internettoegang* krijgen. Vereist *Wijzigingen toestaan*.",
+          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -323,7 +323,7 @@
       "interval_out_of_range": "Een opvraaginterval valt buiten zijn bereik: {value} s, toegestaan {min}–{max} s.",
       "parental_overlap": "{names}: staat ook in een gekozen MAC-lijst. De eigen schakelaar kan ‘toegestaan’ tonen terwijl de lijst het blokkeert, dus kies het apparaat of de lijst.",
       "parental_cannot_read": "De regels en MAC-hosts van de firewall konden niet worden gelezen. Controleer of de integratie draait en de firewall bereikbaar is, en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
-      "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom *Wijzigingen toestaan*. Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu."
+      "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu."
     }
   },
   "entity": {
