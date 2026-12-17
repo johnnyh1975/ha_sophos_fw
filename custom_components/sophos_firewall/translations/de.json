@@ -111,7 +111,7 @@
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
-      "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration **Neu konfigurieren** wählen und das neue bestätigen.",
+      "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port."
     },
     "abort": {
@@ -131,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
+          "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
@@ -147,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
+          "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
@@ -296,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Jugendschutz",
+        "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
+        "data": {
+          "parental_rule": "Sperrregel",
+          "parental_devices": "Schalter für den Internetzugang"
+        },
+        "data_description": {
+          "parental_rule": "Die Regel, die Home Assistant verwaltet. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
+          "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet."
+        }
       }
     },
     "error": {
@@ -304,7 +320,11 @@
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
-      "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s."
+      "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s.",
+      "parental_overlap": "{names}: steht auch in einer gewählten MAC-Liste. Sein eigener Schalter könnte „erlaubt“ zeigen, während die Liste es sperrt. Wähle entweder das Gerät oder die Liste.",
+      "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
+      "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
+      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline."
     }
   },
   "entity": {
@@ -487,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Offen"
+      },
+      "parental_blocked": {
+        "name": "Internet gesperrt"
       }
     },
     "switch": {
@@ -501,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Internetzugang"
       }
     }
   },
@@ -629,6 +655,30 @@
           "cannot_connect": "Die Firewall ist nicht erreichbar, ihr Zertifikat kann nicht gelesen werden. Erneut versuchen, sobald sie erreichbar ist."
         }
       }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: Jugendschutz-Regel nicht gefunden",
+      "description": "Die für den Jugendschutz gewählte Regel **{rule}** gibt es auf der Firewall unter {host} nicht mehr, daher können die Schalter *Internetzugang* nichts sperren.\n\nLege die Regel unter diesem Namen wieder an oder wähle in den Optionen der Integration unter **Jugendschutz** eine andere Regel. Diese Meldung verschwindet, sobald die Regel gefunden wird."
+    },
+    "parental_rule_off": {
+      "title": "{title}: Sperren wirkt nicht",
+      "description": "Die Jugendschutz-Regel **{rule}** ist auf der Firewall ausgeschaltet, daher haben {devices} weiter Internetzugang, obwohl ihre Schalter sie als gesperrt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall ein (**Rules and policies > Firewall rules**) oder schalte einen dieser Schalter *Internetzugang* noch einmal aus: Home Assistant schaltet die Regel bei jedem Sperren ein."
+    },
+    "parental_rule_open": {
+      "title": "{title}: Die Sperrregel sperrt alle",
+      "description": "Die Jugendschutz-Regel **{rule}** ist eingeschaltet, hat aber keine Quellnetzwerke. Die Firewall liest das als „Any“ und sperrt damit jedes Gerät ihrer Quellzone, während alle Schalter *Internetzugang* erlaubt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall aus (**Rules and policies > Firewall rules**), oder schalte einen Schalter *Internetzugang* aus und wieder an: Home Assistant schaltet die Regel mit dem letzten Erlauben aus."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: Jugendschutz-Regel sperrt nicht",
+      "description": "Die Aktion der Jugendschutz-Regel **{rule}** ist *{action}*, daher werden die Geräte darin durchgelassen, nicht gesperrt.\n\nStelle die Aktion in der Weboberfläche der Firewall auf *Drop* oder *Reject* (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: Jugendschutz-Regel ist nicht die erste Regel",
+      "description": "Die Jugendschutz-Regel **{rule}** steht hinter **{after}**. Eine Regel darüber, die denselben Verkehr erlaubt, hat Vorrang, und ein gesperrtes Gerät behält seinen Internetzugang.\n\nVerschiebe **{rule}** in der Weboberfläche der Firewall ganz nach oben (**Rules and policies > Firewall rules**). Diese Meldung verschwindet, wenn die Firewall-Regeln das nächste Mal gelesen werden."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: Jugendschutz-Regel enthält weitere Objekte",
+      "description": "Die Jugendschutz-Regel **{rule}** hat Quellnetzwerke, die in Home Assistant nicht gewählt wurden: {objects}. Sie sind gesperrt, sobald die Regel an ist, und kein Schalter zeigt es.\n\nEntferne sie auf der Firewall aus der Regel, oder wähle sie in den Optionen der Integration unter **Jugendschutz**, wenn sie einen Schalter bekommen sollen."
     }
   },
   "services": {

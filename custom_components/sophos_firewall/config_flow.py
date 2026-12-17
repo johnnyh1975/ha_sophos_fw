@@ -62,6 +62,8 @@ from .const import (
     CONF_INTERVAL_OPERATIVE,
     CONF_INTERVAL_REALTIME,
     CONF_INTERVAL_STATIC,
+    CONF_PARENTAL_DEVICES,
+    CONF_PARENTAL_RULE,
     CONF_POLL_SNMP_HA,
     CONF_POLL_SNMP_HEALTH,
     CONF_POLL_SNMP_LICENSES,
@@ -129,6 +131,8 @@ from .const import (
 from . import certificate
 from . import session as xml_session
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
+from .models import FirewallRule, MacHost
+from .parental import overlaps, stranded
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
@@ -911,6 +915,8 @@ class SophosOptionsFlow(OptionsFlow):
 
     def __init__(self) -> None:
         self._working: dict[str, Any] | None = None
+        # Rules and MAC hosts read for the parental-control page, once a flow.
+        self._parental_objects: tuple[dict[str, FirewallRule], dict[str, MacHost]] | None = None
 
     @property
     def _options(self) -> dict[str, Any]:
@@ -924,10 +930,10 @@ class SophosOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """The menu; with unsaved changes it says so (step "unsaved")."""
         unsaved = self._options != dict(self.config_entry.options)
-        return self.async_show_menu(
-            step_id="unsaved" if unsaved else "init",
-            menu_options=["snmp", "write_access", "data", "save"],
-        )
+        # Parental control is always listed, so it can be found; without
+        # Allow changes its page says what to turn on first.
+        menu = ["snmp", "write_access", "parental_control", "data", "save"]
+        return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
         self, user_input: dict[str, Any] | None = None
@@ -1005,6 +1011,105 @@ class SophosOptionsFlow(OptionsFlow):
                 )
             )
         return self.async_show_form(step_id="write_access", data_schema=vol.Schema(schema))
+
+    async def async_step_parental_control(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The block rule and who gets an "Internet access" switch (R12, #175).
+
+        Rules and MAC hosts are read from the firewall when the page opens,
+        so objects made on the firewall a minute ago are offered. Leaving the
+        rule empty turns parental control off. Picking a rule turns on the
+        polling of firewall rules and MAC hosts, which the switches read.
+        They are read again on saving: who is blocked may have changed
+        since the page opened, and the check for stranded children needs
+        the rule as it is now.
+        """
+        if not self._options.get(CONF_WRITE_ACCESS, False):
+            # Parental control writes the firewall: only with Allow changes.
+            if user_input is not None:
+                return await self.async_step_init()
+            return self.async_show_form(
+                step_id="parental_control", data_schema=vol.Schema({}),
+                errors={"base": "parental_needs_write"},
+            )
+        if self._parental_objects is None or user_input is not None:
+            try:
+                self._parental_objects = await self._read_parental_objects()
+            except SophosError as err:
+                _LOGGER.debug("Parental control: could not read the firewall: %s", err)
+        if self._parental_objects is None:
+            if user_input is not None:
+                return await self.async_step_init()
+            return self.async_show_form(
+                step_id="parental_control", data_schema=vol.Schema({}),
+                errors={"base": "parental_cannot_read"},
+            )
+        rules, hosts = self._parental_objects
+        hosts = {name: host for name, host in hosts.items() if host.macs}
+        errors: dict[str, str] = {}
+        placeholders = {"names": ""}
+        options: Mapping[str, Any] = self._options
+        if user_input is not None:
+            rule = user_input.get(CONF_PARENTAL_RULE) or ""
+            chosen = [name for name in hosts if name in user_input.get(CONF_PARENTAL_DEVICES, ())]
+            if clash := overlaps(hosts, chosen):
+                errors["base"] = "parental_overlap"
+                placeholders["names"] = ", ".join(clash)
+                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
+            elif left := stranded(
+                rules, options.get(CONF_PARENTAL_RULE),
+                options.get(CONF_PARENTAL_DEVICES, ()), rule, chosen,
+            ):
+                errors["base"] = "parental_still_blocked"
+                placeholders["names"] = ", ".join(left)
+                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
+            else:
+                changes: dict[str, Any] = {
+                    CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
+                }
+                if rule:
+                    changes |= {CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True}
+                return await self._update(changes)
+        stored_rule = options.get(CONF_PARENTAL_RULE) or ""
+        # A suggested value, not a default: the frontend leaves a cleared
+        # field out, and a default would put the old rule back, so parental
+        # control could never be turned off from here (#185 review).
+        rule_key = (
+            vol.Optional(CONF_PARENTAL_RULE, description={"suggested_value": stored_rule})
+            if stored_rule in rules else vol.Optional(CONF_PARENTAL_RULE)
+        )
+        stored = options.get(CONF_PARENTAL_DEVICES, ())
+        schema = {
+            rule_key: SelectSelector(SelectSelectorConfig(
+                options=list(rules), mode=SelectSelectorMode.DROPDOWN, sort=True,
+            )),
+            vol.Optional(
+                CONF_PARENTAL_DEVICES, default=[name for name in hosts if name in stored]
+            ): SelectSelector(SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(
+                        value=name, label=f"{name} ({len(host.macs)})" if host.is_list else name,
+                    )
+                    for name, host in sorted(hosts.items(), key=lambda item: item[0].casefold())
+                ],
+                multiple=True,
+                mode=SelectSelectorMode.LIST,
+            )),
+        }
+        return self.async_show_form(
+            step_id="parental_control", data_schema=vol.Schema(schema),
+            errors=errors, description_placeholders=placeholders,
+        )
+
+    async def _read_parental_objects(
+        self,
+    ) -> tuple[dict[str, FirewallRule], dict[str, MacHost]] | None:
+        """Firewall rules and MAC hosts, read now; None if the entry is not running."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return None
+        client: SophosClient = self.config_entry.runtime_data.xml.client
+        return await client.get_firewall_rules(), await client.get_mac_hosts()
 
     async def _allowed_user_candidates(self) -> dict[str, str]:
         """User ID to name of everyone "Also allowed for" can list, sorted by name."""

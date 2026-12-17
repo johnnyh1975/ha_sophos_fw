@@ -226,5 +226,25 @@ def test_issue_translations_exist() -> None:
             texts.append(issue["description"])
         for field, text in enumerate(texts):
             placeholders = set(re.findall(r"{(\w+)}", text))
-            allowed = {"title", "host", "code", "action", "fingerprint", "pinned", "presented"}
+            allowed = {
+                "title", "host", "code", "action", "fingerprint", "pinned", "presented",
+                # parental control (parental.py)
+                "rule", "devices", "after", "objects",
+            }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"
+
+
+def test_no_markdown_where_the_frontend_shows_plain_text() -> None:
+    """Menu descriptions and form errors are shown as plain text: *x* would
+    appear with its asterisks (seen in the options menu, docs demo 17.12.2026)."""
+    files = [COMPONENT / "strings.json", *sorted((COMPONENT / "translations").glob("*.json"))]
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for section in ("config", "options"):
+            texts = [
+                (f"{step}.{key}", text)
+                for step, content in data[section].get("step", {}).items()
+                for key, text in (content.get("menu_option_descriptions") or {}).items()
+            ] + list(data[section].get("error", {}).items())
+            for key, text in texts:
+                assert "*" not in text and "`" not in text, f"{path.name} {section} {key}"

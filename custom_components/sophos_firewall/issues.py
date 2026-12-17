@@ -37,6 +37,15 @@ unavailable and are logged once:
   (``issue_registry.async_get_or_create``, HA 2026.10), so the log warning,
   once per action and entry after each start, is what remains (#173 review).
 
+* ``parental_rule_missing``, ``parental_rule_off``, ``parental_not_blocking``,
+  ``parental_not_top``, ``parental_foreign_source`` — the parental-control
+  rule (R12, R9a, #175) is gone, is off while it holds blocked devices, does
+  not drop or reject, is not the first rule, or holds an object that was not
+  picked in the options. Checked after every poll of the firewall rules
+  (``parental.py``); each clears once the rule is fixed or parental control
+  is turned off. "Not the first rule" and the foreign object are warnings:
+  another rule above may not overlap, and the object may be wanted.
+
 Each issue is cleared as soon as the source works again. The module is not
 called ``repairs.py``: Home Assistant loads a module of that name as a
 repair-flow platform.
@@ -66,12 +75,27 @@ def deprecated_typed_fields(action: str) -> str:
 _DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS)
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
+ISSUE_PARENTAL_RULE_MISSING = "parental_rule_missing"
+ISSUE_PARENTAL_RULE_OFF = "parental_rule_off"
+ISSUE_PARENTAL_NOT_BLOCKING = "parental_not_blocking"
+ISSUE_PARENTAL_NOT_TOP = "parental_not_top"
+ISSUE_PARENTAL_FOREIGN_SOURCE = "parental_foreign_source"
+ISSUE_PARENTAL_RULE_OPEN = "parental_rule_open"
+PARENTAL_ISSUES = (
+    ISSUE_PARENTAL_RULE_MISSING,
+    ISSUE_PARENTAL_RULE_OFF,
+    ISSUE_PARENTAL_RULE_OPEN,
+    ISSUE_PARENTAL_NOT_BLOCKING,
+    ISSUE_PARENTAL_NOT_TOP,
+    ISSUE_PARENTAL_FOREIGN_SOURCE,
+)
 ISSUES = (
     ISSUE_API_ACCESS_DENIED,
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_CERTIFICATE_CHANGED,
     *_DEPRECATED,
+    *PARENTAL_ISSUES,
 )
 #: Issues with a repair flow in repairs.py.
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
@@ -80,7 +104,13 @@ FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
 #: would vanish at the next restart before the user saw it (review of #151).
 _PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
 #: Issues that inform rather than block: shown as warnings.
-_WARNINGS = (ISSUE_SNMP_UNREACHABLE, ISSUE_CERTIFICATE_PINNED, *_DEPRECATED)
+_WARNINGS = (
+    ISSUE_SNMP_UNREACHABLE,
+    ISSUE_CERTIFICATE_PINNED,
+    *_DEPRECATED,
+    ISSUE_PARENTAL_NOT_TOP,
+    ISSUE_PARENTAL_FOREIGN_SOURCE,
+)
 #: Text of ISSUE_SNMP_UNREACHABLE for an SNMPv3 entry. The issue id stays
 #: the same, so an entry never has both.
 SNMP_UNREACHABLE_V3_TEXT = "snmp_unreachable_v3"
