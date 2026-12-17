@@ -303,7 +303,23 @@
       },
       "parental_control": {
         "title": "Ouderlijk toezicht",
-        "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall.",
+        "description": "Kies de blokkeerregel en wie een schakelaar krijgt, of laat Home Assistant eerst de regel en de MAC-lijst van een kind aanmaken.",
+        "menu_options": {
+          "parental_settings": "Blokkeerregel en schakelaars",
+          "parental_new_rule": "Blokkeerregel aanmaken",
+          "parental_new_list": "Kind toevoegen",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "De regel die Home Assistant beheert, en de kinderen en apparaten met een schakelaar \"Internettoegang\".",
+          "parental_new_rule": "Home Assistant maakt een regel die verkeer verwerpt, vóór alle andere regels, uitgeschakeld. Nog niet getest op een firewall.",
+          "parental_new_list": "Een MAC-lijst met de apparaten van een kind, uit de apparaten die Home Assistant kent of getypte adressen. Nog niet getest op een firewall.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
+      "parental_settings": {
+        "title": "Ouderlijk toezicht",
+        "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall. Of laat Home Assistant hem aanmaken met *Blokkeerregel aanmaken* in het menu ouderlijk toezicht.",
         "data": {
           "parental_rule": "Blokkeerregel",
           "parental_devices": "Schakelaars voor internettoegang"
@@ -311,6 +327,33 @@
         "data_description": {
           "parental_rule": "De regel die Home Assistant beheert. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
           "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan."
+        }
+      },
+      "parental_new_rule": {
+        "title": "Blokkeerregel aanmaken",
+        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\n⚗️ Nog niet getest op een firewall: weigert de firewall, dan noemt de melding de reden.",
+        "data": {
+          "name": "Naam van de regel",
+          "source_zone": "Van zone",
+          "destination_zone": "Naar zone"
+        },
+        "data_description": {
+          "source_zone": "Waar de apparaten van de kinderen zijn, meestal LAN.",
+          "destination_zone": "Wat geblokkeerd wordt, meestal WAN (het internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Kind toevoegen",
+        "description": "Maakt op de firewall een MAC-lijst met de apparaten van het kind en geeft die een schakelaar *Internettoegang*.\n\nTelefoons en tablets gebruiken per netwerk een privé-wifi-adres. Neem het adres dat het apparaat in zijn wifi-instellingen voor jouw netwerk toont, en zet het privé-adres daar op vast, niet wisselend.\n\n⚗️ Nog niet getest op een firewall.",
+        "data": {
+          "name": "Naam",
+          "devices": "Apparaten die Home Assistant kent",
+          "other_macs": "Andere MAC-adressen"
+        },
+        "data_description": {
+          "name": "Zichtbaar op de firewall en als apparaat van de schakelaar, bijvoorbeeld de naam van het kind.",
+          "devices": "Apparaten van andere integraties (router, UniFi, ESPHome …) met een MAC-adres.",
+          "other_macs": "Gescheiden door komma's, bijvoorbeeld AA:BB:CC:DD:EE:FF."
         }
       }
     },
@@ -323,7 +366,10 @@
       "interval_out_of_range": "Een opvraaginterval valt buiten zijn bereik: {value} s, toegestaan {min}–{max} s.",
       "parental_overlap": "{names}: staat ook in een gekozen MAC-lijst. De eigen schakelaar kan ‘toegestaan’ tonen terwijl de lijst het blokkeert, dus kies het apparaat of de lijst.",
       "parental_cannot_read": "De regels en MAC-hosts van de firewall konden niet worden gelezen. Controleer of de integratie draait en de firewall bereikbaar is, en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
-      "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu."
+      "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
+      "parental_create_failed": "De firewall weigerde: {error}",
+      "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
+      "parental_bad_mac": "Geen MAC-adres: {mac}"
     }
   },
   "entity": {
