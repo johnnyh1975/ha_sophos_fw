@@ -214,8 +214,13 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     def _actual(self) -> bool | None:
         raise NotImplementedError
 
-    async def _write(self, on: bool) -> None:
-        """Write ``on``; called with the client's request slot held."""
+    async def _write(self, on: bool) -> bool:
+        """Write ``on``; called with the client's request slot held.
+
+        Returns whether something was written: False when the firewall
+        already had ``on`` (the record is read inside the slot), so the
+        logbook names nobody for a change that did not happen (#183 review).
+        """
         raise NotImplementedError
 
     @property
@@ -258,10 +263,12 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
 
     async def _set(self, on: bool) -> None:
         # HA sets the caller's context on the entity before calling turn_on/off.
-        await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
+        # Read once, before the await: another call could set it meanwhile.
+        context = self._context
+        await async_require_admin(self.hass, context, self.coordinator.config_entry)
         done: asyncio.Future[None] = self.hass.loop.create_future()
         self._waiters.append((on, done))
-        self._callers[done] = self._context
+        self._callers[done] = context
         self._optimistic = on
         self._written_at = None
         if not self._pending:
@@ -290,7 +297,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                     # Everything requested until now is served by this write.
                     batch, self._waiters = self._waiters, []
                     try:
-                        await self._write(batch[-1][0])
+                        written = await self._write(batch[-1][0])
                     except Exception as exc:  # noqa: BLE001 -- every caller gets it
                         _settle(batch, exc)
                         if not self._waiters:
@@ -302,7 +309,8 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                             )
                     else:
                         confirmed = batch[-1][0]
-                        self._fire_change(confirmed, self._callers.get(batch[-1][1]))
+                        if written:
+                            self._fire_change(confirmed, self._callers.get(batch[-1][1]))
                         _settle(batch, None)
                         if not self._waiters:
                             self._written_at = time.monotonic()
@@ -377,8 +385,8 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
-        await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
 
 
 class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -404,8 +412,8 @@ class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
-        await self._client.set_web_filter_default_action(self._name, on, slot_held=True)
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_web_filter_default_action(self._name, on, slot_held=True)
 
 
 class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -446,8 +454,11 @@ class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
+    async def _write(self, on: bool) -> bool:
+        # Sent without comparing first: there is no record to read inside
+        # the slot (WirelessNetworkStatus is a write-only element).
         await self._client.set_wireless_network_status(self._hardware, on, slot_held=True)
+        return True
 
 
 class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
@@ -490,11 +501,13 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
             return None
         return tunnel.activated == VPN_ACTIVATED
 
-    async def _write(self, on: bool) -> None:
+    async def _write(self, on: bool) -> bool:
         tunnel = self._tunnel()
         if tunnel is None or not tunnel.name:
             raise SophosAPIError(f"IPsec connection #{self._index} is no longer reported")
+        # Always sent: the state comes from SNMP, not from a record read in the slot.
         await self._client.set_ipsec_connection_active(tunnel.name, on, slot_held=True)
+        return True
 
 
 class SophosInternetAccessSwitch(
@@ -546,8 +559,8 @@ class SophosInternetAccessSwitch(
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
-        await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)
 
     @property
     def timed(self) -> TimedAccess | None:

@@ -34,7 +34,7 @@ from .const import DOMAIN
 _SWITCHES: dict[str, tuple[str, str]] = {
     KIND_FIREWALL_RULE: ("enabled on the firewall", "disabled on the firewall"),
     KIND_WEB_FILTER: ("set to allow on the firewall", "set to deny on the firewall"),
-    KIND_WIRELESS_NETWORK: ("switched on on the firewall", "switched off on the firewall"),
+    KIND_WIRELESS_NETWORK: ("enabled on the firewall", "disabled on the firewall"),
     KIND_IPSEC_CONNECTION: ("activated on the firewall", "deactivated on the firewall"),
     KIND_INTERNET_ACCESS: ("Internet access allowed", "Internet access blocked"),
 }
