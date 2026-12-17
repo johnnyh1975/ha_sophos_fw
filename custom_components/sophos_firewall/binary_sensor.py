@@ -40,6 +40,7 @@ from .entity import (
     async_remove_stale_entities,
     async_setup_dynamic_entities,
 )
+from .mac_hosts import rule_members
 from .nat import ExposedService, nat_items
 from .port_forwards import port_forwards_device_info
 from .models import (
@@ -236,6 +237,8 @@ class SophosFirewallRuleSensor(SophosXmlEntity, BinarySensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     # One entity per rule — often dozens, rarely all of interest.
     _attr_entity_registry_enabled_default = False
+    # MAC addresses of unknown devices; the sources are history enough (R67).
+    _unrecorded_attributes = frozenset({"members"})
 
     def __init__(self, coordinator: SophosXmlCoordinator, rule: FirewallRule) -> None:
         super().__init__(coordinator, f"fwrule_{rule.name}", EP_FIREWALL_RULES)
@@ -258,6 +261,8 @@ class SophosFirewallRuleSensor(SophosXmlEntity, BinarySensorEntity):
             "action": rule.action,
             "policy_type": rule.policy_type,
             "ip_family": rule.ip_family,
+            "sources": list(rule.source_networks),
+            "members": rule_members(self.hass, self.coordinator, rule.source_networks),
         }
 
 

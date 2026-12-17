@@ -45,7 +45,7 @@ from .entity import (
     async_require_admin,
     async_setup_dynamic_entities,
 )
-from .mac_hosts import mac_host_device_info
+from .mac_hosts import mac_host_device_info, rule_members
 from .models import (
     FirewallRule,
     MacHost,
@@ -353,6 +353,8 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     """Enable/disable a firewall rule."""
 
     _attr_translation_key = "firewall_rule"
+    # MAC addresses of unknown devices; the sources are history enough (R67).
+    _unrecorded_attributes = frozenset({"pending", "members"})
     _change_kind = KIND_FIREWALL_RULE
 
     def __init__(self, coordinator: SophosXmlCoordinator, rule: FirewallRule) -> None:
@@ -374,6 +376,15 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
 
     async def _write(self, on: bool) -> None:
         await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = super().extra_state_attributes
+        rule = (self.coordinator.data.firewall_rules or {}).get(self._name)
+        if rule is not None:
+            attrs["sources"] = list(rule.source_networks)
+            attrs["members"] = rule_members(self.hass, self.coordinator, rule.source_networks)
+        return attrs
 
 
 class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
