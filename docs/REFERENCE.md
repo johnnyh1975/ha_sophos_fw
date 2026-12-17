@@ -494,7 +494,10 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   networks appear as their kind only (`mac_host`, `mac_list`, `other`, or
   `unknown` without the "MAC hosts" source), the rule a rule follows (`after`)
   as its placeholder, and `position` and the paths of all fields the firewall
-  sent (names only, no values) stay.
+  sent (names only, no values) stay. They are there for parental control: a
+  diagnostics file from your firewall shows whether your SFOS version reports
+  the rule order and uses MAC hosts and lists as sources the same way as the
+  one it was built on (SFOS 22.0.3). Sending one from another version helps.
 - **Parental control:** the block rule and the chosen MAC lists and hosts
   are left out of the options.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
