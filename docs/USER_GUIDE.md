@@ -204,7 +204,7 @@ changed, the integration reloads once. While something is changed, the menu says
 *unsaved changes*. Closing the dialog without *Save and close* discards
 them.
 
-<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Save and close" width="450">
 
 ### SNMP
 
@@ -282,7 +282,8 @@ confirmation, as before.
 **Applies to:** with *Allow changes*.
 
 An *Internet access* switch for each child or device, with no blueprint
-and no automation. The page appears in the menu once *Allow changes* is on.
+and no automation. The page is always in the options menu; it needs *Allow
+changes*, and says so while that is off.
 
 **On the firewall, once:**
 
@@ -311,6 +312,10 @@ Like the other switches it shows the new state at once with an hourglass and
 flips back if the firewall refuses. Who may switch is set under [*Allow
 changes*](#allow-changes).
 
+- **Who is offline now:** the sensor **Internet blocked** on the firewall
+  device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
+  hosts and names them, by their device names, in the attribute `blocked`.
+  It counts only while the rule is on.
 - **The first block turns the rule on, the last unblock turns it off,** in
   the same write. A rule without source networks would apply to every device,
   so it is never left on without them.

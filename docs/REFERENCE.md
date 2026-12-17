@@ -71,7 +71,7 @@ Pictures and what to choose:
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
 | Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
-| Parental control | Only with *Allow changes*. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Both values are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
+| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Both values are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
 
 ### Data sources
@@ -145,6 +145,7 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
 | `switch.<host>_internet_access` | Internet access | on | ⚗️ only with *Allow changes* and a [parental-control](#parental-control) rule, for each chosen MAC list or MAC host, on its device; on = allowed, off = the object is a source of the block rule |
+| `sensor.myfirewall_parental_blocked` | Internet blocked | on | ⚗️ only with a [parental-control](#parental-control) rule; number of chosen MAC lists and hosts in the block rule while it is on; attribute `blocked` with their device names |
 | `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without *Allow changes* and with the "Wireless networks" source; attributes `ssid`, `interface` |
 | `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with *Allow changes* and the "Wireless networks" source; e.g. guest wireless on/off |
 
