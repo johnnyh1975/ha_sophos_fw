@@ -332,10 +332,11 @@ on without any source and so blocks everyone. They
   default) and disappear once fixed.
 - **Directly connected networks only,** as with [blocking by
   MAC](#block-a-device-by-its-mac-address).
-- **⚗️ Untested on a real firewall:** the switches and checks are tested
-  against the test fakes. On SFOS 22.0.3 the firewall accepted a source and
-  status change in one write, and a MAC list as a rule's source. That a MAC
-  list then really blocks traffic is not yet confirmed.
+- **⚗️ What was tested on a real firewall:** on SFOS 22.0.3 the firewall
+  accepted a source and status change in one write and a MAC list as a
+  rule's source, and a Drop rule at the top with a MAC list as source blocked
+  the devices in it. The switches and checks themselves are so far tested
+  against the test fakes only.
 
 ### Data and intervals
 

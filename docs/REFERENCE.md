@@ -350,8 +350,9 @@ device) is switched off by the next allow. Nothing is written when the rule
 already has the target. Field data, SFOS 22.0.3 ([#175](https://github.com/johnnyh1975/ha_sophos_fw/issues/175)):
 source and status in one update, removing the last source removes the block
 (the shape of a rule with source "Any"), and a MAC list as source are
-accepted and read back as sent. Not tested: that a MAC list then blocks
-traffic.
+accepted and read back as sent. A Drop rule at the top with a MAC list as
+source blocked the devices in it (set up by hand in the web admin, same
+firewall).
 
 **Repair notices**, checked after every read of the firewall rules; a failed
 read changes none of them:
