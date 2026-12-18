@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title}: Abonnement {name} läuft am {date} ab",
-      "description": "Das Abonnement {name} der Sophos Firewall unter {host} läuft am {date} ab, in {days} Tagen. Danach erhält die Firewall für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das neue Datum meldet.\n\nLäuft das Abonnement absichtlich aus, diese Meldung ignorieren."
+      "description": "Das Abonnement {name} der Sophos Firewall unter {host} läuft am {date} ab. Danach erhält die Firewall für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das neue Datum meldet.\n\nLäuft das Abonnement absichtlich aus, diese Meldung ignorieren."
     },
     "license_expired": {
       "title": "{title}: Abonnement {name} ist abgelaufen",

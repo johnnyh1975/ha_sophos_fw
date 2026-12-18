@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title}: subskrypcja {name} wygasa {date}",
-      "description": "Subskrypcja {name} zapory Sophos Firewall pod adresem {host} wygasa {date}, za {days} dni. Potem zapora przestaje otrzymywać aktualizacje dla tego modułu i może przestać nim chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora poda nową datę.\n\nJeśli celowo pozwalasz subskrypcji wygasnąć, zignoruj ten komunikat."
+      "description": "Subskrypcja {name} zapory Sophos Firewall pod adresem {host} wygasa {date}. Potem zapora przestaje otrzymywać aktualizacje dla tego modułu i może przestać nim chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora poda nową datę.\n\nJeśli celowo pozwalasz subskrypcji wygasnąć, zignoruj ten komunikat."
     },
     "license_expired": {
       "title": "{title}: subskrypcja {name} wygasła",
