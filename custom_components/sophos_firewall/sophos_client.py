@@ -227,8 +227,10 @@ def _is_status_only(elem: ET.Element) -> bool:
     """True for a record element that carries only a <Status>.
 
     That is a per-record error (<Status code="529">…) or the empty-result
-    marker, which has no code: <Status>Number of records Zero.</Status>
-    (Sophos SDK test fixtures). A real record has fields besides Status.
+    marker, which has no code: <Status>No. of records Zero.</Status> on
+    SFOS 22.0.1 MR-1 (#176), "Number of records Zero." in the Sophos SDK
+    test fixtures. The text is not checked, so both work. A real record has
+    fields besides Status.
     """
     children = list(elem)
     return len(children) == 1 and children[0].tag == "Status"
