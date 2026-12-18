@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title}: l'abbonamento {name} scade il {date}",
-      "description": "L'abbonamento {name} del Sophos Firewall all'indirizzo {host} scade il {date}, tra {days} giorni. Dopo, il firewall non riceve più aggiornamenti per questo modulo e potrebbe smettere di proteggere con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta la nuova data.\n\nSe lasci scadere l'abbonamento di proposito, ignora questo messaggio."
+      "description": "L'abbonamento {name} del Sophos Firewall all'indirizzo {host} scade il {date}. Dopo, il firewall non riceve più aggiornamenti per questo modulo e potrebbe smettere di proteggere con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta la nuova data.\n\nSe lasci scadere l'abbonamento di proposito, ignora questo messaggio."
     },
     "license_expired": {
       "title": "{title}: l'abbonamento {name} è scaduto",

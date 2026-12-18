@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title} : l'abonnement {name} expire le {date}",
-      "description": "L'abonnement {name} du Sophos Firewall à {host} expire le {date}, dans {days} jours. Ensuite, le pare-feu ne reçoit plus de mises à jour pour ce module et peut cesser de protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique la nouvelle date.\n\nSi vous laissez l'abonnement expirer volontairement, ignorez ce message."
+      "description": "L'abonnement {name} du Sophos Firewall à {host} expire le {date}. Ensuite, le pare-feu ne reçoit plus de mises à jour pour ce module et peut cesser de protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique la nouvelle date.\n\nSi vous laissez l'abonnement expirer volontairement, ignorez ce message."
     },
     "license_expired": {
       "title": "{title} : l'abonnement {name} a expiré",

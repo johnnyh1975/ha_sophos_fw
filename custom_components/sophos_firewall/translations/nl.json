@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title}: abonnement {name} verloopt op {date}",
-      "description": "Het abonnement {name} van de Sophos Firewall op {host} verloopt op {date}, over {days} dagen. Daarna krijgt de firewall voor deze module geen updates meer en beschermt hij er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall de nieuwe datum meldt.\n\nAls je het abonnement bewust laat verlopen, negeer deze melding dan."
+      "description": "Het abonnement {name} van de Sophos Firewall op {host} verloopt op {date}. Daarna krijgt de firewall voor deze module geen updates meer en beschermt hij er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall de nieuwe datum meldt.\n\nAls je het abonnement bewust laat verlopen, negeer deze melding dan."
     },
     "license_expired": {
       "title": "{title}: abonnement {name} is verlopen",

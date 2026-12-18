@@ -625,7 +625,7 @@
     },
     "license_expiring": {
       "title": "{title}: la suscripción {name} vence el {date}",
-      "description": "La suscripción {name} del Sophos Firewall en {host} vence el {date}, dentro de {days} días. Después, el firewall deja de recibir actualizaciones para este módulo y puede dejar de proteger con él.\n\nRenuévala con tu partner de Sophos y luego sincroniza las licencias en el firewall en **Administration > Licensing**. Este mensaje desaparece cuando el firewall informa de la nueva fecha.\n\nSi dejas que la suscripción venza a propósito, ignora este mensaje."
+      "description": "La suscripción {name} del Sophos Firewall en {host} vence el {date}. Después, el firewall deja de recibir actualizaciones para este módulo y puede dejar de proteger con él.\n\nRenuévala con tu partner de Sophos y luego sincroniza las licencias en el firewall en **Administration > Licensing**. Este mensaje desaparece cuando el firewall informa de la nueva fecha.\n\nSi dejas que la suscripción venza a propósito, ignora este mensaje."
     },
     "license_expired": {
       "title": "{title}: la suscripción {name} ha vencido",
