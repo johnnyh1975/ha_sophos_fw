@@ -1031,14 +1031,38 @@ class SophosOptionsFlow(OptionsFlow):
             )
         # The creates write to the firewall at once, so they need "Allow
         # changes" as saved, not just ticked in this dialog (#185 review).
-        creates = (
-            ["parental_new_rule", "parental_new_list"]
-            if self.config_entry.options.get(CONF_WRITE_ACCESS, False) else []
-        )
+        # With them, the rule and each child are a choice between creating
+        # one and picking what the firewall already has; both end on the
+        # settings page (#175, Tim's answer of 18.12.2026).
+        if self.config_entry.options.get(CONF_WRITE_ACCESS, False):
+            menu = ["parental_block_rule", "parental_children", "back"]
+        else:
+            menu = ["parental_settings", "back"]
+        return self.async_show_menu(step_id="parental_control", menu_options=menu)
+
+    async def async_step_parental_block_rule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The block rule: let Home Assistant make it, or pick one."""
         return self.async_show_menu(
-            step_id="parental_control",
-            menu_options=["parental_settings", *creates, "back"],
+            step_id="parental_block_rule",
+            menu_options=["parental_new_rule", "parental_settings", "parental_back"],
         )
+
+    async def async_step_parental_children(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A child or device: create its MAC list, or pick a host or list."""
+        return self.async_show_menu(
+            step_id="parental_children",
+            menu_options=["parental_new_list", "parental_settings", "parental_back"],
+        )
+
+    async def async_step_parental_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to the parental-control menu; nothing changes."""
+        return await self.async_step_parental_control()
 
     async def async_step_parental_settings(
         self, user_input: dict[str, Any] | None = None

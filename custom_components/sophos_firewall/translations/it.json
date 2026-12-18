@@ -303,23 +303,51 @@
       },
       "parental_control": {
         "title": "Controllo parentale",
-        "description": "Scegli la regola di blocco e chi riceve un interruttore, oppure lascia che Home Assistant crei prima la regola e la lista MAC di un bambino.",
+        "description": "Scegli la regola di blocco e chi riceve un interruttore. Home Assistant può creare per te la regola e la lista MAC di un bambino, oppure scegli ciò che il firewall ha già.",
         "menu_options": {
           "parental_settings": "Regola di blocco e interruttori",
-          "parental_new_rule": "Crea la regola di blocco",
-          "parental_new_list": "Aggiungi un bambino",
+          "parental_block_rule": "Regola di blocco",
+          "parental_children": "Bambini e dispositivi",
           "back": "Indietro"
         },
         "menu_option_descriptions": {
           "parental_settings": "La regola gestita da Home Assistant, e i bambini e i dispositivi con un interruttore «Accesso a internet».",
-          "parental_new_rule": "Home Assistant crea una regola che scarta il traffico, prima di tutte le altre, disattivata. Non ancora provato su un firewall.",
-          "parental_new_list": "Una lista MAC con i dispositivi di un bambino, tra i dispositivi noti a Home Assistant o indirizzi digitati. Non ancora provato su un firewall.",
+          "parental_block_rule": "Home Assistant crea la regola di blocco, oppure ne scegli una che hai già.",
+          "parental_children": "Crea una lista MAC per un bambino, oppure scegli host e liste MAC che il firewall ha già.",
           "back": "Al menu delle opzioni; non cambia nulla."
+        }
+      },
+      "parental_block_rule": {
+        "title": "Regola di blocco",
+        "description": "Home Assistant può creare la regola per te, oppure ne scegli una già presente sul firewall. Entrambe portano alla stessa pagina delle impostazioni.",
+        "menu_options": {
+          "parental_new_rule": "Creami una regola di blocco",
+          "parental_settings": "Ho già una regola di blocco",
+          "parental_back": "Indietro"
+        },
+        "menu_option_descriptions": {
+          "parental_new_rule": "Home Assistant crea una regola che scarta il traffico, prima di tutte le altre, disattivata. Non ancora provato su un firewall.",
+          "parental_settings": "Sceglila tra le regole del firewall, insieme a chi riceve un interruttore.",
+          "parental_back": "Al controllo parentale; non cambia nulla."
+        }
+      },
+      "parental_children": {
+        "title": "Bambini e dispositivi",
+        "description": "Ogni lista MAC o host MAC scelto riceve un interruttore «Accesso a internet». Entrambe le strade portano alla stessa pagina delle impostazioni.",
+        "menu_options": {
+          "parental_new_list": "Crea una lista MAC",
+          "parental_settings": "Scegli un host o una lista MAC esistente",
+          "parental_back": "Indietro"
+        },
+        "menu_option_descriptions": {
+          "parental_new_list": "Una lista MAC con i dispositivi di un bambino, tra i dispositivi noti a Home Assistant o indirizzi digitati. Non ancora provato su un firewall.",
+          "parental_settings": "Scegli tra gli host e le liste MAC del firewall, insieme alla regola di blocco.",
+          "parental_back": "Al controllo parentale; non cambia nulla."
         }
       },
       "parental_settings": {
         "title": "Controllo parentale",
-        "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall. Oppure lascia che la crei Home Assistant con *Crea la regola di blocco* nel menu del controllo parentale.",
+        "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall. Oppure lascia che la crei Home Assistant con *Creami una regola di blocco* in *Regola di blocco* nel menu del controllo parentale.",
         "data": {
           "parental_rule": "Regola di blocco",
           "parental_devices": "Interruttori di accesso a internet"
@@ -343,7 +371,7 @@
         }
       },
       "parental_new_list": {
-        "title": "Aggiungi un bambino",
+        "title": "Crea una lista MAC",
         "description": "Crea sul firewall una lista MAC con i dispositivi del bambino e le dà un interruttore *Accesso a internet*.\n\nTelefoni e tablet usano un indirizzo Wi-Fi privato per ogni rete. Usa l'indirizzo che il dispositivo mostra nelle impostazioni Wi-Fi per la tua rete e imposta lì l'indirizzo privato come fisso, non a rotazione.\n\nViene creata subito sul firewall: chiudere le opzioni senza salvare non la rimuove.\n\n⚗️ Non ancora provato su un firewall.",
         "data": {
           "name": "Nome",
