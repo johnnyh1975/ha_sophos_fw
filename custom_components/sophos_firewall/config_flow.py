@@ -131,6 +131,7 @@ from .const import (
 )
 from . import certificate
 from . import session as xml_session
+from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
@@ -1391,7 +1392,7 @@ def _split_macs(text: str) -> list[str]:
 def _known_macs(hass: HomeAssistant) -> dict[str, str]:
     """MAC address (as SFOS stores it) to the name of the HA device that has it."""
     known: dict[str, str] = {}
-    for device in dr.async_get(hass).devices.values():
+    for device in all_devices(hass):
         name = device.name_by_user or device.name
         for kind, value in device.connections:
             if kind == dr.CONNECTION_NETWORK_MAC and name and (mac := _normal_mac(value)):

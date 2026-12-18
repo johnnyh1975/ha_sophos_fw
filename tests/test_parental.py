@@ -683,7 +683,7 @@ async def test_create_rule_when_the_zones_cannot_be_read(
 
 
 async def test_add_a_child_from_known_devices_and_typed_addresses(
-    hass: HomeAssistant, xml_api: FakeSophosApi
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
 ) -> None:
     _add_rule(xml_api)
     other = MockConfigEntry(domain="router_like", title="Router")
@@ -698,6 +698,8 @@ async def test_add_a_child_from_known_devices_and_typed_addresses(
     devices = {str(k): v for k, v in result["data_schema"].schema.items()}["devices"]
     labels = {o["value"]: o["label"] for o in devices.config["options"]}
     assert labels["02:00:5E:10:00:21"] == "Anna's iPad (02:00:5E:10:00:21)"
+    # Without the registry mapping HA 2026.10 reports (devices.all_devices).
+    assert "device_registry.devices" not in caplog.text
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
