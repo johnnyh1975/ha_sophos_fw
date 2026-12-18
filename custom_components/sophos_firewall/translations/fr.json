@@ -303,51 +303,62 @@
       },
       "parental_control": {
         "title": "Contrôle parental",
-        "description": "Choisissez la règle de blocage et qui reçoit un interrupteur. Home Assistant peut créer la règle et la liste MAC d'un enfant pour vous, ou vous choisissez ce que le pare-feu a déjà.",
+        "description": "Configurez le contrôle parental, ou changez qui reçoit un interrupteur.",
         "menu_options": {
-          "parental_settings": "Règle de blocage et interrupteurs",
-          "parental_block_rule": "Règle de blocage",
-          "parental_children": "Enfants et appareils",
+          "parental_settings": "Enfants et interrupteurs",
+          "parental_new_rule": "Créez-moi une règle de blocage",
+          "parental_pick_rule": "J'ai déjà une règle de blocage",
+          "parental_new_list": "Ajouter un enfant",
+          "parental_block_rule": "Changer la règle de blocage",
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "parental_settings": "La règle gérée par Home Assistant, et les enfants et appareils qui ont un interrupteur « Accès à Internet ».",
-          "parental_block_rule": "Home Assistant crée la règle de blocage, ou vous en choisissez une existante.",
-          "parental_children": "Créer une liste MAC pour un enfant, ou choisir des hôtes et listes MAC que le pare-feu a déjà.",
+          "parental_settings": "Choisir quelles listes MAC et quels hôtes MAC reçoivent un interrupteur « Accès à Internet », et la règle de blocage.",
+          "parental_new_rule": "Home Assistant crée une règle qui rejette le trafic, avant toutes les autres, désactivée. Pas encore testé sur un pare-feu.",
+          "parental_pick_rule": "La choisir parmi les règles du pare-feu.",
+          "parental_new_list": "Une liste MAC avec les appareils d'un enfant, parmi les appareils connus de Home Assistant ou des adresses saisies. Pas encore testé sur un pare-feu.",
+          "parental_block_rule": "Home Assistant en crée une nouvelle, ou vous en choisissez une autre.",
           "back": "Vers le menu des options ; rien ne change."
         }
       },
       "parental_block_rule": {
-        "title": "Règle de blocage",
-        "description": "Home Assistant peut créer la règle pour vous, ou vous en choisissez une qui est déjà sur le pare-feu. Les deux mènent à la même page de réglages.",
+        "title": "Changer la règle de blocage",
+        "description": "Home Assistant en crée une nouvelle, ou vous en choisissez une autre.",
         "menu_options": {
           "parental_new_rule": "Créez-moi une règle de blocage",
-          "parental_settings": "J'ai déjà une règle de blocage",
+          "parental_pick_rule": "J'ai déjà une règle de blocage",
           "parental_back": "Retour"
         },
         "menu_option_descriptions": {
           "parental_new_rule": "Home Assistant crée une règle qui rejette le trafic, avant toutes les autres, désactivée. Pas encore testé sur un pare-feu.",
-          "parental_settings": "La choisir parmi les règles du pare-feu, avec qui reçoit un interrupteur.",
+          "parental_pick_rule": "La choisir parmi les règles du pare-feu.",
           "parental_back": "Vers le contrôle parental ; rien ne change."
         }
       },
       "parental_children": {
         "title": "Enfants et appareils",
-        "description": "Chaque liste MAC ou hôte MAC choisi reçoit un interrupteur « Accès à Internet ». Les deux chemins mènent à la même page de réglages.",
+        "description": "Ensuite, les enfants et les appareils partagés. Chacun reçoit un interrupteur « Accès à Internet ».",
         "menu_options": {
-          "parental_new_list": "Créer une liste MAC",
-          "parental_settings": "Choisir un hôte ou une liste MAC existant",
+          "parental_new_list": "Créer une liste MAC pour un enfant",
+          "parental_settings": "Choisir des hôtes ou listes MAC existants",
           "parental_back": "Retour"
         },
         "menu_option_descriptions": {
           "parental_new_list": "Une liste MAC avec les appareils d'un enfant, parmi les appareils connus de Home Assistant ou des adresses saisies. Pas encore testé sur un pare-feu.",
-          "parental_settings": "Choisir parmi les hôtes et listes MAC du pare-feu, avec la règle de blocage.",
+          "parental_settings": "Parmi les hôtes et listes MAC du pare-feu.",
           "parental_back": "Vers le contrôle parental ; rien ne change."
+        }
+      },
+      "parental_pick_rule": {
+        "title": "Règle de blocage",
+        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
+        "data": {
+          "parental_rule": "Règle de blocage"
         }
       },
       "parental_settings": {
         "title": "Contrôle parental",
-        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu. Ou laissez Home Assistant la créer avec *Créez-moi une règle de blocage* sous *Règle de blocage* dans le menu du contrôle parental.",
+        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
         "data": {
           "parental_rule": "Règle de blocage",
           "parental_devices": "Interrupteurs d'accès à Internet"
@@ -371,7 +382,7 @@
         }
       },
       "parental_new_list": {
-        "title": "Créer une liste MAC",
+        "title": "Ajouter un enfant",
         "description": "Crée sur le pare-feu une liste MAC avec les appareils de l'enfant et lui donne un interrupteur *Accès à Internet*.\n\nLes téléphones et tablettes utilisent une adresse Wi-Fi privée par réseau. Prenez l'adresse que l'appareil affiche dans ses réglages Wi-Fi pour votre réseau et réglez-y l'adresse privée sur fixe, pas tournante.\n\nElle est créée tout de suite sur le pare-feu : fermer les options sans enregistrer ne la supprime pas.\n\n⚗️ Pas encore testé sur un pare-feu.",
         "data": {
           "name": "Nom",

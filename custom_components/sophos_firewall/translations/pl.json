@@ -303,51 +303,62 @@
       },
       "parental_control": {
         "title": "Kontrola rodzicielska",
-        "description": "Wybierz regułę blokującą i kto dostaje przełącznik. Home Assistant może utworzyć dla ciebie regułę i listę MAC dziecka albo wybierasz to, co zapora już ma.",
+        "description": "Skonfiguruj kontrolę rodzicielską albo zmień, kto dostaje przełącznik.",
         "menu_options": {
-          "parental_settings": "Reguła blokująca i przełączniki",
-          "parental_block_rule": "Reguła blokująca",
-          "parental_children": "Dzieci i urządzenia",
+          "parental_settings": "Dzieci i przełączniki",
+          "parental_new_rule": "Utwórz mi regułę blokującą",
+          "parental_pick_rule": "Mam już regułę blokującą",
+          "parental_new_list": "Dodaj dziecko",
+          "parental_block_rule": "Zmień regułę blokującą",
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "parental_settings": "Reguła zarządzana przez Home Assistant oraz dzieci i urządzenia z przełącznikiem „Dostęp do internetu”.",
-          "parental_block_rule": "Home Assistant tworzy regułę blokującą albo wybierasz istniejącą.",
-          "parental_children": "Utwórz listę MAC dla dziecka albo wybierz hosty i listy MAC, które zapora już ma.",
+          "parental_settings": "Wybierz, które listy MAC i hosty MAC dostają przełącznik „Dostęp do internetu”, oraz regułę blokującą.",
+          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
+          "parental_pick_rule": "Wybierz ją spośród reguł zapory.",
+          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
+          "parental_block_rule": "Home Assistant tworzy nową albo wybierasz inną.",
           "back": "Do menu opcji; nic się nie zmienia."
         }
       },
       "parental_block_rule": {
-        "title": "Reguła blokująca",
-        "description": "Home Assistant może utworzyć regułę dla ciebie albo wybierasz taką, która już jest na zaporze. Obie drogi kończą się na tej samej stronie ustawień.",
+        "title": "Zmień regułę blokującą",
+        "description": "Home Assistant tworzy nową albo wybierasz inną.",
         "menu_options": {
           "parental_new_rule": "Utwórz mi regułę blokującą",
-          "parental_settings": "Mam już regułę blokującą",
+          "parental_pick_rule": "Mam już regułę blokującą",
           "parental_back": "Wstecz"
         },
         "menu_option_descriptions": {
           "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
-          "parental_settings": "Wybierz ją spośród reguł zapory, razem z tym, kto dostaje przełącznik.",
+          "parental_pick_rule": "Wybierz ją spośród reguł zapory.",
           "parental_back": "Do kontroli rodzicielskiej; nic się nie zmienia."
         }
       },
       "parental_children": {
         "title": "Dzieci i urządzenia",
-        "description": "Każda wybrana lista MAC lub host MAC dostaje przełącznik „Dostęp do internetu”. Obie drogi kończą się na tej samej stronie ustawień.",
+        "description": "Teraz dzieci i wspólne urządzenia. Każde dostaje przełącznik „Dostęp do internetu”.",
         "menu_options": {
-          "parental_new_list": "Utwórz listę MAC",
-          "parental_settings": "Wybierz istniejący host lub listę MAC",
+          "parental_new_list": "Utwórz listę MAC dla dziecka",
+          "parental_settings": "Wybierz istniejące hosty lub listy MAC",
           "parental_back": "Wstecz"
         },
         "menu_option_descriptions": {
           "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
-          "parental_settings": "Wybierz spośród hostów i list MAC zapory, razem z regułą blokującą.",
+          "parental_settings": "Spośród hostów i list MAC zapory.",
           "parental_back": "Do kontroli rodzicielskiej; nic się nie zmienia."
+        }
+      },
+      "parental_pick_rule": {
+        "title": "Reguła blokująca",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "data": {
+          "parental_rule": "Reguła blokująca"
         }
       },
       "parental_settings": {
         "title": "Kontrola rodzicielska",
-        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze. Albo pozwól Home Assistant ją utworzyć przez *Utwórz mi regułę blokującą* w *Reguła blokująca* w menu kontroli rodzicielskiej.",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
         "data": {
           "parental_rule": "Reguła blokująca",
           "parental_devices": "Przełączniki dostępu do internetu"
@@ -371,7 +382,7 @@
         }
       },
       "parental_new_list": {
-        "title": "Utwórz listę MAC",
+        "title": "Dodaj dziecko",
         "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.\n\n⚗️ Jeszcze nie testowane na zaporze.",
         "data": {
           "name": "Nazwa",
