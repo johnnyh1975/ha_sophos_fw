@@ -14,7 +14,7 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -23,10 +23,19 @@ from .const import (
     CONF_WRITE_ACCESS,
     DOMAIN,
     EP_FIREWALL_RULES,
+    EP_MAC_HOSTS,
     EP_TUNNELS,
     EP_WEB_FILTER,
     EP_WIRELESS,
     VPN_ACTIVATED,
+)
+from .changes import (
+    KIND_FIREWALL_RULE,
+    KIND_INTERNET_ACCESS,
+    KIND_IPSEC_CONNECTION,
+    KIND_WEB_FILTER,
+    KIND_WIRELESS_NETWORK,
+    async_fire_change,
 )
 from .coordinator import SophosCoordinator, SophosSnmpCoordinator, SophosXmlCoordinator
 from .entity import (
@@ -36,7 +45,17 @@ from .entity import (
     async_require_admin,
     async_setup_dynamic_entities,
 )
-from .models import FirewallRule, SnmpData, VpnTunnel, WebFilterPolicy, WirelessNetwork, XmlData
+from .mac_hosts import mac_host_device_info
+from .models import (
+    FirewallRule,
+    MacHost,
+    SnmpData,
+    VpnTunnel,
+    WebFilterPolicy,
+    WirelessNetwork,
+    XmlData,
+)
+from .parental import async_check_rule, parental_devices, parental_rule
 from .sophos_client import SophosAPIError, SophosClient, SophosError
 
 # No limit here: SophosClient sends one request at a time anyway (its request
@@ -55,11 +74,16 @@ async def async_setup_entry(
     if not entry.options.get(CONF_WRITE_ACCESS, False):
         # Switches from a period with write access would otherwise linger as
         # unavailable entities. Configuration-driven, so remove_all is safe.
-        for family in ("switch_fwrule_", "switch_webfilter_", "switch_wlan_", "switch_ipsec_"):
+        for family in (
+            "switch_fwrule_", "switch_webfilter_", "switch_wlan_", "switch_ipsec_",
+            "internet_access_",
+        ):
             async_remove_stale_entities(hass, entry, "switch", family, (), remove_all=True)
+        async_check_rule(hass, entry, entry.runtime_data.xml)  # clears its issues
         return
 
     runtime = entry.runtime_data
+    _setup_parental_control(hass, entry, async_add_entities)
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "switch", async_add_entities,
         [
@@ -91,6 +115,39 @@ async def async_setup_entry(
             ),
         ],
     )
+
+
+def _setup_parental_control(
+    hass: HomeAssistant, entry: SophosConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    """The "Internet access" switches and the rule checks (R12, R9a, #175)."""
+    xml = entry.runtime_data.xml
+    rule = parental_rule(entry)
+    chosen = frozenset(parental_devices(entry))
+    if rule is None or not chosen:
+        async_remove_stale_entities(hass, entry, "switch", "internet_access_", (), remove_all=True)
+    else:
+
+        def items(data: XmlData) -> dict[str, MacHost] | None:
+            if data.mac_hosts is None:
+                return None
+            return {
+                f"internet_access_{name}": host
+                for name, host in data.mac_hosts.items()
+                if name in chosen and host.macs
+            }
+
+        async_setup_dynamic_entities(
+            hass, entry, xml, "switch", async_add_entities,
+            [
+                DynamicFamily(
+                    "internet_access_", EP_MAC_HOSTS, items,
+                    lambda coordinator, host: SophosInternetAccessSwitch(coordinator, host, rule),
+                ),
+            ],
+        )
+    async_check_rule(hass, entry, xml)
+    entry.async_on_unload(xml.async_add_listener(lambda: async_check_rule(hass, entry, xml)))
 
 
 def _rule_items(data: XmlData) -> dict[str, FirewallRule] | None:
@@ -130,7 +187,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     its real result.
     """
 
-    _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
+    # The kind of change in the logbook event (R13).
+    _change_kind: str
     # Means something only while a write is pending.
     _unrecorded_attributes = frozenset({"pending"})
 
@@ -139,7 +198,12 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         self._optimistic: bool | None = None
         self._written_at: float | None = None
         self._waiters: list[tuple[bool, asyncio.Future[None]]] = []
+        # Who asked for each waiting write: the logbook names them (R13).
+        self._callers: dict[asyncio.Future[None], Context | None] = {}
         self._writer: asyncio.Task[None] | None = None
+        # True while the writer holds the request slot: its write may be sent.
+        self._sending = False
+        self._removed = False
 
     @property
     def _client(self) -> SophosClient:
@@ -148,8 +212,13 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     def _actual(self) -> bool | None:
         raise NotImplementedError
 
-    async def _write(self, on: bool) -> None:
-        """Write ``on``; called with the client's request slot held."""
+    async def _write(self, on: bool) -> bool:
+        """Write ``on``; called with the client's request slot held.
+
+        Returns whether something was written: False when the firewall
+        already had ``on`` (the record is read inside the slot), so the
+        logbook names nobody for a change that did not happen (#183 review).
+        """
         raise NotImplementedError
 
     @property
@@ -192,9 +261,12 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
 
     async def _set(self, on: bool) -> None:
         # HA sets the caller's context on the entity before calling turn_on/off.
-        await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
+        # Read once, before the await: another call could set it meanwhile.
+        context = self._context
+        await async_require_admin(self.hass, context, self.coordinator.config_entry)
         done: asyncio.Future[None] = self.hass.loop.create_future()
         self._waiters.append((on, done))
+        self._callers[done] = context
         self._optimistic = on
         self._written_at = None
         if not self._pending:
@@ -220,10 +292,11 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         try:
             while self._waiters:
                 async with self._client.request_slot():
+                    self._sending = True
                     # Everything requested until now is served by this write.
                     batch, self._waiters = self._waiters, []
                     try:
-                        await self._write(batch[-1][0])
+                        written = await self._write(batch[-1][0])
                     except Exception as exc:  # noqa: BLE001 -- every caller gets it
                         _settle(batch, exc)
                         if not self._waiters:
@@ -235,28 +308,56 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                             )
                     else:
                         confirmed = batch[-1][0]
+                        if written:
+                            self._fire_change(confirmed, self._callers.get(batch[-1][1]))
                         _settle(batch, None)
                         if not self._waiters:
                             self._written_at = time.monotonic()
+                    for _, done in batch:
+                        self._callers.pop(done, None)
                     batch = []
+                    self._sending = False
         except asyncio.CancelledError:
-            # Unloaded while waiting or writing: no caller may wait forever.
-            # A write already sent is cancelled with its read-back, and the
-            # firewall may still apply it; the re-read after the reload shows
-            # the truth.
+            # Unloaded while waiting for the slot (nothing was sent), or Home
+            # Assistant stops: no caller may wait forever.
             for _, done in (*batch, *self._waiters):
                 done.cancel()
             self._waiters = []
+            self._callers.clear()
             self._writer = None
             raise
+        finally:
+            self._sending = False
         self._writer = None
+        if self._removed:
+            # Unloaded while writing: the write ran to its end and its callers
+            # have the result. The reloaded entry reads the firewall itself.
+            return
         self.async_write_ha_state()
         # Reported back now; the re-read follows in the background (#40).
         self.coordinator.async_schedule_refresh_endpoints(self._endpoint or "")
 
+    @callback
+    def _fire_change(self, on: bool, context: Context | None) -> None:
+        """Tell the logbook what the firewall confirmed, and who asked (R13)."""
+        async_fire_change(
+            self.hass, self.coordinator.config_entry, self._change_kind, self._object_name,
+            context=context, state="on" if on else "off", entity_id=self.entity_id,
+        )
+
     async def async_will_remove_from_hass(self) -> None:
+        self._removed = True
         if self._writer is not None:
-            self._writer.cancel()
+            if self._sending:
+                # A write already sent is never called back: it runs to its
+                # end, read-back included, on a session that stays open until
+                # then (#143). Taps still waiting are dropped: not yet sent.
+                for _, done in self._waiters:
+                    done.cancel()
+                    self._callers.pop(done, None)
+                self._waiters = []
+            else:
+                self._writer.cancel()
         await super().async_will_remove_from_hass()
 
     @property
@@ -279,6 +380,7 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     """Enable/disable a firewall rule."""
 
     _attr_translation_key = "firewall_rule"
+    _change_kind = KIND_FIREWALL_RULE
 
     def __init__(self, coordinator: SophosXmlCoordinator, rule: FirewallRule) -> None:
         super().__init__(coordinator, f"switch_fwrule_{rule.name}", EP_FIREWALL_RULES)
@@ -297,14 +399,15 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
-        await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_firewall_rule_status(self._name, on, slot_held=True)
 
 
 class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     """Toggle a web filter policy's DefaultAction (on = Allow)."""
 
     _attr_translation_key = "web_filter_policy"
+    _change_kind = KIND_WEB_FILTER
 
     def __init__(self, coordinator: SophosXmlCoordinator, policy: WebFilterPolicy) -> None:
         super().__init__(coordinator, f"switch_webfilter_{policy.name}", EP_WEB_FILTER)
@@ -323,8 +426,8 @@ class SophosWebFilterSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
-        await self._client.set_web_filter_default_action(self._name, on, slot_held=True)
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_web_filter_default_action(self._name, on, slot_held=True)
 
 
 class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
@@ -334,6 +437,7 @@ class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     """
 
     _attr_translation_key = "wireless_network"
+    _change_kind = KIND_WIRELESS_NETWORK
 
     def __init__(self, coordinator: SophosXmlCoordinator, network: WirelessNetwork) -> None:
         super().__init__(coordinator, f"switch_wlan_{network.hardware_name}", EP_WIRELESS)
@@ -364,8 +468,11 @@ class SophosWirelessNetworkSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> None:
+    async def _write(self, on: bool) -> bool:
+        # Sent without comparing first: there is no record to read inside
+        # the slot (WirelessNetworkStatus is a write-only element).
         await self._client.set_wireless_network_status(self._hardware, on, slot_held=True)
+        return True
 
 
 class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
@@ -377,6 +484,7 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
     """
 
     _attr_translation_key = "ipsec_connection"
+    _change_kind = KIND_IPSEC_CONNECTION
 
     def __init__(
         self, coordinator: SophosSnmpCoordinator, tunnel: VpnTunnel, client: SophosClient
@@ -407,8 +515,53 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
             return None
         return tunnel.activated == VPN_ACTIVATED
 
-    async def _write(self, on: bool) -> None:
+    async def _write(self, on: bool) -> bool:
         tunnel = self._tunnel()
         if tunnel is None or not tunnel.name:
             raise SophosAPIError(f"IPsec connection #{self._index} is no longer reported")
+        # Always sent: the state comes from SNMP, not from a record read in the slot.
         await self._client.set_ipsec_connection_active(tunnel.name, on, slot_held=True)
+        return True
+
+
+class SophosInternetAccessSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
+    """"Internet access" of a MAC host or MAC list (R12, #175); on = allowed.
+
+    Off while the object is a source of the parental-control rule. A tap
+    blocks or allows it in that rule, which the integration enables and
+    disables with it (``SophosClient.set_internet_access``). On the device
+    of the MAC host or list, not a config entity: it is for dashboards,
+    Assist and the watch.
+    """
+
+    _attr_translation_key = "internet_access"
+    _attr_entity_category = None
+    _change_kind = KIND_INTERNET_ACCESS
+
+    def __init__(self, coordinator: SophosXmlCoordinator, host: MacHost, rule: str) -> None:
+        super().__init__(coordinator, f"internet_access_{host.name}", EP_FIREWALL_RULES)
+        self._name = host.name
+        self._rule = rule
+        self._attr_device_info = mac_host_device_info(
+            coordinator.hass, coordinator.config_entry, host
+        )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name (the host) is prepended by Home Assistant."""
+        return "internet_access"
+
+    @property
+    def _object_name(self) -> str:
+        return self._name
+
+    def _actual(self) -> bool | None:
+        rule = (self.coordinator.data.firewall_rules or {}).get(self._rule)
+        return None if rule is None else self._name not in rule.source_networks
+
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
+
+    async def _write(self, on: bool) -> bool:
+        return await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)

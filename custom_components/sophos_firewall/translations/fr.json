@@ -19,6 +19,17 @@
           "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirmer le certificat du pare-feu",
+        "description": "« Vérifier le certificat TLS » est désactivé, Home Assistant reconnaît donc le pare-feu à {host} par son certificat. Le pare-feu présente ce certificat :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il correspond, validez. Home Assistant mémorise ce certificat et ne se connecte qu'à un pare-feu qui le présente."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant fait confiance au certificat du pare-feu",
+        "description": "Le certificat présenté par le pare-feu à {host} est vérifié par les certificats de confiance de Home Assistant :\n\nSHA-256 `{fingerprint}`\n\nLaissez « Vérifier le certificat TLS » activé : la vérification continue de fonctionner quand le certificat est renouvelé. Désactivez-le pour mémoriser exactement ce certificat.",
+        "data": {
+          "verify_ssl": "Vérifier le certificat TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (optionnel)",
         "description": "SNMP ajoute ce que la XML API ne propose pas : statistiques système, services, connexions VPN, état du matériel et licences. Choisissez la version configurée sur le pare-feu. Vous pourrez la modifier plus tard dans les options de l'intégration.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
+      "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
+          "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
+          "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
           "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
+          "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Contrôle parental",
+        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
+        "data": {
+          "parental_rule": "Règle de blocage",
+          "parental_devices": "Interrupteurs d'accès à Internet"
+        },
+        "data_description": {
+          "parental_rule": "La règle que gère Home Assistant. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
+          "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "Le pare-feu a refusé l'utilisateur SNMPv3. Vérifiez le nom d'utilisateur, le mot de passe d'authentification et l'algorithme d'authentification.",
       "snmp_v3_no_answer": "L'agent SNMP ne répond pas. Soit SNMP n'est pas activé sur le pare-feu ou n'est pas autorisé pour la zone de Home Assistant sous Device access, soit le mot de passe ou l'algorithme de chiffrement est faux : dans ce cas, le pare-feu ne répond pas du tout.",
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
-      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s."
+      "interval_out_of_range": "Un intervalle d'interrogation est hors de sa plage : {value} s, autorisé {min}–{max} s.",
+      "parental_overlap": "{names} : figure aussi dans une liste MAC choisie. Son propre interrupteur pourrait indiquer « autorisé » alors que la liste le bloque ; choisissez soit l'appareil, soit la liste.",
+      "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
+      "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
+      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Ouvertes"
+      },
+      "parental_blocked": {
+        "name": "Internet bloqué"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Accès à Internet"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name} : le pare-feu a confirmé la modification, mais la relecture du groupe montre qu'elle n'a pas été appliquée. Vérifiez le groupe dans l'interface d'administration web."
     },
     "source_any": {
-      "message": "La source de la règle {name} est « Any ». Ajouter {network} limiterait la règle à ce seul objet, rien n'a donc été modifié."
+      "message": "La source de la règle {name} est « Any ». Ajouter {network} limiterait la règle à ce qui est ajouté, donc rien n'a été modifié."
     },
     "last_source": {
-      "message": "{network} est le dernier réseau source de la règle {name}. Le retirer ouvrirait la règle à « Any », rien n'a donc été modifié."
+      "message": "Retirer {network} laisserait la règle {name} sans réseau source et l'ouvrirait à « Any », donc rien n'a été modifié."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} n'est pas un interrupteur de règle de pare-feu de {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "Le nom de {device} ne convient pas pour un hôte MAC (60 caractères max., sans virgule). Saisissez un nom."
+    },
+    "certificate_changed": {
+      "message": "Le Sophos Firewall à {host} présente un autre certificat que celui confirmé pour lui. Confirmez le nouveau certificat dans Paramètres > Réparations."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title} : l'agent SNMP ne répond pas",
       "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond."
+    },
+    "license_expiring": {
+      "title": "{title} : l'abonnement {name} expire le {date}",
+      "description": "L'abonnement {name} du Sophos Firewall à {host} expire le {date}. Ensuite, le pare-feu ne reçoit plus de mises à jour pour ce module et peut cesser de protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique la nouvelle date.\n\nSi vous laissez l'abonnement expirer volontairement, ignorez ce message."
+    },
+    "license_expired": {
+      "title": "{title} : l'abonnement {name} a expiré",
+      "description": "Le Sophos Firewall à {host} indique que l'abonnement {name} a expiré. Le pare-feu ne reçoit plus de mises à jour pour ce module et peut ne plus protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique que l'abonnement est de nouveau actif.\n\nSi vous avez résilié l'abonnement volontairement, ignorez ce message."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title} : noms saisis dans une automatisation",
+      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."
+    },
+    "certificate_pinned": {
+      "title": "{title} : certificat mémorisé",
+      "description": "« Vérifier le certificat TLS » est désactivé pour le Sophos Firewall à {host}. À partir de cette version, Home Assistant mémorise le certificat présenté par le pare-feu et ne se connecte qu'à un pare-feu qui le présente :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il ne correspond pas, quelque chose entre Home Assistant et le pare-feu présente son propre certificat : vérifiez votre réseau, puis choisissez **Reconfigurer** dans le menu de l'intégration pour confirmer le certificat du pare-feu.\n\nS'il correspond, ignorez ce message."
+    },
+    "certificate_changed": {
+      "title": "{title} : certificat modifié",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmer le nouveau certificat du pare-feu",
+            "description": "Le Sophos Firewall à {host} présente un autre certificat que celui mémorisé par Home Assistant :\n\nMémorisé : `{pinned}`\nPrésenté maintenant : `{presented}`\n\nC'est normal après le remplacement ou le renouvellement du certificat sur le pare-feu. Comparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration. Validez seulement s'il correspond. Si personne n'a changé le certificat, quelque chose entre Home Assistant et le pare-feu présente peut-être le sien.\n\nSi **Vérifier le certificat TLS** est affiché, Home Assistant fait confiance au nouveau certificat. Laissez-le activé : la vérification continue de fonctionner quand le certificat est renouvelé.",
+            "data": {
+              "verify_ssl": "Vérifier le certificat TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossible de joindre le pare-feu pour lire son certificat. Réessayez quand il sera joignable."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title} : règle de contrôle parental introuvable",
+      "description": "La règle **{rule}** choisie pour le contrôle parental n'existe plus sur le pare-feu {host}, donc les interrupteurs *Accès à Internet* ne peuvent rien bloquer.\n\nRecréez la règle sous ce nom ou choisissez une autre règle dans les options de l'intégration, sous **Contrôle parental**. Ce message disparaît dès que la règle est trouvée."
+    },
+    "parental_rule_off": {
+      "title": "{title} : le blocage est sans effet",
+      "description": "La règle de contrôle parental **{rule}** est désactivée sur le pare-feu, donc {devices} ont toujours accès à Internet alors que leurs interrupteurs les indiquent bloqués.\n\nActivez la règle dans l'interface web du pare-feu (**Rules and policies > Firewall rules**) ou désactivez à nouveau l'un de ces interrupteurs *Accès à Internet* : Home Assistant active la règle à chaque blocage."
+    },
+    "parental_rule_open": {
+      "title": "{title} : la règle de blocage bloque tout le monde",
+      "description": "La règle de contrôle parental **{rule}** est activée mais n'a pas de réseaux source. Le pare-feu le lit comme « Any » et bloque donc tous les appareils de sa zone source, alors que tous les interrupteurs *Accès à Internet* indiquent autorisé.\n\nDésactivez la règle dans l'interface web du pare-feu (**Rules and policies > Firewall rules**), ou éteignez puis rallumez un interrupteur *Accès à Internet* : Home Assistant désactive la règle avec la dernière autorisation."
+    },
+    "parental_not_blocking": {
+      "title": "{title} : la règle de contrôle parental ne bloque pas",
+      "description": "L'action de la règle de contrôle parental **{rule}** est *{action}*, donc les appareils qu'elle contient passent au lieu d'être bloqués.\n\nRéglez l'action sur *Drop* ou *Reject* dans l'interface web du pare-feu (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title} : la règle de contrôle parental n'est pas la première",
+      "description": "La règle de contrôle parental **{rule}** vient après **{after}**. Une règle au-dessus qui autorise le même trafic l'emporte, et un appareil bloqué garde son accès à Internet.\n\nPlacez **{rule}** tout en haut dans l'interface web du pare-feu (**Rules and policies > Firewall rules**). Ce message disparaît à la prochaine lecture des règles du pare-feu."
+    },
+    "parental_foreign_source": {
+      "title": "{title} : la règle de contrôle parental contient d'autres objets",
+      "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Ajouter à une règle",
-      "description": "Ajoute un objet hôte (hôte IP, groupe d'hôtes, hôte MAC…) aux réseaux source d'une règle de pare-feu. Refusé si la source de la règle est « Any », car la règle ne s'appliquerait alors plus qu'à cet objet. Nécessite l'option « Autoriser les modifications ».",
+      "description": "Ajoute des objets hôte aux réseaux source d'une règle du pare-feu, tous en une seule modification. Refusé si la source de la règle est « Any », car la règle ne s'appliquerait plus qu'à ces objets. Nécessite l'option « Autoriser les modifications ».",
       "fields": {
         "config_entry_id": {
           "name": "Pare-feu",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
         },
         "network_device": {
-          "name": "Appareil hôte MAC",
-          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
+          "name": "Appareils hôte MAC",
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },
     "remove_from_rule": {
       "name": "Retirer d'une règle",
-      "description": "Retire un objet hôte des réseaux source d'une règle de pare-feu. Refusé pour le dernier, car la règle s'appliquerait alors à « Any ». Nécessite l'option « Autoriser les modifications ».",
+      "description": "Retire des objets hôte des réseaux source d'une règle du pare-feu, tous en une seule modification. Refusé s'il n'en resterait aucun, car la règle s'appliquerait alors à « Any ». Nécessite l'option « Autoriser les modifications ».",
       "fields": {
         "config_entry_id": {
           "name": "Pare-feu",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Règle de pare-feu",
-          "description": "Nom de la règle de pare-feu. Laissez vide si vous choisissez plutôt l'interrupteur de la règle."
+          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
         },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom. Utilisez soit ceci, soit « Règle de pare-feu »."
+          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
         },
         "network": {
           "name": "Objet hôte",
-          "description": "Nom de l'objet hôte tel qu'affiché sur le pare-feu (hôte IP, groupe d'hôtes, hôte MAC…). Laissez vide si vous choisissez plutôt un appareil hôte MAC."
+          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
         },
         "network_device": {
-          "name": "Appareil hôte MAC",
-          "description": "Choisissez un appareil hôte MAC de ce pare-feu au lieu de saisir un nom. Nécessite l'option « Hôtes MAC ». Utilisez soit ceci, soit « Objet hôte »."
+          "name": "Appareils hôte MAC",
+          "description": "Choisissez un ou plusieurs appareils hôte MAC de ce pare-feu ; ils sont modifiés en une seule écriture. Nécessite l'option « Hôtes MAC »."
         }
       }
     },

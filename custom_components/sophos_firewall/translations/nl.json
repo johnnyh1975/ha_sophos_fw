@@ -19,6 +19,17 @@
           "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
         }
       },
+      "certificate": {
+        "title": "Certificaat van de firewall bevestigen",
+        "description": "‘TLS-certificaat verifiëren’ staat uit, dus herkent Home Assistant de firewall op {host} aan zijn certificaat. De firewall toont dit certificaat:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het overeen, verstuur dan. Home Assistant onthoudt dit certificaat en maakt alleen verbinding met een firewall die het toont."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant vertrouwt het certificaat van de firewall",
+        "description": "Het certificaat dat de firewall op {host} toont, wordt geverifieerd met de vertrouwde certificaten van Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nLaat ‘TLS-certificaat verifiëren’ aan: de verificatie blijft werken als het certificaat wordt vernieuwd. Zet het uit om in plaats daarvan precies dit certificaat te onthouden.",
+        "data": {
+          "verify_ssl": "TLS-certificaat verifiëren"
+        }
+      },
       "snmp": {
         "title": "SNMP (optioneel)",
         "description": "SNMP voegt toe wat de XML API niet biedt: systeemstatistieken, diensten, VPN-verbindingen, hardwarestatus en licenties. Kies de versie die op de firewall is ingesteld. Je kunt dit later wijzigen in de opties van de integratie.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
+      "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
+          "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
+          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
+          "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
+          "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Ouderlijk toezicht",
+        "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall.",
+        "data": {
+          "parental_rule": "Blokkeerregel",
+          "parental_devices": "Schakelaars voor internettoegang"
+        },
+        "data_description": {
+          "parental_rule": "De regel die Home Assistant beheert. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
+          "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "De firewall heeft de SNMPv3-gebruiker geweigerd. Controleer de gebruikersnaam, het authenticatiewachtwoord en het authenticatie-algoritme.",
       "snmp_v3_no_answer": "De SNMP-agent reageert niet. Ofwel is SNMP niet ingeschakeld op de firewall of niet toegestaan voor de zone van Home Assistant onder Device access, ofwel is het versleutelingswachtwoord of -algoritme fout: dan antwoordt de firewall helemaal niet.",
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
-      "interval_out_of_range": "Een opvraaginterval valt buiten zijn bereik: {value} s, toegestaan {min}–{max} s."
+      "interval_out_of_range": "Een opvraaginterval valt buiten zijn bereik: {value} s, toegestaan {min}–{max} s.",
+      "parental_overlap": "{names}: staat ook in een gekozen MAC-lijst. De eigen schakelaar kan ‘toegestaan’ tonen terwijl de lijst het blokkeert, dus kies het apparaat of de lijst.",
+      "parental_cannot_read": "De regels en MAC-hosts van de firewall konden niet worden gelezen. Controleer of de integratie draait en de firewall bereikbaar is, en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
+      "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
+      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Open"
+      },
+      "parental_blocked": {
+        "name": "Internet geblokkeerd"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Internettoegang"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: de firewall heeft de wijziging bevestigd, maar bij het teruglezen van de groep blijkt dat deze niet is doorgevoerd. Controleer de groep in de webbeheerinterface."
     },
     "source_any": {
-      "message": "De bron van regel {name} is \"Any\". Door {network} toe te voegen zou de regel alleen nog voor dat object gelden, dus er is niets gewijzigd."
+      "message": "De bron van regel {name} is ‘Any’. {network} toevoegen zou de regel beperken tot wat wordt toegevoegd, dus er is niets gewijzigd."
     },
     "last_source": {
-      "message": "{network} is het laatste bronnetwerk van regel {name}. Door het te verwijderen zou de regel voor \"Any\" gaan gelden, dus er is niets gewijzigd."
+      "message": "{network} verwijderen zou regel {name} zonder bronnetwerken laten en openzetten voor ‘Any’, dus er is niets gewijzigd."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is geen firewallregelschakelaar van {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "De naam van {device} is niet bruikbaar voor een MAC-host (max. 60 tekens, geen komma). Voer een naam in."
+    },
+    "certificate_changed": {
+      "message": "De Sophos Firewall op {host} toont een ander certificaat dan het voor hem bevestigde. Bevestig het nieuwe certificaat onder Instellingen > Reparaties."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-agent reageert niet",
       "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv3-gebruiker met **Accept queries** ingeschakeld, de gebruikersnaam die in Home Assistant is ingesteld, hetzelfde authenticatie-algoritme en -wachtwoord en hetzelfde versleutelingsalgoritme en -wachtwoord. Is het versleutelingswachtwoord of -algoritme fout, dan antwoordt de firewall helemaal niet.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nOm de gebruiker of de wachtwoorden te wijzigen, open je de opties van de integratie en kies je **SNMP**. Gebruik je geen SNMP, schakel het daar dan uit. Deze melding verdwijnt zodra de agent reageert."
+    },
+    "license_expiring": {
+      "title": "{title}: abonnement {name} verloopt op {date}",
+      "description": "Het abonnement {name} van de Sophos Firewall op {host} verloopt op {date}. Daarna krijgt de firewall voor deze module geen updates meer en beschermt hij er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall de nieuwe datum meldt.\n\nAls je het abonnement bewust laat verlopen, negeer deze melding dan."
+    },
+    "license_expired": {
+      "title": "{title}: abonnement {name} is verlopen",
+      "description": "De Sophos Firewall op {host} meldt het abonnement {name} als verlopen. De firewall krijgt voor deze module geen updates meer en beschermt er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall het abonnement weer als actief meldt.\n\nAls je het abonnement bewust hebt beëindigd, negeer deze melding dan."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: getypte namen in een automatisering",
+      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen zijn verouderd en worden in de volgende release verwijderd.\n\nPas de automatisering aan: kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. Negeer daarna dit bericht. Eenmaal genegeerd blijft het verborgen, ook als er weer een getypte aanroep wordt uitgevoerd; na elke start noemt het logboek elke actie die nog getypte namen gebruikt."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificaat onthouden",
+      "description": "‘TLS-certificaat verifiëren’ staat uit voor de Sophos Firewall op {host}. Vanaf deze versie onthoudt Home Assistant het certificaat dat de firewall toonde en maakt alleen verbinding met een firewall die het toont:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het niet overeen, dan toont iets tussen Home Assistant en de firewall een eigen certificaat: controleer je netwerk en kies daarna **Opnieuw configureren** in het menu van de integratie om het certificaat van de firewall te bevestigen.\n\nKomt het overeen, negeer dan dit bericht."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificaat gewijzigd",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Nieuw certificaat van de firewall bevestigen",
+            "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft:\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nDit is te verwachten nadat het certificaat op de firewall is vervangen of vernieuwd. Vergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole. Verstuur alleen als het overeenkomt. Heeft niemand het certificaat gewijzigd, dan toont misschien iets tussen Home Assistant en de firewall een eigen certificaat.\n\nWordt **TLS-certificaat verifiëren** getoond, dan vertrouwt Home Assistant het nieuwe certificaat. Laat het aan: de verificatie blijft werken als het certificaat wordt vernieuwd.",
+            "data": {
+              "verify_ssl": "TLS-certificaat verifiëren"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "De firewall is niet bereikbaar om zijn certificaat te lezen. Probeer het opnieuw zodra hij bereikbaar is."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: regel voor ouderlijk toezicht niet gevonden",
+      "description": "De voor ouderlijk toezicht gekozen regel **{rule}** staat niet meer op de firewall op {host}, dus de schakelaars *Internettoegang* kunnen niets blokkeren.\n\nMaak de regel opnieuw aan met deze naam of kies een andere regel in de opties van de integratie, onder **Ouderlijk toezicht**. Deze melding verdwijnt zodra de regel gevonden wordt."
+    },
+    "parental_rule_off": {
+      "title": "{title}: blokkeren heeft geen effect",
+      "description": "De regel voor ouderlijk toezicht **{rule}** is op de firewall uitgeschakeld, dus {devices} hebben nog steeds internettoegang, hoewel hun schakelaars ze als geblokkeerd tonen.\n\nSchakel de regel in via de webinterface van de firewall (**Rules and policies > Firewall rules**) of zet een van deze schakelaars *Internettoegang* nog eens uit: Home Assistant schakelt de regel bij elke blokkering in."
+    },
+    "parental_rule_open": {
+      "title": "{title}: de blokkeerregel blokkeert iedereen",
+      "description": "De regel voor ouderlijk toezicht **{rule}** staat aan maar heeft geen bronnetwerken. De firewall leest dat als \"Any\" en blokkeert dus elk apparaat in de bronzone, terwijl alle schakelaars *Internettoegang* toegestaan tonen.\n\nZet de regel uit in de webinterface van de firewall (**Rules and policies > Firewall rules**), of zet één schakelaar *Internettoegang* uit en weer aan: Home Assistant zet de regel uit bij de laatste toestemming."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: regel voor ouderlijk toezicht blokkeert niet",
+      "description": "De actie van de regel voor ouderlijk toezicht **{rule}** is *{action}*, dus de apparaten erin worden doorgelaten in plaats van geblokkeerd.\n\nZet de actie op *Drop* of *Reject* in de webinterface van de firewall (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: regel voor ouderlijk toezicht is niet de eerste regel",
+      "description": "De regel voor ouderlijk toezicht **{rule}** staat na **{after}**. Een regel erboven die hetzelfde verkeer toestaat gaat voor, en een geblokkeerd apparaat houdt zijn internettoegang.\n\nZet **{rule}** helemaal bovenaan in de webinterface van de firewall (**Rules and policies > Firewall rules**). Deze melding verdwijnt wanneer de firewallregels de volgende keer gelezen worden."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: regel voor ouderlijk toezicht bevat andere objecten",
+      "description": "De regel voor ouderlijk toezicht **{rule}** heeft bronnetwerken die niet in Home Assistant zijn gekozen: {objects}. Ze zijn geblokkeerd zolang de regel aan staat, en geen schakelaar toont dat.\n\nHaal ze op de firewall uit de regel, of kies ze in de opties van de integratie onder **Ouderlijk toezicht** als ze een schakelaar moeten krijgen."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Aan regel toevoegen",
-      "description": "Voegt een hostobject (IP-host, hostgroep, MAC-host …) toe aan de bronnetwerken van een firewallregel. Wordt geweigerd als de bron van de regel \"Any\" is, omdat de regel dan alleen nog voor dit object zou gelden. Vereist de optie \"Wijzigingen toestaan\".",
+      "description": "Voegt hostobjecten toe aan de bronnetwerken van een firewallregel, allemaal in één wijziging. Geweigerd als de bron van de regel ‘Any’ is, omdat de regel dan alleen nog voor deze objecten geldt. Vereist de optie ‘Wijzigingen toestaan’.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Firewallregel",
-          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
         },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
         },
         "network": {
           "name": "Hostobject",
-          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
         },
         "network_device": {
-          "name": "MAC-host-apparaat",
-          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
+          "name": "MAC-hostapparaten",
+          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’."
         }
       }
     },
     "remove_from_rule": {
       "name": "Uit regel verwijderen",
-      "description": "Verwijdert een hostobject uit de bronnetwerken van een firewallregel. Wordt geweigerd voor het laatste, omdat de regel dan voor \"Any\" zou gelden. Vereist de optie \"Wijzigingen toestaan\".",
+      "description": "Verwijdert hostobjecten uit de bronnetwerken van een firewallregel, allemaal in één wijziging. Geweigerd als er geen zou overblijven, omdat de regel dan voor ‘Any’ geldt. Vereist de optie ‘Wijzigingen toestaan’.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Firewallregel",
-          "description": "Naam van de firewallregel. Laat leeg als je in plaats daarvan de schakelaar van de regel kiest."
+          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
         },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen. Gebruik dit of \"Firewallregel\"."
+          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
         },
         "network": {
           "name": "Hostobject",
-          "description": "Naam van het hostobject zoals op de firewall weergegeven (IP-host, hostgroep, MAC-host …). Laat leeg als je in plaats daarvan een MAC-host-apparaat kiest."
+          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
         },
         "network_device": {
-          "name": "MAC-host-apparaat",
-          "description": "Kies een MAC-host-apparaat van deze firewall in plaats van een naam te typen. Vereist de optie \"MAC-hosts\". Gebruik dit of \"Hostobject\"."
+          "name": "MAC-hostapparaten",
+          "description": "Kies een of meer MAC-hostapparaten van deze firewall; ze worden in één schrijfactie gewijzigd. Vereist de optie ‘MAC-hosts’."
         }
       }
     },

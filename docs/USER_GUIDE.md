@@ -94,6 +94,35 @@ Then *Settings → Devices & services → Add integration → "Sophos Firewall"*
 The connection is checked at once. Wrong credentials, an unreachable firewall,
 denied API access and an untrusted certificate are reported in the form.
 
+### The firewall's certificate
+
+*Applies to:* "Verify TLS certificate" off.
+
+Before the password is sent, the integration shows the certificate the
+firewall presents, as its SHA-256 fingerprint:
+
+<img src="images/setup-certificate.png" alt="Confirm the firewall's certificate: its SHA-256 fingerprint and where to compare it" width="450">
+
+Compare it with the firewall: in its web admin console, open **Certificates**
+and the certificate of the admin console (by default ApplianceCertificate).
+If it matches, submit. Home Assistant remembers the certificate and connects
+only to a firewall that presents it, so nothing on the network path can pose
+as the firewall later. When the certificate changes, Home Assistant asks
+again ("certificate changed" in [Troubleshooting](#7-troubleshooting)).
+
+If Home Assistant already trusts the certificate, for example one from Let's
+Encrypt, the step suggests turning "Verify TLS certificate" on instead. This
+needs the firewall's name as host, the one in the certificate; with its IP
+address the certificate is remembered instead.
+A certificate from elsewhere, such as another Let's Encrypt client or a
+company CA, works the same way once you select it as the admin console
+certificate under **Certificates**. The name has to resolve, from Home
+Assistant, to an address where the firewall answers on the API port:
+preferably its LAN address, through local DNS. A public name that points to
+the WAN address works too, but only while that address stays the same.
+Verification keeps working when the certificate is renewed; a remembered
+certificate has to be confirmed again after every renewal.
+
 ### Step 2: SNMP
 
 <img src="images/setup-snmp.png" alt="The SNMP step: SNMPv3 (recommended), SNMPv2c or without SNMP" width="450">
@@ -175,7 +204,7 @@ changed, the integration reloads once. While something is changed, the menu says
 *unsaved changes*. Closing the dialog without *Save and close* discards
 them.
 
-<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Save and close" width="450">
 
 ### SNMP
 
@@ -198,6 +227,11 @@ Off by default. Creates switches for firewall rules, web filter policies,
 wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them.
+
+**Turning it off undoes nothing.** Every change Home Assistant made stays on
+the firewall: blocked devices stay blocked, and the switches that showed it
+disappear. Allow them first if that isn't what you want. The same applies to
+removing the integration.
 
 **Who can make changes.** Home Assistant administrators can use the switches
 and actions that change the firewall. On the same page, **Also allowed for**
@@ -231,7 +265,7 @@ What this does not cover:
       # ...
   ```
 - **A helper that drives a block can be toggled by every user who sees it.**
-  That is the point of *Block a device with a switch*: the automation reacts
+  That is the point of *Block devices with a switch*: the automation reacts
   to the helper, and the admin check doesn't cover the helper. For a device a
   child shouldn't control, use the schedule blueprint, or keep the helper off
   the child's dashboards.
@@ -247,6 +281,71 @@ meantime doesn't queue a second write: the same state joins the pending
 write, and the opposite state replaces it if it hasn't gone out yet, or
 follows it if it has. An automation that switches it waits for the
 confirmation, as before.
+
+### Parental control
+
+**Applies to:** with *Allow changes*.
+
+An *Internet access* switch for each child or device, with no blueprint
+and no automation. The page is always in the options menu; it needs *Allow
+changes*, and says so while that is off.
+
+**On the firewall, once:**
+
+1. Group each child's devices in a MAC list under *Hosts and services →
+   MAC host* ("Anna": tablet, phone, console). For a shared device such as
+   the TV, a single MAC host. Or let Home Assistant create the MAC hosts with
+   [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
+2. Create a firewall rule for Home Assistant alone, e.g. "HA Parental
+   control": action *Drop* or *Reject*, source zone LAN, destination zone
+   WAN (or what is to be blocked), **at the top of all rules**, switched off,
+   no source networks. Home Assistant manages its source networks and turns
+   it on and off; change nothing else in it.
+
+**In the options, page *Parental control*:** pick the rule under *Block
+rule*, and the MAC lists and MAC hosts that get a switch. The lists show
+their number of addresses. A device that is also in a chosen MAC list is
+refused: its own switch could show "allowed" while the list blocks it, so
+choose either the device or the list. Picking a rule turns on reading
+firewall rules and MAC hosts. An empty *Block rule* turns parental control
+off and removes the switches. If a change would leave a child blocked in the
+old rule (another rule, a child taken off the list, parental control off),
+the page refuses to save and names who: turn their switches on first.
+Turning *Allow changes* off or removing the integration is not checked
+like this: a child blocked then stays blocked, and the switches, the
+"Internet blocked" sensor and the repair notices disappear. Allow everyone
+first.
+
+**The switch.** Each chosen list or host gets **Internet access** on its
+device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
+on a tile, with Assist ("turn off Anna's internet access") or on the watch.
+Like the other switches it shows the new state at once with an hourglass and
+flips back if the firewall refuses. Who may switch is set under [*Allow
+changes*](#allow-changes).
+
+- **Who is offline now:** the sensor **Internet blocked** on the firewall
+  device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
+  hosts and names them, by their device names, in the attribute `blocked`.
+  It counts only while the rule is on.
+- **The first block turns the rule on, the last unblock turns it off,** in
+  the same write. A rule without source networks would apply to every device,
+  so it is never left on without them.
+- **The logbook says who did it,** e.g. "Anna: Internet access blocked",
+  triggered by a person or an automation. Only changes the firewall
+  confirmed appear there.
+- **Repair notices** say when blocking can't work as the switches show: the
+  rule is gone, it is off while someone is blocked, its action doesn't drop or
+  reject, it is not the first rule, it holds objects not chosen here, or it is
+on without any source and so blocks everyone. They
+  are checked after each read of the firewall rules (every 10 minutes by
+  default) and disappear once fixed.
+- **Directly connected networks only,** as with [blocking by
+  MAC](#block-a-device-by-its-mac-address).
+- **⚗️ What was tested on a real firewall:** on SFOS 22.0.3 the firewall
+  accepted a source and status change in one write and a MAC list as a
+  rule's source, and a Drop rule at the top with a MAC list as source blocked
+  the devices in it. The switches and checks themselves are so far tested
+  against the test fakes only.
 
 ### Data and intervals
 
@@ -269,7 +368,10 @@ Every source with its default, and every interval with its range:
 
 - **Host, port, credentials, TLS verification:** *⋮ → Reconfigure*. Entities
   and their history are kept. Leave the password empty to keep the stored
-  one, for example when only the address changed.
+  one, for example when only the address changed. With verification off, a
+  certificate that differs from the remembered one is shown to confirm, as
+  in [setup](#the-firewalls-certificate); turning verification on forgets
+  the remembered certificate.
 - **Password rejected:** Home Assistant starts re-authentication by itself.
 
 ---
@@ -340,23 +442,36 @@ You select the entry ID in the action editor with the "Firewall" field.
 
 1. The rule already exists on the firewall, with at least one host object as
    its source, e.g. a rule "Kids internet" with the MAC host "Kids Tablet".
-2. `add_to_rule` adds another host object to the rule's source networks: IP
-   host, host group or MAC host, with the name as on the firewall.
-   `remove_from_rule` takes it out again.
-3. In the action editor you can pick instead of typing: the rule by its
-   switch, and a MAC host by its device (needs the "MAC hosts" source).
+2. Pick the rule by its switch, and one or more MAC host devices (needs the
+   "MAC hosts" source). `add_to_rule` adds them to the rule's source
+   networks, `remove_from_rule` takes them out again. Several devices go
+   into one change on the firewall, so blocking three tablets takes one
+   write, not three.
+3. The response says, per device, whether it had to change (`networks`), and
+   overall (`changed`).
 
 The action refuses two changes that would reverse the meaning of the rule:
-adding to a rule with the source "Any", and removing its last source object.
+adding to a rule with the source "Any", and a removal that would leave the
+rule without a source object. Then nothing is changed, for none of the
+devices.
 
 ```yaml
-# let the Shelly reach the internet for a firmware update
+# let the Shelly and the TV reach the internet for a firmware update
 action: sophos_firewall.add_to_rule
 data:
   config_entry_id: 0123456789abcdef0123456789abcdef
-  rule: IoT Internet
-  network: Shelly Plug
+  rule_entity: switch.myfirewall_switch_fwrule_iot_internet
+  network_device:
+    - 0a1b2c3d4e5f60718293a4b5c6d7e8f9   # Shelly Plug
+    - 1b2c3d4e5f60718293a4b5c6d7e8f90a   # TV
 ```
+
+Typing the rule name (`rule`) or a host object's name (`network`) still works
+in 1.5.0 but is deprecated: such a call shows a repair notice for its action
+(*Add to rule* or *Remove from rule*). Pick the rule and the devices instead;
+typed names will be removed in the next release. Once you ignore the notice,
+it stays hidden even if a typed call runs again; the log then still names the
+action once after each start.
 
 ### Block a device by its MAC address
 
@@ -392,8 +507,8 @@ MAC host. They need *Allow changes* and the "MAC hosts" source.
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| [Block a device on a schedule](../blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). Outside the chosen days' windows the start and end times change nothing; a Home Assistant start, the firewall coming back, or a manual run set the scheduled state (unblocked, unless an overnight block from the day before is still running). | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
-| [Block a device with a switch](../blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the device while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
+| [Block devices on a schedule](../blueprints/automation/sophos_firewall/block_device_schedule.yaml) | ⚗️ Blocks from a start time until an end time on chosen weekdays, also across midnight (e.g. 21:00 to 07:00). Outside the chosen days' windows the start and end times change nothing; a Home Assistant start, the firewall coming back, or a manual run set the scheduled state (unblocked, unless an overnight block from the day before is still running). A change the firewall doesn't confirm is reported like with the switch. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_schedule.yaml) |
+| [Block devices with a switch](../blueprints/automation/sophos_firewall/block_device_switch.yaml) | ⚗️ A toggle helper blocks the devices while it is on. Put it on a dashboard, and anyone in the household can block a device without the Sophos web interface. If the firewall doesn't confirm a change, a notification says so, in Home Assistant and, if you name a notify action, on a phone. | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Fblock_device_switch.yaml) |
 
 - **Catching up:** when Home Assistant starts, and when the firewall is
   reachable again after an outage (30 seconds after its rule switch is back),
@@ -426,8 +541,9 @@ What people use it for:
   longer valid.
 - **Scheduled rules:** guest internet only during the day, a tighter web
   filter for the children in the evening (*Allow changes*).
-- **Parental control:** block a child's tablet at bedtime, or with a switch on
-  the dashboard ([blueprints](#blueprints-for-blocking-by-mac)).
+- **Parental control:** an *Internet access* switch per child
+  ([parental control](#parental-control)), or block a child's tablet at
+  bedtime ([blueprints](#blueprints-for-blocking-by-mac)).
 - **Firewall health:** a warning on high CPU load, a full disk or a stopped
   service.
 
@@ -444,6 +560,11 @@ actions:
     data:
       message: "The firewall's internet connection is down."
 ```
+
+You don't need an automation to hear about a license running out: a repair
+notice appears 30 days before a module expires, and an error once it has
+(see [Reference](REFERENCE.md#from-snmp)). The automation below adds a phone
+notification.
 
 **Report when a license becomes invalid** (with SNMP). The summary sensor
 counts the valid licenses. If the number drops, a module has expired or
@@ -548,6 +669,39 @@ XML queries pause until then; SNMP keeps running.
 Assistant does not trust, such as its own self-signed one. Turn the option
 off, or give the firewall a certificate from a CA that Home Assistant trusts.
 
+**Repair "certificate changed"**
+The firewall presents a different certificate than the one Home Assistant
+remembers. The integration sends nothing and its XML entities are
+unavailable; SNMP keeps running. Expected after you replaced or renewed the
+certificate on the firewall. Choose *Fix*: it shows the remembered and the
+new fingerprint. Compare the new one with the firewall as in
+[setup](#the-firewalls-certificate) and submit only if it matches. If nobody
+changed the certificate, something between Home Assistant and the firewall
+may present its own: check your network first. *Reconfigure* confirms a new
+certificate as well.
+
+**Repair notice "certificate remembered"**
+Shown once after updating to 1.5.0 when "Verify TLS certificate" is off: the
+integration remembered the certificate the firewall presented at the first
+start and shows its fingerprint. Compare it with the firewall, then ignore
+the notice. If it does not match, see
+"certificate changed" in [Troubleshooting](#7-troubleshooting).
+
+**"The firewall presents a different certificate than the one confirmed for it"**
+Shown when re-entering the password while the certificate has changed.
+Confirm the new certificate first, with *Fix* under *Settings → Repairs* or
+with *Reconfigure*.
+
+**Repair notices "subscription expires on …" and "subscription has expired"**
+Shown with SNMP, one per license module: a warning from 30 days before the
+end, an error once the firewall reports the module as expired. Renew it with
+your Sophos partner, then synchronise the licenses on the firewall under
+*Administration → Licensing*; the notice goes away once the firewall
+reports the new state. For a subscription you dropped on purpose, choose
+*Ignore*. ⚗️ On hardware, an expired trial of a module never bought may
+show up as "has expired" too
+([details](REFERENCE.md#entities)).
+
 **Setup fails with "Cannot reach the firewall"**
 Check host, port (usually 4444) and HTTPS under *Administration → Device
 access* for the Home Assistant zone, and submit the dialog again. If the
@@ -563,6 +717,14 @@ let an automation do it
 **Entities "Unavailable" right after startup**
 Normal for about 35 seconds, see
 [how and when data is updated](REFERENCE.md#how-and-when-data-is-updated).
+
+**Entities "Unavailable" after saving the options, and "Setup … is taking over 10 seconds" in the log**
+Saving the options reloads the integration. If a switch or action was
+writing to the firewall at that moment, that write runs to its end first, so
+the firewall still gets one request at a time and you get its real result.
+Until then the entities show "Unavailable", and Home Assistant may log that
+the setup takes over 10 seconds. Both are harmless. It usually takes as long
+as the rest of that write; if the firewall hangs, at most about 4 minutes.
 
 **A group of entities stays "Unavailable"**
 The related query fails; the cause is logged once (`fetching … failed`).

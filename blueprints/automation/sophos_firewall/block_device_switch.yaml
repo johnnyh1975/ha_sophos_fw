@@ -1,14 +1,14 @@
 blueprint:
-  name: Sophos Firewall – block a device with a switch
+  name: Sophos Firewall – block devices with a switch
   description: >
-    A helper switch (toggle) blocks or unblocks a device: on means blocked.
-    Put the helper on a dashboard, and anyone in the household can block a
-    device without the Sophos web interface. It adds the device's MAC host
-    to a blocking rule on the firewall and takes it out again.
+    A helper switch (toggle) blocks or unblocks one or more devices: on means
+    blocked. Put the helper on a dashboard, and anyone in the household can
+    block devices without the Sophos web interface. It adds the devices' MAC
+    hosts to a blocking rule on the firewall and takes them out again.
 
 
     **Set up once on the firewall** (README, "Block a device by MAC"): a MAC
-    host for the device, a placeholder MAC host, and a "Drop" rule at the top
+    host for each device, a placeholder MAC host, and a "Drop" rule at the top
     with only the placeholder as its source.
 
 
@@ -24,6 +24,11 @@ blueprint:
     **Use a block rule of its own for this switch**, not the rule of a
     schedule: each blueprint takes the device out of its rule when it
     unblocks, even if the other one put it there.
+
+
+    **If the firewall doesn't confirm a change**, a notification in Home
+    Assistant says so, and also a notify action you name. While the firewall
+    is unreachable nothing is reported: the change follows when it is back.
   domain: automation
   author: johnnyh1975
   source_url: https://github.com/johnnyh1975/ha_sophos_fw/blob/main/blueprints/automation/sophos_firewall/block_device_switch.yaml
@@ -45,10 +50,13 @@ blueprint:
             integration: sophos_firewall
             domain: switch
     device:
-      name: Device
-      description: The device's MAC host (or a MAC host list).
+      name: Devices
+      description: >-
+        The devices' MAC hosts (or MAC host lists). Several are blocked and
+        unblocked together, in one change on the firewall.
       selector:
         device:
+          multiple: true
           filter:
             - integration: sophos_firewall
               model: MAC host
@@ -62,6 +70,15 @@ blueprint:
           filter:
             domain: input_boolean
 
+    notify_action:
+      name: Also notify (optional)
+      description: >-
+        A notify action, e.g. notify.mobile_app_your_phone, told when the
+        firewall did not confirm a change. A notification in Home Assistant
+        is always shown.
+      default: ""
+      selector:
+        text:
 # A firewall write takes 10 to 60 seconds; queue rather than run in parallel,
 # so quick toggling is applied in order. Beyond 10 queued runs, drop the rest
 # quietly: the last run applies the helper's state anyway.
@@ -89,6 +106,8 @@ triggers:
     for: "00:00:30"
 
 variables:
+  rule: !input rule
+  notify_action: !input notify_action
   helper: !input helper
 
 conditions:
@@ -96,17 +115,44 @@ conditions:
   - "{{ states(helper) in ['on', 'off'] }}"
 
 actions:
-  # Both actions change nothing if the device is already in the wanted state.
-  - if: "{{ is_state(helper, 'on') }}"
+  # Adding or removing changes nothing if the device is already in the
+  # wanted state. A failed write doesn't stop the run: the step below tells
+  # the parents (R65). The response is only set when the firewall confirmed
+  # the change (helpers/script.py, continue_on_error).
+  - action: >-
+      sophos_firewall.{{ 'add_to_rule' if is_state(helper, 'on') else 'remove_from_rule' }}
+    continue_on_error: true
+    response_variable: result
+    data:
+      config_entry_id: !input firewall
+      rule_entity: !input rule
+      network_device: !input device
+  - if: "{{ result is defined }}"
     then:
-      - action: sophos_firewall.add_to_rule
+      - action: persistent_notification.dismiss
         data:
-          config_entry_id: !input firewall
-          rule_entity: !input rule
-          network_device: !input device
+          notification_id: "{{ this.entity_id }}_failed"
     else:
-      - action: sophos_firewall.remove_from_rule
+      # With the firewall unreachable (rule switch unavailable) there is
+      # nothing to report yet: the trigger on the switch coming back runs
+      # this again.
+      - condition: template
+        value_template: "{{ states(rule) not in ['unavailable', 'unknown'] }}"
+      - variables:
+          message: >-
+            "{{ this.attributes.friendly_name }}" could not
+            {{ 'block' if is_state(helper, 'on') else 'unblock' }} the devices: the
+            firewall did not confirm the change. See the automation's trace
+            for the reason.
+      - action: persistent_notification.create
         data:
-          config_entry_id: !input firewall
-          rule_entity: !input rule
-          network_device: !input device
+          notification_id: "{{ this.entity_id }}_failed"
+          title: Sophos Firewall
+          message: "{{ message }}"
+      - if: "{{ notify_action | trim != '' }}"
+        then:
+          - action: "{{ notify_action | trim }}"
+            continue_on_error: true
+            data:
+              title: Sophos Firewall
+              message: "{{ message }}"

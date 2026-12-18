@@ -35,7 +35,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -105,6 +105,20 @@ class SophosCertificateError(SophosConnectionError):
     coordinator, but setup names the cause, because "not reachable" would
     send the user looking at the network.
     """
+
+
+class SophosCertificateChangedError(SophosError):
+    """The firewall presented another certificate than the pinned one (#151).
+
+    No request was sent: aiohttp checks the pin right after the handshake.
+    Not a connection error, so the coordinator doesn't treat it as an
+    outage that retrying fixes; the user has to confirm the new certificate.
+    """
+
+    def __init__(self, message: str, *, expected: str, got: str) -> None:
+        super().__init__(message)
+        self.expected = expected
+        self.got = got
 
 
 class SophosTimeoutError(SophosConnectionError):
@@ -251,8 +265,41 @@ def parse_interface(record: Mapping[str, Any]) -> Interface | None:
     )
 
 
+def _field_paths(record: Mapping[str, Any], prefix: str = "") -> set[str]:
+    """Paths of all leaf fields of a record, without their values."""
+    paths: set[str] = set()
+    for key, value in record.items():
+        path = f"{prefix}{key}"
+        for item in value if isinstance(value, list) else [value]:
+            if isinstance(item, Mapping) and item:
+                paths |= _field_paths(item, f"{path}/")
+            else:
+                paths.add(path)
+    return paths
+
+
+def _rule_source_networks(record: Mapping[str, Any]) -> tuple[str, ...]:
+    """Names under <SourceNetworks><Network> in the policy block (SFOS 18+).
+
+    The same shape the rule writes use (Sophos API docs, firewall rule;
+    ha-sophos field data; see _rule_policy). No block means "Any".
+    """
+    for block in ("NetworkPolicy", "UserPolicy"):
+        if (policy := _path(record, block)):
+            networks = _path(policy, "SourceNetworks").get("Network")
+            items = networks if isinstance(networks, list) else [networks]
+            return tuple(n.strip() for n in items if isinstance(n, str) and n.strip())
+    return ()
+
+
 def parse_firewall_rule(record: Mapping[str, Any]) -> FirewallRule | None:
-    """Parse one <FirewallRule> record."""
+    """Parse one <FirewallRule> record.
+
+    Position and After are mandatory in an update (Sophos Migration Utility
+    tmpl/FirewallRule.tmpl, Sophos SDK updatefwrule.j2); whether a Get
+    returns them, and in which shape, is what the diagnostics are to show
+    from real firewalls (#175), so they are read leniently.
+    """
     if (name := _text(record, "Name")) is None:
         return None
     return FirewallRule(
@@ -264,6 +311,10 @@ def parse_firewall_rule(record: Mapping[str, Any]) -> FirewallRule | None:
         or _text(_path(record, "UserPolicy"), "Action"),
         policy_type=_text(record, "PolicyType"),
         ip_family=_text(record, "IPFamily"),
+        source_networks=_rule_source_networks(record),
+        position=_text(record, "Position"),
+        after=_text(_path(record, "After"), "Name"),
+        fields=tuple(sorted(_field_paths(record))),
     )
 
 
@@ -442,6 +493,7 @@ class SophosClient:
         username: str,
         password: str,
         timeout: float = DEFAULT_TIMEOUT,
+        slot: asyncio.Semaphore | None = None,
     ) -> None:
         self._session = session
         self._host = host
@@ -451,7 +503,10 @@ class SophosClient:
         self._url = f"https://{url_host(host)}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
-        self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        # One request at a time. The integration passes its entry's slot, which
+        # outlives a reload, so a write of the old client still running holds
+        # off the new one (#143).
+        self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.
@@ -524,6 +579,13 @@ class SophosClient:
             # the total timeout expires — it must not escape as a raw exception.
             raise SophosTimeoutError(
                 f"Timeout talking to {self._host}:{self._port}"
+            ) from exc
+        except aiohttp.ServerFingerprintMismatch as exc:
+            # A ServerConnectionError: caught before ClientError, or a changed
+            # certificate would look like an outage (#151).
+            raise SophosCertificateChangedError(
+                f"Certificate of {self._host}:{self._port} has changed",
+                expected=exc.expected.hex(), got=exc.got.hex(),
             ) from exc
         except aiohttp.ClientConnectorCertificateError as exc:
             raise SophosCertificateError(
@@ -681,17 +743,17 @@ class SophosClient:
         applied: Callable[[ET.Element], bool] | None = None,
         *,
         slot_held: bool = False,
-    ) -> None:
+    ) -> bool:
         """Read one record unparsed, let ``change`` edit it, write it all back.
 
         ``change`` returns False when there is nothing to write (e.g. the URL
-        is already in the group); then no Set is sent.
+        is already in the group); then no Set is sent. Returns whether a Set
+        was sent (and confirmed), so callers report only real changes.
         """
         if slot_held:
-            await self._modify_record_held(tag, name, change, verify, applied)
-            return
+            return await self._modify_record_held(tag, name, change, verify, applied)
         async with self._semaphore:
-            await self._modify_record_held(tag, name, change, verify, applied)
+            return await self._modify_record_held(tag, name, change, verify, applied)
 
     async def _modify_record_held(
         self,
@@ -700,7 +762,7 @@ class SophosClient:
         change: Callable[[ET.Element], bool],
         verify: Callable[[ET.Element], bool] | None = None,
         applied: Callable[[ET.Element], bool] | None = None,
-    ) -> None:
+    ) -> bool:
         """``_modify_record`` for a caller that already holds the request slot.
 
         ``verify`` (group memberships) reads the record again after the
@@ -716,7 +778,7 @@ class SophosClient:
         """
         elem = await self._get_record_element(tag, name)
         if not change(elem):
-            return
+            return False
         body = ET.tostring(elem, encoding="unicode")
         try:
             root = await self._post(
@@ -731,21 +793,22 @@ class SophosClient:
                 return check(await self._get_record_element(tag, name))
 
             await self._read_back_after_timeout(f"{tag} {name!r}", probe, err)
-            return
+            return True
         self._confirm(root, f"Set {tag} {name!r}", f"{tag}/Status")
         if verify is None:
-            return
+            return True
         try:
             after = await self._get_record_element(tag, name)
         except SophosError as err:
             _LOGGER.warning("Could not read %s %r back after the change: %s", tag, name, err)
-            return
+            return True
         if not verify(after):
             raise SophosWriteError(
                 f"{tag} {name!r}: the firewall confirmed the change, "
                 "but reading it back shows it was not applied",
                 code="not_applied",
             )
+        return True
 
     async def _read_back_after_timeout(
         self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosTimeoutError
@@ -774,8 +837,11 @@ class SophosClient:
 
     async def _update_field(
         self, tag: str, name: str, field: str, value: str, *, slot_held: bool = False
-    ) -> None:
+    ) -> bool:
         """Change one field of a record and write the whole record back.
+
+        Returns whether it was written: False when the record already held
+        the value.
 
         SFOS updates replace the object: the API documentation marks fields
         such as a rule's PolicyType and Position or a web filter policy's
@@ -803,51 +869,59 @@ class SophosClient:
             target.text = value
             return True
 
-        await self._modify_record(
+        return await self._modify_record(
             tag, name, change, applied=lambda e: (_child_text(e, field) or "") == value,
             slot_held=slot_held,
         )
 
     async def set_firewall_rule_status(
         self, name: str, enable: bool, *, slot_held: bool = False
-    ) -> None:
-        """Enable or disable a firewall rule by name."""
+    ) -> bool:
+        """Enable or disable a firewall rule by name; False: it already was."""
         status = "Enable" if enable else "Disable"
-        await self._update_field(
+        written = await self._update_field(
             XML_TAG_FIREWALL_RULE, name, "Status", status, slot_held=slot_held
         )
         _LOGGER.debug("FirewallRule %r → %s", name, status)
+        return written
 
     async def set_web_filter_default_action(
         self, name: str, allow: bool, *, slot_held: bool = False
-    ) -> None:
-        """Set the DefaultAction of a web filter policy."""
+    ) -> bool:
+        """Set the DefaultAction of a web filter policy; False: it already was."""
         action = "Allow" if allow else "Deny"
-        await self._update_field(
+        written = await self._update_field(
             XML_TAG_WEB_FILTER, name, "DefaultAction", action, slot_held=slot_held
         )
         _LOGGER.debug("WebFilterPolicy %r → %s", name, action)
+        return written
 
     # ── Firewall rules: source networks ───────────────────────────────────────
 
-    async def set_rule_source(self, rule: str, network: str, present: bool) -> bool:
-        """Add a network object to a firewall rule's source networks, or remove it.
+    async def set_rule_source(
+        self, rule: str, networks: Sequence[str], present: bool
+    ) -> dict[str, bool]:
+        """Add network objects to a firewall rule's source networks, or remove them.
 
-        ``network`` is the name of any host object the firewall offers there
-        (IP host, IP host group, MAC host …). Shape: the rule's NetworkPolicy
+        ``networks`` are names of host objects the firewall offers there
+        (IP host, IP host group, MAC host …), all changed in one
+        read-modify-write: one read, one write, one read-back (#165).
+        Duplicates count once. Shape: the rule's NetworkPolicy
         (or UserPolicy) holds <SourceNetworks><Network>name</Network>…; no
         SourceNetworks means "Any" (Sophos API docs, firewall rule; field data
         behind ha-sophos `modify_firewall_rule_source_networks`, SFOS 22.0.1).
 
         Two changes are refused because they would change what the rule
-        means (guards from ha-sophos, field-proven):
-        - adding to a rule whose source is "Any": it would then match this
-          one object only (code "source_any")
-        - removing the last source network: the rule would match "Any"
-          (code "last_source")
-        Returns False if nothing had to change.
+        means (guards from ha-sophos, field-proven); they apply to the
+        result of the whole call, and nothing is written then:
+        - adding to a rule whose source is "Any": it would then match the
+          added objects only (code "source_any")
+        - removing every remaining source network: the rule would match
+          "Any" (code "last_source")
+        Returns, per network, whether it had to change.
         """
-        changed = True
+        wanted = list(dict.fromkeys(networks))  # dedupe, keep the order
+        changed: dict[str, bool] = dict.fromkeys(wanted, False)
 
         def sources(elem: ET.Element) -> list[str]:
             networks = _rule_policy(elem).find("SourceNetworks")
@@ -856,39 +930,118 @@ class SophosClient:
             return [(n.text or "").strip() for n in networks.findall("Network") if (n.text or "").strip()]
 
         def change(elem: ET.Element) -> bool:
-            nonlocal changed
             current = sources(elem)
-            networks = _rule_policy(elem).find("SourceNetworks")
+            source = _rule_policy(elem).find("SourceNetworks")
             if present:
-                if network in current:
-                    changed = False
-                    return False
-                if networks is None or not current:
-                    raise SophosWriteError(
-                        f"The source of rule {rule!r} is 'Any'; adding {network!r} would "
-                        "restrict it to that object only",
-                        code="source_any",
-                    )
-                ET.SubElement(networks, "Network").text = network
-                return True
-            if network not in current or networks is None:
-                changed = False
-                return False
-            if len(current) == 1:
-                raise SophosWriteError(
-                    f"{network!r} is the last source network of rule {rule!r}; removing "
-                    "it would open the rule to 'Any'",
-                    code="last_source",
-                )
-            for entry in networks.findall("Network"):
-                if (entry.text or "").strip() == network:
-                    networks.remove(entry)
-            return True
+                todo = [n for n in wanted if n not in current]
+                if todo:
+                    if source is None or not current:
+                        raise SophosWriteError(
+                            f"The source of rule {rule!r} is 'Any'; adding {todo!r} would "
+                            "restrict it to these objects only",
+                            code="source_any",
+                        )
+                    for name in todo:
+                        ET.SubElement(source, "Network").text = name
+            else:
+                todo = [n for n in wanted if n in current]
+                if todo and source is not None:  # todo implies source (current is not empty)
+                    if not set(current) - set(todo):
+                        raise SophosWriteError(
+                            f"Removing {todo!r} would leave rule {rule!r} without source "
+                            "networks and open it to 'Any'",
+                            code="last_source",
+                        )
+                    for entry in source.findall("Network"):
+                        if (entry.text or "").strip() in todo:
+                            source.remove(entry)
+            changed.update({n: n in todo for n in wanted})
+            return bool(todo)
 
         await self._modify_record(
             XML_TAG_FIREWALL_RULE, rule, change,
-            verify=lambda e: (network in sources(e)) == present,
+            verify=lambda e: all((n in sources(e)) == present for n in wanted),
         )
+        return changed
+
+    # ── Parental control: the integration's own block rule (R12) ──────────────
+
+    async def set_internet_access(
+        self, rule: str, network: str, allowed: bool, *, slot_held: bool = False
+    ) -> bool:
+        """Block a MAC host or MAC list in the parental-control rule, or allow it.
+
+        The rule is the integration's own (agreed in #175): its source
+        networks are the blocked objects and its status follows them, both in
+        the one read-modify-write:
+        - blocking puts ``network`` into the sources and enables the rule;
+        - allowing takes it out; when no source is left, the rule is
+          disabled and its <SourceNetworks> block dropped.
+        The rule is never left enabled without sources: SFOS stores a rule
+        whose sources were emptied without a <SourceNetworks> block, the
+        shape of a rule with source "Any" (field data SFOS 22.0.3, #175), so
+        it would block every device. A rule found in that state is disabled
+        by the next allow, too.
+
+        Source and status in one update, a missing <SourceNetworks> block
+        appended to the policy, and a MAC list as source were all accepted
+        and read back as sent on SFOS 22.0.3 (write test, #175). Whether a
+        MAC list then blocks traffic was not tested (the test rule was off).
+        Returns False if the firewall already had the target.
+        """
+        blocked = not allowed
+
+        def sources(elem: ET.Element) -> list[str]:
+            block = _rule_policy(elem).find("SourceNetworks")
+            if block is None:
+                return []
+            return [(n.text or "").strip() for n in block.findall("Network") if (n.text or "").strip()]
+
+        def enabled(elem: ET.Element) -> bool:
+            return (_child_text(elem, "Status") or "").lower() == "enable"
+
+        def done(elem: ET.Element) -> bool:
+            current = sources(elem)
+            if blocked:
+                return network in current and enabled(elem)
+            return network not in current and (bool(current) or not enabled(elem))
+
+        def change(elem: ET.Element) -> bool:
+            if done(elem):
+                return False
+            status = elem.find("Status")
+            if status is None:
+                raise SophosAPIError(f"FirewallRule {rule!r} has no <Status> element")
+            policy = _rule_policy(elem)
+            block = policy.find("SourceNetworks")
+            if blocked:
+                if block is None:
+                    block = ET.SubElement(policy, "SourceNetworks")
+                if network not in sources(elem):
+                    ET.SubElement(block, "Network").text = network
+                status.text = "Enable"
+                return True
+            if block is not None:
+                for entry in block.findall("Network"):
+                    if (entry.text or "").strip() == network:
+                        block.remove(entry)
+            if not sources(elem):
+                if block is not None:
+                    policy.remove(block)
+                status.text = "Disable"
+            return True
+
+        changed = True
+
+        def tracked(elem: ET.Element) -> bool:
+            nonlocal changed
+            changed = change(elem)
+            return changed
+
+        await self._modify_record(
+            XML_TAG_FIREWALL_RULE, rule, tracked, verify=done, slot_held=slot_held
+        )
+        _LOGGER.debug("Parental rule %r: %r %s", rule, network, "blocked" if blocked else "allowed")
         return changed
 
     # ── URL groups: block / unblock a site ────────────────────────────────────

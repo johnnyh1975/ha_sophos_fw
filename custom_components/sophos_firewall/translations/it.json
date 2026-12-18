@@ -19,6 +19,17 @@
           "verify_ssl": "Lascia disattivato per il certificato autofirmato del firewall. Attivalo se il firewall usa un certificato considerato attendibile da Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Conferma il certificato del firewall",
+        "description": "«Verifica il certificato TLS» è disattivato, quindi Home Assistant riconosce il firewall su {host} dal suo certificato. Il firewall presenta questo certificato:\n\nSHA-256 `{fingerprint}`\n\nConfrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione (predefinito ApplianceCertificate). Se corrisponde, invia. Home Assistant memorizza questo certificato e si connette solo a un firewall che lo presenta."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant considera attendibile il certificato del firewall",
+        "description": "Il certificato presentato dal firewall su {host} è verificato dai certificati attendibili di Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nLascia attivo «Verifica il certificato TLS»: la verifica continua a funzionare quando il certificato viene rinnovato. Disattivalo per memorizzare invece esattamente questo certificato.",
+        "data": {
+          "verify_ssl": "Verifica il certificato TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opzionale)",
         "description": "SNMP aggiunge ciò che la XML API non offre: statistiche di sistema, servizi, connessioni VPN, stato dell'hardware e licenze. Scegli la versione configurata sul firewall. Potrai cambiarla in seguito nelle opzioni dell'integrazione.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "L'agente SNMP non risponde. O SNMP non è abilitato sul firewall o non è consentito per la zona di Home Assistant in Device access, oppure la password o l'algoritmo di cifratura sono errati: in tal caso il firewall non risponde affatto.",
       "snmp_v3_key_missing": "Inserisci il nome utente, la password di autenticazione e, tranne con la cifratura Nessuna, la password di cifratura.",
       "certificate_not_trusted": "Home Assistant non considera attendibile il certificato del firewall. Con il certificato autofirmato del firewall, disattiva «Verifica il certificato TLS».",
+      "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "invalid_host": "Host non valido: inserire un indirizzo IP o un nome host, eventualmente con :porta."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Consenti modifiche",
+          "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
           "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
+          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "save": "Applica tutte le modifiche fatte qui; se qualcosa è cambiato, l'integrazione si ricarica una sola volta."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Consenti modifiche",
+          "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
           "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
+          "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Controllo parentale",
+        "description": "Prepara sul firewall una regola solo per Home Assistant: azione *Drop* o *Reject*, la destinazione da bloccare (per esempio la zona WAN), sopra tutte le regole, disattivata. Home Assistant inserisce in questa regola la lista MAC di un bambino o l'host MAC di un dispositivo per bloccarlo, e attiva e disattiva la regola di conseguenza. Non cambiare nient'altro della regola sul firewall.",
+        "data": {
+          "parental_rule": "Regola di blocco",
+          "parental_devices": "Interruttori di accesso a internet"
+        },
+        "data_description": {
+          "parental_rule": "La regola gestita da Home Assistant. Lasciala vuota per disattivare il controllo parentale; gli interruttori vengono allora rimossi.",
+          "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "Il firewall ha rifiutato l'utente SNMPv3. Verifica il nome utente, la password di autenticazione e l'algoritmo di autenticazione.",
       "snmp_v3_no_answer": "L'agente SNMP non risponde. O SNMP non è abilitato sul firewall o non è consentito per la zona di Home Assistant in Device access, oppure la password o l'algoritmo di cifratura sono errati: in tal caso il firewall non risponde affatto.",
       "snmp_v3_key_missing": "Inserisci il nome utente, la password di autenticazione e, tranne con la cifratura Nessuna, la password di cifratura.",
-      "interval_out_of_range": "Un intervallo di interrogazione è fuori dai limiti: {value} s, consentito {min}–{max} s."
+      "interval_out_of_range": "Un intervallo di interrogazione è fuori dai limiti: {value} s, consentito {min}–{max} s.",
+      "parental_overlap": "{names}: è anche in una lista MAC scelta. Il suo interruttore potrebbe mostrare «consentito» mentre la lista lo blocca, quindi scegli o il dispositivo o la lista.",
+      "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu.",
+      "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
+      "parental_still_blocked": "{names}: ancora bloccati dalla regola attuale. Accendi prima i loro interruttori «Accesso a internet»; altrimenti resterebbero offline senza interruttore."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Aperti"
+      },
+      "parental_blocked": {
+        "name": "Internet bloccato"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Accesso a internet"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: il firewall ha confermato la modifica, ma rileggendo il gruppo risulta che non è stata applicata. Controlla il gruppo nell'interfaccia di amministrazione web."
     },
     "source_any": {
-      "message": "L'origine della regola {name} è «Any». Aggiungere {network} limiterebbe la regola solo a quell'oggetto, quindi non è stato modificato nulla."
+      "message": "L'origine della regola {name} è «Any». Aggiungere {network} limiterebbe la regola a ciò che viene aggiunto, quindi non è stato modificato nulla."
     },
     "last_source": {
-      "message": "{network} è l'ultima rete di origine della regola {name}. Rimuoverla aprirebbe la regola ad «Any», quindi non è stato modificato nulla."
+      "message": "Rimuovere {network} lascerebbe la regola {name} senza reti di origine e la aprirebbe a «Any», quindi non è stato modificato nulla."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} non è un interruttore di regola del firewall di {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "Il nome di {device} non è valido per un host MAC (max. 60 caratteri, senza virgole). Inserisci un nome."
+    },
+    "certificate_changed": {
+      "message": "Il Sophos Firewall su {host} presenta un certificato diverso da quello confermato per esso. Conferma il nuovo certificato in Impostazioni > Riparazioni."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: l'agente SNMP non risponde",
       "description": "L'agente SNMP del Sophos Firewall all'indirizzo {host} non risponde da oltre 10 minuti dall'avvio dell'integrazione, quindi tutti i sensori SNMP non sono disponibili.\n\nControlla sul firewall:\n- **Administration > SNMP**: l'agente SNMP è abilitato ed esiste un utente SNMPv3 con **Accept queries** attivato, il nome utente configurato in Home Assistant, lo stesso algoritmo e la stessa password di autenticazione e lo stesso algoritmo e la stessa password di cifratura. Se la password o l'algoritmo di cifratura sono errati, il firewall non risponde affatto.\n- **Administration > Device access**: SNMP è consentito per la zona in cui si trova Home Assistant.\n\nPer cambiare l'utente o le password, apri le opzioni dell'integrazione e scegli **SNMP**. Se non usi SNMP, disattivalo lì. Questo messaggio scompare non appena l'agente risponde."
+    },
+    "license_expiring": {
+      "title": "{title}: l'abbonamento {name} scade il {date}",
+      "description": "L'abbonamento {name} del Sophos Firewall all'indirizzo {host} scade il {date}. Dopo, il firewall non riceve più aggiornamenti per questo modulo e potrebbe smettere di proteggere con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta la nuova data.\n\nSe lasci scadere l'abbonamento di proposito, ignora questo messaggio."
+    },
+    "license_expired": {
+      "title": "{title}: l'abbonamento {name} è scaduto",
+      "description": "Il Sophos Firewall all'indirizzo {host} riporta l'abbonamento {name} come scaduto. Il firewall non riceve più aggiornamenti per questo modulo e potrebbe non proteggere più con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta di nuovo l'abbonamento come attivo.\n\nSe hai disdetto l'abbonamento di proposito, ignora questo messaggio."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: nomi digitati in un'automazione",
+      "description": "Un'automazione o uno script esegue **{action}** con «Regola del firewall» o «Oggetto host» digitati. I nomi digitati sono deprecati e verranno rimossi nella prossima versione.\n\nModifica l'automazione: scegli la regola in «Interruttore della regola del firewall» e i dispositivi in «Dispositivi host MAC». Poi ignora questo messaggio. Una volta ignorato, resta nascosto anche se viene eseguita di nuovo una chiamata con nomi digitati; dopo ogni avvio, il log indica ogni azione che usa ancora nomi digitati."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificato memorizzato",
+      "description": "«Verifica il certificato TLS» è disattivato per il Sophos Firewall su {host}. Da questa versione Home Assistant memorizza il certificato presentato dal firewall e si connette solo a un firewall che lo presenta:\n\nSHA-256 `{fingerprint}`\n\nConfrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione (predefinito ApplianceCertificate). Se non corrisponde, qualcosa tra Home Assistant e il firewall presenta un proprio certificato: controlla la rete, poi scegli **Riconfigura** nel menu dell'integrazione per confermare il certificato del firewall.\n\nSe corrisponde, ignora questo messaggio."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificato cambiato",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Conferma il nuovo certificato del firewall",
+            "description": "Il Sophos Firewall su {host} presenta un certificato diverso da quello memorizzato da Home Assistant:\n\nMemorizzato: `{pinned}`\nPresentato ora: `{presented}`\n\nÈ normale dopo aver sostituito o rinnovato il certificato sul firewall. Confrontalo con il firewall: nella sua console web di amministrazione apri **Certificates** e il certificato della console di amministrazione. Invia solo se corrisponde. Se nessuno ha cambiato il certificato, forse qualcosa tra Home Assistant e il firewall presenta un proprio certificato.\n\nSe viene mostrato **Verifica il certificato TLS**, Home Assistant considera attendibile il nuovo certificato. Lascialo attivo: la verifica continua a funzionare quando il certificato viene rinnovato.",
+            "data": {
+              "verify_ssl": "Verifica il certificato TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Impossibile raggiungere il firewall per leggerne il certificato. Riprova quando è raggiungibile."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: regola di controllo parentale non trovata",
+      "description": "La regola **{rule}** scelta per il controllo parentale non esiste più sul firewall {host}, quindi gli interruttori *Accesso a internet* non possono bloccare nulla.\n\nCrea di nuovo la regola con questo nome o scegline un'altra nelle opzioni dell'integrazione, in **Controllo parentale**. Questo messaggio scompare appena la regola viene trovata."
+    },
+    "parental_rule_off": {
+      "title": "{title}: il blocco non ha effetto",
+      "description": "La regola di controllo parentale **{rule}** è disattivata sul firewall, quindi {devices} hanno ancora accesso a internet anche se i loro interruttori li mostrano bloccati.\n\nAttiva la regola nell'interfaccia web del firewall (**Rules and policies > Firewall rules**) o spegni di nuovo uno di questi interruttori *Accesso a internet*: Home Assistant attiva la regola a ogni blocco."
+    },
+    "parental_rule_open": {
+      "title": "{title}: la regola di blocco blocca tutti",
+      "description": "La regola di controllo parentale **{rule}** è attiva ma non ha reti di origine. Il firewall la interpreta come \"Any\", quindi blocca ogni dispositivo della sua zona di origine, mentre tutti gli interruttori *Accesso a internet* mostrano consentito.\n\nDisattiva la regola nell'interfaccia web del firewall (**Rules and policies > Firewall rules**), oppure spegni e riaccendi un interruttore *Accesso a internet*: Home Assistant disattiva la regola con l'ultimo consenso."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: la regola di controllo parentale non blocca",
+      "description": "L'azione della regola di controllo parentale **{rule}** è *{action}*, quindi i dispositivi che contiene passano invece di essere bloccati.\n\nImposta l'azione su *Drop* o *Reject* nell'interfaccia web del firewall (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: la regola di controllo parentale non è la prima",
+      "description": "La regola di controllo parentale **{rule}** viene dopo **{after}**. Una regola sopra che consente lo stesso traffico ha la precedenza, e un dispositivo bloccato mantiene l'accesso a internet.\n\nSposta **{rule}** in cima nell'interfaccia web del firewall (**Rules and policies > Firewall rules**). Questo messaggio scompare alla prossima lettura delle regole del firewall."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: la regola di controllo parentale contiene altri oggetti",
+      "description": "La regola di controllo parentale **{rule}** ha reti di origine non scelte in Home Assistant: {objects}. Sono bloccate ogni volta che la regola è attiva, e nessun interruttore lo mostra.\n\nRimuovile dalla regola sul firewall, oppure sceglile nelle opzioni dell'integrazione, in **Controllo parentale**, se devono avere un interruttore."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Aggiungi alla regola",
-      "description": "Aggiunge un oggetto host (host IP, gruppo di host, host MAC…) alle reti di origine di una regola del firewall. Viene rifiutato se l'origine della regola è «Any», perché la regola si applicherebbe poi solo a questo oggetto. Richiede l'opzione «Consenti modifiche».",
+      "description": "Aggiunge oggetti host alle reti di origine di una regola del firewall, tutti in un'unica modifica. Rifiutato se l'origine della regola è «Any», perché la regola varrebbe solo per questi oggetti. Richiede l'opzione «Consenti modifiche».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Regola del firewall",
-          "description": "Nome della regola del firewall. Lascia vuoto se scegli invece l'interruttore della regola."
+          "description": "Deprecato: scegli invece l'interruttore della regola. Nome della regola del firewall; accettato fino alla prossima versione."
         },
         "rule_entity": {
           "name": "Interruttore della regola del firewall",
-          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome. Usa questo oppure «Regola del firewall»."
+          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome."
         },
         "network": {
           "name": "Oggetto host",
-          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…). Lascia vuoto se scegli invece un dispositivo host MAC."
+          "description": "Deprecato: scegli invece dispositivi host MAC. Nome di un oggetto host come mostrato sul firewall; accettato fino alla prossima versione."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Scegli un dispositivo host MAC di questo firewall invece di digitare un nome. Richiede l'opzione «Host MAC». Usa questo oppure «Oggetto host»."
+          "name": "Dispositivi host MAC",
+          "description": "Scegli uno o più dispositivi host MAC di questo firewall; vengono modificati in un'unica scrittura. Richiede l'opzione «Host MAC»."
         }
       }
     },
     "remove_from_rule": {
       "name": "Rimuovi dalla regola",
-      "description": "Rimuove un oggetto host dalle reti di origine di una regola del firewall. Viene rifiutato per l'ultimo, perché la regola si applicherebbe poi ad «Any». Richiede l'opzione «Consenti modifiche».",
+      "description": "Rimuove oggetti host dalle reti di origine di una regola del firewall, tutti in un'unica modifica. Rifiutato se non ne resterebbe nessuno, perché la regola varrebbe per «Any». Richiede l'opzione «Consenti modifiche».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Regola del firewall",
-          "description": "Nome della regola del firewall. Lascia vuoto se scegli invece l'interruttore della regola."
+          "description": "Deprecato: scegli invece l'interruttore della regola. Nome della regola del firewall; accettato fino alla prossima versione."
         },
         "rule_entity": {
           "name": "Interruttore della regola del firewall",
-          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome. Usa questo oppure «Regola del firewall»."
+          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome."
         },
         "network": {
           "name": "Oggetto host",
-          "description": "Nome dell'oggetto host come mostrato sul firewall (host IP, gruppo di host, host MAC…). Lascia vuoto se scegli invece un dispositivo host MAC."
+          "description": "Deprecato: scegli invece dispositivi host MAC. Nome di un oggetto host come mostrato sul firewall; accettato fino alla prossima versione."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Scegli un dispositivo host MAC di questo firewall invece di digitare un nome. Richiede l'opzione «Host MAC». Usa questo oppure «Oggetto host»."
+          "name": "Dispositivi host MAC",
+          "description": "Scegli uno o più dispositivi host MAC di questo firewall; vengono modificati in un'unica scrittura. Richiede l'opzione «Host MAC»."
         }
       }
     },

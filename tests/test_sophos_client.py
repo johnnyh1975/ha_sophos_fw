@@ -92,8 +92,28 @@ async def test_parses_all_record_types(client: SophosClient) -> None:
         "PortB": Interface("PortB", False, "WAN", "DHCP", "Auto Negotiate", "1500", "PortB"),
     }
     assert await client.get_firewall_rules() == {
-        "Allow LAN to IoT": FirewallRule("Allow LAN to IoT", True, "Accept", "Network", "IPv4"),
-        "Block Guest": FirewallRule("Block Guest", False, "Drop", "Network", "IPv4"),
+        "Allow LAN to IoT": FirewallRule(
+            "Allow LAN to IoT", True, "Accept", "Network", "IPv4",
+            position="Top",
+            fields=(
+                "Description", "IPFamily", "Name", "NetworkPolicy/Action",
+                "NetworkPolicy/DestinationZones/Zone", "NetworkPolicy/LogTraffic",
+                "NetworkPolicy/Schedule", "NetworkPolicy/SkipLocalDestined",
+                "NetworkPolicy/SourceZones/Zone", "PolicyType", "Position", "Status",
+            ),
+        ),
+        "Block Guest": FirewallRule(
+            "Block Guest", False, "Drop", "Network", "IPv4",
+            source_networks=("Guest Devices", "Kids Tablet"),
+            position="After",
+            after="Allow LAN to IoT",
+            fields=(
+                "After/Name", "Description", "IPFamily", "Name", "NetworkPolicy/Action",
+                "NetworkPolicy/LogTraffic", "NetworkPolicy/Schedule",
+                "NetworkPolicy/SkipLocalDestined", "NetworkPolicy/SourceNetworks/Network",
+                "NetworkPolicy/SourceZones/Zone", "PolicyType", "Position", "Status",
+            ),
+        ),
     }
     assert await client.get_web_filter_policies() == {
         "Kids": WebFilterPolicy("Kids", "Deny"),
@@ -309,9 +329,19 @@ async def test_write_needs_an_explicit_success_code(
         await client.set_firewall_rule_status("Block Guest", True)
 
 
-async def test_empty_result_is_no_record(client: SophosClient, xml_api: FakeSophosApi) -> None:
-    """SFOS answers an empty table with <Status>Number of records Zero.</Status>
-    and no code; that is not a record."""
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "No. of records Zero.",      # SFOS 22.0.1 MR-1 (#176)
+        "Number of records Zero.",   # Sophos SDK test fixtures
+    ],
+)
+async def test_empty_result_is_no_record(
+    client: SophosClient, xml_api: FakeSophosApi, marker: str
+) -> None:
+    """SFOS answers an empty table with a <Status> without a code; its text
+    differs between sources (#176). Neither is a record."""
+    xml_api.empty_marker = marker
     xml_api.records["FirewallRule"] = []
     xml_api.records["BackupRestore"] = []
     assert await client.get_firewall_rules() == {}

@@ -195,6 +195,46 @@ async def test_diagnostics_keep_only_counts(hass: HomeAssistant, xml_api: FakeSo
     assert "Kids Tablet" not in str(diagnostics)
 
 
+async def test_diagnostics_show_rule_sources_and_order_without_names(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """For parental control (#175): a report shows whether MAC hosts and MAC
+    lists serve as rule sources, and how a rule's position comes back,
+    without a single name of a rule or a source."""
+    rules = xml_api.records["FirewallRule"]
+    rules[0]["NetworkPolicy"]["SourceNetworks"] = {"Network": "Kids Devices"}
+    entry = make_entry(MAC_HOSTS, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    shaped = diagnostics["xml"]["data"]["firewall_rules"]
+    assert shaped["rule_1"]["source_networks"] == ["mac_list"]
+    assert shaped["rule_1"]["position"] == "Top"
+    assert shaped["rule_1"]["after"] is None
+    assert shaped["rule_2"]["source_networks"] == ["other", "mac_host"]
+    assert shaped["rule_2"]["position"] == "After"
+    assert shaped["rule_2"]["after"] == "rule_1"
+    assert "After/Name" in shaped["rule_2"]["fields"]
+    assert "NetworkPolicy/SourceNetworks/Network" in shaped["rule_2"]["fields"]
+    text = str(diagnostics)
+    for name in ("Allow LAN to IoT", "Block Guest", "Guest Devices", "Kids Tablet", "Kids Devices"):
+        assert name not in text, name
+
+
+async def test_diagnostics_rule_sources_without_mac_hosts(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """MAC hosts off: the source kind is unknown, still without names; a
+    rule that follows one the firewall didn't list is redacted."""
+    xml_api.records["FirewallRule"][1]["After"] = {"Name": "A rule not in the list"}
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    shaped = diagnostics["xml"]["data"]["firewall_rules"]
+    assert shaped["rule_2"]["source_networks"] == ["unknown", "unknown"]
+    assert shaped["rule_2"]["after"] == "**REDACTED**"
+    assert "A rule not in the list" not in str(diagnostics)
+
+
 async def test_device_of_another_integration_with_the_same_mac(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

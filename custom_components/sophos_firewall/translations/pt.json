@@ -19,6 +19,17 @@
           "verify_ssl": "Deixe desligado para o certificado autoassinado da firewall. Ligue se a firewall usar um certificado em que o Home Assistant confia."
         }
       },
+      "certificate": {
+        "title": "Confirmar o certificado da firewall",
+        "description": "«Verificar certificado TLS» está desligado, por isso o Home Assistant reconhece a firewall em {host} pelo seu certificado. A firewall apresenta este certificado:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração (por omissão ApplianceCertificate). Se corresponder, submeta. O Home Assistant memoriza este certificado e só se liga a uma firewall que o apresente."
+      },
+      "certificate_trusted": {
+        "title": "O Home Assistant confia no certificado da firewall",
+        "description": "O certificado que a firewall em {host} apresenta é verificado pelos certificados de confiança do Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nMantenha «Verificar certificado TLS» ligado: a verificação continua a funcionar quando o certificado é renovado. Desligue-o para memorizar exatamente este certificado.",
+        "data": {
+          "verify_ssl": "Verificar certificado TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opcional)",
         "description": "O SNMP acrescenta o que a XML API não oferece: estatísticas do sistema, serviços, ligações VPN, estado do hardware e licenças. Escolha a versão configurada na firewall. Pode alterá-la mais tarde nas opções da integração.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "O agente SNMP não responde. Ou o SNMP não está ativado na firewall ou não está permitido para a zona do Home Assistant em Device access, ou a palavra-passe ou o algoritmo de cifra estão errados: nesse caso, a firewall não responde de todo.",
       "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra.",
       "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
+      "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
       "invalid_host": "Anfitrião inválido: introduza um endereço IP ou nome de anfitrião, opcionalmente com :porta."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Permitir alterações",
+          "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
           "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
+          "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
           "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Permitir alterações",
+          "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
           "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
+          "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
           "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Controlo parental",
+        "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
+        "data": {
+          "parental_rule": "Regra de bloqueio",
+          "parental_devices": "Interruptores de acesso à internet"
+        },
+        "data_description": {
+          "parental_rule": "A regra que o Home Assistant gere. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
+          "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "A firewall rejeitou o utilizador SNMPv3. Verifique o nome de utilizador, a palavra-passe de autenticação e o algoritmo de autenticação.",
       "snmp_v3_no_answer": "O agente SNMP não responde. Ou o SNMP não está ativado na firewall ou não está permitido para a zona do Home Assistant em Device access, ou a palavra-passe ou o algoritmo de cifra estão errados: nesse caso, a firewall não responde de todo.",
       "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra.",
-      "interval_out_of_range": "Um intervalo de consulta está fora dos limites: {value} s, permitido {min}–{max} s."
+      "interval_out_of_range": "Um intervalo de consulta está fora dos limites: {value} s, permitido {min}–{max} s.",
+      "parental_overlap": "{names}: também está numa lista MAC escolhida. O seu próprio interruptor poderia mostrar «permitido» enquanto a lista o bloqueia, por isso escolha o dispositivo ou a lista.",
+      "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
+      "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
+      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Abertos"
+      },
+      "parental_blocked": {
+        "name": "Internet bloqueada"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Acesso à internet"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: a firewall confirmou a alteração, mas a releitura do grupo mostra que não foi aplicada. Verifique o grupo na administração web."
     },
     "source_any": {
-      "message": "A origem da regra {name} é «Any». Adicionar {network} restringiria a regra apenas a esse objeto, por isso nada foi alterado."
+      "message": "A origem da regra {name} é «Any». Adicionar {network} restringiria a regra ao que é adicionado, por isso nada foi alterado."
     },
     "last_source": {
-      "message": "{network} é a última rede de origem da regra {name}. Removê-la abriria a regra a «Any», por isso nada foi alterado."
+      "message": "Remover {network} deixaria a regra {name} sem redes de origem e abri-la-ia a «Any», por isso nada foi alterado."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} não é um interruptor de regra da firewall de {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "O nome de {device} não serve para um host MAC (máx. 60 caracteres, sem vírgulas). Introduza um nome."
+    },
+    "certificate_changed": {
+      "message": "A Sophos Firewall em {host} apresenta um certificado diferente do confirmado para ela. Confirme o novo certificado em Definições > Reparações."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: o agente SNMP não responde",
       "description": "O agente SNMP da Sophos Firewall em {host} não responde há mais de 10 minutos desde o arranque da integração, por isso todos os sensores SNMP estão indisponíveis.\n\nVerifique na firewall:\n- **Administration > SNMP**: o agente SNMP está ativado e existe um utilizador SNMPv3 com **Accept queries** ativado, o nome de utilizador configurado no Home Assistant, o mesmo algoritmo e palavra-passe de autenticação e o mesmo algoritmo e palavra-passe de cifra. Se a palavra-passe ou o algoritmo de cifra estiverem errados, a firewall não responde de todo.\n- **Administration > Device access**: o SNMP está permitido para a zona em que o Home Assistant se encontra.\n\nPara alterar o utilizador ou as palavras-passe, abra as opções da integração e escolha **SNMP**. Se não usar SNMP, desligue-o aí. Esta mensagem desaparece assim que o agente responder."
+    },
+    "license_expiring": {
+      "title": "{title}: a subscrição {name} expira a {date}",
+      "description": "A subscrição {name} da Sophos Firewall em {host} expira a {date}. Depois disso, a firewall deixa de receber atualizações para este módulo e pode deixar de proteger com ele.\n\nRenove-a com o seu parceiro Sophos e depois sincronize as licenças na firewall em **Administration > Licensing**. Esta mensagem desaparece quando a firewall indicar a nova data.\n\nSe deixar a subscrição expirar de propósito, ignore esta mensagem."
+    },
+    "license_expired": {
+      "title": "{title}: a subscrição {name} expirou",
+      "description": "A Sophos Firewall em {host} indica que a subscrição {name} expirou. A firewall já não recebe atualizações para este módulo e pode já não proteger com ele.\n\nRenove-a com o seu parceiro Sophos e depois sincronize as licenças na firewall em **Administration > Licensing**. Esta mensagem desaparece quando a firewall indicar a subscrição novamente como ativa.\n\nSe cancelou a subscrição de propósito, ignore esta mensagem."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: nomes escritos numa automação",
+      "description": "Uma automação ou um script executa **{action}** com «Regra da firewall» ou «Objeto host» escritos. Os nomes escritos estão obsoletos e serão removidos na próxima versão.\n\nEdite a automação: escolha a regra em «Interruptor da regra da firewall» e os dispositivos em «Dispositivos de host MAC». Depois ignore esta mensagem. Depois de ignorada, fica oculta mesmo que seja executada de novo uma chamada com nomes escritos; após cada arranque, o registo indica cada ação que ainda usa nomes escritos."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificado memorizado",
+      "description": "«Verificar certificado TLS» está desligado para a Sophos Firewall em {host}. A partir desta versão, o Home Assistant memoriza o certificado que a firewall apresentou e só se liga a uma firewall que o apresente:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração (por omissão ApplianceCertificate). Se não corresponder, algo entre o Home Assistant e a firewall apresenta um certificado próprio: verifique a sua rede e depois escolha **Reconfigurar** no menu da integração para confirmar o certificado da firewall.\n\nSe corresponder, ignore esta mensagem."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificado alterado",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirmar o novo certificado da firewall",
+            "description": "A Sophos Firewall em {host} apresenta um certificado diferente do que o Home Assistant memorizou:\n\nMemorizado: `{pinned}`\nApresentado agora: `{presented}`\n\nIsto é esperado depois de o certificado ter sido substituído ou renovado na firewall. Compare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração. Submeta apenas se corresponder. Se ninguém alterou o certificado, talvez algo entre o Home Assistant e a firewall apresente um certificado próprio.\n\nSe for mostrado **Verificar certificado TLS**, o Home Assistant confia no novo certificado. Mantenha-o ligado: a verificação continua a funcionar quando o certificado é renovado.",
+            "data": {
+              "verify_ssl": "Verificar certificado TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Não é possível contactar a firewall para ler o seu certificado. Tente novamente quando estiver acessível."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: regra de controlo parental não encontrada",
+      "description": "A regra **{rule}** escolhida para o controlo parental já não existe na firewall em {host}, por isso os interruptores *Acesso à internet* não podem bloquear nada.\n\nCrie a regra de novo com este nome ou escolha outra regra nas opções da integração, em **Controlo parental**. Esta mensagem desaparece assim que a regra for encontrada."
+    },
+    "parental_rule_off": {
+      "title": "{title}: o bloqueio não tem efeito",
+      "description": "A regra de controlo parental **{rule}** está desativada na firewall, por isso {devices} continuam com acesso à internet, embora os seus interruptores os mostrem bloqueados.\n\nAtive a regra na interface web da firewall (**Rules and policies > Firewall rules**) ou desligue de novo um destes interruptores *Acesso à internet*: o Home Assistant ativa a regra a cada bloqueio."
+    },
+    "parental_rule_open": {
+      "title": "{title}: a regra de bloqueio bloqueia todos",
+      "description": "A regra de controlo parental **{rule}** está ligada mas não tem redes de origem. A firewall lê isso como \"Any\", por isso bloqueia todos os dispositivos da sua zona de origem, enquanto todos os interruptores *Acesso à internet* mostram permitido.\n\nDesligue a regra na interface web da firewall (**Rules and policies > Firewall rules**), ou desligue e volte a ligar um interruptor *Acesso à internet*: o Home Assistant desliga a regra com a última permissão."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: a regra de controlo parental não bloqueia",
+      "description": "A ação da regra de controlo parental **{rule}** é *{action}*, por isso os dispositivos nela passam em vez de serem bloqueados.\n\nMude a ação para *Drop* ou *Reject* na interface web da firewall (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: a regra de controlo parental não é a primeira",
+      "description": "A regra de controlo parental **{rule}** vem depois de **{after}**. Uma regra acima que permita o mesmo tráfego tem prioridade, e um dispositivo bloqueado mantém o acesso à internet.\n\nMova **{rule}** para o topo na interface web da firewall (**Rules and policies > Firewall rules**). Esta mensagem desaparece na próxima leitura das regras da firewall."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: a regra de controlo parental contém outros objetos",
+      "description": "A regra de controlo parental **{rule}** tem redes de origem que não foram escolhidas no Home Assistant: {objects}. Ficam bloqueadas sempre que a regra está ativa, e nenhum interruptor o mostra.\n\nRemova-as da regra na firewall, ou escolha-as nas opções da integração, em **Controlo parental**, se devem ter um interruptor."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Adicionar à regra",
-      "description": "Adiciona um objeto host (host IP, grupo de hosts, host MAC …) às redes de origem de uma regra da firewall. É recusado se a origem da regra for «Any», porque a regra passaria a aplicar-se apenas a este objeto. Requer a opção «Permitir alterações».",
+      "description": "Adiciona objetos de host às redes de origem de uma regra da firewall, todos numa só alteração. Recusado se a origem da regra for «Any», porque a regra passaria a aplicar-se só a estes objetos. Requer a opção «Permitir alterações».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Regra da firewall",
-          "description": "Nome da regra da firewall. Deixe vazio se escolher antes o interruptor da regra."
+          "description": "Obsoleto: escolha antes o interruptor da regra. Nome da regra da firewall; aceite até à próxima versão."
         },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome. Use isto ou «Regra da firewall»."
+          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nome do objeto host tal como aparece na firewall (host IP, grupo de hosts, host MAC …). Deixe vazio se escolher antes um dispositivo host MAC."
+          "description": "Obsoleto: escolha antes dispositivos de host MAC. Nome de um objeto de host tal como aparece na firewall; aceite até à próxima versão."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Escolha um dispositivo host MAC desta firewall em vez de escrever um nome. Requer a opção «Hosts MAC». Use isto ou «Objeto host»."
+          "name": "Dispositivos de host MAC",
+          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC»."
         }
       }
     },
     "remove_from_rule": {
       "name": "Remover da regra",
-      "description": "Remove um objeto host das redes de origem de uma regra da firewall. É recusado para o último, porque a regra passaria a aplicar-se a «Any». Requer a opção «Permitir alterações».",
+      "description": "Remove objetos de host das redes de origem de uma regra da firewall, todos numa só alteração. Recusado se não ficasse nenhum, porque a regra passaria a aplicar-se a «Any». Requer a opção «Permitir alterações».",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Regra da firewall",
-          "description": "Nome da regra da firewall. Deixe vazio se escolher antes o interruptor da regra."
+          "description": "Obsoleto: escolha antes o interruptor da regra. Nome da regra da firewall; aceite até à próxima versão."
         },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome. Use isto ou «Regra da firewall»."
+          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
         },
         "network": {
           "name": "Objeto host",
-          "description": "Nome do objeto host tal como aparece na firewall (host IP, grupo de hosts, host MAC …). Deixe vazio se escolher antes um dispositivo host MAC."
+          "description": "Obsoleto: escolha antes dispositivos de host MAC. Nome de um objeto de host tal como aparece na firewall; aceite até à próxima versão."
         },
         "network_device": {
-          "name": "Dispositivo host MAC",
-          "description": "Escolha um dispositivo host MAC desta firewall em vez de escrever um nome. Requer a opção «Hosts MAC». Use isto ou «Objeto host»."
+          "name": "Dispositivos de host MAC",
+          "description": "Escolha um ou mais dispositivos de host MAC desta firewall; são alterados numa só escrita. Requer a opção «Hosts MAC»."
         }
       }
     },

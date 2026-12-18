@@ -19,6 +19,17 @@
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Confirm the firewall's certificate",
+        "description": "\"Verify TLS certificate\" is off, so Home Assistant recognises the firewall at {host} by its certificate instead. The firewall presents this certificate:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it matches, submit. Home Assistant remembers this certificate and connects only to a firewall that presents it."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant trusts the firewall's certificate",
+        "description": "The certificate the firewall at {host} presents verifies with Home Assistant's trusted certificates:\n\nSHA-256 `{fingerprint}`\n\nKeep \"Verify TLS certificate\" on: verification keeps working when the certificate is renewed. Turn it off to remember this exact certificate instead.",
+        "data": {
+          "verify_ssl": "Verify TLS certificate"
+        }
+      },
       "snmp": {
         "title": "SNMP (optional)",
         "description": "SNMP adds what the XML API does not offer: system statistics, services, VPN connections, hardware health and licenses. Choose the version set up on the firewall. You can change this later in the integration's options.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
+      "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Allow changes",
+          "parental_control": "Parental control",
           "data": "Data and intervals",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Allow changes",
+          "parental_control": "Parental control",
           "data": "Data and intervals",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
           "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
+          "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "save": "Applies every change made here; the integration reloads once."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Parental control",
+        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "data": {
+          "parental_rule": "Block rule",
+          "parental_devices": "Internet access switches"
+        },
+        "data_description": {
+          "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
+          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "The firewall rejected the SNMPv3 user. Check the user name, the authentication password and the authentication algorithm.",
       "snmp_v3_no_answer": "The SNMP agent does not answer. Either SNMP is not enabled on the firewall or not allowed for Home Assistant's zone under Device access, or the encryption password or algorithm is wrong: then the firewall does not answer at all.",
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
-      "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s."
+      "interval_out_of_range": "A polling interval is outside its range: {value} s, allowed {min}–{max} s.",
+      "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
+      "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
+      "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
+      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Open"
+      },
+      "parental_blocked": {
+        "name": "Internet blocked"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Internet access"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: the firewall confirmed the change, but reading the group back shows it was not applied. Check the group in the web admin."
     },
     "source_any": {
-      "message": "The source of rule {name} is \"Any\". Adding {network} would restrict the rule to that object only, so nothing was changed."
+      "message": "The source of rule {name} is \"Any\". Adding {network} would restrict the rule to what is added, so nothing was changed."
     },
     "last_source": {
-      "message": "{network} is the last source network of rule {name}. Removing it would open the rule to \"Any\", so nothing was changed."
+      "message": "Removing {network} would leave rule {name} without source networks and open it to \"Any\", so nothing was changed."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is not a firewall rule switch of {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "The name of {device} cannot be used for a MAC host (max. 60 characters, no comma). Enter a name."
+    },
+    "certificate_changed": {
+      "message": "The Sophos Firewall at {host} presents a different certificate than the one confirmed for it. Confirm the new certificate under Settings > Repairs."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP agent not answering",
       "description": "The SNMP agent of the Sophos Firewall at {host} has not answered for more than 10 minutes since the integration started, so all SNMP sensors are unavailable.\n\nCheck on the firewall:\n- **Administration > SNMP**: the SNMP agent is enabled, and an SNMPv3 user exists with **Accept queries** on, the user name configured in Home Assistant, the same authentication algorithm and password, and the same encryption algorithm and password. With a wrong encryption password or algorithm the firewall does not answer at all.\n- **Administration > Device access**: SNMP is allowed for the zone Home Assistant is in.\n\nTo change the user or the passwords, open the integration's options and choose **SNMP**. If you do not use SNMP, turn it off there. This message disappears as soon as the agent answers."
+    },
+    "license_expiring": {
+      "title": "{title}: {name} subscription expires on {date}",
+      "description": "The {name} subscription of the Sophos Firewall at {host} expires on {date}. After that, the firewall stops getting updates for this module and may stop protecting with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the new date.\n\nIf you let the subscription run out on purpose, ignore this message."
+    },
+    "license_expired": {
+      "title": "{title}: {name} subscription has expired",
+      "description": "The Sophos Firewall at {host} reports the {name} subscription as expired. The firewall no longer gets updates for this module and may no longer protect with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the subscription active again.\n\nIf you dropped the subscription on purpose, ignore this message."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: typed names in an automation",
+      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certificate remembered",
+      "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
+    },
+    "certificate_changed": {
+      "title": "{title}: certificate changed",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Confirm the firewall's new certificate",
+            "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers:\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nThis is expected after the certificate was replaced or renewed on the firewall. Compare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console. Submit only if it matches. If nobody changed the certificate, something between Home Assistant and the firewall may present its own.\n\nIf **Verify TLS certificate** is shown, Home Assistant trusts the new certificate. Keep it on: verification keeps working when the certificate is renewed.",
+            "data": {
+              "verify_ssl": "Verify TLS certificate"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Cannot reach the firewall to read its certificate. Try again once it is reachable."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: parental-control rule not found",
+      "description": "The rule **{rule}** chosen for parental control is no longer on the firewall at {host}, so the *Internet access* switches can't block anything.\n\nCreate the rule again with this name, or choose another rule in the integration's options under **Parental control**. This message disappears once the rule is found."
+    },
+    "parental_rule_off": {
+      "title": "{title}: blocking has no effect",
+      "description": "The parental-control rule **{rule}** is switched off on the firewall, so {devices} still have internet access although their switches show them blocked.\n\nTurn the rule on in the firewall's web admin (**Rules and policies > Firewall rules**), or turn one of these *Internet access* switches off again: Home Assistant turns the rule on with every block."
+    },
+    "parental_rule_open": {
+      "title": "{title}: the block rule blocks everyone",
+      "description": "The parental-control rule **{rule}** is switched on but has no source networks. The firewall reads that as \"Any\", so it blocks every device of its source zone, while all *Internet access* switches show allowed.\n\nSwitch the rule off in the firewall's web admin (**Rules and policies > Firewall rules**), or turn one *Internet access* switch off and on again: Home Assistant switches the rule off with the last allow."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: parental-control rule does not block",
+      "description": "The action of the parental-control rule **{rule}** is *{action}*, so the devices in it are let through, not blocked.\n\nSet the action to *Drop* or *Reject* in the firewall's web admin (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: parental-control rule is not the first rule",
+      "description": "The parental-control rule **{rule}** comes after **{after}**. A rule above it that allows the same traffic wins, and a blocked device keeps its internet access.\n\nMove **{rule}** to the top in the firewall's web admin (**Rules and policies > Firewall rules**). This message disappears when the firewall rules are read next."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: parental-control rule holds other objects",
+      "description": "The parental-control rule **{rule}** has source networks that were not chosen in Home Assistant: {objects}. They are blocked whenever the rule is on, and no switch shows it.\n\nRemove them from the rule on the firewall, or choose them under **Parental control** in the integration's options if they should get a switch."
     },
     "syslog_silent": {
       "title": "No syslog from {title}",
@@ -670,7 +768,7 @@
     },
     "add_to_rule": {
       "name": "Add to rule",
-      "description": "Adds a host object (IP host, host group, MAC host …) to the source networks of a firewall rule. Refused if the rule's source is \"Any\", because the rule would then only apply to this object. Needs the option \"Allow changes\".",
+      "description": "Adds host objects to the source networks of a firewall rule, all in one change. Refused if the rule's source is \"Any\", because the rule would then only apply to these objects. Needs the option \"Allow changes\".",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -678,25 +776,25 @@
         },
         "rule": {
           "name": "Firewall rule",
-          "description": "Name of the firewall rule. Leave empty when you pick the rule's switch instead."
+          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
         },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
+          "description": "Pick the rule by its switch instead of typing its name."
         },
         "network": {
           "name": "Host object",
-          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …). Leave empty when you pick a MAC host device instead."
+          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
         },
         "network_device": {
-          "name": "MAC host device",
-          "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
+          "name": "MAC host devices",
+          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\"."
         }
       }
     },
     "remove_from_rule": {
       "name": "Remove from rule",
-      "description": "Removes a host object from the source networks of a firewall rule. Refused for the last one, because the rule would then apply to \"Any\". Needs the option \"Allow changes\".",
+      "description": "Removes host objects from the source networks of a firewall rule, all in one change. Refused if none would be left, because the rule would then apply to \"Any\". Needs the option \"Allow changes\".",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -704,19 +802,19 @@
         },
         "rule": {
           "name": "Firewall rule",
-          "description": "Name of the firewall rule. Leave empty when you pick the rule's switch instead."
+          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
         },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name. Use either this or \"Firewall rule\"."
+          "description": "Pick the rule by its switch instead of typing its name."
         },
         "network": {
           "name": "Host object",
-          "description": "Name of the host object as shown on the firewall (IP host, host group, MAC host …). Leave empty when you pick a MAC host device instead."
+          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
         },
         "network_device": {
-          "name": "MAC host device",
-          "description": "Pick a MAC host device of this firewall instead of typing a name. Needs the option \"MAC hosts\". Use either this or \"Host object\"."
+          "name": "MAC host devices",
+          "description": "Pick one or more MAC host devices of this firewall; they are changed in one write. Needs the option \"MAC hosts\"."
         }
       }
     },

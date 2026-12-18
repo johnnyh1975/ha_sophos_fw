@@ -154,6 +154,9 @@
       },
       "open_port_forwards": {
         "default": "mdi:server-network"
+      },
+      "parental_blocked": {
+        "default": "mdi:web-cancel"
       }
     },
     "switch": {
@@ -179,6 +182,12 @@
       },
       "ipsec_connection": {
         "default": "mdi:vpn"
+      },
+      "internet_access": {
+        "default": "mdi:web",
+        "state": {
+          "off": "mdi:web-cancel"
+        }
       }
     }
   },

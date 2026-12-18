@@ -120,8 +120,10 @@ from .const import (
     TIER_INTERVAL_KEYS,
     Tier,
 )
+from . import certificate
 from .issues import (
     ISSUE_API_ACCESS_DENIED,
+    ISSUE_CERTIFICATE_CHANGED,
     ISSUE_SNMP_UNREACHABLE,
     SNMP_UNREACHABLE_V3_TEXT,
     async_clear_issue,
@@ -132,6 +134,7 @@ from .snmp_client import SNMPClient, SophosSNMPAuthError, SophosSNMPError
 from .sophos_client import (
     SophosAccessError,
     SophosAuthError,
+    SophosCertificateChangedError,
     SophosClient,
     SophosConnectionError,
     SophosError,
@@ -570,8 +573,27 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
                     "code": access.code or "",
                 },
             ) from access
+        if changed := next(
+            (exc for exc in failures.values() if isinstance(exc, SophosCertificateChangedError)),
+            None,
+        ):
+            # The pinned session refuses every request after the handshake,
+            # so nothing is read and no credentials are sent; the entities
+            # are unavailable until the user confirms the new certificate
+            # in the repair flow (agreed in #151).
+            async_raise_issue(
+                self.hass, self.config_entry, ISSUE_CERTIFICATE_CHANGED,
+                pinned=certificate.format_fingerprint(changed.expected),
+                presented=certificate.format_fingerprint(changed.got),
+            )
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="certificate_changed",
+                translation_placeholders={"host": self.config_entry.data.get(CONF_HOST, "")},
+            ) from changed
         if updates:
             async_clear_issue(self.hass, self.config_entry, ISSUE_API_ACCESS_DENIED)
+            async_clear_issue(self.hass, self.config_entry, ISSUE_CERTIFICATE_CHANGED)
         return updates, failures
 
 

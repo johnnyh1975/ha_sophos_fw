@@ -19,6 +19,17 @@
           "verify_ssl": "Pozostaw wyłączone przy samopodpisanym certyfikacie zapory. Włącz, jeśli zapora używa certyfikatu zaufanego przez Home Assistant."
         }
       },
+      "certificate": {
+        "title": "Potwierdź certyfikat zapory",
+        "description": "„Weryfikuj certyfikat TLS” jest wyłączone, więc Home Assistant rozpoznaje zaporę pod adresem {host} po jej certyfikacie. Zapora przedstawia ten certyfikat:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się zgadza, zatwierdź. Home Assistant zapamiętuje ten certyfikat i łączy się tylko z zaporą, która go przedstawia."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant ufa certyfikatowi zapory",
+        "description": "Certyfikat przedstawiany przez zaporę pod adresem {host} przechodzi weryfikację zaufanymi certyfikatami Home Assistant:\n\nSHA-256 `{fingerprint}`\n\nPozostaw „Weryfikuj certyfikat TLS” włączone: weryfikacja działa dalej po odnowieniu certyfikatu. Wyłącz je, aby zamiast tego zapamiętać dokładnie ten certyfikat.",
+        "data": {
+          "verify_ssl": "Weryfikuj certyfikat TLS"
+        }
+      },
       "snmp": {
         "title": "SNMP (opcjonalnie)",
         "description": "SNMP dodaje to, czego nie oferuje XML API: statystyki systemu, usługi, połączenia VPN, stan sprzętu i licencje. Wybierz wersję skonfigurowaną na zaporze. Można to później zmienić w opcjach integracji.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
+          "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
+          "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
+          "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Kontrola rodzicielska",
+        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "data": {
+          "parental_rule": "Reguła blokująca",
+          "parental_devices": "Przełączniki dostępu do internetu"
+        },
+        "data_description": {
+          "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
+          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "Zapora odrzuciła użytkownika SNMPv3. Sprawdź nazwę użytkownika, hasło uwierzytelniania i algorytm uwierzytelniania.",
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
-      "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s."
+      "interval_out_of_range": "Interwał odpytywania jest poza zakresem: {value} s, dozwolone {min}–{max} s.",
+      "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
+      "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
+      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Otwarte"
+      },
+      "parental_blocked": {
+        "name": "Internet zablokowany"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Dostęp do internetu"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: zapora potwierdziła zmianę, ale ponowny odczyt grupy pokazuje, że nie została zastosowana. Sprawdź grupę w panelu administracyjnym WWW."
     },
     "source_any": {
-      "message": "Źródłem reguły {name} jest „Any”. Dodanie {network} ograniczyłoby regułę tylko do tego obiektu, więc niczego nie zmieniono."
+      "message": "Źródłem reguły {name} jest „Any”. Dodanie {network} ograniczyłoby regułę do tego, co dodano, więc nic nie zmieniono."
     },
     "last_source": {
-      "message": "{network} to ostatnia sieć źródłowa reguły {name}. Jej usunięcie otworzyłoby regułę na „Any”, więc niczego nie zmieniono."
+      "message": "Usunięcie {network} zostawiłoby regułę {name} bez sieci źródłowych i otworzyło ją na „Any”, więc nic nie zmieniono."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} nie jest przełącznikiem reguły zapory we wpisie {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "Nazwy urządzenia {device} nie można użyć dla hosta MAC (maks. 60 znaków, bez przecinka). Wpisz nazwę."
+    },
+    "certificate_changed": {
+      "message": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż potwierdzony dla niej. Potwierdź nowy certyfikat w Ustawienia > Naprawy."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: agent SNMP nie odpowiada",
       "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
+    },
+    "license_expiring": {
+      "title": "{title}: subskrypcja {name} wygasa {date}",
+      "description": "Subskrypcja {name} zapory Sophos Firewall pod adresem {host} wygasa {date}. Potem zapora przestaje otrzymywać aktualizacje dla tego modułu i może przestać nim chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora poda nową datę.\n\nJeśli celowo pozwalasz subskrypcji wygasnąć, zignoruj ten komunikat."
+    },
+    "license_expired": {
+      "title": "{title}: subskrypcja {name} wygasła",
+      "description": "Zapora Sophos Firewall pod adresem {host} zgłasza, że subskrypcja {name} wygasła. Zapora nie otrzymuje już aktualizacji dla tego modułu i może już nim nie chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora ponownie zgłosi subskrypcję jako aktywną.\n\nJeśli celowo zrezygnowano z subskrypcji, zignoruj ten komunikat."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: wpisane nazwy w automatyzacji",
+      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."
+    },
+    "certificate_pinned": {
+      "title": "{title}: certyfikat zapamiętany",
+      "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej (domyślnie ApplianceCertificate). Jeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Skonfiguruj ponownie** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
+    },
+    "certificate_changed": {
+      "title": "{title}: certyfikat się zmienił",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Potwierdź nowy certyfikat zapory",
+            "description": "Sophos Firewall pod adresem {host} przedstawia inny certyfikat niż zapamiętany przez Home Assistant:\n\nZapamiętany: `{pinned}`\nPrzedstawiany teraz: `{presented}`\n\nTo normalne po wymianie lub odnowieniu certyfikatu na zaporze. Porównaj go z zaporą: w jej webowej konsoli administracyjnej otwórz **Certificates** i certyfikat konsoli administracyjnej. Zatwierdź tylko, jeśli się zgadza. Jeśli nikt nie zmieniał certyfikatu, być może coś między Home Assistant a zaporą przedstawia własny.\n\nJeśli widać **Weryfikuj certyfikat TLS**, Home Assistant ufa nowemu certyfikatowi. Pozostaw to włączone: weryfikacja działa dalej po odnowieniu certyfikatu.",
+            "data": {
+              "verify_ssl": "Weryfikuj certyfikat TLS"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Nie można połączyć się z zaporą, aby odczytać jej certyfikat. Spróbuj ponownie, gdy będzie osiągalna."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: nie znaleziono reguły kontroli rodzicielskiej",
+      "description": "Wybranej do kontroli rodzicielskiej reguły **{rule}** nie ma już na zaporze {host}, więc przełączniki *Dostęp do internetu* niczego nie zablokują.\n\nUtwórz regułę ponownie pod tą nazwą lub wybierz inną regułę w opcjach integracji, w sekcji **Kontrola rodzicielska**. Ten komunikat zniknie, gdy reguła zostanie znaleziona."
+    },
+    "parental_rule_off": {
+      "title": "{title}: blokowanie nie działa",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** jest wyłączona na zaporze, więc {devices} nadal mają dostęp do internetu, chociaż ich przełączniki pokazują blokadę.\n\nWłącz regułę w interfejsie WWW zapory (**Rules and policies > Firewall rules**) albo ponownie wyłącz jeden z tych przełączników *Dostęp do internetu*: Home Assistant włącza regułę przy każdej blokadzie."
+    },
+    "parental_rule_open": {
+      "title": "{title}: reguła blokująca blokuje wszystkich",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** jest włączona, ale nie ma sieci źródłowych. Zapora odczytuje to jako „Any”, więc blokuje każde urządzenie w swojej strefie źródłowej, a wszystkie przełączniki *Dostęp do internetu* pokazują dostęp.\n\nWyłącz regułę w interfejsie WWW zapory (**Rules and policies > Firewall rules**) albo wyłącz i włącz ponownie jeden przełącznik *Dostęp do internetu*: Home Assistant wyłącza regułę przy ostatnim zezwoleniu."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: reguła kontroli rodzicielskiej nie blokuje",
+      "description": "Akcja reguły kontroli rodzicielskiej **{rule}** to *{action}*, więc urządzenia w niej są przepuszczane, a nie blokowane.\n\nUstaw akcję na *Drop* lub *Reject* w interfejsie WWW zapory (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: reguła kontroli rodzicielskiej nie jest pierwsza",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** stoi za **{after}**. Reguła powyżej, która zezwala na ten sam ruch, ma pierwszeństwo, a zablokowane urządzenie zachowuje dostęp do internetu.\n\nPrzesuń **{rule}** na samą górę w interfejsie WWW zapory (**Rules and policies > Firewall rules**). Ten komunikat zniknie przy następnym odczycie reguł zapory."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: reguła kontroli rodzicielskiej zawiera inne obiekty",
+      "description": "Reguła kontroli rodzicielskiej **{rule}** ma sieci źródłowe, których nie wybrano w Home Assistant: {objects}. Są blokowane zawsze, gdy reguła jest włączona, i żaden przełącznik tego nie pokazuje.\n\nUsuń je z reguły na zaporze albo wybierz je w opcjach integracji, w sekcji **Kontrola rodzicielska**, jeśli mają dostać przełącznik."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Dodaj do reguły",
-      "description": "Dodaje obiekt hosta (host IP, grupa hostów, host MAC …) do sieci źródłowych reguły zapory. Odrzucane, jeśli źródłem reguły jest „Any”, bo reguła dotyczyłaby wtedy tylko tego obiektu. Wymaga opcji „Zezwalaj na zmiany”.",
+      "description": "Dodaje obiekty hostów do sieci źródłowych reguły zapory, wszystkie w jednej zmianie. Odrzucane, jeśli źródłem reguły jest „Any”, bo reguła obejmowałaby wtedy tylko te obiekty. Wymaga opcji „Zezwalaj na zmiany”.",
       "fields": {
         "config_entry_id": {
           "name": "Zapora",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
         },
         "network_device": {
-          "name": "Urządzenie hosta MAC",
-          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "name": "Urządzenia hostów MAC",
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },
     "remove_from_rule": {
       "name": "Usuń z reguły",
-      "description": "Usuwa obiekt hosta z sieci źródłowych reguły zapory. Odrzucane dla ostatniego, bo reguła dotyczyłaby wtedy „Any”. Wymaga opcji „Zezwalaj na zmiany”.",
+      "description": "Usuwa obiekty hostów z sieci źródłowych reguły zapory, wszystkie w jednej zmianie. Odrzucane, jeśli nie zostałby żaden, bo reguła obejmowałaby wtedy „Any”. Wymaga opcji „Zezwalaj na zmiany”.",
       "fields": {
         "config_entry_id": {
           "name": "Zapora",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Reguła zapory",
-          "description": "Nazwa reguły zapory. Zostaw puste, jeśli zamiast tego wybierasz przełącznik reguły."
+          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
         },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę. Użyj tego albo „Reguła zapory”."
+          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
         },
         "network": {
           "name": "Obiekt hosta",
-          "description": "Nazwa obiektu hosta, jak na zaporze (host IP, grupa hostów, host MAC …). Zostaw puste, jeśli zamiast tego wybierasz urządzenie hosta MAC."
+          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
         },
         "network_device": {
-          "name": "Urządzenie hosta MAC",
-          "description": "Wybierz urządzenie hosta MAC tej zapory zamiast wpisywać nazwę. Wymaga opcji „Hosty MAC”. Użyj tego albo „Obiekt hosta”."
+          "name": "Urządzenia hostów MAC",
+          "description": "Wybierz jedno lub więcej urządzeń hostów MAC tej zapory; są zmieniane w jednym zapisie. Wymaga opcji „Hosty MAC”."
         }
       }
     },

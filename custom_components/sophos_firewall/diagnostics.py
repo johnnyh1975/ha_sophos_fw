@@ -23,6 +23,9 @@ from homeassistant.core import HomeAssistant
 from . import SophosConfigEntry
 from .const import (
     CONF_ALLOWED_USERS,
+    CONF_CERTIFICATE_SHA256,
+    CONF_PARENTAL_DEVICES,
+    CONF_PARENTAL_RULE,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
@@ -46,6 +49,12 @@ TO_REDACT = {
     "translated_destination",
     # Home Assistant user IDs of the people allowed to switch (#104).
     CONF_ALLOWED_USERS,
+    # Identifies the device, like a serial (#151).
+    CONF_CERTIFICATE_SHA256,
+    # Parental control (R12): the children's names, and the rule's name,
+    # which the firewall rules show only as placeholders (#127).
+    CONF_PARENTAL_DEVICES,
+    CONF_PARENTAL_RULE,
     # PROTOTYPE: the firewall's syslog sender address.
     "syslog_source",
 }
@@ -106,7 +115,17 @@ def _nat_rule_shape(data: dict[str, Any]) -> None:
     data["nat_rules"] = shaped
 
 
-def _firewall_rule_shape(data: dict[str, Any]) -> None:
+def _source_kind(name: str, mac_hosts: dict[str, Any] | None) -> str:
+    """What a rule's source network is, without its name (#175)."""
+    if mac_hosts is None:
+        return "unknown"  # MAC hosts not read (option off)
+    host = mac_hosts.get(name)
+    if host is None:
+        return "other"  # an IP host, a group, a network ...
+    return "mac_list" if host.get("is_list") else "mac_host"
+
+
+def _firewall_rule_shape(data: dict[str, Any], mac_hosts: dict[str, Any] | None) -> None:
     """Replace firewall rule names by placeholders (#127).
 
     The NAT wizard also creates a firewall rule for each forward, named
@@ -116,12 +135,27 @@ def _firewall_rule_shape(data: dict[str, Any]) -> None:
     rule_2 ... in the firewall's order, as key and name. A report still
     tells the rules apart and shows their fields; #63's "keep names" stays
     true for everything else. This is R39 brought forward for firewall rules.
+
+    For parental control (#175) a report also shows, from real firewalls,
+    whether a Get returns Position and the rule a rule follows, and whether
+    MAC hosts or MAC lists serve as sources: the source names become their
+    kind (mac_host, mac_list, other), the rule followed becomes its
+    placeholder, and the field paths stay (names only, no values).
     """
-    rules = (data.get("firewall_rules") or {}).values()
-    data["firewall_rules"] = {
-        f"rule_{number}": {**rule, "name": f"rule_{number}"}
-        for number, rule in enumerate(rules, start=1)
-    }
+    rules = list((data.get("firewall_rules") or {}).values())
+    placeholders = {rule["name"]: f"rule_{n}" for n, rule in enumerate(rules, start=1)}
+    shaped = {}
+    for number, rule in enumerate(rules, start=1):
+        after = rule.get("after")
+        shaped[f"rule_{number}"] = {
+            **rule,
+            "name": f"rule_{number}",
+            "source_networks": [
+                _source_kind(name, mac_hosts) for name in rule.get("source_networks") or ()
+            ],
+            "after": None if after is None else placeholders.get(after, REDACTED),
+        }
+    data["firewall_rules"] = shaped
 
 
 def _hostname_shape(data: dict[str, Any]) -> None:
@@ -160,6 +194,8 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
     if coordinator.data is None:
         return None
     data: dict[str, Any] = asdict(coordinator.data)
+    # Read before _mac_host_shape replaces the MAC hosts by counts.
+    mac_hosts = data.get("mac_hosts")
     if "dhcp_servers" in data:
         _lease_shape(data)
     if data.get("mac_hosts") is not None:
@@ -167,7 +203,7 @@ def _data(coordinator: SophosCoordinator[Any, Any]) -> dict[str, Any] | None:
     if data.get("nat_rules") is not None:
         _nat_rule_shape(data)
     if data.get("firewall_rules") is not None:
-        _firewall_rule_shape(data)
+        _firewall_rule_shape(data, mac_hosts)
     _hostname_shape(data)
     return data
 

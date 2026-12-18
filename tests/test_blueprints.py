@@ -119,6 +119,9 @@ async def _setup(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
     await setup_entry(
         hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
     )
+    # Loaded in every real Home Assistant (a core integration); the
+    # blueprints dismiss or show their notice with it (R65).
+    assert await async_setup_component(hass, "persistent_notification", {})
     target = Path(hass.config.path("blueprints", "automation", "sophos_firewall"))
     target.mkdir(parents=True, exist_ok=True)
     # Every test shares one config directory, and pytest-xdist runs them in
@@ -254,6 +257,84 @@ async def test_switch_catches_up_when_the_firewall_comes_back(
 
     await _firewall_back(hass, freezer)
     assert HOST in _sources(xml_api)
+
+
+# ── Telling the parents when a change fails (R65) ────────────────────────────
+
+FAILED = f"{AUTOMATION}_failed"
+
+
+def _notifications(hass: HomeAssistant) -> dict[str, Any]:
+    from homeassistant.components import persistent_notification
+
+    return dict(persistent_notification._async_get_or_create_notifications(hass))
+
+
+async def test_switch_tells_when_the_firewall_refuses(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A refused write is shown in HA and sent to the chosen notify action;
+    the next confirmed change takes the notice away."""
+    sent: list[dict[str, Any]] = []
+    hass.services.async_register("notify", "parents_phone", lambda call: sent.append(call.data))
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": False}}}
+    )
+    await _setup(
+        hass, "block_device_switch.yaml", helper=HELPER, notify_action=" notify.parents_phone "
+    )
+    xml_api.reject_sets.add("FirewallRule")
+    await hass.services.async_call("input_boolean", "turn_on", {"entity_id": HELPER}, blocking=True)
+    await hass.async_block_till_done()
+    assert HOST not in _sources(xml_api)
+    notice = _notifications(hass)[FAILED]
+    assert notice["title"] == "Sophos Firewall"
+    assert notice["message"].startswith('"Block Shelly" could not block the devices')
+    assert sent == [{"title": "Sophos Firewall", "message": notice["message"]}]
+
+    xml_api.reject_sets.clear()
+    await hass.services.async_call("input_boolean", "turn_off", {"entity_id": HELPER}, blocking=True)
+    await hass.services.async_call("input_boolean", "turn_on", {"entity_id": HELPER}, blocking=True)
+    await hass.async_block_till_done()
+    assert HOST in _sources(xml_api)
+    assert FAILED not in _notifications(hass)
+    assert len(sent) == 1
+
+
+async def test_no_notice_while_the_firewall_is_unreachable(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """After a power cut HA often starts first: no alarm, the comeback
+    applies the change."""
+    assert await async_setup_component(
+        hass, "input_boolean", {"input_boolean": {"shelly_blocked": {"initial": False}}}
+    )
+    await _setup(hass, "block_device_switch.yaml", helper=HELPER)
+    await _firewall_unreachable(hass)
+    await hass.services.async_call("input_boolean", "turn_on", {"entity_id": HELPER}, blocking=True)
+    await hass.async_block_till_done()
+    assert FAILED not in _notifications(hass)
+    await _firewall_back(hass, freezer)
+    assert HOST in _sources(xml_api)
+    assert FAILED not in _notifications(hass)
+
+
+async def test_schedule_tells_when_the_firewall_refuses(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(_local(MONDAY, 20, 59))
+    await _setup(
+        hass, "block_device_schedule.yaml",
+        block_from="21:00:00", block_until="07:00:00", weekdays=["mon"],
+    )
+    xml_api.reject_sets.add("FirewallRule")
+    freezer.move_to(_local(MONDAY, 21))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert HOST not in _sources(xml_api)
+    assert _notifications(hass)[FAILED]["message"].startswith(
+        '"Block Shelly" could not block the devices'
+    )
 
 
 def _last_triggered(hass: HomeAssistant) -> Any:

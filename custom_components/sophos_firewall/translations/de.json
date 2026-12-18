@@ -19,6 +19,17 @@
           "verify_ssl": "Beim selbstsignierten Zertifikat der Firewall ausgeschaltet lassen. Einschalten, wenn die Firewall ein von Home Assistant vertrautes Zertifikat nutzt."
         }
       },
+      "certificate": {
+        "title": "Zertifikat der Firewall bestätigen",
+        "description": "„TLS-Zertifikat prüfen“ ist aus, darum erkennt Home Assistant die Firewall unter {host} stattdessen an ihrem Zertifikat. Die Firewall zeigt dieses Zertifikat:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es überein, absenden. Home Assistant merkt sich dieses Zertifikat und verbindet sich nur mit einer Firewall, die es zeigt."
+      },
+      "certificate_trusted": {
+        "title": "Home Assistant vertraut dem Zertifikat der Firewall",
+        "description": "Das Zertifikat, das die Firewall unter {host} zeigt, lässt sich mit den vertrauenswürdigen Zertifikaten von Home Assistant prüfen:\n\nSHA-256 `{fingerprint}`\n\nLass „TLS-Zertifikat prüfen“ an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter. Schalte es aus, um dir stattdessen genau dieses Zertifikat zu merken.",
+        "data": {
+          "verify_ssl": "TLS-Zertifikat prüfen"
+        }
+      },
       "snmp": {
         "title": "SNMP (optional)",
         "description": "SNMP ergänzt, was die XML-API nicht bietet: Systemstatistik, Dienste, VPN-Verbindungen, Hardware-Zustand und Lizenzen. Die auf der Firewall eingerichtete Version wählen. Das lässt sich später in den Optionen der Integration ändern.",
@@ -100,6 +111,7 @@
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
+      "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port."
     },
     "abort": {
@@ -119,12 +131,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
+          "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
@@ -135,12 +149,14 @@
         "menu_options": {
           "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
+          "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
+          "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
@@ -284,6 +300,18 @@
             }
           }
         }
+      },
+      "parental_control": {
+        "title": "Jugendschutz",
+        "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
+        "data": {
+          "parental_rule": "Sperrregel",
+          "parental_devices": "Schalter für den Internetzugang"
+        },
+        "data_description": {
+          "parental_rule": "Die Regel, die Home Assistant verwaltet. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
+          "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet."
+        }
       }
     },
     "error": {
@@ -292,7 +320,11 @@
       "snmp_auth_failed": "Die Firewall hat den SNMPv3-Benutzer abgelehnt. Benutzername, Authentifizierungspasswort und Authentifizierungsalgorithmus prüfen.",
       "snmp_v3_no_answer": "Der SNMP-Agent antwortet nicht. Entweder ist SNMP auf der Firewall nicht aktiv bzw. unter Appliance-Zugriff für die Zone von Home Assistant nicht erlaubt, oder Verschlüsselungspasswort oder -algorithmus sind falsch – dann antwortet die Firewall gar nicht.",
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
-      "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s."
+      "interval_out_of_range": "Ein Abfrage-Intervall liegt außerhalb seines Bereichs: {value} s, erlaubt {min}–{max} s.",
+      "parental_overlap": "{names}: steht auch in einer gewählten MAC-Liste. Sein eigener Schalter könnte „erlaubt“ zeigen, während die Liste es sperrt. Wähle entweder das Gerät oder die Liste.",
+      "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
+      "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
+      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline."
     }
   },
   "entity": {
@@ -475,6 +507,9 @@
       },
       "open_port_forwards": {
         "name": "Offen"
+      },
+      "parental_blocked": {
+        "name": "Internet gesperrt"
       }
     },
     "switch": {
@@ -489,6 +524,9 @@
       },
       "ipsec_connection": {
         "name": "IPsec {name}"
+      },
+      "internet_access": {
+        "name": "Internetzugang"
       }
     }
   },
@@ -542,10 +580,10 @@
       "message": "{name}: Die Firewall hat die Änderung bestätigt, aber beim Nachlesen ist sie nicht da. Bitte prüfe die Gruppe in der Weboberfläche."
     },
     "source_any": {
-      "message": "Die Quelle der Regel {name} ist „Any“. Mit {network} gälte die Regel nur noch für dieses Objekt, deshalb wurde nichts geändert."
+      "message": "Die Quelle der Regel {name} ist „Any“. {network} hinzuzufügen würde die Regel auf das Hinzugefügte beschränken, darum wurde nichts geändert."
     },
     "last_source": {
-      "message": "{network} ist das letzte Quell-Netz der Regel {name}. Ohne es gälte die Regel für „Any“, deshalb wurde nichts geändert."
+      "message": "{network} zu entfernen würde die Regel {name} ohne Quellnetzwerke lassen und für „Any“ öffnen, darum wurde nichts geändert."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} ist kein Schalter einer Firewall-Regel von {title}."
@@ -567,6 +605,9 @@
     },
     "device_name_invalid": {
       "message": "Der Name von {device} taugt nicht als Name eines MAC-Hosts (höchstens 60 Zeichen, kein Komma). Gib einen Namen ein."
+    },
+    "certificate_changed": {
+      "message": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das für sie bestätigte. Das neue Zertifikat unter Einstellungen > Reparaturen bestätigen."
     }
   },
   "issues": {
@@ -581,6 +622,63 @@
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-Agent antwortet nicht",
       "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet."
+    },
+    "license_expiring": {
+      "title": "{title}: Abonnement {name} läuft am {date} ab",
+      "description": "Das Abonnement {name} der Sophos Firewall unter {host} läuft am {date} ab. Danach erhält die Firewall für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das neue Datum meldet.\n\nLäuft das Abonnement absichtlich aus, diese Meldung ignorieren."
+    },
+    "license_expired": {
+      "title": "{title}: Abonnement {name} ist abgelaufen",
+      "description": "Die Sophos Firewall unter {host} meldet das Abonnement {name} als abgelaufen. Die Firewall erhält für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das Abonnement wieder als aktiv meldet.\n\nWurde das Abonnement absichtlich beendet, diese Meldung ignorieren."
+    },
+    "deprecated_typed_fields": {
+      "title": "{title}: getippte Namen in einer Automation",
+      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
+    },
+    "certificate_pinned": {
+      "title": "{title}: Zertifikat gemerkt",
+      "description": "„TLS-Zertifikat prüfen“ ist für die Sophos Firewall unter {host} aus. Ab dieser Version merkt sich Home Assistant das Zertifikat, das die Firewall gezeigt hat, und verbindet sich nur mit einer Firewall, die es zeigt:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es nicht überein, zeigt etwas zwischen Home Assistant und der Firewall ein eigenes Zertifikat: Prüfe dein Netzwerk und wähle dann im Menü der Integration **Neu konfigurieren**, um das Zertifikat der Firewall zu bestätigen.\n\nStimmt es überein, diese Meldung ignorieren."
+    },
+    "certificate_changed": {
+      "title": "{title}: Zertifikat geändert",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Neues Zertifikat der Firewall bestätigen",
+            "description": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das, das Home Assistant sich gemerkt hat:\n\nGemerkt: `{pinned}`\nJetzt gezeigt: `{presented}`\n\nDas ist zu erwarten, nachdem das Zertifikat auf der Firewall ersetzt oder erneuert wurde. Vergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole. Nur absenden, wenn es übereinstimmt. Hat niemand das Zertifikat geändert, zeigt vielleicht etwas zwischen Home Assistant und der Firewall ein eigenes.\n\nWird **TLS-Zertifikat prüfen** angezeigt, vertraut Home Assistant dem neuen Zertifikat. Lass es an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter.",
+            "data": {
+              "verify_ssl": "TLS-Zertifikat prüfen"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Die Firewall ist nicht erreichbar, ihr Zertifikat kann nicht gelesen werden. Erneut versuchen, sobald sie erreichbar ist."
+        }
+      }
+    },
+    "parental_rule_missing": {
+      "title": "{title}: Jugendschutz-Regel nicht gefunden",
+      "description": "Die für den Jugendschutz gewählte Regel **{rule}** gibt es auf der Firewall unter {host} nicht mehr, daher können die Schalter *Internetzugang* nichts sperren.\n\nLege die Regel unter diesem Namen wieder an oder wähle in den Optionen der Integration unter **Jugendschutz** eine andere Regel. Diese Meldung verschwindet, sobald die Regel gefunden wird."
+    },
+    "parental_rule_off": {
+      "title": "{title}: Sperren wirkt nicht",
+      "description": "Die Jugendschutz-Regel **{rule}** ist auf der Firewall ausgeschaltet, daher haben {devices} weiter Internetzugang, obwohl ihre Schalter sie als gesperrt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall ein (**Rules and policies > Firewall rules**) oder schalte einen dieser Schalter *Internetzugang* noch einmal aus: Home Assistant schaltet die Regel bei jedem Sperren ein."
+    },
+    "parental_rule_open": {
+      "title": "{title}: Die Sperrregel sperrt alle",
+      "description": "Die Jugendschutz-Regel **{rule}** ist eingeschaltet, hat aber keine Quellnetzwerke. Die Firewall liest das als „Any“ und sperrt damit jedes Gerät ihrer Quellzone, während alle Schalter *Internetzugang* erlaubt zeigen.\n\nSchalte die Regel in der Weboberfläche der Firewall aus (**Rules and policies > Firewall rules**), oder schalte einen Schalter *Internetzugang* aus und wieder an: Home Assistant schaltet die Regel mit dem letzten Erlauben aus."
+    },
+    "parental_not_blocking": {
+      "title": "{title}: Jugendschutz-Regel sperrt nicht",
+      "description": "Die Aktion der Jugendschutz-Regel **{rule}** ist *{action}*, daher werden die Geräte darin durchgelassen, nicht gesperrt.\n\nStelle die Aktion in der Weboberfläche der Firewall auf *Drop* oder *Reject* (**Rules and policies > Firewall rules**)."
+    },
+    "parental_not_top": {
+      "title": "{title}: Jugendschutz-Regel ist nicht die erste Regel",
+      "description": "Die Jugendschutz-Regel **{rule}** steht hinter **{after}**. Eine Regel darüber, die denselben Verkehr erlaubt, hat Vorrang, und ein gesperrtes Gerät behält seinen Internetzugang.\n\nVerschiebe **{rule}** in der Weboberfläche der Firewall ganz nach oben (**Rules and policies > Firewall rules**). Diese Meldung verschwindet, wenn die Firewall-Regeln das nächste Mal gelesen werden."
+    },
+    "parental_foreign_source": {
+      "title": "{title}: Jugendschutz-Regel enthält weitere Objekte",
+      "description": "Die Jugendschutz-Regel **{rule}** hat Quellnetzwerke, die in Home Assistant nicht gewählt wurden: {objects}. Sie sind gesperrt, sobald die Regel an ist, und kein Schalter zeigt es.\n\nEntferne sie auf der Firewall aus der Regel, oder wähle sie in den Optionen der Integration unter **Jugendschutz**, wenn sie einen Schalter bekommen sollen."
     }
   },
   "services": {
@@ -662,7 +760,7 @@
     },
     "add_to_rule": {
       "name": "Zu Regel hinzufügen",
-      "description": "Nimmt ein Host-Objekt (IP-Host, Host-Gruppe, MAC-Host …) in die Quell-Netze einer Firewall-Regel auf. Wird abgelehnt, wenn die Quelle der Regel „Any“ ist, weil die Regel dann nur noch für dieses Objekt gälte. Braucht die Option „Änderungen erlauben“.",
+      "description": "Fügt Host-Objekte den Quellnetzwerken einer Firewall-Regel hinzu, alle in einer Änderung. Wird abgelehnt, wenn die Quelle der Regel „Any“ ist, weil die Regel dann nur noch für diese Objekte gilt. Braucht die Option „Änderungen erlauben“.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -670,25 +768,25 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
         },
         "network_device": {
-          "name": "MAC-Host-Gerät",
-          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
+          "name": "MAC-Host-Geräte",
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },
     "remove_from_rule": {
       "name": "Aus Regel entfernen",
-      "description": "Entfernt ein Host-Objekt aus den Quell-Netzen einer Firewall-Regel. Für das letzte wird es abgelehnt, weil die Regel dann für „Any“ gälte. Braucht die Option „Änderungen erlauben“.",
+      "description": "Entfernt Host-Objekte aus den Quellnetzwerken einer Firewall-Regel, alle in einer Änderung. Wird abgelehnt, wenn keines übrig bliebe, weil die Regel dann für „Any“ gilt. Braucht die Option „Änderungen erlauben“.",
       "fields": {
         "config_entry_id": {
           "name": "Firewall",
@@ -696,19 +794,19 @@
         },
         "rule": {
           "name": "Firewall-Regel",
-          "description": "Name der Firewall-Regel. Leer lassen, wenn stattdessen der Schalter der Regel gewählt wird."
+          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
         },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben. Entweder dieses Feld oder „Firewall-Regel“."
+          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
         },
         "network": {
           "name": "Host-Objekt",
-          "description": "Name des Host-Objekts wie auf der Firewall (IP-Host, Host-Gruppe, MAC-Host …). Leer lassen, wenn stattdessen ein MAC-Host-Gerät gewählt wird."
+          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
         },
         "network_device": {
-          "name": "MAC-Host-Gerät",
-          "description": "Ein MAC-Host-Gerät dieser Firewall wählen, statt einen Namen einzugeben. Braucht die Option „MAC-Hosts“. Entweder dieses Feld oder „Host-Objekt“."
+          "name": "MAC-Host-Geräte",
+          "description": "Ein oder mehrere MAC-Host-Geräte dieser Firewall wählen; sie werden in einem Schreibvorgang geändert. Braucht die Option „MAC-Hosts“."
         }
       }
     },

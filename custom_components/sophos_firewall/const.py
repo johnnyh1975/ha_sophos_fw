@@ -24,6 +24,10 @@ CONFIG_ENTRY_VERSION = 2
 
 # CONF_HOST, CONF_PORT, CONF_USERNAME, CONF_PASSWORD come from homeassistant.const.
 CONF_VERIFY_SSL     = "verify_ssl"
+# SHA-256 of the firewall's certificate (DER), lower-case hex without
+# colons, pinned while "Verify TLS certificate" is off (#151). Absent: not
+# pinned yet, or verification on.
+CONF_CERTIFICATE_SHA256 = "certificate_sha256"
 CONF_SNMP_ENABLED   = "snmp_enabled"
 CONF_SNMP_COMMUNITY = "snmp_community"
 CONF_SNMP_VERSION   = "snmp_version"  # 1.0.x only, see OBSOLETE_KEYS
@@ -51,6 +55,11 @@ CONF_WRITE_ACCESS   = "write_access"
 # Users without admin rights who may still use the write switches and
 # actions (#104): a list of Home Assistant user IDs.
 CONF_ALLOWED_USERS  = "allowed_users"
+# Parental control (R12, #175): the firewall rule the integration manages
+# as its block rule, and the MAC hosts and MAC lists that get an "Internet
+# access" switch (names of the firewall objects).
+CONF_PARENTAL_RULE    = "parental_rule"
+CONF_PARENTAL_DEVICES = "parental_devices"
 
 # Polling tier intervals (seconds)
 CONF_INTERVAL_REALTIME  = "interval_realtime"
@@ -106,6 +115,13 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 # field data as above; ha-sophos uses 6 x 5 s).
 WRITE_READBACK_ATTEMPTS = 6
 WRITE_READBACK_INTERVAL = 5.0  # seconds
+# How long the session of an unloaded entry stays open for a write still
+# running (#143): the record read, the write and every read-back, each with
+# its own timeout. Usually it is much shorter; then it closes at once.
+XML_SESSION_CLOSE_WAIT = (
+    DEFAULT_TIMEOUT + XML_WRITE_TIMEOUT
+    + WRITE_READBACK_ATTEMPTS * (WRITE_READBACK_INTERVAL + DEFAULT_TIMEOUT)
+)
 
 # SNMP timing. pysnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll

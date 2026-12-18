@@ -21,7 +21,7 @@ The integration talks **only to the firewall you configure**, from Home Assistan
 | XML API over HTTPS, port 4444 by default | reads the firewall's state; writes only with "Allow changes" turned on |
 | SNMP over UDP port 161 (v2c or v3), if turned on | reads system data, traffic, VPN and hardware status |
 
-There is no cloud service, no Sophos Central, no telemetry and no update check of its own. Home Assistant and HACS download the integration and its Python requirements (listed in `manifest.json`); the integration itself downloads nothing.
+There is no cloud service, no Sophos Fusion (formerly Sophos Central), no telemetry and no update check of its own. Home Assistant and HACS download the integration and its Python requirements (listed in `manifest.json`); the integration itself downloads nothing.
 
 ## What you should know
 
@@ -29,4 +29,4 @@ There is no cloud service, no Sophos Central, no telemetry and no update check o
 - **Least privilege.** Use a dedicated firewall administrator for Home Assistant with a read-only profile. Give it write permission only for the areas you want Home Assistant to change, and turn on "Allow changes" only then. Without that option, no switch or action changes the firewall.
 - **API access.** Allow only Home Assistant's IP address under *Backup & firmware → API → Allowed IP address*.
 - **SNMP.** Prefer SNMPv3 with SHA256 or SHA512 and AES: SNMPv2c sends the community in clear text, and anyone who knows it can read the firewall's SNMP data. SFOS cannot restrict an SNMPv3 user to certain hosts (seen on SFOS 22.0.3), so allow SNMP only for the zones that need it under *Administration → Device access*. If you stay on SNMPv2c, don't use the default `public` and enter only Home Assistant's IP address as the community's authorized host.
-- **TLS verification.** With "Verify TLS certificate" off, which the firewall's self-signed certificate requires, Home Assistant cannot tell the firewall from an impostor on the network path. If you give the firewall a certificate that Home Assistant trusts, turn verification on.
+- **TLS verification.** The firewall's self-signed certificate requires "Verify TLS certificate" off. Since 1.5.0 the integration then remembers the certificate (its SHA-256 fingerprint), which the user confirms at setup before the password is sent, and connects only to a firewall that presents it; a changed certificate stops all XML requests until the user confirms it under *Repairs* ([#151](https://github.com/johnnyh1975/ha_sophos_fw/issues/151)). Entries set up before 1.5.0 remember the certificate presented at the first start after the update, shown once in a notice to compare. If you give the firewall a certificate that Home Assistant trusts, turn verification on: it keeps working when the certificate is renewed.

@@ -14,6 +14,7 @@ option and, when a user calls them, an administrator, like the switches.
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 from collections.abc import Callable, Coroutine
 from typing import Any, NoReturn
@@ -27,10 +28,22 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util.json import JsonValueType
 
+from .changes import (
+    KIND_HOST_GROUP,
+    KIND_MAC_HOST,
+    KIND_RULE_SOURCE,
+    KIND_URL_GROUP,
+    async_fire_change,
+)
 from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
+from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
 from .mac_hosts import mac_host_name
 from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
+
+_LOGGER = logging.getLogger(__name__)
+#: hass.data key: (entry id, action) pairs whose typed-names warning was logged.
+_TYPED_FIELDS_LOGGED = f"{DOMAIN}_typed_fields_logged"
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_URL_GROUP = "url_group"
@@ -131,9 +144,10 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
-# The rule and the host object can be typed (rule, network) or picked (a rule
-# switch, a MAC host device); each call names exactly one of each pair. The
-# text fields stay for existing automations (#52).
+# The rule and the host objects can be typed (rule, network) or picked (a
+# rule switch, MAC host devices); each call names exactly one of each pair.
+# Several devices go into one write (#165). The typed fields are deprecated
+# (#165): one more release for existing automations, then removed.
 RULE_SCHEMA = vol.All(
     vol.Schema(
         {
@@ -141,7 +155,9 @@ RULE_SCHEMA = vol.All(
             vol.Exclusive(ATTR_RULE, "rule"): cv.string,
             vol.Exclusive(ATTR_RULE_ENTITY, "rule"): cv.entity_id,
             vol.Exclusive(ATTR_NETWORK, "network"): cv.string,
-            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): cv.string,
+            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): vol.All(
+                cv.ensure_list, [cv.string], vol.Length(min=1)
+            ),
         }
     ),
     cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
@@ -180,12 +196,6 @@ def _entry(hass: HomeAssistant, call: ServiceCall) -> ConfigEntry:
             translation_placeholders={"title": entry.title},
         )
     return entry
-
-
-def _client(hass: HomeAssistant, call: ServiceCall) -> SophosClient:
-    """The XML client of the targeted entry, if it is loaded and may write."""
-    client: SophosClient = _entry(hass, call).runtime_data.xml.client
-    return client
 
 
 def _picked_rule(hass: HomeAssistant, entry: ConfigEntry, entity_id: str) -> str:
@@ -250,17 +260,24 @@ def _raise(
 
 
 async def _set_url(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_URL_GROUP]
     try:
         changed = await client.set_url_in_group(group, call.data[ATTR_URL], present)
     except SophosError as err:
         _raise(err, group)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_URL_GROUP, group, context=call.context,
+            details={"url": call.data[ATTR_URL], "added": present},
+        )
     return {"changed": changed}
 
 
 async def _block_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_HOST_GROUP]
     ip = call.data[ATTR_IP_ADDRESS]
     name = call.data.get(ATTR_HOST_NAME) or f"HA {ip}"
@@ -268,16 +285,27 @@ async def _block_device(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
         changed, host = await client.block_ip_in_group(group, ip, name)
     except SophosError as err:
         _raise(err, group, host_name=name)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_HOST_GROUP, group, context=call.context,
+            details={"ip_address": ip, "added": True},
+        )
     return {"changed": changed, "host": host}
 
 
 async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
-    client = _client(hass, call)
+    entry = _entry(hass, call)
+    client: SophosClient = entry.runtime_data.xml.client
     group = call.data[ATTR_HOST_GROUP]
     try:
         changed, hosts = await client.unblock_ip_in_group(group, call.data[ATTR_IP_ADDRESS])
     except SophosError as err:
         _raise(err, group)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_HOST_GROUP, group, context=call.context,
+            details={"ip_address": call.data[ATTR_IP_ADDRESS], "added": False},
+        )
     removed: list[JsonValueType] = list(hosts)
     return {"changed": changed, "hosts": removed}
 
@@ -285,19 +313,50 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
 async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
     entry = _entry(hass, call)
     client: SophosClient = entry.runtime_data.xml.client
+    if ATTR_RULE in call.data or ATTR_NETWORK in call.data:
+        _deprecated_typed_fields(hass, entry, call)
     if ATTR_RULE_ENTITY in call.data:
         rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
     else:
         rule = call.data[ATTR_RULE].strip()
     if ATTR_NETWORK_DEVICE in call.data:
-        network = _picked_network(hass, entry, call.data[ATTR_NETWORK_DEVICE])
+        # Every device is checked before anything is written: one that is
+        # not a MAC host of this entry refuses the whole call (#165).
+        networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
     else:
-        network = call.data[ATTR_NETWORK].strip()
+        networks = [call.data[ATTR_NETWORK].strip()]
     try:
-        changed = await client.set_rule_source(rule, network, present)
+        per_network = await client.set_rule_source(rule, networks, present)
     except SophosError as err:
-        _raise(err, rule, network=network)
-    return {"changed": changed}
+        _raise(err, rule, network=", ".join(dict.fromkeys(networks)))
+    result: dict[str, JsonValueType] = dict(per_network)
+    if changed_networks := [name for name, changed in per_network.items() if changed]:
+        async_fire_change(
+            hass, entry, KIND_RULE_SOURCE, rule, context=call.context,
+            details={"networks": changed_networks, "added": present},
+        )
+    return {"changed": any(per_network.values()), "networks": result}
+
+
+def _deprecated_typed_fields(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
+    """Typed rule and host names still work for one release (#165).
+
+    A warning repair issue per action, and one log line per action and
+    entry after each start: an automation running every few minutes would
+    otherwise fill the log, and an ignored issue stays hidden (#173 review).
+    """
+    kind = deprecated_typed_fields(call.service)
+    async_raise_issue(hass, entry, kind, text=ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
+    logged: set[tuple[str, str]] = hass.data.setdefault(_TYPED_FIELDS_LOGGED, set())
+    if (entry.entry_id, call.service) in logged:
+        return
+    logged.add((entry.entry_id, call.service))
+    _LOGGER.warning(
+        "%s.%s with a typed %s is deprecated; pick the rule switch and MAC host "
+        "devices instead (#165). Logged once per start",
+        DOMAIN, call.service,
+        " and ".join(f'"{f}"' for f in (ATTR_RULE, ATTR_NETWORK) if f in call.data),
+    )
 
 
 def _picked_device_mac(hass: HomeAssistant, device_id: str) -> tuple[str, str | None]:
@@ -353,6 +412,11 @@ async def _create_mac_host(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
         _raise(err, name)
     except SophosError as err:
         _raise(err, name)
+    if changed:
+        async_fire_change(
+            hass, entry, KIND_MAC_HOST, host, context=call.context,
+            details={"mac_address": mac},
+        )
     # MAC hosts are in the static tier (30 min): show the new one right away
     if changed and coordinator.endpoint_configured(EP_MAC_HOSTS):
         coordinator.async_schedule_refresh_endpoints(EP_MAC_HOSTS)
