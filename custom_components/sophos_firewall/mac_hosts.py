@@ -28,7 +28,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_MAC_HOSTS, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
-from .devices import build_device_info, remove_entry_device, via_firewall
+from .devices import all_devices, build_device_info, remove_entry_device, via_firewall
 from .models import MacHost
 
 _LOGGER = logging.getLogger(__name__)
@@ -134,7 +134,7 @@ def _device_names(hass: HomeAssistant, macs: set[str]) -> dict[str, str]:
     connection (see the module docstring); before, they are one device.
     """
     best: dict[str, tuple[bool, str]] = {}  # MAC -> (is own device, name)
-    for device in dr.async_get(hass).devices.values():
+    for device in all_devices(hass):
         name = device.name_by_user or device.name
         if not name:
             continue
