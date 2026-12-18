@@ -133,6 +133,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "syslog": "Syslog (prototype)",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "syslog": "De syslog van de firewall ontvangen: gatewaywissels als gebeurtenissen, en een melding als hij niets meer stuurt. Standaard uit.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "syslog": "Syslog (prototype)",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "syslog": "De syslog van de firewall ontvangen: gatewaywissels als gebeurtenissen, en een melding als hij niets meer stuurt. Standaard uit.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "De regel die Home Assistant beheert. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
           "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan."
         }
+      },
+      "syslog": {
+        "title": "Syslog (prototype)",
+        "description": "Home Assistant luistert op een UDP-poort naar de syslog van de firewall. Voeg op de firewall onder System services > Log settings een syslogserver toe met het adres van Home Assistant en deze poort, formaat Standard, en vink minstens Events en System Health aan.\n\nDit is een experiment en kan veranderen of verdwijnen.",
+        "data": {
+          "syslog_enabled": "Syslog ontvangen",
+          "syslog_port": "UDP-poort",
+          "syslog_source": "Afzenderadres van de firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Standaard uit. Ingeschakeld wordt na het opslaan op de poort geluisterd.",
+          "syslog_port": "Poorten onder 1024 vragen extra rechten; 5140 is op de meeste systemen vrij.",
+          "syslog_source": "Het IP-adres waarvandaan de firewall syslog stuurt. Laat leeg om {host} te gebruiken. Een hostnaam wordt niet aangenomen."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: staat ook in een gekozen MAC-lijst. De eigen schakelaar kan ‘toegestaan’ tonen terwijl de lijst het blokkeert, dus kies het apparaat of de lijst.",
       "parental_cannot_read": "De regels en MAC-hosts van de firewall konden niet worden gelezen. Controleer of de integratie draait en de firewall bereikbaar is, en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
-      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar."
+      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
+      "syslog_invalid_port": "Deze poort kan niet worden gebruikt.",
+      "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
+      "syslog_port_privileged": "Home Assistant mag geen poorten onder 1024 openen. Kies een hogere poort.",
+      "syslog_bind_unavailable": "Dit adres bestaat niet op de host van Home Assistant.",
+      "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
+      "syslog_invalid_source": "Voer het IP-adres van de firewall in, geen hostnaam."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title}: regel voor ouderlijk toezicht bevat andere objecten",
       "description": "De regel voor ouderlijk toezicht **{rule}** heeft bronnetwerken die niet in Home Assistant zijn gekozen: {objects}. Ze zijn geblokkeerd zolang de regel aan staat, en geen schakelaar toont dat.\n\nHaal ze op de firewall uit de regel, of kies ze in de opties van de integratie onder **Ouderlijk toezicht** als ze een schakelaar moeten krijgen."
+    },
+    "syslog_silent": {
+      "title": "Geen syslog van {title}",
+      "description": "Home Assistant heeft al meer dan {minutes} minuten geen syslogregels van de firewall ontvangen op UDP-poort {port} (laatste regel: {last_seen} geleden). Controleer de syslogserver op de firewall (System services > Log settings): die moet naar het adres van Home Assistant en poort {port} wijzen en ingeschakeld zijn."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslogpoort {port} niet beschikbaar voor {title}",
+      "description": "De syslogontvangst kon niet starten op UDP-poort {port} ({reason}). Kies een andere poort in de opties, of stop het programma dat hem gebruikt."
     }
   },
   "services": {

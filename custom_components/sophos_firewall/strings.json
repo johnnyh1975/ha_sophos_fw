@@ -133,6 +133,7 @@
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "syslog": "Syslog (prototype)",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "syslog": "Receive the firewall's syslog: gateway changes as events, and a notice when it stops sending. Off by default.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "syslog": "Syslog (prototype)",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "syslog": "Receive the firewall's syslog: gateway changes as events, and a notice when it stops sending. Off by default.",
           "save": "Applies every change made here; the integration reloads once."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
           "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts."
         }
+      },
+      "syslog": {
+        "title": "Syslog (prototype)",
+        "description": "Home Assistant listens for the firewall's syslog on a UDP port. On the firewall, add a syslog server under System services > Log settings with Home Assistant's address and this port, format Standard, and tick at least Events and System Health.\n\nThis is an experiment and may change or go away.",
+        "data": {
+          "syslog_enabled": "Receive syslog",
+          "syslog_port": "UDP port",
+          "syslog_source": "Firewall's sender address"
+        },
+        "data_description": {
+          "syslog_enabled": "Off by default. Turning it on starts listening on the port after saving.",
+          "syslog_port": "Ports below 1024 need extra rights; 5140 is free on most systems.",
+          "syslog_source": "The IP address the firewall sends syslog from. Leave empty to use {host}. A host name is not accepted."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
-      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left."
+      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
+      "syslog_invalid_port": "This port can't be used.",
+      "syslog_port_in_use": "Another program already uses this port.",
+      "syslog_port_privileged": "Home Assistant may not open ports below 1024. Pick a higher port.",
+      "syslog_bind_unavailable": "This address is not available on Home Assistant's host.",
+      "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
+      "syslog_invalid_source": "Enter the firewall's IP address, not a host name."
     }
   },
   "entity": {

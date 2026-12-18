@@ -133,6 +133,7 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog (Prototyp)",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: Gateway-Wechsel als Ereignisse, und ein Hinweis, wenn sie nicht mehr sendet. Standardmäßig aus.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog (Prototyp)",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: Gateway-Wechsel als Ereignisse, und ein Hinweis, wenn sie nicht mehr sendet. Standardmäßig aus.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "Die Regel, die Home Assistant verwaltet. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
           "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet."
         }
+      },
+      "syslog": {
+        "title": "Syslog (Prototyp)",
+        "description": "Home Assistant empfängt den Syslog der Firewall auf einem UDP-Port. Lege auf der Firewall unter System services > Log settings einen Syslog-Server mit der Adresse von Home Assistant und diesem Port an, Format Standard, und hake mindestens Events und System Health an.\n\nDas ist ein Experiment und kann sich ändern oder wieder wegfallen.",
+        "data": {
+          "syslog_enabled": "Syslog empfangen",
+          "syslog_port": "UDP-Port",
+          "syslog_source": "Absenderadresse der Firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Standardmäßig aus. Eingeschaltet wird nach dem Speichern auf dem Port gelauscht.",
+          "syslog_port": "Ports unter 1024 brauchen besondere Rechte; 5140 ist auf den meisten Systemen frei.",
+          "syslog_source": "Die IP-Adresse, von der die Firewall Syslog sendet. Leer lassen, um {host} zu verwenden. Ein Hostname wird nicht angenommen."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: steht auch in einer gewählten MAC-Liste. Sein eigener Schalter könnte „erlaubt“ zeigen, während die Liste es sperrt. Wähle entweder das Gerät oder die Liste.",
       "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
-      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline."
+      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
+      "syslog_invalid_port": "Dieser Port kann nicht verwendet werden.",
+      "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
+      "syslog_port_privileged": "Home Assistant darf keine Ports unter 1024 öffnen. Wähle einen höheren Port.",
+      "syslog_bind_unavailable": "Diese Adresse gibt es auf dem Host von Home Assistant nicht.",
+      "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
+      "syslog_invalid_source": "Gib die IP-Adresse der Firewall ein, keinen Hostnamen."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title}: Jugendschutz-Regel enthält weitere Objekte",
       "description": "Die Jugendschutz-Regel **{rule}** hat Quellnetzwerke, die in Home Assistant nicht gewählt wurden: {objects}. Sie sind gesperrt, sobald die Regel an ist, und kein Schalter zeigt es.\n\nEntferne sie auf der Firewall aus der Regel, oder wähle sie in den Optionen der Integration unter **Jugendschutz**, wenn sie einen Schalter bekommen sollen."
+    },
+    "syslog_silent": {
+      "title": "Kein Syslog von {title}",
+      "description": "Home Assistant hat seit über {minutes} Minuten keine Syslog-Zeilen der Firewall auf UDP-Port {port} empfangen (letzte Zeile vor {last_seen}). Prüfe den Syslog-Server auf der Firewall (System services > Log settings): Er muss auf die Adresse von Home Assistant und Port {port} zeigen und eingeschaltet sein."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog-Port {port} für {title} nicht verfügbar",
+      "description": "Der Syslog-Empfang konnte auf UDP-Port {port} nicht starten ({reason}). Wähle in den Optionen einen anderen Port, oder beende das Programm, das ihn nutzt."
     }
   },
   "services": {

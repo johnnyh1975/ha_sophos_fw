@@ -133,6 +133,7 @@
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "syslog": "Syslog (prototipo)",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "syslog": "Ricevere il syslog del firewall: cambi di gateway come eventi e un avviso quando smette di inviare. Disattivato per impostazione predefinita.",
           "save": "Applica tutte le modifiche fatte qui; se qualcosa è cambiato, l'integrazione si ricarica una sola volta."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "syslog": "Syslog (prototipo)",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "syslog": "Ricevere il syslog del firewall: cambi di gateway come eventi e un avviso quando smette di inviare. Disattivato per impostazione predefinita.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "La regola gestita da Home Assistant. Lasciala vuota per disattivare il controllo parentale; gli interruttori vengono allora rimossi.",
           "parental_devices": "Ogni lista MAC (numero di indirizzi tra parentesi) o host MAC scelto qui riceve un interruttore *Accesso a internet* sul suo dispositivo; acceso significa consentito. Usa una lista MAC per ogni membro della famiglia e host MAC singoli per i dispositivi condivisi. Scegliere una regola attiva la lettura delle regole del firewall e degli host MAC."
         }
+      },
+      "syslog": {
+        "title": "Syslog (prototipo)",
+        "description": "Home Assistant ascolta il syslog del firewall su una porta UDP. Sul firewall, aggiungi un server syslog in System services > Log settings con l'indirizzo di Home Assistant e questa porta, formato Standard, e seleziona almeno Events e System Health.\n\nÈ un esperimento e può cambiare o sparire.",
+        "data": {
+          "syslog_enabled": "Ricevi syslog",
+          "syslog_port": "Porta UDP",
+          "syslog_source": "Indirizzo di invio del firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Disattivato per impostazione predefinita. Se attivato, l'ascolto sulla porta inizia dopo il salvataggio.",
+          "syslog_port": "Le porte sotto 1024 richiedono permessi speciali; 5140 è libera sulla maggior parte dei sistemi.",
+          "syslog_source": "L'indirizzo IP da cui il firewall invia il syslog. Lascia vuoto per usare {host}. Un nome host non è accettato."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: è anche in una lista MAC scelta. Il suo interruttore potrebbe mostrare «consentito» mentre la lista lo blocca, quindi scegli o il dispositivo o la lista.",
       "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu.",
       "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
-      "parental_still_blocked": "{names}: ancora bloccati dalla regola attuale. Accendi prima i loro interruttori «Accesso a internet»; altrimenti resterebbero offline senza interruttore."
+      "parental_still_blocked": "{names}: ancora bloccati dalla regola attuale. Accendi prima i loro interruttori «Accesso a internet»; altrimenti resterebbero offline senza interruttore.",
+      "syslog_invalid_port": "Questa porta non può essere usata.",
+      "syslog_port_in_use": "Un altro programma usa già questa porta.",
+      "syslog_port_privileged": "Home Assistant non può aprire porte sotto 1024. Scegli una porta più alta.",
+      "syslog_bind_unavailable": "Questo indirizzo non è disponibile sull'host di Home Assistant.",
+      "syslog_port_used_by_other": "Un'altra integrazione ascolta già su questa porta con altre impostazioni.",
+      "syslog_invalid_source": "Inserisci l'indirizzo IP del firewall, non un nome host."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title}: la regola di controllo parentale contiene altri oggetti",
       "description": "La regola di controllo parentale **{rule}** ha reti di origine non scelte in Home Assistant: {objects}. Sono bloccate ogni volta che la regola è attiva, e nessun interruttore lo mostra.\n\nRimuovile dalla regola sul firewall, oppure sceglile nelle opzioni dell'integrazione, in **Controllo parentale**, se devono avere un interruttore."
+    },
+    "syslog_silent": {
+      "title": "Nessun syslog da {title}",
+      "description": "Home Assistant non ha ricevuto righe syslog dal firewall sulla porta UDP {port} da oltre {minutes} minuti (ultima riga: {last_seen} fa). Controlla il server syslog sul firewall (System services > Log settings): deve puntare all'indirizzo di Home Assistant e alla porta {port}, ed essere attivo."
+    },
+    "syslog_port_unavailable": {
+      "title": "Porta syslog {port} non disponibile per {title}",
+      "description": "La ricezione syslog non è potuta partire sulla porta UDP {port} ({reason}). Scegli un'altra porta nelle opzioni, o ferma il programma che la usa."
     }
   },
   "services": {

@@ -9,7 +9,8 @@ Two uses:
    after a restart, a rule in between), the user is told.
 
 Not reviewed, not for main: an experiment against a receiver library's
-API (no release, no docs).
+API (no release, no docs). Built on aio-syslog-netflow 1.2.0 from PyPI.
+Off unless switched on in the options (page "Syslog").
 
 Sources (not checked on a device, see the CLAUDE.md rule 2):
 - Gateway lines: the library's preset rule ``gateway_status`` (SFOS syslog
@@ -21,7 +22,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import timedelta
 from typing import Any, Final
 
@@ -135,14 +136,20 @@ class SyslogReceiver:
 
     @callback
     def _on_batch(self, batch: asnf.Batch) -> None:
-        for event in self._events.feed(batch):
-            # A state rule's event is a change, or a repeat once the
-            # cooldown is over: only a change goes on the bus.
+        self._fire(self._events.feed(batch))
+
+    @callback
+    def _fire(self, events: Iterable[asnf.Event]) -> None:
+        for event in events:
+            # A state rule's event is a change, or the same state again
+            # after a restart of the detector (previous None): only a
+            # change of what this receiver knows goes on the bus.
             if event.key is None or event.state is None:
                 continue  # a gateway line of another form
             state = event.state.lower()
             if self.gateways.get(event.key) == state:
                 continue
+            previous = self.gateways.get(event.key)
             self.gateways[event.key] = state
             self.gateway_changes += 1
             self.hass.bus.async_fire(
@@ -151,6 +158,7 @@ class SyslogReceiver:
                     "entry_id": self.entry.entry_id,
                     "gateway": event.key,
                     "state": state,
+                    "previous": previous,
                     "at": event.last,
                 },
             )
@@ -159,8 +167,12 @@ class SyslogReceiver:
     def _async_check_health(self, _now: Any = None) -> None:
         if self._handle is None:
             return
-        # Detector groups past their cooldown; prune keeps no state for
-        # them, so the next line of a gateway is an event again.
+        # A change the rule's max_per_minute held back (a gateway flapping
+        # fast) comes from due() once the rule has room, even if the
+        # gateway then stays quiet (library 1.0.0b1, integration guide 7).
+        self._fire(self._events.due(self._clock()))
+        # Drops groups past their cooldown; since 1.0.0b2 it keeps the
+        # groups that remember a gateway's state.
         self._events.prune()
         health = self._handle.health()
         if _SILENCE.intersection(health.problems):
@@ -198,6 +210,12 @@ class SyslogReceiver:
             "stats": self._handle.stats(),
             "gateways": len(self.gateways),
             "gateway_changes": self.gateway_changes,
+            # The detector's counters, as the integration guide asks.
+            # ambiguous (1.1.0): gateway lines left out because a field the
+            # rule reads came twice (threat model I10, injected pairs).
+            "events_ambiguous": self._events.ambiguous,
+            "events_evicted": self._events.evicted,
+            "events_evicted_cooling": self._events.evicted_cooling,
             "events_limited": self._events.limited,
             "events_suppressed": self._events.suppressed,
         }

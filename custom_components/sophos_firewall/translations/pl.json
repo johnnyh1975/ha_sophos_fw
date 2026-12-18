@@ -133,6 +133,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "syslog": "Syslog (prototyp)",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "syslog": "Odbieranie sysloga zapory: zmiany bramy jako zdarzenia i powiadomienie, gdy przestanie wysyłać. Domyślnie wyłączone.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "syslog": "Syslog (prototyp)",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "syslog": "Odbieranie sysloga zapory: zmiany bramy jako zdarzenia i powiadomienie, gdy przestanie wysyłać. Domyślnie wyłączone.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
           "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC."
         }
+      },
+      "syslog": {
+        "title": "Syslog (prototyp)",
+        "description": "Home Assistant nasłuchuje sysloga zapory na porcie UDP. Na zaporze dodaj serwer syslog w System services > Log settings z adresem Home Assistant i tym portem, format Standard, i zaznacz co najmniej Events i System Health.\n\nTo eksperyment, który może się zmienić lub zniknąć.",
+        "data": {
+          "syslog_enabled": "Odbieraj syslog",
+          "syslog_port": "Port UDP",
+          "syslog_source": "Adres nadawcy zapory"
+        },
+        "data_description": {
+          "syslog_enabled": "Domyślnie wyłączone. Po włączeniu nasłuchiwanie na porcie zaczyna się po zapisaniu.",
+          "syslog_port": "Porty poniżej 1024 wymagają dodatkowych uprawnień; 5140 jest wolny w większości systemów.",
+          "syslog_source": "Adres IP, z którego zapora wysyła syslog. Pozostaw puste, aby użyć {host}. Nazwa hosta nie jest akceptowana."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
       "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
-      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika."
+      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
+      "syslog_invalid_port": "Tego portu nie można użyć.",
+      "syslog_port_in_use": "Inny program już używa tego portu.",
+      "syslog_port_privileged": "Home Assistant nie może otwierać portów poniżej 1024. Wybierz wyższy port.",
+      "syslog_bind_unavailable": "Ten adres nie istnieje na hoście Home Assistant.",
+      "syslog_port_used_by_other": "Inna integracja już nasłuchuje na tym porcie z innymi ustawieniami.",
+      "syslog_invalid_source": "Wpisz adres IP zapory, a nie nazwę hosta."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title}: reguła kontroli rodzicielskiej zawiera inne obiekty",
       "description": "Reguła kontroli rodzicielskiej **{rule}** ma sieci źródłowe, których nie wybrano w Home Assistant: {objects}. Są blokowane zawsze, gdy reguła jest włączona, i żaden przełącznik tego nie pokazuje.\n\nUsuń je z reguły na zaporze albo wybierz je w opcjach integracji, w sekcji **Kontrola rodzicielska**, jeśli mają dostać przełącznik."
+    },
+    "syslog_silent": {
+      "title": "Brak sysloga z {title}",
+      "description": "Home Assistant od ponad {minutes} minut nie otrzymał żadnych linii syslog z zapory na porcie UDP {port} (ostatnia linia: {last_seen} temu). Sprawdź serwer syslog na zaporze (System services > Log settings): musi wskazywać adres Home Assistant i port {port} oraz być włączony."
+    },
+    "syslog_port_unavailable": {
+      "title": "Port syslog {port} niedostępny dla {title}",
+      "description": "Odbiór sysloga nie mógł się uruchomić na porcie UDP {port} ({reason}). Wybierz inny port w opcjach lub zatrzymaj program, który go używa."
     }
   },
   "services": {

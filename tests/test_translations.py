@@ -230,6 +230,8 @@ def test_issue_translations_exist() -> None:
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects",
+                # PROTOTYPE: syslog receiver (syslog_receiver.py)
+                "port", "minutes", "last_seen", "reason",
             }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"
 

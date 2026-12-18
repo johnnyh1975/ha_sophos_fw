@@ -133,6 +133,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "syslog": "Syslog (prototype)",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "syslog": "Recevoir le syslog du pare-feu : changements de passerelle comme événements, et un avis quand il n'envoie plus rien. Désactivé par défaut.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "syslog": "Syslog (prototype)",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "syslog": "Recevoir le syslog du pare-feu : changements de passerelle comme événements, et un avis quand il n'envoie plus rien. Désactivé par défaut.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "La règle que gère Home Assistant. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
           "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC."
         }
+      },
+      "syslog": {
+        "title": "Syslog (prototype)",
+        "description": "Home Assistant écoute le syslog du pare-feu sur un port UDP. Sur le pare-feu, ajoutez un serveur syslog sous System services > Log settings avec l'adresse de Home Assistant et ce port, format Standard, et cochez au moins Events et System Health.\n\nC'est une expérience, qui peut changer ou disparaître.",
+        "data": {
+          "syslog_enabled": "Recevoir le syslog",
+          "syslog_port": "Port UDP",
+          "syslog_source": "Adresse d'envoi du pare-feu"
+        },
+        "data_description": {
+          "syslog_enabled": "Désactivé par défaut. Une fois activé, l'écoute sur le port commence après l'enregistrement.",
+          "syslog_port": "Les ports inférieurs à 1024 demandent des droits particuliers ; 5140 est libre sur la plupart des systèmes.",
+          "syslog_source": "L'adresse IP depuis laquelle le pare-feu envoie le syslog. Laissez vide pour utiliser {host}. Un nom d'hôte n'est pas accepté."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names} : figure aussi dans une liste MAC choisie. Son propre interrupteur pourrait indiquer « autorisé » alors que la liste le bloque ; choisissez soit l'appareil, soit la liste.",
       "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
-      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur."
+      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
+      "syslog_invalid_port": "Ce port ne peut pas être utilisé.",
+      "syslog_port_in_use": "Un autre programme utilise déjà ce port.",
+      "syslog_port_privileged": "Home Assistant ne peut pas ouvrir de ports inférieurs à 1024. Choisissez un port plus élevé.",
+      "syslog_bind_unavailable": "Cette adresse n'existe pas sur l'hôte de Home Assistant.",
+      "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres réglages.",
+      "syslog_invalid_source": "Saisissez l'adresse IP du pare-feu, pas un nom d'hôte."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title} : la règle de contrôle parental contient d'autres objets",
       "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
+    },
+    "syslog_silent": {
+      "title": "Aucun syslog de {title}",
+      "description": "Home Assistant n'a reçu aucune ligne syslog du pare-feu sur le port UDP {port} depuis plus de {minutes} minutes (dernière ligne : il y a {last_seen}). Vérifiez le serveur syslog sur le pare-feu (System services > Log settings) : il doit pointer vers l'adresse de Home Assistant et le port {port}, et être activé."
+    },
+    "syslog_port_unavailable": {
+      "title": "Port syslog {port} indisponible pour {title}",
+      "description": "La réception syslog n'a pas pu démarrer sur le port UDP {port} ({reason}). Choisissez un autre port dans les options, ou arrêtez le programme qui l'utilise."
     }
   },
   "services": {

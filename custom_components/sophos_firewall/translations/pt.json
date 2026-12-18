@@ -133,6 +133,7 @@
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "syslog": "Syslog (protótipo)",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
@@ -140,6 +141,7 @@
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "syslog": "Receber o syslog da firewall: mudanças de gateway como eventos e um aviso quando deixa de enviar. Desligado por predefinição.",
           "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
         }
       },
@@ -151,6 +153,7 @@
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "syslog": "Syslog (protótipo)",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
@@ -158,6 +161,7 @@
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "syslog": "Receber o syslog da firewall: mudanças de gateway como eventos e um aviso quando deixa de enviar. Desligado por predefinição.",
           "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
         }
       },
@@ -312,6 +316,20 @@
           "parental_rule": "A regra que o Home Assistant gere. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
           "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC."
         }
+      },
+      "syslog": {
+        "title": "Syslog (protótipo)",
+        "description": "O Home Assistant escuta o syslog da firewall numa porta UDP. Na firewall, adicione um servidor syslog em System services > Log settings com o endereço do Home Assistant e esta porta, formato Standard, e marque pelo menos Events e System Health.\n\nIsto é uma experiência e pode mudar ou desaparecer.",
+        "data": {
+          "syslog_enabled": "Receber syslog",
+          "syslog_port": "Porta UDP",
+          "syslog_source": "Endereço de envio da firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Desligado por predefinição. Ligado, a escuta na porta começa depois de guardar.",
+          "syslog_port": "Portas abaixo de 1024 precisam de permissões especiais; 5140 está livre na maioria dos sistemas.",
+          "syslog_source": "O endereço IP a partir do qual a firewall envia syslog. Deixe vazio para usar {host}. Um nome de anfitrião não é aceite."
+        }
       }
     },
     "error": {
@@ -324,7 +342,13 @@
       "parental_overlap": "{names}: também está numa lista MAC escolhida. O seu próprio interruptor poderia mostrar «permitido» enquanto a lista o bloqueia, por isso escolha o dispositivo ou a lista.",
       "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
       "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
-      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor."
+      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
+      "syslog_invalid_port": "Esta porta não pode ser usada.",
+      "syslog_port_in_use": "Outro programa já usa esta porta.",
+      "syslog_port_privileged": "O Home Assistant não pode abrir portas abaixo de 1024. Escolha uma porta mais alta.",
+      "syslog_bind_unavailable": "Este endereço não existe no anfitrião do Home Assistant.",
+      "syslog_port_used_by_other": "Outra integração já escuta nesta porta com outras definições.",
+      "syslog_invalid_source": "Introduza o endereço IP da firewall, não um nome de anfitrião."
     }
   },
   "entity": {
@@ -679,6 +703,14 @@
     "parental_foreign_source": {
       "title": "{title}: a regra de controlo parental contém outros objetos",
       "description": "A regra de controlo parental **{rule}** tem redes de origem que não foram escolhidas no Home Assistant: {objects}. Ficam bloqueadas sempre que a regra está ativa, e nenhum interruptor o mostra.\n\nRemova-as da regra na firewall, ou escolha-as nas opções da integração, em **Controlo parental**, se devem ter um interruptor."
+    },
+    "syslog_silent": {
+      "title": "Sem syslog de {title}",
+      "description": "O Home Assistant não recebeu linhas de syslog da firewall na porta UDP {port} há mais de {minutes} minutos (última linha: há {last_seen}). Verifique o servidor syslog na firewall (System services > Log settings): deve apontar para o endereço do Home Assistant e a porta {port}, e estar ligado."
+    },
+    "syslog_port_unavailable": {
+      "title": "Porta syslog {port} indisponível para {title}",
+      "description": "A receção de syslog não pôde iniciar na porta UDP {port} ({reason}). Escolha outra porta nas opções ou pare o programa que a usa."
     }
   },
   "services": {

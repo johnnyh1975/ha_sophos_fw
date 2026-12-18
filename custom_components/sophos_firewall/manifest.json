@@ -12,7 +12,7 @@
   "issue_tracker": "https://github.com/johnnyh1975/ha_sophos_fw/issues",
   "requirements": [
     "pysnmp>=7.1.21,<8",
-    "aio-syslog-netflow @ git+https://github.com/johnnyh1975/aio-syslog-netflow@895df6b"
+    "aio-syslog-netflow==1.2.0"
   ],
   "version": "1.5.0b1"
 }

@@ -134,6 +134,13 @@ from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
+from .syslog_receiver import (
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    DEFAULT_SYSLOG_PORT,
+    async_test_port,
+)
 from .sophos_client import (
     SophosAccessError,
     SophosAPIError,
@@ -932,7 +939,7 @@ class SophosOptionsFlow(OptionsFlow):
         unsaved = self._options != dict(self.config_entry.options)
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
-        menu = ["snmp", "write_access", "parental_control", "data", "save"]
+        menu = ["snmp", "write_access", "parental_control", "data", "syslog", "save"]
         return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
@@ -1147,6 +1154,56 @@ class SophosOptionsFlow(OptionsFlow):
             ),
             errors=errors,
             description_placeholders=placeholders,
+        )
+
+    async def async_step_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """PROTOTYPE: receive the firewall's syslog (off by default).
+
+        When switched on, the port is bound for a moment to test it; while
+        the entry already listens there, the test shares that listener.
+        """
+        options = self._options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            enabled = bool(user_input[CONF_SYSLOG_ENABLED])
+            port = int(user_input[CONF_SYSLOG_PORT])
+            source = str(user_input.get(CONF_SYSLOG_SOURCE) or "").strip()
+            if enabled:
+                error = await async_test_port(
+                    self.config_entry, port, source or self.config_entry.data[CONF_HOST]
+                )
+                if error is not None:
+                    errors[CONF_SYSLOG_SOURCE if error == "invalid_source" else CONF_SYSLOG_PORT] = (
+                        f"syslog_{error}"
+                    )
+            if not errors:
+                return await self._update({
+                    CONF_SYSLOG_ENABLED: enabled,
+                    CONF_SYSLOG_PORT: port,
+                    CONF_SYSLOG_SOURCE: source,
+                })
+        shown: Mapping[str, Any] = user_input if user_input is not None else options
+        schema = vol.Schema({
+            vol.Required(
+                CONF_SYSLOG_ENABLED, default=bool(shown.get(CONF_SYSLOG_ENABLED, False))
+            ): bool,
+            vol.Required(
+                CONF_SYSLOG_PORT, default=int(shown.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
+            ): NumberSelector(
+                NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
+            ),
+            vol.Optional(
+                CONF_SYSLOG_SOURCE,
+                description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE) or ""},
+            ): TextSelector(),
+        })
+        return self.async_show_form(
+            step_id="syslog",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"host": str(self.config_entry.data[CONF_HOST])},
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
