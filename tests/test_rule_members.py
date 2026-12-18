@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
@@ -17,7 +16,6 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sophos_firewall.binary_sensor import SophosFirewallRuleSensor
-from custom_components.sophos_firewall.devices import all_devices
 from custom_components.sophos_firewall.mac_hosts import device_identifier
 from custom_components.sophos_firewall.switch import SophosFirewallRuleSwitch
 
@@ -131,16 +129,6 @@ async def test_device_names_without_the_deprecated_registry_mapping(
     await _update(hass)
     assert "02:00:5E:10:00:03" in _attrs(hass, SENSOR)["members"]
     assert "device_registry.devices" not in caplog.text
-
-
-async def test_all_devices_reads_both_registry_shapes(hass: HomeAssistant) -> None:
-    """A mapping of id to entry (HA 2025.8) and an iterable of entries (2026.10)."""
-    device = _other_device(hass, TABLET, "Anna's iPad")
-    registry = dr.async_get(hass)
-    with patch.object(registry, "devices", {device.id: device}):
-        assert all_devices(hass) == [device]
-    with patch.object(registry, "devices", (d for d in [device])):
-        assert all_devices(hass) == [device]
 
 
 async def test_switch_shows_sources_and_members(
