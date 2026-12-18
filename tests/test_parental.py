@@ -832,6 +832,8 @@ async def test_without_a_rule_the_menu_starts_the_setup(
     )
     assert entry.options["parental_rule"] == RULE
     assert entry.options["poll_xml_fw_rules"] is True
+    # Saving reloads the entry; let it finish, as the other saving tests do.
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_with_a_rule_the_menu_shows_the_everyday_items(
