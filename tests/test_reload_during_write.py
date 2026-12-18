@@ -188,3 +188,25 @@ async def test_removing_the_entry_drops_its_slot(
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.entry_id not in hass.data[_SLOTS]
+
+
+async def test_stopping_during_the_wait_still_closes_the_session(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Home Assistant cancels background tasks when it stops; the close task
+    then closes the session itself (#195 review)."""
+    entry = await _setup(hass)
+    session = xml_api.session
+    assert session is not None
+    async with entry.runtime_data.xml.client.request_slot():  # a write still running
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await asyncio.sleep(0.05)
+        closers = [
+            task for task in hass._background_tasks
+            if task.get_name().startswith(f"{DOMAIN} close session")
+        ]
+        assert len(closers) == 1
+        closers[0].cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await closers[0]
+        assert session.closed

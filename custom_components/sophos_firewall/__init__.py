@@ -351,6 +351,12 @@ async def _async_close_when_free(
     try:
         async with asyncio.timeout(XML_SESSION_CLOSE_WAIT):
             await slot.acquire()
+    except asyncio.CancelledError:
+        # Home Assistant stops while the old write still runs: its close
+        # listener went with the unload, so close here, or aiohttp warns
+        # "Unclosed client session" (#195 review).
+        await session.close()
+        raise
     except TimeoutError:
         _LOGGER.info(
             "%s: a write was still running %d s after the entry was unloaded; "
