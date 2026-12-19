@@ -67,7 +67,8 @@ def _suggested(result: Any) -> dict[str, Any]:
 
 
 @pytest.fixture
-def v3_agent(snmp_agent: FakeSnmpAgent) -> FakeSnmpAgent:
+def v3_agent(snmp_agent: FakeSnmpAgent, snmp_waits_for_answers: None) -> FakeSnmpAgent:
+    """An SNMPv3 agent; answers are waited for (conftest)."""
     snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
     return snmp_agent
 
@@ -263,8 +264,10 @@ async def test_snmp_v3_errors_and_recovery(
         # (conftest's SNMP_RETRIES = 1). 0.3 s is three pysnmp timer ticks; on
         # a busy CI runner that was sometimes too short, and the flow said
         # "no answer" instead of "authentication failed" (main 13.12.2026,
-        # #173 15.12.2026). They keep conftest's 1 s and return at once.
+        # #173 15.12.2026).
         monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)
+    # The answering cases keep v3_agent's long timeout (conftest's
+    # snmp_waits_for_answers) and return as soon as the report arrives.
     # Replies come later than the silent cases' timeout, as on a busy runner:
     # an answer must still count as one.
     v3_agent.reply_delay = 0.35

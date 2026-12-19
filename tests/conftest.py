@@ -45,6 +45,24 @@ def fast_snmp() -> Generator[None]:
         yield
 
 
+@pytest.fixture
+def snmp_waits_for_answers() -> Generator[None]:
+    """A timeout no busy runner reaches, for SNMPv3 tests that get an answer.
+
+    SNMPv3 needs engine discovery and the authenticated request, two round
+    trips through the event loop shared with Home Assistant, in one attempt
+    (SNMP_RETRIES = 1 above). On the HA 2025.8 CI runner that sometimes took
+    longer than fast_snmp's 1 s, and an answer was reported as silence
+    (#193, #203 CI, 19.12.2026). An answer ends the wait, so this costs
+    nothing on a fast runner.
+    """
+    with (
+        patch(f"{SNMP_MODULE}.SNMP_TIMEOUT", 10),
+        patch(f"{SNMP_MODULE}.SNMP_OPERATION_BUDGET", 15),
+    ):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def reset_unknown_value_log() -> Generator[None]:
     """Unknown ENUM values are logged once per HA process; isolate tests."""
