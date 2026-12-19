@@ -380,7 +380,9 @@ back the timer of the last confirmed change, if it had one. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
 logged once, and the write is tried again after every successful poll until
 the firewall confirms it. Turning *Allow changes* off removes the switches,
-and their running timers end without writing anything.
+and their running timers stop. Home Assistant keeps their restore data for 7
+days: if *Allow changes* is turned on again within that time, an overdue
+timer runs at once and writes its end state.
 
 **Known limitation:** an end write the firewall keeps refusing (for example
 because the rule was renamed on the firewall) is retried after every

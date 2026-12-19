@@ -317,8 +317,9 @@ with a tap on their switch, otherwise the block would never come back.
 default); *Select per child* adds the select described below.
 Turning *Allow changes* off or removing the integration is not checked
 like this: a child blocked then stays blocked, running pauses and
-"allowed for a while" end without being undone, and the switches, the
-"Internet blocked" sensor and the repair notices disappear. Allow everyone
+"allowed for a while" stop, and the switches, the "Internet blocked" sensor
+and the repair notices disappear. Turned on again within 7 days, an overdue
+pause or "allowed for a while" ends at once. Allow everyone
 first.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
