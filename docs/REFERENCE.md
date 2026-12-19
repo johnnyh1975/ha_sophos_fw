@@ -499,6 +499,14 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 
 ## Known limitations
 
+- **No presence detection:** the integration doesn't tell whether a device is
+  home. The firewall's neighbour table (SNMP, IP-MIB) was measured on two
+  firewalls and is no reliable source: a wired device that is there all day
+  shows only `stale`, a phone that had left stayed `reachable` for 10
+  minutes, and a phone at home dropped out for 3 minutes
+  ([#78](https://github.com/johnnyh1975/ha_sophos_fw/issues/78)). Use the
+  integration of your access points, the Home Assistant Companion app, or
+  the Ping integration with a fixed DHCP address for the device.
 - **Remembered certificate and several addresses:** *Applies to:* "Verify TLS
   certificate" off, with a host name that resolves to more than one address
   (IPv4 and IPv6, say). If one address presents a changed certificate and the

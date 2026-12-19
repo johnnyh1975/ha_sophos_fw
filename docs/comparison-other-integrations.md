@@ -128,6 +128,11 @@ As of 2026-12-05. Background for the roadmap in [#66](https://github.com/johnnyh
 
 **Lessons:**
 - Research a presence source in the SFOS XML API. This is the biggest gap.
+  Done in [#78](https://github.com/johnnyh1975/ha_sophos_fw/issues/78): the
+  XML API has none, and the SNMP neighbour table is no reliable presence
+  source (measured on two firewalls), so none is planned. A firewall source
+  that sees clients directly, such as Sophos access points reporting their
+  clients, would change that.
 - Never copy the pfSense trick: polling must not change the firewall.
 - OpenWrt's `via_device` per access point is a building block for the network overview (roadmap 8).
 
