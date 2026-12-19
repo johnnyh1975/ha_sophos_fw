@@ -386,7 +386,9 @@ class SophosFirewallRuleSwitch(_SophosWriteSwitch[SophosXmlCoordinator]):
 
     _attr_translation_key = "firewall_rule"
     # MAC addresses of unknown devices; the sources are history enough (R67).
-    _unrecorded_attributes = frozenset({"pending", "members"})
+    # Built on the base class's set, so a new one there is left out here too
+    # (#189 review).
+    _unrecorded_attributes = _SophosWriteSwitch._unrecorded_attributes | {"members"}
     _change_kind = KIND_FIREWALL_RULE
 
     def __init__(self, coordinator: SophosXmlCoordinator, rule: FirewallRule) -> None:
