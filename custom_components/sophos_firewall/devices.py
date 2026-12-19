@@ -7,7 +7,7 @@ Home Assistant 2025.8, the oldest supported version, and 2026.12.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -69,3 +69,19 @@ def entry_device(hass: HomeAssistant, entry: ConfigEntry, identifier: str) -> dr
         if (DOMAIN, identifier) in device.identifiers:
             return device
     return None
+
+
+def all_devices(hass: HomeAssistant) -> Iterable[dr.DeviceEntry]:
+    """Every device in Home Assistant's device registry.
+
+    HA 2026.10 turns DeviceRegistry.devices into a view that yields the
+    entries when iterated and reports every mapping use, .values() included
+    ("breaks_in_ha_version 2027.9.0"; homeassistant/helpers/
+    device_registry.py, _DeprecatedDeviceRegistryItemsView, 2026.10.4). In
+    HA 2025.8, the oldest supported version, it is a mapping, and iterating
+    it yields device ids.
+    """
+    devices: Any = dr.async_get(hass).devices
+    if isinstance(devices, Mapping):
+        return list(devices.values())
+    return list(devices)

@@ -28,7 +28,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, EP_MAC_HOSTS, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
-from .devices import build_device_info, remove_entry_device, via_firewall
+from .devices import all_devices, build_device_info, remove_entry_device, via_firewall
 from .models import MacHost
 
 _LOGGER = logging.getLogger(__name__)
@@ -123,3 +123,50 @@ def device_removable(
         return False
     hosts = current_hosts(coordinator)
     return hosts is not None and name not in hosts
+
+
+def _device_names(hass: HomeAssistant, macs: set[str]) -> dict[str, str]:
+    """The Home Assistant name of the device behind each MAC address.
+
+    A device of another integration (UniFi, FRITZ!Box, ESPHome …) wins over
+    this integration's own MAC host device: its name is the one the user
+    knows the device by. Since HA 2026.8 both exist side by side with the same
+    connection (see the module docstring); before, they are one device.
+    """
+    best: dict[str, tuple[bool, str]] = {}  # MAC -> (is own device, name)
+    for device in all_devices(hass):
+        name = device.name_by_user or device.name
+        if not name:
+            continue
+        is_own = any(domain == DOMAIN for domain, _ in device.identifiers)
+        for kind, value in device.connections:
+            if kind == dr.CONNECTION_NETWORK_MAC and value in macs:
+                if value not in best or (best[value][0] and not is_own):
+                    best[value] = (is_own, name)
+    names = {mac: name for mac, (_, name) in best.items()}
+    return names
+
+
+@callback
+def rule_members(
+    hass: HomeAssistant, coordinator: SophosXmlCoordinator, sources: tuple[str, ...]
+) -> list[str] | None:
+    """The devices behind a rule's MAC hosts and MAC lists (R67, #49).
+
+    Each MAC address of a MAC host or MAC list among ``sources`` is shown by
+    the name of its Home Assistant device, or as the address itself when no
+    device has it. Other sources (IP hosts, networks …) are not expanded: the
+    integration does not read them. None while the MAC hosts are not known
+    (option off, or the last fetch failed).
+    """
+    hosts = current_hosts(coordinator)
+    if hosts is None:
+        return None
+    macs = [mac for source in sources if source in hosts for mac in hosts[source].macs]
+    names = _device_names(hass, {dr.format_mac(mac) for mac in macs})
+    members: list[str] = []
+    for mac in macs:
+        member = names.get(dr.format_mac(mac), mac)
+        if member not in members:
+            members.append(member)
+    return members
