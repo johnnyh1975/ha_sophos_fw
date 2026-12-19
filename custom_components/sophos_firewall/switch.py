@@ -541,6 +541,16 @@ class SophosInternetAccessSwitch(
         )
         self._timed: TimedAccess | None = None
         self._unsub_timer: CALLBACK_TYPE | None = None
+        # Each change gets the next number. Only the latest may put a timer
+        # back after its write failed, and what it puts back is the timer
+        # of the latest confirmed write (#192 review, findings 1 and 2).
+        self._generation = 0
+        self._settled: TimedAccess | None = None
+        self._settled_generation = 0
+        # The write when the time is up is running; a poll must not start
+        # a second one (#192 review, findings 3 and 5).
+        self._reverting = False
+        self._revert_warned: TimedAccess | None = None
 
     @property
     def suggested_object_id(self) -> str:
@@ -595,8 +605,10 @@ class SophosInternetAccessSwitch(
         async_dispatcher_send(self.hass, internet_access_signal(self.coordinator.config_entry, self._name))
         last = await self.async_get_last_extra_data()
         if last is not None and (timed := TimedAccess.from_dict(last.as_dict())) is not None:
-            # Also when the time ran out while Home Assistant was down: then
-            # the timer fires at once and writes the end state.
+            # Also when the time ran out while Home Assistant was down, or
+            # its end write had not gone through: then the timer fires at
+            # once and writes the end state.
+            self._settled = timed
             self._start_timer(timed)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -621,14 +633,17 @@ class SophosInternetAccessSwitch(
 
         The caller's rights are checked before the timer is touched: a
         refused call must not end a pause or an "allowed for a while"
-        (#185 review). A failed write puts the timer back that ran before,
-        because the switch flips back to the state it belongs to; a later
-        call's timer is left alone.
+        (#185 review). When the write fails, the switch flips back to the
+        state of the latest confirmed write, so the timer of that write
+        comes back with it. Only the latest change does this: an earlier
+        one that fails later must not undo it (#192 review, findings 1
+        and 2).
         """
         if context is not None:
             self.async_set_context(context)
         await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
-        before = self._timed
+        self._generation += 1
+        generation = self._generation
         mine: TimedAccess | None = None
         self._cancel_timer()
         if duration is not None:
@@ -639,12 +654,14 @@ class SophosInternetAccessSwitch(
         try:
             await self._set(allowed)
         except HomeAssistantError:
-            if self._timed is mine:
+            if self._generation == generation:
                 self._cancel_timer()
-                if before is not None:
-                    self._start_timer(before)
+                if self._settled is not None:
+                    self._start_timer(self._settled)
                 self.async_write_ha_state()
             raise
+        if generation > self._settled_generation:
+            self._settled, self._settled_generation = mine, generation
 
     @callback
     def _start_timer(self, timed: TimedAccess) -> None:
@@ -665,29 +682,68 @@ class SophosInternetAccessSwitch(
 
     @callback
     def _expired(self, _now: datetime) -> None:
+        """The time is up: write the end state.
+
+        The timer stays until that write is confirmed. If it fails, the
+        next successful poll tries again, a restart or reload too (restore
+        data), and ``until`` stays in the past meanwhile, so the dashboard
+        shows that the change is still owed. This is the one write nobody
+        watches (#192 review, findings 3 and 5).
+        """
         self._unsub_timer = None
-        timed, self._timed = self._timed, None
-        if timed is None:
+        timed = self._timed
+        if timed is None or self._reverting:
             return
         if self.is_on == timed.revert_to:
             # Changed in between, on the firewall or by a write that this
             # timer did not see: nothing to undo.
-            self.async_write_ha_state()
+            self._settle_end(timed)
             return
+        self._reverting = True
         self.hass.async_create_background_task(
-            self._revert(timed.revert_to), f"sophos_firewall timer {self.entity_id}"
+            self._revert(timed), f"sophos_firewall timer {self.entity_id}"
         )
 
-    async def _revert(self, target: bool) -> None:
+    @callback
+    def _settle_end(self, timed: TimedAccess) -> None:
+        """The end state is reached: the timer is done, unless replaced."""
+        if self._timed is timed:
+            self._timed = None
+        if self._settled is timed:
+            self._settled = None
+        self.async_write_ha_state()
+
+    async def _revert(self, timed: TimedAccess) -> None:
         # No user: the time running out is the integration's own doing.
         self.async_set_context(Context())
+        generation = self._generation
         try:
-            await self._set(target)
+            await self._set(timed.revert_to)
         except HomeAssistantError as err:
-            _LOGGER.warning(
-                "Could not %s %s when its time ran out: %s",
-                "allow" if target else "block", self._name, err,
+            # Warned once per timer; the retries after each poll log at debug.
+            log = _LOGGER.debug if self._revert_warned is timed else _LOGGER.warning
+            self._revert_warned = timed
+            log(
+                "Could not %s %s when its time ran out, will try again after the next "
+                "successful poll: %s",
+                "allow" if timed.revert_to else "block", self._name, err,
             )
+        else:
+            if self._generation == generation:
+                self._settle_end(timed)
+        finally:
+            self._reverting = False
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        timed = self._timed
+        if (
+            timed is not None and self._unsub_timer is None and not self._reverting
+            and self.coordinator.last_update_success
+        ):
+            # An end write that failed: try again now that the firewall answers.
+            self._expired(dt_util.utcnow())
 
 
 @dataclass(frozen=True, slots=True)

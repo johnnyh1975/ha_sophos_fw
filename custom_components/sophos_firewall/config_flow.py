@@ -1068,6 +1068,10 @@ class SophosOptionsFlow(OptionsFlow):
                 errors["base"] = "parental_still_blocked"
                 placeholders["names"] = ", ".join(left)
                 options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
+            elif left := self._allowed_for_a_while(options.get(CONF_PARENTAL_RULE), rule, chosen):
+                errors["base"] = "parental_timer_running"
+                placeholders["names"] = ", ".join(left)
+                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
             else:
                 changes: dict[str, Any] = {
                     CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
@@ -1122,6 +1126,24 @@ class SophosOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="parental_control", data_schema=vol.Schema(schema),
             errors=errors, description_placeholders=placeholders,
+        )
+
+    def _allowed_for_a_while(
+        self, old_rule: str | None, new_rule: str, new_devices: list[str]
+    ) -> list[str]:
+        """Children "allowed for a while" who would lose their switch.
+
+        The timer goes with the switch, so the block would never come back
+        (#192 review, finding 6). A pause is covered by ``stranded``: a
+        paused child is blocked.
+        """
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return []
+        keep = set(new_devices) if new_rule == old_rule else set()
+        return sorted(
+            name
+            for name, switch in self.config_entry.runtime_data.internet_access.items()
+            if (timed := switch.timed) is not None and not timed.revert_to and name not in keep
         )
 
     async def _read_parental_objects(

@@ -24,6 +24,7 @@ from typing import Any, NoReturn
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -463,11 +464,15 @@ async def _targets(hass: HomeAssistant, call: ServiceCall) -> set[str]:
 async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
     """Allow or block parental-control children, optionally for a while (R19).
 
-    Every target must be an "Internet access" switch of a loaded entry; the
+    Every entity named directly must be an "Internet access" switch of a
+    loaded entry. From devices and areas only those switches are taken, as
+    Home Assistant's own entity actions do: a child's device also holds its
+    pause button and MAC address sensor (#192 review, finding 4). The
     switches then write one after another (the client's request slot) and
     each undoes its change when the time is up.
     """
     registry = er.async_get(hass)
+    named = set(call.data.get(ATTR_ENTITY_ID) or ())
     switches = []
     for entity_id in sorted(await _targets(hass, call)):
         switch = None
@@ -480,6 +485,8 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
                     name = entity.unique_id.removeprefix(prefix)
                     switch = entry.runtime_data.internet_access.get(name)
         if switch is None:
+            if entity_id not in named:
+                continue
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="not_internet_access",
@@ -500,9 +507,22 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         *(switch.async_set_access(allowed, duration, call.context) for switch in switches),
         return_exceptions=True,
     )
-    for result in results:
-        if isinstance(result, BaseException):
-            raise result
+    failed = [result for result in results if isinstance(result, BaseException)]
+    if not failed:
+        return
+    done = [
+        switch.entity_id for switch, result in zip(switches, results, strict=True)
+        if not isinstance(result, BaseException)
+    ]
+    if not done:
+        raise failed[0]
+    # Some went through: say which, so nobody assumes nothing changed
+    # (#192 review, finding 7). Those keep their change and their timer.
+    raise HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="internet_access_partly",
+        translation_placeholders={"done": ", ".join(done), "error": str(failed[0])},
+    ) from failed[0]
 
 
 def async_setup_services(hass: HomeAssistant) -> None:

@@ -328,7 +328,8 @@
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
-      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left."
+      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
+      "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back."
     }
   },
   "entity": {
@@ -645,6 +646,9 @@
     },
     "no_internet_access_target": {
       "message": "Choose at least one Internet access switch."
+    },
+    "internet_access_partly": {
+      "message": "Changed: {done}. The others were not: {error}"
     }
   },
   "issues": {

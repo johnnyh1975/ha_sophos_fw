@@ -328,7 +328,8 @@
       "parental_overlap": "{names}: também está numa lista MAC escolhida. O seu próprio interruptor poderia mostrar «permitido» enquanto a lista o bloqueia, por isso escolha o dispositivo ou a lista.",
       "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
       "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
-      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor."
+      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
+      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria."
     }
   },
   "entity": {
@@ -645,6 +646,9 @@
     },
     "no_internet_access_target": {
       "message": "Escolha pelo menos um interruptor Acesso à internet."
+    },
+    "internet_access_partly": {
+      "message": "Alterado: {done}. Os outros não: {error}"
     }
   },
   "issues": {

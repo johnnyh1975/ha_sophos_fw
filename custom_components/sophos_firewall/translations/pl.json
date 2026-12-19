@@ -328,7 +328,8 @@
       "parental_overlap": "{names}: jest też na wybranej liście MAC. Jego własny przełącznik mógłby pokazywać „dozwolony”, gdy lista go blokuje, więc wybierz urządzenie albo listę.",
       "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
-      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika."
+      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
+      "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci."
     }
   },
   "entity": {
@@ -645,6 +646,9 @@
     },
     "no_internet_access_target": {
       "message": "Wybierz co najmniej jeden przełącznik Dostęp do internetu."
+    },
+    "internet_access_partly": {
+      "message": "Zmieniono: {done}. Pozostałych nie: {error}"
     }
   },
   "issues": {

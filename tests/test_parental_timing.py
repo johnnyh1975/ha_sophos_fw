@@ -17,6 +17,9 @@ from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON, STATE_UNAVA
 from homeassistant.core import Context, Event, HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
@@ -170,17 +173,54 @@ async def test_a_refused_pause_keeps_no_timer(
     assert state.attributes["until"] is None
 
 
-async def test_a_refused_write_when_the_time_is_up_is_logged(
+async def test_a_refused_write_when_the_time_is_up_is_tried_again(
     hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """The one write nobody watches keeps its timer until it goes through
+    (#192 review, finding 3)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _press(hass)
+    until = hass.states.get(KIDS).attributes["until"]
+    xml_api.reject_sets.add("FirewallRule")
+    await _later(hass, freezer, 61)
+    assert "Could not allow Kids Devices when its time ran out" in caplog.text
+    state = hass.states.get(KIDS)
+    assert state.state == STATE_OFF
+    assert state.attributes["until"] == until  # still owed, and shown
+    # Refused again at the next poll: tried, but warned only once.
+    caplog.clear()
+    await _later(hass, freezer, 5)
+    assert not [
+        r for r in caplog.records if r.levelname == "WARNING" and "Could not allow" in r.message
+    ]
+    assert hass.states.get(KIDS).attributes["until"] == until
+    # The firewall takes it again: the next poll writes it.
+    xml_api.reject_sets.discard("FirewallRule")
+    await _later(hass, freezer, 5)
+    state = hass.states.get(KIDS)
+    assert state.state == STATE_ON
+    assert state.attributes["until"] is None
+    assert _sources(xml_api) is None
+
+
+async def test_an_owed_end_write_survives_a_reload(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """A reload before the end write went through keeps it (finding 5)."""
     _add_rule(xml_api)
     await setup_entry(hass, _entry())
     await _press(hass)
     xml_api.reject_sets.add("FirewallRule")
     await _later(hass, freezer, 61)
-    assert "Could not allow Kids Devices when its time ran out" in caplog.text
     assert hass.states.get(KIDS).state == STATE_OFF
+    xml_api.reject_sets.discard("FirewallRule")
+    await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    state = hass.states.get(KIDS)
+    assert state.state == STATE_ON
+    assert state.attributes["until"] is None
 
 
 @pytest.mark.usefixtures("hass_owner_user")
@@ -571,3 +611,131 @@ async def test_action_checks_every_target_before_writing(
     with pytest.raises(ServiceValidationError):
         await _action(hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": False})
     assert xml_api.count("set", "FirewallRule") == 0
+
+
+def _kids_switch(hass: HomeAssistant) -> Any:
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    return entry.runtime_data.internet_access["Kids Devices"]
+
+
+async def test_a_failed_earlier_tap_does_not_bring_back_an_old_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Pause running, "allow" fails while a later "block" goes through: the
+    pause must not come back and later allow (#192 review, finding 1)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _press(hass)
+    switch = _kids_switch(hass)
+    assert switch.timed is not None
+    xml_api.delay = 0.05
+    xml_api.reject_sets.add("FirewallRule")
+    answer = xml_api._answer
+
+    def reject_once(*args: Any) -> Any:
+        result = answer(*args)
+        if xml_api.requests[-1][0] == "set":
+            xml_api.reject_sets.discard("FirewallRule")
+        return result
+
+    xml_api._answer = reject_once  # type: ignore[method-assign]
+    sets = xml_api.count("set", "FirewallRule")
+    first = hass.async_create_task(switch.async_set_access(True, None, None))
+    while xml_api.count("set", "FirewallRule") == sets and xml_api.in_flight == 0:
+        await asyncio.sleep(0.01)
+    await asyncio.sleep(0.01)
+    second = hass.async_create_task(switch.async_set_access(False, None, None))
+    with pytest.raises(HomeAssistantError):
+        await first
+    await second
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _sources(xml_api) == ["Kids Devices"]
+    assert switch.timed is None
+    assert hass.states.get(KIDS).attributes["until"] is None
+
+
+async def test_two_failed_joined_presses_leave_no_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Both fail: the second must not put the first one's timer back (finding 2)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    switch = _kids_switch(hass)
+    xml_api.delay = 0.05
+    xml_api.reject_sets.add("FirewallRule")
+    first = hass.async_create_task(switch.async_set_access(False, timedelta(hours=1), None))
+    while xml_api.count("set", "FirewallRule") == 0 and xml_api.in_flight == 0:
+        await asyncio.sleep(0.01)
+    await asyncio.sleep(0.01)
+    second = hass.async_create_task(switch.async_set_access(False, timedelta(hours=2), None))
+    for task in (first, second):
+        with pytest.raises(HomeAssistantError):
+            await task
+    await hass.async_block_till_done(wait_background_tasks=True)
+    state = hass.states.get(KIDS)
+    assert state.state == STATE_ON
+    assert switch.timed is None
+    assert state.attributes["until"] is None
+
+
+async def test_action_on_a_device_or_area_takes_only_its_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The child's device also holds the pause button (finding 4)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    device_id = er.async_get(hass).async_get(KIDS).device_id
+    assert device_id is not None
+    await _action(hass, {"device_id": device_id, "allowed": False, "duration": "01:00:00"})
+    assert _sources(xml_api) == ["Kids Devices"]
+    assert hass.states.get(KIDS).attributes["until"] is not None
+    area = ar.async_get(hass).async_create("Kids room")
+    dr.async_get(hass).async_update_device(device_id, area_id=area.id)
+    await _action(hass, {"area_id": area.id, "allowed": True})
+    assert _sources(xml_api) is None
+    assert hass.states.get(KIDS).attributes["until"] is None
+
+
+async def test_action_names_the_targets_it_changed_when_one_fails(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Kids Devices is written, the Shelly Plug refused (finding 7)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    answer = xml_api._answer
+    sets = xml_api.count("set", "FirewallRule")
+
+    def reject_second(*args: Any) -> Any:
+        if xml_api.count("set", "FirewallRule") > sets:
+            xml_api.reject_sets.add("FirewallRule")
+        return answer(*args)
+
+    xml_api._answer = reject_second  # type: ignore[method-assign]
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": False})
+    assert err.value.translation_key == "internet_access_partly"
+    assert err.value.translation_placeholders["done"] == KIDS
+    assert _sources(xml_api) == ["Kids Devices"]
+
+
+
+async def test_options_refuse_to_drop_a_child_allowed_for_a_while(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Its timer would go with the switch, the block never come back (finding 6)."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": True, "duration": "01:00:00"})
+    result = await _open(hass, entry.entry_id, "parental_control")
+    data = {"parental_rule": RULE, "parental_devices": ["Shelly Plug"]}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "parental_timer_running"}
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    # Ended by a tap: the same change goes through.
+    await _switch(hass, KIDS, True)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["type"] is FlowResultType.MENU
