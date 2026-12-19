@@ -39,9 +39,10 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
+from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -134,6 +135,7 @@ from .const import (
 )
 from . import certificate
 from . import session as xml_session
+from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
@@ -1019,6 +1021,120 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_parental_control(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Parental control: the settings, or create what they need first.
+
+        Without Allow changes the page only says to turn that on: parental
+        control writes the firewall.
+        """
+        if not self._options.get(CONF_WRITE_ACCESS, False):
+            if user_input is not None:
+                return await self.async_step_init()
+            return self.async_show_form(
+                step_id="parental_control", data_schema=vol.Schema({}),
+                errors={"base": "parental_needs_write"},
+            )
+        # The creates write to the firewall at once, so they need "Allow
+        # changes" as saved, not just ticked in this dialog (#185 review).
+        if not self.config_entry.options.get(CONF_WRITE_ACCESS, False):
+            return self.async_show_menu(
+                step_id="parental_control", menu_options=["parental_settings", "back"]
+            )
+        # The menu follows the setup (#175, Tim's answer of 18.12.2026, then
+        # Jean-Christoph's pick): without a block rule it starts a short
+        # setup, the rule first (create one or pick one), then the children.
+        # With a rule it shows what is needed day to day, and changing the
+        # rule moves to the end. Creating and picking end on the same
+        # settings, so the switches and checks of #185 don't change.
+        if not self._options.get(CONF_PARENTAL_RULE):
+            menu = ["parental_new_rule", "parental_pick_rule", "back"]
+        else:
+            menu = ["parental_settings", "parental_new_list", "parental_block_rule", "back"]
+        return self.async_show_menu(step_id="parental_control", menu_options=menu)
+
+    async def async_step_parental_block_rule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the block rule: let Home Assistant make one, or pick one."""
+        return self.async_show_menu(
+            step_id="parental_block_rule",
+            menu_options=["parental_new_rule", "parental_pick_rule", "parental_back"],
+        )
+
+    async def async_step_parental_children(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The setup's second step: a child's new MAC list, or existing objects."""
+        return self.async_show_menu(
+            step_id="parental_children",
+            menu_options=["parental_new_list", "parental_settings", "parental_back"],
+        )
+
+    async def async_step_parental_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Return to the parental-control menu; nothing changes."""
+        return await self.async_step_parental_control()
+
+    async def async_step_parental_pick_rule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick a block rule the firewall already has; the children follow.
+
+        Refused like the settings page while it would leave a blocked child
+        without a switch (parental.stranded).
+        """
+        if self._parental_objects is None or user_input is not None:
+            try:
+                self._parental_objects = await self._read_parental_objects()
+            except SophosError as err:
+                _LOGGER.debug("Parental control: could not read the firewall: %s", err)
+        if self._parental_objects is None:
+            if user_input is not None:
+                return await self.async_step_init()
+            return self.async_show_form(
+                step_id="parental_pick_rule", data_schema=vol.Schema({}),
+                errors={"base": "parental_cannot_read"},
+            )
+        rules, _hosts = self._parental_objects
+        errors: dict[str, str] = {}
+        placeholders = {"names": ""}
+        if user_input is not None:
+            rule = str(user_input[CONF_PARENTAL_RULE])
+            saved = self.config_entry.options
+            if left := stranded(
+                rules, saved.get(CONF_PARENTAL_RULE), saved.get(CONF_PARENTAL_DEVICES, ()),
+                rule, self._options.get(CONF_PARENTAL_DEVICES, ()),
+            ):
+                errors["base"] = "parental_still_blocked"
+                placeholders["names"] = ", ".join(left)
+            elif left := self._allowed_for_a_while(
+                saved.get(CONF_PARENTAL_RULE), rule,
+                list(self._options.get(CONF_PARENTAL_DEVICES, ())),
+            ):
+                errors["base"] = "parental_timer_running"
+                placeholders["names"] = ", ".join(left)
+            else:
+                self._working = {
+                    **self._options, CONF_PARENTAL_RULE: rule,
+                    CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True,
+                }
+                return await self.async_step_parental_children()
+        current = self._options.get(CONF_PARENTAL_RULE) or ""
+        key = (
+            vol.Required(CONF_PARENTAL_RULE, default=current) if current in rules
+            else vol.Required(CONF_PARENTAL_RULE)
+        )
+        return self.async_show_form(
+            step_id="parental_pick_rule",
+            data_schema=vol.Schema({key: SelectSelector(SelectSelectorConfig(
+                options=list(rules), mode=SelectSelectorMode.DROPDOWN, sort=True,
+            ))}),
+            errors=errors, description_placeholders=placeholders,
+        )
+
+    async def async_step_parental_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """The block rule and who gets an "Internet access" switch (R12, #175).
 
         Rules and MAC hosts are read from the firewall when the page opens,
@@ -1029,14 +1145,6 @@ class SophosOptionsFlow(OptionsFlow):
         since the page opened, and the check for stranded children needs
         the rule as it is now.
         """
-        if not self._options.get(CONF_WRITE_ACCESS, False):
-            # Parental control writes the firewall: only with Allow changes.
-            if user_input is not None:
-                return await self.async_step_init()
-            return self.async_show_form(
-                step_id="parental_control", data_schema=vol.Schema({}),
-                errors={"base": "parental_needs_write"},
-            )
         if self._parental_objects is None or user_input is not None:
             try:
                 self._parental_objects = await self._read_parental_objects()
@@ -1046,7 +1154,7 @@ class SophosOptionsFlow(OptionsFlow):
             if user_input is not None:
                 return await self.async_step_init()
             return self.async_show_form(
-                step_id="parental_control", data_schema=vol.Schema({}),
+                step_id="parental_settings", data_schema=vol.Schema({}),
                 errors={"base": "parental_cannot_read"},
             )
         rules, hosts = self._parental_objects
@@ -1124,8 +1232,161 @@ class SophosOptionsFlow(OptionsFlow):
             ): BooleanSelector(),
         }
         return self.async_show_form(
-            step_id="parental_control", data_schema=vol.Schema(schema),
+            step_id="parental_settings", data_schema=vol.Schema(schema),
             errors=errors, description_placeholders=placeholders,
+        )
+
+    async def async_step_parental_new_rule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the block rule on the firewall (⚗️ untested on a firewall).
+
+        Drop, from the chosen zone to the chosen zone, first of all rules,
+        switched off (SophosClient.create_block_rule). It becomes the picked
+        block rule, and the children follow. Refused before anything is
+        created while it would leave a blocked child of the old rule without
+        a switch (parental.stranded).
+        """
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return await self._parental_unreadable(user_input, "parental_new_rule")
+        if user_input == {}:  # Submit on the "could not be read" page
+            return await self.async_step_init()
+        client: SophosClient = self.config_entry.runtime_data.xml.client
+        errors: dict[str, str] = {}
+        placeholders = {"error": "", "names": ""}
+        if user_input is not None:
+            name = str(user_input[CONF_NAME]).strip()
+            saved = self.config_entry.options
+            try:
+                if saved.get(CONF_PARENTAL_RULE):
+                    objects = await self._read_parental_objects()
+                    if left := stranded(
+                        objects[0] if objects else {}, saved.get(CONF_PARENTAL_RULE),
+                        saved.get(CONF_PARENTAL_DEVICES, ()),
+                        name, self._options.get(CONF_PARENTAL_DEVICES, ()),
+                    ):
+                        errors["base"] = "parental_still_blocked"
+                        placeholders["names"] = ", ".join(left)
+                if not errors and (left := self._allowed_for_a_while(
+                    saved.get(CONF_PARENTAL_RULE), name,
+                    list(self._options.get(CONF_PARENTAL_DEVICES, ())),
+                )):
+                    errors["base"] = "parental_timer_running"
+                    placeholders["names"] = ", ".join(left)
+                if not errors:
+                    await client.create_block_rule(
+                        name, user_input["source_zone"], user_input["destination_zone"]
+                    )
+            except SophosError as err:
+                errors["base"] = "parental_create_failed"
+                placeholders["error"] = str(err)
+            if not errors:
+                self._working = {
+                    **self._options, CONF_PARENTAL_RULE: name,
+                    CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True,
+                }
+                self._parental_objects = None  # read the new rule
+                return await self.async_step_parental_children()
+        try:
+            zones = await client.get_zone_names()
+        except SophosError as err:
+            _LOGGER.debug("Parental control: could not read the zones: %s", err)
+            return await self._parental_unreadable(user_input, "parental_new_rule")
+        defaults = user_input or {}
+        schema: dict[vol.Marker, Any] = {
+            vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, PARENTAL_RULE_NAME)):
+                TextSelector(),
+        }
+        for key, wanted in (("source_zone", "LAN"), ("destination_zone", "WAN")):
+            default = defaults.get(key) or (wanted if wanted in zones else (zones or [""])[0])
+            schema[vol.Required(key, default=default)] = SelectSelector(SelectSelectorConfig(
+                options=zones, mode=SelectSelectorMode.DROPDOWN,
+            ))
+        return self.async_show_form(
+            step_id="parental_new_rule", data_schema=vol.Schema(schema),
+            errors=errors, description_placeholders=placeholders,
+        )
+
+    async def async_step_parental_new_list(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a MAC list for one child (⚗️ untested on a firewall).
+
+        The addresses come from the devices Home Assistant knows a MAC address
+        of (FRITZ!Box, UniFi, ESPHome …) and from addresses typed in. The new
+        list gets an "Internet access" switch at once.
+        """
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return await self._parental_unreadable(user_input, "parental_new_list")
+        if user_input == {}:  # Submit on the "could not be read" page
+            return await self.async_step_init()
+        known = _known_macs(self.hass)
+        errors: dict[str, str] = {}
+        placeholders = {"error": "", "mac": "", "names": ""}
+        if user_input is not None:
+            name = str(user_input[CONF_NAME]).strip()
+            macs = [mac for mac in user_input.get("devices", ()) if mac in known]
+            for typed in _split_macs(user_input.get("other_macs", "")):
+                if (mac := _normal_mac(typed)) is None:
+                    errors["other_macs"] = "parental_bad_mac"
+                    placeholders["mac"] = typed
+                    break
+                macs.append(mac)
+            macs = list(dict.fromkeys(macs))
+            if not errors and not macs:
+                errors["base"] = "parental_list_empty"
+            if not errors:
+                client: SophosClient = self.config_entry.runtime_data.xml.client
+                try:
+                    # A chosen single device that is also in the new list
+                    # would get two switches that can disagree (#185 review).
+                    hosts = dict(await client.get_mac_hosts())
+                    hosts[name] = MacHost(name=name, description=None, is_list=True, macs=tuple(macs))
+                    chosen = [*self._options.get(CONF_PARENTAL_DEVICES, ()), name]
+                    if clash := overlaps(hosts, chosen):
+                        errors["base"] = "parental_overlap"
+                        placeholders["names"] = ", ".join(clash)
+                    else:
+                        await client.create_mac_list(name, macs)
+                except SophosError as err:
+                    errors["base"] = "parental_create_failed"
+                    placeholders["error"] = str(err)
+                if not errors:
+                    devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
+                    self._working = {
+                        **self._options, CONF_PARENTAL_DEVICES: [*devices, name],
+                        CONF_POLL_XML_MAC_HOSTS: True,
+                    }
+                    self._parental_objects = None  # read the new list
+                    return await self.async_step_parental_settings()
+        defaults = user_input or {}
+        schema = {
+            vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): TextSelector(),
+            vol.Optional("devices", default=list(defaults.get("devices", ()))):
+                SelectSelector(SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=mac, label=f"{label} ({mac})")
+                        for mac, label in sorted(known.items(), key=lambda i: i[1].casefold())
+                    ],
+                    multiple=True, mode=SelectSelectorMode.DROPDOWN,
+                )),
+            vol.Optional("other_macs", default=defaults.get("other_macs", "")): TextSelector(),
+        }
+        return self.async_show_form(
+            step_id="parental_new_list", data_schema=vol.Schema(schema),
+            errors=errors, description_placeholders=placeholders,
+        )
+
+    async def _parental_unreadable(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> ConfigFlowResult:
+        """The page when the firewall can't be read; Submit returns to the menu."""
+        if user_input is not None:
+            return await self.async_step_init()
+        return self.async_show_form(
+            step_id=step_id, data_schema=vol.Schema({}),
+            errors={"base": "parental_cannot_read"},
+            description_placeholders={"error": "", "mac": "", "names": ""},
         )
 
     def _allowed_for_a_while(
@@ -1260,3 +1521,31 @@ class SophosOptionsFlow(OptionsFlow):
         options = _with_snmp_settings(self._options, settings)
         self._working = {**options, CONF_SNMP_ENABLED: True}
         return await self.async_step_init()
+
+
+#: Name proposed for the block rule the integration creates.
+PARENTAL_RULE_NAME = "Home Assistant parental control"
+
+
+def _normal_mac(text: str) -> str | None:
+    """A MAC address as SFOS stores it (uppercase with colons, #49), or None."""
+    digits = "".join(ch for ch in text if ch not in ":-. ").upper()
+    if len(digits) != 12 or any(ch not in "0123456789ABCDEF" for ch in digits):
+        return None
+    return ":".join(digits[i:i + 2] for i in range(0, 12, 2))
+
+
+def _split_macs(text: str) -> list[str]:
+    """Addresses typed into one field, separated by commas, semicolons or spaces."""
+    return [part for part in text.replace(";", ",").replace(" ", ",").split(",") if part]
+
+
+def _known_macs(hass: HomeAssistant) -> dict[str, str]:
+    """MAC address (as SFOS stores it) to the name of the HA device that has it."""
+    known: dict[str, str] = {}
+    for device in all_devices(hass):
+        name = device.name_by_user or device.name
+        for kind, value in device.connections:
+            if kind == dr.CONNECTION_NETWORK_MAC and name and (mac := _normal_mac(value)):
+                known.setdefault(mac, name)
+    return known

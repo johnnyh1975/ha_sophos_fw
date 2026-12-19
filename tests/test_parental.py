@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sophos_firewall import logbook
 from custom_components.sophos_firewall.changes import EVENT_CHANGE
@@ -452,6 +453,26 @@ async def _open(hass: HomeAssistant, entry_id: str, *path: str) -> dict[str, Any
     return result
 
 
+async def _settings(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
+    """The settings page as the menu leads to it.
+
+    With a block rule it is in the parental-control menu. Without one the
+    setup comes first: pick the rule, then "Choose existing ..." (#175).
+    """
+    result = await _open(hass, entry_id, "parental_control")
+    if "parental_settings" not in result["menu_options"]:
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "parental_pick_rule"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"parental_rule": RULE}
+        )
+        assert result["step_id"] == "parental_children", result
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_settings"}
+    )
+
+
 async def test_parental_control_without_allow_changes_says_what_to_turn_on(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -479,8 +500,13 @@ async def test_parental_control_without_allow_changes_says_what_to_turn_on(
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "parental_control"}
     )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {}
+    assert result["type"] is FlowResultType.MENU
+    # Ticked but not saved: the creates, which write at once, stay hidden.
+    assert result["menu_options"] == ["parental_settings", "back"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "back"}
+    )
+    assert result["step_id"] == "unsaved"
 
 
 async def test_options_page_lists_rules_and_hosts_and_saves(
@@ -489,7 +515,7 @@ async def test_options_page_lists_rules_and_hosts_and_saves(
     _add_rule(xml_api)
     entry = make_entry(snmp_enabled=False, write_access=True)
     await setup_entry(hass, entry)
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     schema = {str(key): value for key, value in result["data_schema"].schema.items()}
     assert set(schema["parental_rule"].config["options"]) == {
@@ -534,7 +560,7 @@ async def test_options_refuse_to_strand_a_blocked_child(
     data: dict[str, Any] = {"parental_devices": devices}
     if rule:
         data["parental_rule"] = rule
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "parental_still_blocked"}
@@ -554,7 +580,7 @@ async def test_options_keep_a_blocked_child_that_stays_chosen(
     entry = _entry()
     await setup_entry(hass, entry)
     await _switch(hass, KIDS, False)
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
     )
@@ -568,7 +594,7 @@ async def test_options_refuse_a_device_that_is_also_in_a_list(
     _add_rule(xml_api)
     entry = make_entry(snmp_enabled=False, write_access=True)
     await setup_entry(hass, entry)
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {"parental_rule": RULE, "parental_devices": ["Kids Devices", "Kids Tablet"]},
@@ -585,7 +611,20 @@ async def test_options_page_when_the_firewall_cannot_be_read(
     entry = make_entry(snmp_enabled=False, write_access=True)
     await setup_entry(hass, entry)
     xml_api.broken_gets.add("MACHost")
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_pick_rule")
+    assert result["errors"] == {"base": "parental_cannot_read"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.MENU
+
+
+async def test_settings_when_the_firewall_cannot_be_read(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    xml_api.broken_gets.add("MACHost")
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_settings")
     assert result["errors"] == {"base": "parental_cannot_read"}
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.MENU
@@ -599,3 +638,256 @@ def test_overlaps_compare_addresses_in_any_notation() -> None:
     }
     assert overlaps(hosts, ["Anna", "Tablet", "TV"]) == ["Tablet"]
     assert overlaps(hosts, ["Tablet", "TV"]) == []
+
+
+# ── Creating the rule and a child's list (⚗️ untested on a firewall) ──────────
+
+
+async def test_create_the_block_rule_at_the_top(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
+    assert result["type"] is FlowResultType.FORM
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert schema["name"].default() == "Home Assistant parental control"
+    assert schema["source_zone"].default() == "LAN"
+    assert schema["destination_zone"].default() == "WAN"
+    zones = {str(k): v for k, v in result["data_schema"].schema.items()}["source_zone"]
+    assert zones.config["options"] == ["LAN", "WAN", "DMZ", "VPN", "Guest", "IoT"]
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": f" {RULE} ", "source_zone": "Guest", "destination_zone": "WAN"},
+    )
+    # Next: the children, then who gets a switch, with the new rule chosen.
+    assert result["step_id"] == "parental_children"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_settings"}
+    )
+    assert result["step_id"] == "parental_settings"
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert schema["parental_rule"].description == {"suggested_value": RULE}
+    rule = _rule(xml_api)
+    assert xml_api.records["FirewallRule"][0] is rule
+    assert rule["Status"] == "Disable"
+    assert rule["Position"] == "Top"
+    assert rule["NetworkPolicy"]["Action"] == "Drop"
+    assert rule["NetworkPolicy"]["SourceZones"] == {"Zone": "Guest"}
+    assert rule["NetworkPolicy"]["DestinationZones"] == {"Zone": "WAN"}
+    assert "SourceNetworks" not in rule["NetworkPolicy"]
+    # The old first rule now follows it.
+    assert xml_api.records["FirewallRule"][1]["After"] == {"Name": RULE}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "save"}
+    )
+    assert entry.options["parental_rule"] == RULE
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(KIDS) is not None
+    assert _issues(hass) == {}  # first of all rules, drops, nothing foreign
+
+
+async def test_create_rule_refused_shows_the_firewalls_reason(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Block Guest", "source_zone": "LAN", "destination_zone": "WAN"},
+    )
+    assert result["errors"] == {"base": "parental_create_failed"}
+    assert "same name already exists" in result["description_placeholders"]["error"]
+    assert "parental_rule" not in entry.options
+
+
+async def test_create_rule_when_the_zones_cannot_be_read(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    xml_api.broken_gets.add("Zone")
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
+    assert result["errors"] == {"base": "parental_cannot_read"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.MENU
+
+
+async def test_add_a_child_from_known_devices_and_typed_addresses(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    _add_rule(xml_api)
+    other = MockConfigEntry(domain="router_like", title="Router")
+    other.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=other.entry_id, name="Anna's iPad",
+        connections={(dr.CONNECTION_NETWORK_MAC, "02:00:5e:10:00:21")},
+    )
+    entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    devices = {str(k): v for k, v in result["data_schema"].schema.items()}["devices"]
+    labels = {o["value"]: o["label"] for o in devices.config["options"]}
+    assert labels["02:00:5E:10:00:21"] == "Anna's iPad (02:00:5E:10:00:21)"
+    # Without the registry mapping HA 2026.10 reports (devices.all_devices).
+    assert "device_registry.devices" not in caplog.text
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Anna", "devices": ["02:00:5E:10:00:21"],
+         "other_macs": "02-00-5e-10-00-22; 02:00:5E:10:00:21"},
+    )
+    assert result["step_id"] == "parental_settings"
+    created = next(h for h in xml_api.records["MACHost"] if h["Name"] == "Anna")
+    assert created["Type"] == "MACLIST"
+    assert created["MACList"] == {"MACAddress": ["02:00:5E:10:00:21", "02:00:5E:10:00:22"]}
+    # The new list is offered and already chosen for a switch.
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert "Anna" in schema["parental_devices"].default()
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug", "Anna"]},
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "save"}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("switch.anna_internet_access") is not None
+
+
+@pytest.mark.parametrize(
+    ("user_input", "errors", "mac"),
+    [
+        ({"name": "Anna"}, {"base": "parental_list_empty"}, ""),
+        ({"name": "Anna", "other_macs": "02:00:5E:10:00"}, {"other_macs": "parental_bad_mac"},
+         "02:00:5E:10:00"),
+        ({"name": "Kids Tablet", "other_macs": "02:00:5E:10:00:31"},
+         {"base": "parental_create_failed"}, ""),
+    ],
+)
+async def test_add_a_child_errors(
+    hass: HomeAssistant, xml_api: FakeSophosApi,
+    user_input: dict[str, Any], errors: dict[str, str], mac: str,
+) -> None:
+    entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    assert result["errors"] == errors
+    assert result["description_placeholders"]["mac"] == mac
+
+
+async def test_create_steps_need_a_running_entry(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)  # not set up
+    for path in (("parental_block_rule", "parental_new_rule"), ("parental_new_list",)):
+        result = await _open(hass, entry.entry_id, "parental_control", *path)
+        assert result["errors"] == {"base": "parental_cannot_read"}
+
+
+async def test_without_a_rule_the_menu_starts_the_setup(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Rule first (make or pick), then the children, then the switches (#175)."""
+    _add_rule(xml_api)
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control")
+    assert result["menu_options"] == ["parental_new_rule", "parental_pick_rule", "back"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_pick_rule"}
+    )
+    assert result["step_id"] == "parental_pick_rule"
+    rules = {str(k): v for k, v in result["data_schema"].schema.items()}["parental_rule"]
+    assert set(rules.config["options"]) == {RULE, "Allow LAN to IoT", "Block Guest"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"parental_rule": RULE}
+    )
+    assert result["menu_options"] == ["parental_new_list", "parental_settings", "parental_back"]
+    # Back: the rule is picked, so the everyday menu shows.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_back"}
+    )
+    assert result["menu_options"] == [
+        "parental_settings", "parental_new_list", "parental_block_rule", "back",
+    ]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_settings"}
+    )
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert schema["parental_rule"].description == {"suggested_value": RULE}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "save"}
+    )
+    assert entry.options["parental_rule"] == RULE
+    assert entry.options["poll_xml_fw_rules"] is True
+    # Saving reloads the entry; let it finish, as the other saving tests do.
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_with_a_rule_the_menu_shows_the_everyday_items(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_block_rule")
+    assert result["menu_options"] == ["parental_new_rule", "parental_pick_rule", "parental_back"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_pick_rule"}
+    )
+    # The current rule is preselected.
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert schema["parental_rule"].default() == RULE
+
+
+@pytest.mark.parametrize("step", ["parental_pick_rule", "parental_new_rule"])
+async def test_changing_the_rule_refuses_to_strand_a_blocked_child(
+    hass: HomeAssistant, xml_api: FakeSophosApi, step: str
+) -> None:
+    """Before a new rule is created or another one picked (#185 review)."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    before = len(xml_api.records["FirewallRule"])
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_block_rule", step)
+    data = (
+        {"parental_rule": "Block Guest"} if step == "parental_pick_rule"
+        else {"name": "New rule", "source_zone": "LAN", "destination_zone": "WAN"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["errors"] == {"base": "parental_still_blocked"}
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    assert len(xml_api.records["FirewallRule"]) == before
+
+    await _switch(hass, KIDS, True)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["step_id"] == "parental_children"
+
+
+async def test_add_a_child_refuses_a_chosen_device_in_the_new_list(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Shelly Plug is chosen on its own; a list with its MAC would overlap it."""
+    entry = _entry()
+    await setup_entry(hass, entry)
+    before = [h["Name"] for h in xml_api.records["MACHost"]]
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Anna", "other_macs": "02:00:5e:10:00:02"},
+    )
+    assert result["errors"] == {"base": "parental_overlap"}
+    assert result["description_placeholders"]["names"] == "Shelly Plug"
+    assert [h["Name"] for h in xml_api.records["MACHost"]] == before

@@ -31,7 +31,7 @@ from custom_components.sophos_firewall.switch import TimedAccess
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
-from .test_parental import KIDS, PLUG, RULE, _add_rule, _collect, _entry, _open, _sources, _switch
+from .test_parental import KIDS, PLUG, RULE, _add_rule, _collect, _entry, _open, _settings, _sources, _switch
 
 PAUSE = "button.kids_devices_pause_internet"
 SELECT = "select.kids_devices_internet"
@@ -468,7 +468,7 @@ async def test_options_save_the_pause_and_the_select(
     _add_rule(xml_api)
     entry = _entry()
     await setup_entry(hass, entry)
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug"],
@@ -484,7 +484,7 @@ async def test_options_save_the_pause_and_the_select(
     assert hass.states.get(SELECT) is not None
 
     # Off again: the selects go, the buttons stay.
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
         "parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug"],
         "parental_pause_minutes": 30, "parental_select": False,
@@ -729,7 +729,7 @@ async def test_options_refuse_to_drop_a_child_allowed_for_a_while(
     await setup_entry(hass, entry)
     await _switch(hass, KIDS, False)
     await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": True, "duration": "01:00:00"})
-    result = await _open(hass, entry.entry_id, "parental_control")
+    result = await _settings(hass, entry.entry_id)
     data = {"parental_rule": RULE, "parental_devices": ["Shelly Plug"]}
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["type"] is FlowResultType.FORM
@@ -739,3 +739,29 @@ async def test_options_refuse_to_drop_a_child_allowed_for_a_while(
     await _switch(hass, KIDS, True)
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["type"] is FlowResultType.MENU
+
+
+@pytest.mark.parametrize("step", ["parental_pick_rule", "parental_new_rule"])
+async def test_a_new_rule_refuses_to_drop_a_child_allowed_for_a_while(
+    hass: HomeAssistant, xml_api: FakeSophosApi, step: str
+) -> None:
+    """Another rule ends every switch, and with it the timer (finding 6)."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": True, "duration": "01:00:00"})
+    before = len(xml_api.records["FirewallRule"])
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_block_rule", step)
+    data = (
+        {"parental_rule": "Block Guest"} if step == "parental_pick_rule"
+        else {"name": "New rule", "source_zone": "LAN", "destination_zone": "WAN"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["errors"] == {"base": "parental_timer_running"}
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    assert len(xml_api.records["FirewallRule"]) == before
+
+    await _switch(hass, KIDS, True)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["step_id"] == "parental_children"

@@ -230,6 +230,7 @@ XML_TAG_IP_HOST_GROUP  = "IPHostGroup"
 XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
+XML_TAG_ZONE           = "Zone"
 
 # ── SNMP OIDs (Sophos MIB: enterprises.2604.5.1.x) ───────────────────────────
 _BASE = "1.3.6.1.4.1.2604.5.1"

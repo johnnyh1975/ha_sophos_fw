@@ -111,6 +111,13 @@ DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
         {"Name": "Kids Devices", "Description": "", "Type": "MACLIST",
          "MACList": {"MACAddress": ["02:00:5E:10:00:01", "02:00:5E:10:00:03"]}},
     ],
+    # Shape: Sophos API documentation "Zone" (Name, Type); the default zones
+    # of SFOS plus the two custom ones the rules above use.
+    "Zone": [
+        {"Name": "LAN", "Type": "LAN"}, {"Name": "WAN", "Type": "WAN"},
+        {"Name": "DMZ", "Type": "DMZ"}, {"Name": "VPN", "Type": "VPN"},
+        {"Name": "Guest", "Type": "LAN"}, {"Name": "IoT", "Type": "LAN"},
+    ],
     "WebFilterURLGroup": [
         {"Name": "HA Blocked Sites", "Description": "", "IsDefault": "No",
          "URLlist": {"URL": ["games.example", "video.example"]}},
@@ -397,7 +404,14 @@ class FakeSophosApi:
                 return reply(f'{login}<{tag} transactionid=""><Status code="528">Trying to update default entities which are not editable.</Status></{tag}>')
             if index is None and set_op == "update":
                 return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>')
-            if index is None:
+            if index is None and tag == "FirewallRule" and new.get("Position") == "Top":
+                # A rule added at the top: the old first rule now follows it,
+                # as SFOS writes the order (Position/After, field data #175).
+                # The add itself is untested on a firewall.
+                if records:
+                    records[0] |= {"Position": "After", "After": {"Name": new["Name"]}}
+                records.insert(0, new)
+            elif index is None:
                 records.append(new)
             else:  # an update replaces the whole object
                 records[index] = new
