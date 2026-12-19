@@ -15,6 +15,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.sophos_firewall import mac_hosts
+
 from custom_components.sophos_firewall.binary_sensor import SophosFirewallRuleSensor
 from custom_components.sophos_firewall.mac_hosts import device_identifier
 from custom_components.sophos_firewall.switch import SophosFirewallRuleSwitch
@@ -165,3 +167,29 @@ def test_members_are_not_recorded() -> None:
     assert "members" in SophosFirewallRuleSensor._unrecorded_attributes
     assert "members" in SophosFirewallRuleSwitch._unrecorded_attributes
     assert "pending" in SophosFirewallRuleSwitch._unrecorded_attributes
+    # Everything the base class leaves out stays out here too (#189 review).
+    assert SophosFirewallRuleSwitch.__mro__[1]._unrecorded_attributes <= (
+        SophosFirewallRuleSwitch._unrecorded_attributes
+    )
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_a_rule_without_mac_sources_reads_no_devices(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The device registry is walked only for rules with a MAC source (#189 review)."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, poll_xml_mac_hosts=True))
+    calls: list[int] = []
+    real = mac_hosts.all_devices
+
+    def counting(hass: HomeAssistant) -> Any:
+        calls.append(1)
+        return real(hass)
+
+    monkeypatch.setattr(mac_hosts, "all_devices", counting)
+    coordinator = hass.config_entries.async_get_entry(ENTRY_ID).runtime_data.xml
+    assert mac_hosts.rule_members(hass, coordinator, ()) == []
+    assert mac_hosts.rule_members(hass, coordinator, ("Guest Devices",)) == []
+    assert calls == []
+    assert mac_hosts.rule_members(hass, coordinator, ("Kids Tablet",))
+    assert calls == [1]

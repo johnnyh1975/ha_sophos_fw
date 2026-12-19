@@ -163,6 +163,10 @@ def rule_members(
     if hosts is None:
         return None
     macs = [mac for source in sources if source in hosts for mac in hosts[source].macs]
+    if not macs:
+        # Most rules have no MAC source: skip the walk over the whole device
+        # registry, which runs for every rule on every state write (#189 review).
+        return []
     names = _device_names(hass, {dr.format_mac(mac) for mac in macs})
     members: list[str] = []
     for mac in macs:
