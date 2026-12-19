@@ -158,11 +158,20 @@ async def test_snmp_v3_never_answering_names_the_v3_user(
 
 
 async def test_rejected_snmp_v3_credentials_are_not_called_silence(
-    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A wrong SNMPv3 authentication password gets an answer, "Wrong SNMP PDU
     digest" (field data, 1.4.0b3 test, #129): the error says the agent rejects
     the credentials, not that it is silent. A silent agent keeps the old text."""
+    from custom_components.sophos_firewall import snmp_client
+
+    # The rejection is an answer: wait for it as long as a busy runner needs
+    # (conftest's 1 s was too short on the HA 2025.8 runner, #193). The
+    # agent's two answers (engine discovery, report) take longer than
+    # conftest's 1.5 s budget here.
+    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 10)
+    monkeypatch.setattr(snmp_client, "SNMP_OPERATION_BUDGET", 15)
     snmp_agent.add_v3_user("ha", "sha256", "authpass-new", "aes", "privpass1")
     entry = make_entry(
         snmp_protocol="v3", snmp_v3_user="ha", snmp_v3_auth_protocol="sha256",
@@ -170,11 +179,16 @@ async def test_rejected_snmp_v3_credentials_are_not_called_silence(
         snmp_v3_priv_key="privpass1",
     )
     await setup_entry(hass, entry)
+    snmp_agent.reply_delay = 0.8
     await _refresh_snmp(hass, entry)
     snmp = entry.runtime_data.snmp
     assert snmp.last_exception.translation_key == "snmp_credentials_rejected"
     assert "Wrong SNMP PDU digest" in snmp.last_exception.translation_placeholders["error"]
 
+    # The silent case waits out the timeout: back to conftest's short one.
+    snmp_agent.reply_delay = 0
+    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 1)
+    monkeypatch.setattr(snmp_client, "SNMP_OPERATION_BUDGET", 1.5)
     # drop_all acts after the USM check, so first let the credentials match.
     snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
     snmp_agent.drop_all = True

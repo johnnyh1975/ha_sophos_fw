@@ -263,8 +263,13 @@ async def test_snmp_v3_errors_and_recovery(
         # (conftest's SNMP_RETRIES = 1). 0.3 s is three pysnmp timer ticks; on
         # a busy CI runner that was sometimes too short, and the flow said
         # "no answer" instead of "authentication failed" (main 13.12.2026,
-        # #173 15.12.2026). They keep conftest's 1 s and return at once.
+        # #173 15.12.2026).
         monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)
+    else:
+        # The answering cases return as soon as the report arrives, so a long
+        # timeout costs nothing. Conftest's 1 s was still too short now and
+        # then on the HA 2025.8 runner (#193, 19.12.2026).
+        _wait_for_answers(monkeypatch)
     # Replies come later than the silent cases' timeout, as on a busy runner:
     # an answer must still count as one.
     v3_agent.reply_delay = 0.35
@@ -278,6 +283,14 @@ async def test_snmp_v3_errors_and_recovery(
     v3_agent.reply_delay = 0
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+def _wait_for_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A timeout no busy runner reaches, for SNMP cases that get an answer."""
+    from custom_components.sophos_firewall import snmp_client
+
+    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 10)
+    monkeypatch.setattr(snmp_client, "SNMP_OPERATION_BUDGET", 15)
 
 
 async def test_full_flow_with_snmp(
