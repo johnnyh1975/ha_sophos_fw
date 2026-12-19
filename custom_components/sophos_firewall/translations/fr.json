@@ -306,11 +306,15 @@
         "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
         "data": {
           "parental_rule": "Règle de blocage",
-          "parental_devices": "Interrupteurs d'accès à Internet"
+          "parental_devices": "Interrupteurs d'accès à Internet",
+          "parental_pause_minutes": "Durée de la pause (minutes)",
+          "parental_select": "Liste de choix par enfant"
         },
         "data_description": {
           "parental_rule": "La règle que gère Home Assistant. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
-          "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC."
+          "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC.",
+          "parental_pause_minutes": "Combien de temps le bouton *Mettre Internet en pause* d'un enfant bloque Internet.",
+          "parental_select": "Donne aussi à chaque enfant une liste de choix avec des durées, comme *Bloqué 1 heure*. L'action *Définir l'accès à Internet* fonctionne sans."
         }
       }
     },
@@ -324,7 +328,8 @@
       "parental_overlap": "{names} : figure aussi dans une liste MAC choisie. Son propre interrupteur pourrait indiquer « autorisé » alors que la liste le bloque ; choisissez soit l'appareil, soit la liste.",
       "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
-      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur."
+      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
+      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais."
     }
   },
   "entity": {
@@ -352,6 +357,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Mettre Internet en pause"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Autorisé",
+          "blocked": "Bloqué",
+          "blocked_30m": "Bloqué 30 minutes",
+          "blocked_1h": "Bloqué 1 heure",
+          "blocked_2h": "Bloqué 2 heures",
+          "allowed_30m": "Autorisé 30 minutes",
+          "allowed_1h": "Autorisé 1 heure"
+        }
       }
     },
     "sensor": {
@@ -526,7 +550,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Accès à Internet"
+        "name": "Accès à Internet",
+        "state_attributes": {
+          "until": {
+            "name": "Jusqu'à"
+          }
+        }
       }
     }
   },
@@ -608,6 +637,18 @@
     },
     "certificate_changed": {
       "message": "Le Sophos Firewall à {host} présente un autre certificat que celui confirmé pour lui. Confirmez le nouveau certificat dans Paramètres > Réparations."
+    },
+    "internet_access_switch_missing": {
+      "message": "L'interrupteur Accès à Internet de {name} est désactivé. Activez-le pour utiliser ceci."
+    },
+    "not_internet_access": {
+      "message": "{entity} n'est pas un interrupteur Accès à Internet d'un Sophos Firewall chargé."
+    },
+    "no_internet_access_target": {
+      "message": "Choisissez au moins un interrupteur Accès à Internet."
+    },
+    "internet_access_partly": {
+      "message": "Modifié : {done}. Les autres non : {error}"
     }
   },
   "issues": {
@@ -843,6 +884,20 @@
         "name": {
           "name": "Nom (remplace)",
           "description": "Laissez vide pour utiliser le nom de l'appareil (celui que vous lui avez donné, sinon celui de l'intégration). 60 caractères max., sans virgule."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Définir l'accès à Internet",
+      "description": "Autorise ou bloque Internet pour les enfants du contrôle parental, au besoin pour un temps : à la fin, l'inverse est réécrit. Les cibles sont des interrupteurs Accès à Internet. Nécessite le contrôle parental dans les options.",
+      "fields": {
+        "allowed": {
+          "name": "Autorisé",
+          "description": "Activé autorise Internet, désactivé le bloque."
+        },
+        "duration": {
+          "name": "Durée",
+          "description": "Combien de temps, de 1 minute à 7 jours. Ensuite l'inverse est réécrit. Vide : jusqu'au prochain changement."
         }
       }
     }

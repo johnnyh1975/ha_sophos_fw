@@ -306,11 +306,15 @@
         "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
         "data": {
           "parental_rule": "Block rule",
-          "parental_devices": "Internet access switches"
+          "parental_devices": "Internet access switches",
+          "parental_pause_minutes": "Pause length (minutes)",
+          "parental_select": "Select per child"
         },
         "data_description": {
           "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
-          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts."
+          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts.",
+          "parental_pause_minutes": "How long the *Pause internet* button of a child blocks the internet.",
+          "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*. The *Set internet access* action works without it."
         }
       }
     },
@@ -324,7 +328,8 @@
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
-      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left."
+      "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
+      "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back."
     }
   },
   "entity": {
@@ -352,6 +357,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Pause internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Allowed",
+          "blocked": "Blocked",
+          "blocked_30m": "Blocked for 30 minutes",
+          "blocked_1h": "Blocked for 1 hour",
+          "blocked_2h": "Blocked for 2 hours",
+          "allowed_30m": "Allowed for 30 minutes",
+          "allowed_1h": "Allowed for 1 hour"
+        }
       }
     },
     "sensor": {
@@ -526,7 +550,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Internet access"
+        "name": "Internet access",
+        "state_attributes": {
+          "until": {
+            "name": "Until"
+          }
+        }
       }
     }
   },
@@ -608,6 +637,18 @@
     },
     "certificate_changed": {
       "message": "The Sophos Firewall at {host} presents a different certificate than the one confirmed for it. Confirm the new certificate under Settings > Repairs."
+    },
+    "internet_access_switch_missing": {
+      "message": "The Internet access switch of {name} is disabled. Enable it to use this."
+    },
+    "not_internet_access": {
+      "message": "{entity} is not an Internet access switch of a loaded Sophos Firewall."
+    },
+    "no_internet_access_target": {
+      "message": "Choose at least one Internet access switch."
+    },
+    "internet_access_partly": {
+      "message": "Changed: {done}. The others were not: {error}"
     }
   },
   "issues": {
@@ -843,6 +884,20 @@
         "name": {
           "name": "Name (override)",
           "description": "Leave empty to use the device's name (the name you gave it, otherwise the integration's). Max. 60 characters, no comma."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Set internet access",
+      "description": "Allows or blocks the internet of parental-control children, optionally for a while: when the time is up, the opposite is written back. Targets are Internet access switches. Needs parental control in the options.",
+      "fields": {
+        "allowed": {
+          "name": "Allowed",
+          "description": "On allows the internet, off blocks it."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long, from 1 minute to 7 days. Afterwards the opposite is written back. Empty: until changed again."
         }
       }
     }
