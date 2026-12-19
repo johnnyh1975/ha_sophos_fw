@@ -311,8 +311,13 @@ firewall rules and MAC hosts. An empty *Block rule* turns parental control
 off and removes the switches. If a change would leave a child blocked in the
 old rule (another rule, a child taken off the list, parental control off),
 the page refuses to save and names who: turn their switches on first.
+The same goes for a child that is allowed only for a while: end that first
+with a tap on their switch, otherwise the block would never come back.
+*Pause length* sets how long the pause button blocks (60 minutes by
+default); *Select per child* adds the select described below.
 Turning *Allow changes* off or removing the integration is not checked
-like this: a child blocked then stays blocked, and the switches, the
+like this: a child blocked then stays blocked, running pauses and
+"allowed for a while" end without being undone, and the switches, the
 "Internet blocked" sensor and the repair notices disappear. Allow everyone
 first.
 
@@ -323,6 +328,18 @@ Like the other switches it shows the new state at once with an hourglass and
 flips back if the firewall refuses. Who may switch is set under [*Allow
 changes*](#allow-changes).
 
+- **For a while:** each child also gets a **Pause internet** button
+  (`button.anna_pause_internet`): it blocks for the pause length and allows
+  again when the time is up. With *Select per child* on, a select **Internet**
+  (`select.anna_internet`) offers Allowed, Blocked, Blocked for 30 minutes,
+  1 hour or 2 hours, Allowed for 30 minutes or 1 hour. In automations and
+  scripts, the action [`set_internet_access`](REFERENCE.md#actions) takes any
+  duration from 1 minute to 7 days. The switch shows the end time in its
+  attribute `until` and keeps it across a restart; if the time ran out while
+  Home Assistant was down, the change is undone right after the start. A tap
+  on the switch cancels the timer, and nothing is undone if the state was
+  changed in between. If the firewall refuses the change at the end time, it
+  is tried again after each successful poll.
 - **Who is offline now:** the sensor **Internet blocked** on the firewall
   device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
   hosts and names them, by their device names, in the attribute `blocked`.
