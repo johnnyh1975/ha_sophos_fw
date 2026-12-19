@@ -67,7 +67,8 @@ def _suggested(result: Any) -> dict[str, Any]:
 
 
 @pytest.fixture
-def v3_agent(snmp_agent: FakeSnmpAgent) -> FakeSnmpAgent:
+def v3_agent(snmp_agent: FakeSnmpAgent, snmp_waits_for_answers: None) -> FakeSnmpAgent:
+    """An SNMPv3 agent; answers are waited for (conftest)."""
     snmp_agent.add_v3_user("ha", "sha256", "authpass1", "aes", "privpass1")
     return snmp_agent
 
@@ -265,11 +266,8 @@ async def test_snmp_v3_errors_and_recovery(
         # "no answer" instead of "authentication failed" (main 13.12.2026,
         # #173 15.12.2026).
         monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 0.3)
-    else:
-        # The answering cases return as soon as the report arrives, so a long
-        # timeout costs nothing. Conftest's 1 s was still too short now and
-        # then on the HA 2025.8 runner (#193, 19.12.2026).
-        _wait_for_answers(monkeypatch)
+    # The answering cases keep v3_agent's long timeout (conftest's
+    # snmp_waits_for_answers) and return as soon as the report arrives.
     # Replies come later than the silent cases' timeout, as on a busy runner:
     # an answer must still count as one.
     v3_agent.reply_delay = 0.35
@@ -283,14 +281,6 @@ async def test_snmp_v3_errors_and_recovery(
     v3_agent.reply_delay = 0
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-
-
-def _wait_for_answers(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A timeout no busy runner reaches, for SNMP cases that get an answer."""
-    from custom_components.sophos_firewall import snmp_client
-
-    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 10)
-    monkeypatch.setattr(snmp_client, "SNMP_OPERATION_BUDGET", 15)
 
 
 async def test_full_flow_with_snmp(

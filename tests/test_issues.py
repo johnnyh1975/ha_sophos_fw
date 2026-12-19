@@ -170,7 +170,7 @@ async def test_rejected_snmp_v3_credentials_are_not_called_silence(
     # (conftest's 1 s was too short on the HA 2025.8 runner, #193). The
     # agent's two answers (engine discovery, report) take longer than
     # conftest's 1.5 s budget here.
-    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 10)
+    monkeypatch.setattr(snmp_client, "SNMP_TIMEOUT", 10)  # as snmp_waits_for_answers
     monkeypatch.setattr(snmp_client, "SNMP_OPERATION_BUDGET", 15)
     snmp_agent.add_v3_user("ha", "sha256", "authpass-new", "aes", "privpass1")
     entry = make_entry(

@@ -533,6 +533,7 @@ async def test_walk_stops_on_empty_answer_and_refuses_loops(
     ("auth", "priv"),
     [("sha256", "aes"), ("sha512", "aes"), ("sha512", "des"), ("md5", "none")],
 )
+@pytest.mark.usefixtures("snmp_waits_for_answers")
 async def test_snmp_v3_combinations(
     hass: HomeAssistant, snmp_agent: FakeSnmpAgent, auth: str, priv: str
 ) -> None:
@@ -550,6 +551,7 @@ async def test_snmp_v3_combinations(
     assert (await client.get_vpn_tunnels())["1"].name == "Azure-VPN"  # GETBULK too
 
 
+@pytest.mark.usefixtures("snmp_waits_for_answers")
 async def test_snmp_v3_wrong_user_is_an_auth_error(
     hass: HomeAssistant, snmp_agent: FakeSnmpAgent
 ) -> None:
