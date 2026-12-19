@@ -361,11 +361,15 @@
         "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
         "data": {
           "parental_rule": "Regra de bloqueio",
-          "parental_devices": "Interruptores de acesso à internet"
+          "parental_devices": "Interruptores de acesso à internet",
+          "parental_pause_minutes": "Duração da pausa (minutos)",
+          "parental_select": "Seletor por criança"
         },
         "data_description": {
           "parental_rule": "A regra que o Home Assistant gere. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
-          "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC."
+          "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC.",
+          "parental_pause_minutes": "Quanto tempo o botão *Pausar internet* de uma criança bloqueia a internet.",
+          "parental_select": "Dá também a cada criança um seletor com durações, como *Bloqueado 1 hora*. A ação *Definir acesso à internet* funciona sem ele."
         }
       },
       "parental_new_rule": {
@@ -409,7 +413,8 @@
       "parental_create_failed": "A firewall recusou: {error}",
       "parental_list_empty": "Escolha pelo menos um dispositivo ou escreva um endereço MAC.",
       "parental_bad_mac": "Não é um endereço MAC: {mac}",
-      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor."
+      "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
+      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria."
     }
   },
   "entity": {
@@ -437,6 +442,25 @@
       },
       "port_forward": {
         "name": "{name}"
+      }
+    },
+    "button": {
+      "internet_access_pause": {
+        "name": "Pausar internet"
+      }
+    },
+    "select": {
+      "internet_access_mode": {
+        "name": "Internet",
+        "state": {
+          "allowed": "Permitido",
+          "blocked": "Bloqueado",
+          "blocked_30m": "Bloqueado 30 minutos",
+          "blocked_1h": "Bloqueado 1 hora",
+          "blocked_2h": "Bloqueado 2 horas",
+          "allowed_30m": "Permitido 30 minutos",
+          "allowed_1h": "Permitido 1 hora"
+        }
       }
     },
     "sensor": {
@@ -611,7 +635,12 @@
         "name": "IPsec {name}"
       },
       "internet_access": {
-        "name": "Acesso à internet"
+        "name": "Acesso à internet",
+        "state_attributes": {
+          "until": {
+            "name": "Até"
+          }
+        }
       }
     }
   },
@@ -693,6 +722,18 @@
     },
     "certificate_changed": {
       "message": "A Sophos Firewall em {host} apresenta um certificado diferente do confirmado para ela. Confirme o novo certificado em Definições > Reparações."
+    },
+    "internet_access_switch_missing": {
+      "message": "O interruptor Acesso à internet de {name} está desativado. Ative-o para usar isto."
+    },
+    "not_internet_access": {
+      "message": "{entity} não é um interruptor Acesso à internet de um Sophos Firewall carregado."
+    },
+    "no_internet_access_target": {
+      "message": "Escolha pelo menos um interruptor Acesso à internet."
+    },
+    "internet_access_partly": {
+      "message": "Alterado: {done}. Os outros não: {error}"
     }
   },
   "issues": {
@@ -710,7 +751,7 @@
     },
     "license_expiring": {
       "title": "{title}: a subscrição {name} expira a {date}",
-      "description": "A subscrição {name} da Sophos Firewall em {host} expira a {date}, dentro de {days} dias. Depois disso, a firewall deixa de receber atualizações para este módulo e pode deixar de proteger com ele.\n\nRenove-a com o seu parceiro Sophos e depois sincronize as licenças na firewall em **Administration > Licensing**. Esta mensagem desaparece quando a firewall indicar a nova data.\n\nSe deixar a subscrição expirar de propósito, ignore esta mensagem."
+      "description": "A subscrição {name} da Sophos Firewall em {host} expira a {date}. Depois disso, a firewall deixa de receber atualizações para este módulo e pode deixar de proteger com ele.\n\nRenove-a com o seu parceiro Sophos e depois sincronize as licenças na firewall em **Administration > Licensing**. Esta mensagem desaparece quando a firewall indicar a nova data.\n\nSe deixar a subscrição expirar de propósito, ignore esta mensagem."
     },
     "license_expired": {
       "title": "{title}: a subscrição {name} expirou",
@@ -928,6 +969,20 @@
         "name": {
           "name": "Nome (substitui)",
           "description": "Deixe vazio para usar o nome do dispositivo (o que lhe deu, ou então o da integração). Máx. 60 caracteres, sem vírgulas."
+        }
+      }
+    },
+    "set_internet_access": {
+      "name": "Definir acesso à internet",
+      "description": "Permite ou bloqueia a internet das crianças no controlo parental, se quiser por algum tempo: no fim, é escrito de volta o contrário. Os alvos são interruptores Acesso à internet. Requer o controlo parental nas opções.",
+      "fields": {
+        "allowed": {
+          "name": "Permitido",
+          "description": "Ligado permite a internet, desligado bloqueia-a."
+        },
+        "duration": {
+          "name": "Duração",
+          "description": "Quanto tempo, de 1 minuto a 7 dias. Depois é escrito de volta o contrário. Vazio: até à próxima alteração."
         }
       }
     }

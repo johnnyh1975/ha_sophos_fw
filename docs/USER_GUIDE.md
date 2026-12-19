@@ -204,7 +204,7 @@ changed, the integration reloads once. While something is changed, the menu says
 *unsaved changes*. Closing the dialog without *Save and close* discards
 them.
 
-<img src="images/options-menu.png" alt="Configure: SNMP, Allow changes, Data and intervals, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Save and close" width="450">
 
 ### SNMP
 
@@ -227,6 +227,11 @@ Off by default. Creates switches for firewall rules, web filter policies,
 wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them.
+
+**Turning it off undoes nothing.** Every change Home Assistant made stays on
+the firewall: blocked devices stay blocked, and the switches that showed it
+disappear. Allow them first if that isn't what you want. The same applies to
+removing the integration.
 
 **Who can make changes.** Home Assistant administrators can use the switches
 and actions that change the firewall. On the same page, **Also allowed for**
@@ -276,6 +281,71 @@ meantime doesn't queue a second write: the same state joins the pending
 write, and the opposite state replaces it if it hasn't gone out yet, or
 follows it if it has. An automation that switches it waits for the
 confirmation, as before.
+
+### Parental control
+
+**Applies to:** with *Allow changes*.
+
+An *Internet access* switch for each child or device, with no blueprint
+and no automation. The page is always in the options menu; it needs *Allow
+changes*, and says so while that is off.
+
+**On the firewall, once:**
+
+1. Group each child's devices in a MAC list under *Hosts and services →
+   MAC host* ("Anna": tablet, phone, console). For a shared device such as
+   the TV, a single MAC host. Or let Home Assistant create the MAC hosts with
+   [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
+2. Create a firewall rule for Home Assistant alone, e.g. "HA Parental
+   control": action *Drop* or *Reject*, source zone LAN, destination zone
+   WAN (or what is to be blocked), **at the top of all rules**, switched off,
+   no source networks. Home Assistant manages its source networks and turns
+   it on and off; change nothing else in it.
+
+**In the options, page *Parental control*:** pick the rule under *Block
+rule*, and the MAC lists and MAC hosts that get a switch. The lists show
+their number of addresses. A device that is also in a chosen MAC list is
+refused: its own switch could show "allowed" while the list blocks it, so
+choose either the device or the list. Picking a rule turns on reading
+firewall rules and MAC hosts. An empty *Block rule* turns parental control
+off and removes the switches. If a change would leave a child blocked in the
+old rule (another rule, a child taken off the list, parental control off),
+the page refuses to save and names who: turn their switches on first.
+Turning *Allow changes* off or removing the integration is not checked
+like this: a child blocked then stays blocked, and the switches, the
+"Internet blocked" sensor and the repair notices disappear. Allow everyone
+first.
+
+**The switch.** Each chosen list or host gets **Internet access** on its
+device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
+on a tile, with Assist ("turn off Anna's internet access") or on the watch.
+Like the other switches it shows the new state at once with an hourglass and
+flips back if the firewall refuses. Who may switch is set under [*Allow
+changes*](#allow-changes).
+
+- **Who is offline now:** the sensor **Internet blocked** on the firewall
+  device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
+  hosts and names them, by their device names, in the attribute `blocked`.
+  It counts only while the rule is on.
+- **The first block turns the rule on, the last unblock turns it off,** in
+  the same write. A rule without source networks would apply to every device,
+  so it is never left on without them.
+- **The logbook says who did it,** e.g. "Anna: Internet access blocked",
+  triggered by a person or an automation. Only changes the firewall
+  confirmed appear there.
+- **Repair notices** say when blocking can't work as the switches show: the
+  rule is gone, it is off while someone is blocked, its action doesn't drop or
+  reject, it is not the first rule, it holds objects not chosen here, or it is
+on without any source and so blocks everyone. They
+  are checked after each read of the firewall rules (every 10 minutes by
+  default) and disappear once fixed.
+- **Directly connected networks only,** as with [blocking by
+  MAC](#block-a-device-by-its-mac-address).
+- **⚗️ What was tested on a real firewall:** on SFOS 22.0.3 the firewall
+  accepted a source and status change in one write and a MAC list as a
+  rule's source, and a Drop rule at the top with a MAC list as source blocked
+  the devices in it. The switches and checks themselves are so far tested
+  against the test fakes only.
 
 ### Data and intervals
 
@@ -471,8 +541,9 @@ What people use it for:
   longer valid.
 - **Scheduled rules:** guest internet only during the day, a tighter web
   filter for the children in the evening (*Allow changes*).
-- **Parental control:** block a child's tablet at bedtime, or with a switch on
-  the dashboard ([blueprints](#blueprints-for-blocking-by-mac)).
+- **Parental control:** an *Internet access* switch per child
+  ([parental control](#parental-control)), or block a child's tablet at
+  bedtime ([blueprints](#blueprints-for-blocking-by-mac)).
 - **Firewall health:** a warning on high CPU load, a full disk or a stopped
   service.
 
@@ -646,6 +717,14 @@ let an automation do it
 **Entities "Unavailable" right after startup**
 Normal for about 35 seconds, see
 [how and when data is updated](REFERENCE.md#how-and-when-data-is-updated).
+
+**Entities "Unavailable" after saving the options, and "Setup … is taking over 10 seconds" in the log**
+Saving the options reloads the integration. If a switch or action was
+writing to the firewall at that moment, that write runs to its end first, so
+the firewall still gets one request at a time and you get its real result.
+Until then the entities show "Unavailable", and Home Assistant may log that
+the setup takes over 10 seconds. Both are harmless. It usually takes as long
+as the rest of that write; if the firewall hangs, at most about 4 minutes.
 
 **A group of entities stays "Unavailable"**
 The related query fails; the cause is logged once (`fetching … failed`).

@@ -228,8 +228,10 @@ def _is_status_only(elem: ET.Element) -> bool:
     """True for a record element that carries only a <Status>.
 
     That is a per-record error (<Status code="529">…) or the empty-result
-    marker, which has no code: <Status>Number of records Zero.</Status>
-    (Sophos SDK test fixtures). A real record has fields besides Status.
+    marker, which has no code: <Status>No. of records Zero.</Status> on
+    SFOS 22.0.1 MR-1 (#176), "Number of records Zero." in the Sophos SDK
+    test fixtures. The text is not checked, so both work. A real record has
+    fields besides Status.
     """
     children = list(elem)
     return len(children) == 1 and children[0].tag == "Status"
@@ -494,6 +496,7 @@ class SophosClient:
         username: str,
         password: str,
         timeout: float = DEFAULT_TIMEOUT,
+        slot: asyncio.Semaphore | None = None,
     ) -> None:
         self._session = session
         self._host = host
@@ -503,7 +506,10 @@ class SophosClient:
         self._url = f"https://{url_host(host)}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
-        self._semaphore = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        # One request at a time. The integration passes its entry's slot, which
+        # outlives a reload, so a write of the old client still running holds
+        # off the new one (#143).
+        self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.

@@ -13,7 +13,9 @@ from homeassistant.const import Platform
 
 # ── Integration identity ──────────────────────────────────────────────────────
 DOMAIN: Final = "sophos_firewall"
-PLATFORMS: Final = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS: Final = [
+    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+]
 MANUFACTURER: Final = "Sophos"
 
 # ── Config entry ──────────────────────────────────────────────────────────────
@@ -60,6 +62,11 @@ CONF_ALLOWED_USERS  = "allowed_users"
 # access" switch (names of the firewall objects).
 CONF_PARENTAL_RULE    = "parental_rule"
 CONF_PARENTAL_DEVICES = "parental_devices"
+# How long the "Pause" button blocks (minutes), and whether each child also
+# gets a select with timed choices (R19). The action works either way.
+CONF_PARENTAL_PAUSE_MINUTES = "parental_pause_minutes"
+CONF_PARENTAL_SELECT        = "parental_select"
+DEFAULT_PARENTAL_PAUSE_MINUTES: Final = 60
 
 # Polling tier intervals (seconds)
 CONF_INTERVAL_REALTIME  = "interval_realtime"
@@ -115,6 +122,13 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 # field data as above; ha-sophos uses 6 x 5 s).
 WRITE_READBACK_ATTEMPTS = 6
 WRITE_READBACK_INTERVAL = 5.0  # seconds
+# How long the session of an unloaded entry stays open for a write still
+# running (#143): the record read, the write and every read-back, each with
+# its own timeout. Usually it is much shorter; then it closes at once.
+XML_SESSION_CLOSE_WAIT = (
+    DEFAULT_TIMEOUT + XML_WRITE_TIMEOUT
+    + WRITE_READBACK_ATTEMPTS * (WRITE_READBACK_INTERVAL + DEFAULT_TIMEOUT)
+)
 
 # SNMP timing. pysnmp retries each PDU itself; the per-operation budget
 # bounds a whole GET or table walk, so a dead agent can never stall a poll

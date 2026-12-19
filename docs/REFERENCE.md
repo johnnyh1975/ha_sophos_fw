@@ -16,6 +16,8 @@ created when the firewall delivers data.
 - [Options](#options)
 - [Entities](#entities)
 - [Actions](#actions)
+- [Parental control](#parental-control)
+- [Logbook and the change event](#logbook-and-the-change-event)
 - [How and when data is updated](#how-and-when-data-is-updated)
 - [Network ports](#network-ports)
 - [Diagnostics](#diagnostics)
@@ -47,7 +49,9 @@ created when the firewall delivers data.
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
 | Port forwards | XML | Which servers and services the NAT rules forward to, read-only, on a device "Port forwards" |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access or SNMP does not answer (with its own text for SNMPv3) |
+| Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* ⚗️ |
+| Logbook | — | An entry for each change the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -57,7 +61,8 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with three pages and *Save and close*, which saves all changes at once.
+with four pages and *Save and close*, which
+saves all changes at once.
 Pictures and what to choose:
 [user guide](USER_GUIDE.md#4-tailor-it-in-the-options).
 
@@ -66,6 +71,7 @@ Pictures and what to choose:
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
 | Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
+| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first). Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
 
 ### Data sources
@@ -138,6 +144,8 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
+| `switch.<host>_internet_access` | Internet access | on | ⚗️ only with *Allow changes* and a [parental-control](#parental-control) rule, for each chosen MAC list or MAC host, on its device; on = allowed, off = the object is a source of the block rule |
+| `sensor.myfirewall_parental_blocked` | Internet blocked | on | ⚗️ only with a [parental-control](#parental-control) rule; number of chosen MAC lists and hosts in the block rule while it is on; attribute `blocked` with their device names |
 | `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without *Allow changes* and with the "Wireless networks" source; attributes `ssid`, `interface` |
 | `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with *Allow changes* and the "Wireless networks" source; e.g. guest wireless on/off |
 
@@ -326,6 +334,81 @@ fakes only.
 
 ---
 
+## Parental control
+
+**Applies to:** with *Allow changes* and a block rule picked in the options.
+Set-up: [user guide](USER_GUIDE.md#parental-control).
+
+**Writing.** A switch reads the rule, changes it and writes the whole rule
+back in one request, like every write:
+
+| Tap | Source networks | Rule status |
+|---|---|---|
+| Off (block) | the object is added; a missing `SourceNetworks` block is created | Enable |
+| On (allow), others still blocked | the object is removed | unchanged |
+| On (allow), nobody left | the `SourceNetworks` block is removed | Disable |
+
+A rule found switched on without source networks (it would block every
+device) is switched off by the next allow. Nothing is written when the rule
+already has the target. Field data, SFOS 22.0.3 ([#175](https://github.com/johnnyh1975/ha_sophos_fw/issues/175)):
+source and status in one update, removing the last source removes the block
+(the shape of a rule with source "Any"), and a MAC list as source are
+accepted and read back as sent. A Drop rule at the top with a MAC list as
+source blocked the devices in it (set up by hand in the web admin, same
+firewall).
+
+**Repair notices**, checked after every read of the firewall rules; a failed
+read changes none of them:
+
+| Notice | When | Kind |
+|---|---|---|
+| Parental-control rule not found | the picked rule is gone | error |
+| Blocking has no effect | the rule is off while it holds chosen objects | error |
+| Parental-control rule does not block | its action is not Drop or Reject | error |
+| Parental-control rule is not the first rule | its `Position` is not `Top`; names the rule before it | warning |
+| Parental-control rule holds other objects | source networks not chosen in Home Assistant | warning |
+| The block rule blocks everyone | the rule is on without source networks, so it matches any source | error |
+
+The first rule has `Position` `Top`, every other `After` with the rule before
+it (field data, all 18 rules of a firewall on SFOS 22.0.3, #175).
+
+## Logbook and the change event
+
+After every write the firewall confirmed (a 2xx answer, or the read-back
+after a timeout), the integration fires the event `sophos_firewall_change`,
+with the context of the call. The logbook shows it with the person or the
+automation behind it. Failed writes fire nothing; the caller gets the error.
+Nor does a tap or call that finds the firewall already in the target state,
+because nothing is written then. Changes made in the firewall's web admin
+are not seen.
+
+| Field | Content |
+|---|---|
+| `config_entry_id` | the firewall's config entry |
+| `kind` | `firewall_rule`, `web_filter`, `wireless_network`, `ipsec_connection`, `internet_access` (switches); `url_group`, `host_group`, `rule_source`, `mac_host` (actions) |
+| `name` | the firewall object: rule, policy, network, group, MAC host |
+| `state` | switches only: `on` or `off` |
+| `entity_id` | switches only |
+| `url`, `ip_address`, `networks`, `mac_address`, `added` | actions only: what changed |
+
+**Privacy:** the events hold IP and MAC addresses, URLs and the names of
+firewall objects. Home Assistant keeps them in the recorder's database for
+as long as it keeps states; they are not in the diagnostics file.
+
+The logbook texts are English: Home Assistant translates no logbook entries
+of an integration. Use the event in an automation trigger, e.g. to notify
+when a child's internet access changes:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: sophos_firewall_change
+    event_data:
+      kind: internet_access
+```
+
+---
+
 ## How and when data is updated
 
 The integration polls (*local polling*); the firewall reports nothing on its
@@ -398,7 +481,16 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 - **Firewall rules:** named `rule_1`, `rule_2` … in the firewall's order,
   the same within one file. The NAT wizard names the firewall rule of a
   forward after the server's address and name, and any other name can give
-  away as much. Action, on/off, policy type and IP family stay.
+  away as much. Action, on/off, policy type and IP family stay. Source
+  networks appear as their kind only (`mac_host`, `mac_list`, `other`, or
+  `unknown` without the "MAC hosts" source), the rule a rule follows (`after`)
+  as its placeholder, and `position` and the paths of all fields the firewall
+  sent (names only, no values) stay. They are there for parental control: a
+  diagnostics file from your firewall shows whether your SFOS version reports
+  the rule order and uses MAC hosts and lists as sources the same way as the
+  one it was built on (SFOS 22.0.3). Sending one from another version helps.
+- **Parental control:** the block rule and the chosen MAC lists and hosts
+  are left out of the options.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
   because a report needs them. Check the file before posting it, in case a
   name gives away more than you want to share.
@@ -407,6 +499,14 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 
 ## Known limitations
 
+- **No presence detection:** the integration doesn't tell whether a device is
+  home. The firewall's neighbour table (SNMP, IP-MIB) was measured on two
+  firewalls and is no reliable source: a wired device that is there all day
+  shows only `stale`, a phone that had left stayed `reachable` for 10
+  minutes, and a phone at home dropped out for 3 minutes
+  ([#78](https://github.com/johnnyh1975/ha_sophos_fw/issues/78)). Use the
+  integration of your access points, the Home Assistant Companion app, or
+  the Ping integration with a fixed DHCP address for the device.
 - **Remembered certificate and several addresses:** *Applies to:* "Verify TLS
   certificate" off, with a host name that resolves to more than one address
   (IPv4 and IPv6, say). If one address presents a changed certificate and the
