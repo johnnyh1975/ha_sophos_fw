@@ -1,0 +1,85 @@
+# What the Sophos Firewall integration connects to and handles.
+# Format: Barkley's disclosure.yaml, version 1 (https://ha-barkley.github.io/disclosure/).
+# Fields starting with x- are proposals for a later version of the format; Barkley
+# ignores them today. SECURITY.md says the same in prose.
+version: 1
+
+connections:
+  - destination_set_by: setup
+    source: home_assistant
+    purpose: >-
+      The firewall's XML API (/webconsole/APIController): reads the firewall's
+      state, and writes only with "Allow changes" turned on.
+    run_by: user
+    network: home
+    encrypted: always
+    when: always
+    sends: [credentials, device_ids]
+    note: >-
+      Host and port as entered during setup (port 4444 by default). With
+      "Verify TLS certificate" off, the default for the firewall's self-signed
+      certificate, the integration remembers the certificate's SHA-256
+      fingerprint, which the user confirms before the password is sent, and
+      connects only to a firewall that presents it. device_ids: MAC addresses
+      written to the firewall for parental control and MAC host objects.
+    x-verified: pinned
+    x-authenticated: always
+  - destination_set_by: setup
+    source: home_assistant
+    purpose: SNMP polling (v2c or v3) for system data, traffic, VPN and hardware status.
+    run_by: user
+    network: home
+    encrypted: setting
+    encryption_setting: SNMP version (SNMPv3 with AES encrypts, SNMPv2c does not)
+    when: setting
+    setting: SNMP (chosen during setup)
+    sends: [credentials]
+    note: The host entered during setup, UDP port 161. SNMPv2c sends the community in clear text.
+    x-authenticated: always
+
+links:
+  - url: https://github.com/johnnyh1975/ha_sophos_fw
+    purpose: Setup guide, documentation and issue links in setup, repairs and the device page.
+
+pages: []
+
+credentials:
+  - what: User name and password of a firewall administrator for the XML API
+    asked_in: config_flow
+    stored_in: config_entry
+    sent_to: [setup_address]
+    note: >-
+      A dedicated administrator with a read-only profile is recommended; write
+      permission only for the areas Home Assistant is to change.
+    x-privilege: read_only
+  - what: SNMPv2c community, or SNMPv3 user with authentication and encryption passwords
+    asked_in: config_flow
+    stored_in: config_entry
+    sent_to: [setup_address]
+    x-privilege: read_only
+
+login_tokens: []
+
+home_assistant_access:
+  - uses: user_list
+    purpose: >-
+      The "Also allowed for" option lists Home Assistant users, so that chosen
+      users without admin rights can use the switches and actions that change
+      the firewall.
+    x-gives_actions_to: non_admin_users
+
+x-changes:
+  - what: >-
+      Firewall rules on or off and their source networks, web filter, wireless
+      networks, IPsec connections, URL and IP host groups, MAC hosts and lists,
+      internet access per device (parental control)
+    "on": device
+    setting: Allow changes
+    on_by_default: false
+
+embedded_keys: []
+telemetry: []
+encoded_content: []
+compiled_code: []
+runtime_downloads: []
+generated_files: []
