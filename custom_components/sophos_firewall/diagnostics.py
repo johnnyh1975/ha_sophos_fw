@@ -179,9 +179,14 @@ def _coordinator_diagnostics(coordinator: SophosCoordinator[Any, Any]) -> dict[s
             "available": coordinator.endpoint_available(endpoint.key),
             "seconds_since_fetch": None if fetched is None else round(now - fetched, 1),
         }
+    # HA's DataUpdateCoordinator sets last_exception on a failure and never
+    # clears it on success, so after a recovery it shows an outage of unknown
+    # age (field diagnostics 1.5.0b2: "xml_unreachable" beside
+    # last_update_success true). Show it only while the error is current.
+    current_error = None if coordinator.last_update_success else coordinator.last_exception
     return {
         "last_update_success": coordinator.last_update_success,
-        "last_exception": repr(coordinator.last_exception) if coordinator.last_exception else None,
+        "last_exception": repr(current_error) if current_error else None,
         "update_interval": str(coordinator.update_interval),
         "endpoints": endpoints,
         "data": _data(coordinator),
