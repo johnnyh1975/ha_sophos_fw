@@ -35,6 +35,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Every step of codeql-action must run the same version: one PR for all.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
     # Wait a week before proposing a new version, so that a compromised or
     # broken release has time to be noticed and pulled first.
     cooldown:
