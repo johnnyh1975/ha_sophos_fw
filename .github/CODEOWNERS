@@ -17,6 +17,9 @@
 # Releases and the files that decide who reviews: supply chain, and the
 # rules themselves (CLAUDE.md and CONTRIBUTING.md hold them).
 /.github/workflows/release.yml                       @johnnyh1975 @hdcoffeeboy
+# The merge watch holds issues: write and decides what counts as first group.
+/.github/workflows/merge-watch.yml                   @johnnyh1975 @hdcoffeeboy
+/.github/scripts/merge_watch.py                      @johnnyh1975 @hdcoffeeboy
 /.github/CODEOWNERS                                  @johnnyh1975 @hdcoffeeboy
 /CLAUDE.md                                           @johnnyh1975 @hdcoffeeboy
 /CONTRIBUTING.md                                     @johnnyh1975 @hdcoffeeboy
