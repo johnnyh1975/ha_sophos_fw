@@ -722,6 +722,27 @@ async def test_diagnostics_redacts_secrets(
     }
 
 
+async def test_diagnostics_show_only_a_current_error(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi
+) -> None:
+    """HA never clears last_exception after a successful update, so the
+    diagnostics showed an old outage beside last_update_success true (field
+    diagnostics 1.5.0b2). The error is shown only while it is current."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    xml_api.exc = TimeoutError()
+    await _tick(hass, freezer, 30)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["xml"]["last_update_success"] is False
+    assert "UpdateFailed" in diag["xml"]["last_exception"]
+
+    xml_api.exc = None
+    await _tick(hass, freezer, 30)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["xml"]["last_update_success"] is True
+    assert diag["xml"]["last_exception"] is None
+
+
 async def test_diagnostics_replace_firewall_rule_names(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
