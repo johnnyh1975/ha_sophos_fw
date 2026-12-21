@@ -20,6 +20,13 @@ pytest-homeassistant-custom-component==0.13.375  # pins homeassistant==2026.10.2
 # (homeassistant/components/snmp/manifest.json at 2026.10.2), #57.
 pysnmp==7.1.27
 
+# Bluetooth library of HA's bluetooth integration. Home Assistant pins it only
+# in package_constraints, which pip does not apply here, so pip took the newest.
+# habluetooth 10.0.0 (20.12.2026) removed habluetooth.util.recover_adapter,
+# which PHCC's fixtures patch for every test (AttributeError at setup).
+# Same version as homeassistant/components/bluetooth/manifest.json at 2026.10.4.
+habluetooth==7.1.2
+
 # The linter, pinned so that a new release cannot break the build or run
 # unreviewed in CI. The Lint job installs exactly this line; Dependabot
 # proposes updates.
