@@ -44,7 +44,22 @@ from typing import Any
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 ZERO_SHA = "0" * 40
 
+# Every event that can start a workflow (GitHub docs, "Events that trigger
+# workflows"). A changed line that names one as a key is a trigger change,
+# also under an existing on: block.
+EVENTS = (
+    "branch_protection_rule|check_run|check_suite|create|delete|deployment"
+    "|deployment_status|discussion|discussion_comment|fork|gollum"
+    "|issue_comment|issues|label|merge_group|milestone|page_build|public"
+    "|pull_request|pull_request_review|pull_request_review_comment"
+    "|pull_request_target|push|registry_package|release|repository_dispatch"
+    "|schedule|status|watch|workflow_call|workflow_dispatch|workflow_run"
+)
+
 # Lines in a workflow diff that change permissions, triggers or secrets.
+# Handing the job's token to a step counts as a use of secrets. A
+# ${{ github.event.* }} expression can splice a PR title or comment into a
+# run: line, the usual way workflows get exploited, so it is flagged too.
 # Deliberately broad: a false alarm costs one issue to close, a miss costs
 # an unreviewed permission.
 WORKFLOW_SENSITIVE = re.compile(
@@ -52,10 +67,13 @@ WORKFLOW_SENSITIVE = re.compile(
     r"|:\s*(read|write|none)\b"
     r"|\b(read|write)-all\b"
     r"|pull_request_target|workflow_run|workflow_call|repository_dispatch"
-    r"|secrets\b"
+    r"|secrets\b|github\.token|GITHUB_TOKEN"
+    r"|github\.event\."
     r"|^\s*on\s*:"
     r"|^\s*['\"]?on['\"]?\s*:"
+    rf"|^\s*-?\s*['\"]?({EVENTS})['\"]?\s*(:|$)"
 )
+
 
 
 def api(token: str, path: str, method: str = "GET", body: Any = None) -> Any:
@@ -182,10 +200,12 @@ def build_issue(
     """Title and body of the issue."""
     short = after[:7]
     if pr:
-        title = f"Merged without approval: #{pr['number']} {pr['title']}"
+        # In backticks, so an @name in a pull request title notifies nobody.
+        pr_title = pr["title"].replace("`", "'")
+        title = f"Merged without approval: #{pr['number']} {pr_title}"
         merged_by = (pr.get("merged_by") or {}).get("login") or pusher
         what = (
-            f"Pull request #{pr['number']} was merged into `main` by @{merged_by} "
+            f"Pull request #{pr['number']} (`{pr_title}`) was merged into `main` by @{merged_by} "
             f"as {short} without an approval from another code owner on its last "
             "commit."
         )
@@ -269,6 +289,11 @@ def main() -> int:
     if args.dry_run:
         print(title, body, sep="\n\n")
         return 0
+    # A re-run of the job must not open a second issue.
+    for existing in api_pages(token, f"repos/{repo}/issues?state=open"):
+        if existing["title"] == title and "pull_request" not in existing:
+            print(f"Already open: {existing['html_url']}")
+            return 0
     issue = api(token, f"repos/{repo}/issues", "POST", {"title": title, "body": body})
     print(f"Opened {issue['html_url']}")
     return 0
