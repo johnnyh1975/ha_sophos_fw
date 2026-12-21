@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Utwórz regułę blokującą",
-        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.\n\n⚗️ Jeszcze nie testowane na zaporze: jeśli zapora odmówi, komunikat poda przyczynę.",
+        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.\n\n⚗️ Jeszcze nie testowane na zaporze: jeśli zapora odmówi, komunikat poda przyczynę.",
         "data": {
           "name": "Nazwa reguły",
           "source_zone": "Ze strefy",

@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Sperrregel anlegen",
-        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.\n\n⚗️ Noch nicht an einer Firewall getestet: Lehnt die Firewall ab, nennt die Meldung den Grund.",
+        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nDie Regel gilt nur für IPv4: Ein Gerät, das auch IPv6-Internet hat, kann darüber online bleiben.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.\n\n⚗️ Noch nicht an einer Firewall getestet: Lehnt die Firewall ab, nennt die Meldung den Grund.",
         "data": {
           "name": "Name der Regel",
           "source_zone": "Von Zone",

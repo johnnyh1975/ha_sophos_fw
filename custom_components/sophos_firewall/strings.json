@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Create the block rule",
-        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
+        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\nThe rule covers IPv4 only: a device that also has IPv6 internet can stay online over it.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
         "data": {
           "name": "Rule name",
           "source_zone": "From zone",

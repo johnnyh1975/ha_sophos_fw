@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Crear la regla de bloqueo",
-        "description": "Home Assistant crea una regla de firewall para el control parental: acción *Drop*, de la primera zona a la segunda, antes de todas las demás reglas, desactivada. Sigue desactivada hasta que se bloquea al primer niño. No cambies nada más de ella en el firewall.\n\nSe crea en el firewall al momento: cerrar las opciones sin guardar no la elimina.\n\n⚗️ Aún no probado en un firewall: si el firewall la rechaza, el mensaje dice por qué.",
+        "description": "Home Assistant crea una regla de firewall para el control parental: acción *Drop*, de la primera zona a la segunda, antes de todas las demás reglas, desactivada. Sigue desactivada hasta que se bloquea al primer niño. No cambies nada más de ella en el firewall.\n\nLa regla solo cubre IPv4: un dispositivo que también tenga internet por IPv6 puede seguir en línea por esa vía.\n\nSe crea en el firewall al momento: cerrar las opciones sin guardar no la elimina.\n\n⚗️ Aún no probado en un firewall: si el firewall la rechaza, el mensaje dice por qué.",
         "data": {
           "name": "Nombre de la regla",
           "source_zone": "Desde la zona",

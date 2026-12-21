@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Blokkeerregel aanmaken",
-        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\nZe wordt meteen op de firewall aangemaakt: de opties sluiten zonder opslaan verwijdert ze niet.\n\n⚗️ Nog niet getest op een firewall: weigert de firewall, dan noemt de melding de reden.",
+        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\nDe regel geldt alleen voor IPv4: een apparaat dat ook internet via IPv6 heeft, kan daarlangs online blijven.\n\nZe wordt meteen op de firewall aangemaakt: de opties sluiten zonder opslaan verwijdert ze niet.\n\n⚗️ Nog niet getest op een firewall: weigert de firewall, dan noemt de melding de reden.",
         "data": {
           "name": "Naam van de regel",
           "source_zone": "Van zone",
