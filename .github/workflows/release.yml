@@ -44,6 +44,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so origin/main is there for the check below.
+          fetch-depth: 0
 
       # The tag reaches the script through env, never as an expression in the
       # script text: a value spliced into the script would run as shell code.
@@ -75,6 +77,20 @@ jobs:
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Releases come from main only. The tag ruleset "releases" forbids
+      # moving a tag, so a manual run started from another branch would
+      # create a tag (target_commitish below) that can't be corrected
+      # afterwards. Any commit in main's history passes, so an older tag can
+      # still be rebuilt. For a pushed tag the tag exists already; this
+      # stops the release, not the tag.
+      - name: Refuse a tag that isn't on main
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$TAG is not on main"; exit 1; }
 
       # A manual run checks out the commit it was started from (main's HEAD
       # by default). For a tag that already exists, that may not be the
