@@ -21,7 +21,9 @@ connections:
       certificate, the integration remembers the certificate's SHA-256
       fingerprint, which the user confirms before the password is sent, and
       connects only to a firewall that presents it. device_ids: MAC addresses
-      written to the firewall for parental control and MAC host objects.
+      written to the firewall for parental control and MAC host objects. Values
+      entered in actions (URLs, IP addresses, host names) are written to the
+      firewall.
     x-verified: pinned
     x-authenticated: always
   - destination_set_by: setup
@@ -30,11 +32,15 @@ connections:
     run_by: user
     network: home
     encrypted: setting
-    encryption_setting: SNMP version (SNMPv3 with AES encrypts, SNMPv2c does not)
+    encryption_setting: >-
+      SNMP version and privacy protocol (SNMPv3 with a privacy protocol, AES or
+      the weak DES, encrypts; SNMPv3 without one and SNMPv2c do not)
     when: setting
     setting: SNMP (chosen during setup)
     sends: [credentials]
-    note: The host entered during setup, UDP port 161. SNMPv2c sends the community in clear text.
+    note: >-
+      The host entered during setup, UDP port 161. SNMPv2c sends the community
+      in clear text.
     x-authenticated: always
 
 links:
@@ -52,7 +58,9 @@ credentials:
       A dedicated administrator with a read-only profile is recommended; write
       permission only for the areas Home Assistant is to change.
     x-privilege: read_only
-  - what: SNMPv2c community, or SNMPv3 user with authentication and encryption passwords
+  - what: >-
+      SNMPv2c community, or SNMPv3 user with an authentication password and,
+      optionally, a privacy password
     asked_in: config_flow
     stored_in: config_entry
     sent_to: [setup_address]
@@ -66,13 +74,17 @@ home_assistant_access:
       The "Also allowed for" option lists Home Assistant users, so that chosen
       users without admin rights can use the switches and actions that change
       the firewall.
+    note: >-
+      The integration also reads other integrations' devices from the device
+      registry, their MAC connections and names, to create MAC hosts and rule
+      members from them. Version 1 has no category for this.
     x-gives_actions_to: non_admin_users
 
 x-changes:
   - what: >-
       Firewall rules on or off and their source networks, web filter, wireless
-      networks, IPsec connections, URL and IP host groups, MAC hosts and lists,
-      internet access per device (parental control)
+      networks, IPsec connections, URL and IP host groups, MAC hosts (single
+      address), IP hosts, internet access per device (parental control)
     "on": device
     setting: Allow changes
     on_by_default: false
