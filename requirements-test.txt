@@ -30,4 +30,4 @@ habluetooth==7.1.2
 # The linter, pinned so that a new release cannot break the build or run
 # unreviewed in CI. The Lint job installs exactly this line; Dependabot
 # proposes updates.
-ruff==0.17.6
+ruff==0.17.7
