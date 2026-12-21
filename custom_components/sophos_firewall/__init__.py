@@ -474,13 +474,13 @@ def _async_update_device(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     elif not dr.async_entries_for_config_entry(registry, entry.entry_id):
         details["name"] = host  # brand-new device and no hostname known yet
     if device is not None:
-        for field, value in (
+        for key, value in (
             ("model", device.model),
             ("sw_version", device.firmware),
             ("serial_number", device.serial),
         ):
             if value:
-                details[field] = value
+                details[key] = value
 
     snapshot = (host, port, *sorted(details.items()))
     if snapshot == runtime.device_snapshot:
