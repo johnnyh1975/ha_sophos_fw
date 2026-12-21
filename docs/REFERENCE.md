@@ -402,8 +402,11 @@ The zones offered are read from the firewall (`Zone`); LAN and WAN are
 preselected if they exist. Before anything is created, the page refuses what
 the settings refuse: a new rule while a child is still blocked by the old one
 or allowed only for a while, and a list that holds a MAC host already chosen
-on its own. After a timeout the integration looks whether the object is there
-instead of sending it again.
+on its own. It also refuses a name the firewall already has. After a timeout
+the integration looks for the object instead of sending it again, and takes
+it only if it is as sent: for the rule its description, action, zones, off
+and without sources, for the list its addresses. So a rule or list of yours
+with the same name is never taken for the new one.
 
 **Repair notices**, checked after every read of the firewall rules; a failed
 read changes none of them:

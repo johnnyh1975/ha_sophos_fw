@@ -329,8 +329,9 @@ then choose *Save and close*: only then do the switches appear.
 
 A rule or list that Home Assistant creates is on the firewall **at once**. If
 you close the options without saving, it stays there unused: pick it the next
-time, or delete it on the firewall. If the firewall refuses, the page shows
-its reason, for example that the name is already in use.
+time, or delete it on the firewall. A name the firewall already has is
+refused: choose another one, or pick the existing rule or list. If the
+firewall refuses for another reason, the page shows its answer.
 
 **Later,** the page offers *Children and switches* (the settings), *Add a
 child* and *Change the block rule*. If *Allow changes* is ticked but not
