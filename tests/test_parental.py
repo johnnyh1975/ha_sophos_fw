@@ -698,13 +698,71 @@ async def test_create_rule_refused_shows_the_firewalls_reason(
     entry = make_entry(snmp_enabled=False, write_access=True)
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
+    xml_api.set_codes["FirewallRule"] = "527"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"name": "Block Guest", "source_zone": "LAN", "destination_zone": "WAN"},
+        {"name": RULE, "source_zone": "LAN", "destination_zone": "WAN"},
     )
     assert result["errors"] == {"base": "parental_create_failed"}
-    assert "same name already exists" in result["description_placeholders"]["error"]
+    assert "Maximum limit reached" in result["description_placeholders"]["error"]
     assert "parental_rule" not in entry.options
+
+
+async def test_a_new_rule_refuses_a_name_the_firewall_has(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Before anything is sent: a timed-out add would otherwise find the
+    user's own rule under that name and take it as the block rule (#193
+    review). Common after closing the options without saving: the default
+    name is on the firewall already."""
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": " Block Guest ", "source_zone": "LAN", "destination_zone": "WAN"},
+    )
+    assert result["step_id"] == "parental_new_rule"
+    assert result["errors"] == {"base": "parental_name_taken"}
+    assert result["description_placeholders"]["name"] == "Block Guest"
+    assert xml_api.count("set", "FirewallRule") == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "sent"),
+    [
+        ("Kids Devices", 0),  # a MAC list: seen before anything is sent
+        ("Taken by an IP host", 1),  # shares the names: the firewall answers 502
+    ],
+)
+async def test_a_new_list_refuses_a_name_the_firewall_has(
+    hass: HomeAssistant, xml_api: FakeSophosApi, name: str, sent: int
+) -> None:
+    """Same for a child's MAC list (#193 review)."""
+    xml_api.records["IPHost"].append({"Name": "Taken by an IP host", "HostType": "IP"})
+    entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": name, "other_macs": "02:00:5E:10:00:31"}
+    )
+    assert result["errors"] == {"base": "parental_list_name_taken"}
+    assert result["description_placeholders"]["name"] == name
+    assert xml_api.count("set", "MACHost") == sent
+
+
+async def test_a_new_list_shows_the_firewalls_reason(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = _entry()
+    await setup_entry(hass, entry)
+    xml_api.set_codes["MACHost"] = "527"
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Anna", "other_macs": "02:00:5E:10:00:31"}
+    )
+    assert result["errors"] == {"base": "parental_create_failed"}
+    assert "Maximum limit reached" in result["description_placeholders"]["error"]
 
 
 async def test_create_rule_when_the_zones_cannot_be_read(
@@ -767,8 +825,6 @@ async def test_add_a_child_from_known_devices_and_typed_addresses(
         ({"name": "Anna"}, {"base": "parental_list_empty"}, ""),
         ({"name": "Anna", "other_macs": "02:00:5E:10:00"}, {"other_macs": "parental_bad_mac"},
          "02:00:5E:10:00"),
-        ({"name": "Kids Tablet", "other_macs": "02:00:5E:10:00:31"},
-         {"base": "parental_create_failed"}, ""),
     ],
 )
 async def test_add_a_child_errors(

@@ -148,6 +148,7 @@ from .sophos_client import (
     SophosCertificateError,
     SophosClient,
     SophosError,
+    SophosWriteError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -1245,7 +1246,9 @@ class SophosOptionsFlow(OptionsFlow):
         switched off (SophosClient.create_block_rule). It becomes the picked
         block rule, and the children follow. Refused before anything is
         created while it would leave a blocked child of the old rule without
-        a switch (parental.stranded).
+        a switch (parental.stranded), and when the firewall already has a rule
+        with this name: that is the user's own, or one made here earlier and
+        not saved, which can be picked instead (#193 review).
         """
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return await self._parental_unreadable(user_input, "parental_new_rule")
@@ -1253,20 +1256,21 @@ class SophosOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         client: SophosClient = self.config_entry.runtime_data.xml.client
         errors: dict[str, str] = {}
-        placeholders = {"error": "", "names": ""}
+        placeholders = {"error": "", "name": "", "names": ""}
         if user_input is not None:
             name = str(user_input[CONF_NAME]).strip()
             saved = self.config_entry.options
             try:
-                if saved.get(CONF_PARENTAL_RULE):
-                    objects = await self._read_parental_objects()
-                    if left := stranded(
-                        objects[0] if objects else {}, saved.get(CONF_PARENTAL_RULE),
-                        saved.get(CONF_PARENTAL_DEVICES, ()),
-                        name, self._options.get(CONF_PARENTAL_DEVICES, ()),
-                    ):
-                        errors["base"] = "parental_still_blocked"
-                        placeholders["names"] = ", ".join(left)
+                rules = await client.get_firewall_rules()
+                if name in rules:
+                    errors["base"] = "parental_name_taken"
+                    placeholders["name"] = name
+                elif left := stranded(
+                    rules, saved.get(CONF_PARENTAL_RULE), saved.get(CONF_PARENTAL_DEVICES, ()),
+                    name, self._options.get(CONF_PARENTAL_DEVICES, ()),
+                ):
+                    errors["base"] = "parental_still_blocked"
+                    placeholders["names"] = ", ".join(left)
                 if not errors and (left := self._allowed_for_a_while(
                     saved.get(CONF_PARENTAL_RULE), name,
                     list(self._options.get(CONF_PARENTAL_DEVICES, ())),
@@ -1322,7 +1326,7 @@ class SophosOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         known = _known_macs(self.hass)
         errors: dict[str, str] = {}
-        placeholders = {"error": "", "mac": "", "names": ""}
+        placeholders = {"error": "", "mac": "", "name": "", "names": ""}
         if user_input is not None:
             name = str(user_input[CONF_NAME]).strip()
             macs = [mac for mac in user_input.get("devices", ()) if mac in known]
@@ -1338,19 +1342,29 @@ class SophosOptionsFlow(OptionsFlow):
             if not errors:
                 client: SophosClient = self.config_entry.runtime_data.xml.client
                 try:
+                    hosts = dict(await client.get_mac_hosts())
+                    taken = name in hosts
                     # A chosen single device that is also in the new list
                     # would get two switches that can disagree (#185 review).
-                    hosts = dict(await client.get_mac_hosts())
                     hosts[name] = MacHost(name=name, description=None, is_list=True, macs=tuple(macs))
                     chosen = [*self._options.get(CONF_PARENTAL_DEVICES, ()), name]
-                    if clash := overlaps(hosts, chosen):
+                    if taken:
+                        errors["base"] = "parental_list_name_taken"
+                        placeholders["name"] = name
+                    elif clash := overlaps(hosts, chosen):
                         errors["base"] = "parental_overlap"
                         placeholders["names"] = ", ".join(clash)
                     else:
                         await client.create_mac_list(name, macs)
                 except SophosError as err:
-                    errors["base"] = "parental_create_failed"
-                    placeholders["error"] = str(err)
+                    # 502: the name is taken, here by an IP host, which shares
+                    # its names with the MAC hosts (field data, #52).
+                    if isinstance(err, SophosWriteError) and err.code == "502":
+                        errors["base"] = "parental_list_name_taken"
+                        placeholders["name"] = name
+                    else:
+                        errors["base"] = "parental_create_failed"
+                        placeholders["error"] = str(err)
                 if not errors:
                     devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
                     self._working = {
@@ -1386,7 +1400,7 @@ class SophosOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id=step_id, data_schema=vol.Schema({}),
             errors={"base": "parental_cannot_read"},
-            description_placeholders={"error": "", "mac": "", "names": ""},
+            description_placeholders={"error": "", "mac": "", "name": "", "names": ""},
         )
 
     def _allowed_for_a_while(

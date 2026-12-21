@@ -411,6 +411,8 @@
       "parental_cannot_read": "De regels en MAC-hosts van de firewall konden niet worden gelezen. Controleer of de integratie draait en de firewall bereikbaar is, en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_create_failed": "De firewall weigerde: {error}",
+      "parental_name_taken": "De firewall heeft al een regel met de naam {name}. Kies een andere naam. Is het je blokkeerregel, kies hem dan onder \"Ik heb al een blokkeerregel\".",
+      "parental_list_name_taken": "De firewall heeft al een object met de naam {name}. Kies een andere naam. Is het de MAC-lijst van dit kind, kies die dan uit de bestaande MAC-hosts en -lijsten.",
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",

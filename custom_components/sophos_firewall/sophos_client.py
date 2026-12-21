@@ -78,6 +78,10 @@ from .nat import classify_nat_rule
 
 _LOGGER = logging.getLogger(__name__)
 
+#: Description of the block rule create_block_rule adds; a timed-out add is
+#: recognised by it, among others (_is_new_block_rule).
+BLOCK_RULE_DESCRIPTION = "Parental control of Home Assistant"
+
 # Response-level <Status> codes that are no error. Only for that element:
 # a write is confirmed by an explicit 2xx code, see _is_success().
 _RESPONSE_OK_CODES = frozenset({"200", "201", "202", ""})
@@ -241,6 +245,41 @@ def _mac_key(mac: str) -> str:
     """A MAC address reduced to its hex digits, for case- and separator-blind
     comparison (SFOS stores uppercase with colons, #49; others differ)."""
     return "".join(c for c in mac.lower() if c in "0123456789abcdef")
+
+
+def _is_new_block_rule(
+    record: Mapping[str, Any], name: str, source_zone: str, destination_zone: str
+) -> bool:
+    """Whether ``record`` is the rule create_block_rule just sent.
+
+    The name alone is not enough: an existing rule may have it, and taking
+    that one as the block rule would let the switches change the user's own
+    rule (#193 review).
+    """
+    rule = parse_firewall_rule(record)
+    policy = _path(record, "NetworkPolicy")
+    return (
+        rule is not None
+        and rule.name == name
+        and _text(record, "Description") == BLOCK_RULE_DESCRIPTION
+        and rule.enabled is False
+        and (rule.action or "").lower() == "drop"
+        and not rule.source_networks
+        and _child_names(policy, "SourceZones", "Zone") == (source_zone,)
+        and _child_names(policy, "DestinationZones", "Zone") == (destination_zone,)
+    )
+
+
+def _is_new_mac_list(record: Mapping[str, Any], name: str, macs: list[str]) -> bool:
+    """Whether ``record`` is the MAC list create_mac_list just sent: the same
+    name and addresses. An existing list may have the name (#193 review)."""
+    host = parse_mac_host(record)
+    return (
+        host is not None
+        and host.name == name
+        and host.is_list
+        and {_mac_key(mac) for mac in host.macs} == {_mac_key(mac) for mac in macs}
+    )
 
 
 def _equals(value: str | None, expected: str) -> bool | None:
@@ -1319,7 +1358,8 @@ class SophosClient:
         Before). Created switched off and without source networks: the first
         "Internet access" switch turned off fills and enables it
         (set_internet_access). A missing mandatory field is named by SFOS in
-        <Params> of a 501 answer, which _confirm passes on.
+        <Params> of a 501 answer, which _confirm passes on. After a timeout
+        only the rule as sent counts as created (_is_new_block_rule).
         """
         async with self._semaphore:
             try:
@@ -1327,7 +1367,7 @@ class SophosClient:
                     self._request(
                         f'<Set operation="add"><{XML_TAG_FIREWALL_RULE}>'
                         f"<Name>{_xml_escape(name)}</Name>"
-                        "<Description>Parental control of Home Assistant</Description>"
+                        f"<Description>{BLOCK_RULE_DESCRIPTION}</Description>"
                         "<IPFamily>IPv4</IPFamily><Status>Disable</Status>"
                         "<Position>Top</Position><PolicyType>Network</PolicyType>"
                         "<NetworkPolicy><Action>Drop</Action><LogTraffic>Disable</LogTraffic>"
@@ -1344,7 +1384,10 @@ class SophosClient:
 
                 async def probe() -> bool:
                     records = await self._get_records(XML_TAG_FIREWALL_RULE, slot_held=True)
-                    return any(record.get("Name") == name for record in records)
+                    return any(
+                        _is_new_block_rule(record, name, source_zone, destination_zone)
+                        for record in records
+                    )
 
                 await self._read_back_after_timeout(f"Firewall rule {name!r}", probe, err)
                 return
@@ -1357,7 +1400,8 @@ class SophosClient:
         "Add/Edit Mac Host": Type "MACLIST" (the value a real firewall
         returns for lists, SFOS 22.0.1 MR-1, #47) and MACList/MACAddress per
         address. SFOS stores MACs uppercase with colons (#49). A name any IP
-        or MAC host already has is refused with 502 (field data, #52).
+        or MAC host already has is refused with 502 (field data, #52). After a
+        timeout only a list with these addresses counts as created.
         """
         addresses = "".join(f"<MACAddress>{_xml_escape(mac)}</MACAddress>" for mac in macs)
         async with self._semaphore:
@@ -1376,7 +1420,7 @@ class SophosClient:
 
                 async def probe() -> bool:
                     records = await self._get_records(XML_TAG_MAC_HOST, slot_held=True)
-                    return any(record.get("Name") == name for record in records)
+                    return any(_is_new_mac_list(record, name, macs) for record in records)
 
                 await self._read_back_after_timeout(f"MAC list {name!r}", probe, err)
                 return

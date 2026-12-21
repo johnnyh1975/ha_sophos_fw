@@ -411,6 +411,8 @@
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
       "parental_create_failed": "The firewall refused: {error}",
+      "parental_name_taken": "The firewall already has a rule named {name}. Choose another name. If it is your block rule, pick it under \"I already have a block rule\" instead.",
+      "parental_list_name_taken": "The firewall already has an object named {name}. Choose another name. If it is this child's MAC list, pick it from the existing MAC hosts and lists instead.",
       "parental_list_empty": "Choose at least one device or type a MAC address.",
       "parental_bad_mac": "Not a MAC address: {mac}",
       "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",

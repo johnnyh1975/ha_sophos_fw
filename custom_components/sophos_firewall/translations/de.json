@@ -411,6 +411,8 @@
       "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
       "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
+      "parental_name_taken": "Auf der Firewall gibt es schon eine Regel namens {name}. Wähle einen anderen Namen. Ist es deine Sperrregel, wähle sie stattdessen unter „Ich habe schon eine Sperrregel“ aus.",
+      "parental_list_name_taken": "Auf der Firewall gibt es schon ein Objekt namens {name}. Wähle einen anderen Namen. Ist es die MAC-Liste dieses Kindes, wähle sie stattdessen aus den vorhandenen MAC-Hosts und -Listen aus.",
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
       "parental_bad_mac": "Keine MAC-Adresse: {mac}",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",

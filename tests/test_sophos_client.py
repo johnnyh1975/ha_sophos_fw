@@ -795,6 +795,44 @@ async def test_timed_out_block_rule_and_mac_list_creation_is_read_back(
     assert xml_api.count("set", "MACHost") == 1
 
 
+@pytest.mark.usefixtures("no_readback_wait")
+@pytest.mark.parametrize(
+    ("tag", "changed"),
+    [
+        ("FirewallRule", {"Description": "My own rule"}),
+        ("FirewallRule", {"Status": "Enable"}),
+        ("FirewallRule", {"NetworkPolicy": {"Action": "Accept"}}),
+        ("FirewallRule", {"NetworkPolicy": {"SourceZones": {"Zone": "DMZ"}}}),
+        ("FirewallRule", {"NetworkPolicy": {"DestinationZones": {"Zone": ["WAN", "VPN"]}}}),
+        ("FirewallRule", {"NetworkPolicy": {"SourceNetworks": {"Network": "TV"}}}),
+        ("MACHost", {"MACList": {"MACAddress": ["02:00:5E:10:00:21", "02:00:5E:10:00:22"]}}),
+        ("MACHost", {"Type": "MACAddress", "MACAddress": "02:00:5E:10:00:21"}),
+    ],
+)
+async def test_a_timed_out_create_does_not_take_another_object_with_the_name(
+    client: SophosClient, xml_api: FakeSophosApi, tag: str, changed: dict[str, Any]
+) -> None:
+    """The add never arrived, but the user has an object with that name. The
+    name alone counted as "created": the switches would then have changed the
+    user's own rule (#193 review)."""
+
+    async def create() -> None:
+        if tag == "FirewallRule":
+            await client.create_block_rule("Mine", "LAN", "WAN")
+        else:
+            await client.create_mac_list("Mine", ["02:00:5E:10:00:21"])
+
+    # As created, then different in one point.
+    await create()
+    record = next(r for r in xml_api.records[tag] if r["Name"] == "Mine")
+    policy = changed.get("NetworkPolicy")
+    record |= changed if policy is None else {"NetworkPolicy": record["NetworkPolicy"] | policy}
+    xml_api.timeout_sets.add(tag)
+    xml_api.ignore_sets.add(tag)
+    with pytest.raises(SophosConnectionError, match="Timeout"):
+        await create()
+
+
 async def test_zone_names(client: SophosClient, xml_api: FakeSophosApi) -> None:
     assert await client.get_zone_names() == ["LAN", "WAN", "DMZ", "VPN", "Guest", "IoT"]
     xml_api.records["Zone"] = []

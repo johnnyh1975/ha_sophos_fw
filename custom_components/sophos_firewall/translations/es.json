@@ -411,6 +411,8 @@
       "parental_cannot_read": "No se pudieron leer las reglas y los hosts MAC del firewall. Comprueba que la integración está en marcha y el firewall accesible, y vuelve a abrir esta página. Enviar vuelve al menú.",
       "parental_needs_write": "El control parental modifica el firewall, por lo que requiere «Permitir cambios». Actívalo primero en el menú y vuelve a abrir esta página. Enviar vuelve al menú.",
       "parental_create_failed": "El firewall lo rechazó: {error}",
+      "parental_name_taken": "El firewall ya tiene una regla llamada {name}. Elige otro nombre. Si es tu regla de bloqueo, selecciónala en «Ya tengo una regla de bloqueo».",
+      "parental_list_name_taken": "El firewall ya tiene un objeto llamado {name}. Elige otro nombre. Si es la lista MAC de este niño, selecciónala entre los hosts y listas MAC existentes.",
       "parental_list_empty": "Elige al menos un dispositivo o escribe una dirección MAC.",
       "parental_bad_mac": "No es una dirección MAC: {mac}",
       "parental_still_blocked": "{names}: todavía bloqueados por la regla actual. Enciende primero sus interruptores «Acceso a internet»; si no, quedarían sin conexión y sin interruptor.",

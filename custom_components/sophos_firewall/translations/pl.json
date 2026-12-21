@@ -411,6 +411,8 @@
       "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_create_failed": "Zapora odmówiła: {error}",
+      "parental_name_taken": "Zapora ma już regułę o nazwie {name}. Wybierz inną nazwę. Jeśli to Twoja reguła blokująca, wybierz ją w opcji „Mam już regułę blokującą”.",
+      "parental_list_name_taken": "Zapora ma już obiekt o nazwie {name}. Wybierz inną nazwę. Jeśli to lista MAC tego dziecka, wybierz ją spośród istniejących hostów i list MAC.",
       "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
       "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
