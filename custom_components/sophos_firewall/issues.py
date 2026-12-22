@@ -21,8 +21,10 @@ unavailable and are logged once:
 * ``certificate_pinned`` — a one-time notice: an entry set up without
   certificate verification before pinning existed now remembers the
   certificate the firewall presented (trust on first use, #151). It shows
-  the fingerprint to compare with the firewall. A warning; the user
-  dismisses it, nothing clears it except removing the entry.
+  the fingerprint to compare with the firewall. A warning; it stays until
+  the user ignores it. Cleared when another certificate is confirmed or the
+  entry is disabled or removed. Raised again at every setup while Home
+  Assistant still lists it, see ``async_restore_issue``.
 * ``certificate_changed`` — the firewall presents another certificate than
   the pinned one, so the XML API is not used (#151). Fixable: the repair
   flow (``repairs.py``) shows both fingerprints and pins the new one once
@@ -99,10 +101,6 @@ ISSUES = (
 )
 #: Issues with a repair flow in repairs.py.
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
-#: Issues raised once and never again: kept across restarts. Home Assistant
-#: reloads an issue that is not persistent as inactive, so a one-time notice
-#: would vanish at the next restart before the user saw it (review of #151).
-_PERSISTENT = (ISSUE_CERTIFICATE_PINNED,)
 #: Issues that inform rather than block: shown as warnings.
 _WARNINGS = (
     ISSUE_SNMP_UNREACHABLE,
@@ -158,7 +156,13 @@ def async_raise_issue(
         DOMAIN,
         issue_id(kind, entry),
         is_fixable=kind in FIXABLE,
-        is_persistent=kind in _PERSISTENT,
+        # Never persistent: Home Assistant adds the domain's issues to every
+        # diagnostics download, and a persistent one with its placeholders,
+        # here the firewall's address (IssueEntry.to_json in
+        # homeassistant/helpers/issue_registry.py, used by
+        # components/diagnostics; HA 2025.8 and 2026.12). diagnostics.py
+        # can't redact that part.
+        is_persistent=False,
         # The repair flow finds the entry by this (repairs.py).
         data={"entry_id": entry.entry_id} if kind in FIXABLE else None,
         severity=severity,
@@ -169,6 +173,21 @@ def async_raise_issue(
             **placeholders,
         },
     )
+
+
+@callback
+def async_restore_issue(
+    hass: HomeAssistant, entry: ConfigEntry, kind: str, **placeholders: str
+) -> None:
+    """Raise an issue again if Home Assistant still lists it.
+
+    For a notice raised once: after a restart Home Assistant keeps only its id
+    and whether it was ignored, and hides it until it is raised again (review
+    of #151). An ignored one stays ignored, a deleted one stays away. It also
+    replaces the persistent notice that 1.5.0b1 to rc1 stored with the address.
+    """
+    if ir.async_get(hass).async_get_issue(DOMAIN, issue_id(kind, entry)) is not None:
+        async_raise_issue(hass, entry, kind, **placeholders)
 
 
 @callback

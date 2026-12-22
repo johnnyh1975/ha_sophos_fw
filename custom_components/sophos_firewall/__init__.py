@@ -70,6 +70,7 @@ from .issues import (
     async_clear_all_issues,
     async_clear_issue,
     async_raise_issue,
+    async_restore_issue,
 )
 from .licenses import async_check_licenses
 from .mac_hosts import device_removable
@@ -387,7 +388,13 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     Runs before the update listener is added, so storing the pin does not
     reload the entry.
     """
-    if entry.data.get(CONF_VERIFY_SSL, False) or entry.data.get(CONF_CERTIFICATE_SHA256):
+    if pinned := entry.data.get(CONF_CERTIFICATE_SHA256):
+        async_restore_issue(
+            hass, entry, ISSUE_CERTIFICATE_PINNED,
+            fingerprint=certificate.format_fingerprint(pinned),
+        )
+        return
+    if entry.data.get(CONF_VERIFY_SSL, False):
         return
     host = entry.data[CONF_HOST]
     try:
