@@ -14,11 +14,12 @@ from types import ModuleType
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+REPO = Path(__file__).resolve().parent.parent
+SCRIPTS = REPO / "scripts"
 
 
-def _load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(f"_repo_check_{name}", SCRIPTS / f"{name}.py")
+def _load(name: str, folder: Path = SCRIPTS) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(f"_repo_check_{name}", folder / f"{name}.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[f"_repo_check_{name}"] = module  # dataclasses look the module up
@@ -29,6 +30,7 @@ def _load(name: str) -> ModuleType:
 private = _load("check_private_data")
 pins = _load("check_ci_pins_match_manifest")
 bytecode = _load("check_no_bytecode")
+merge_watch = _load("merge_watch", REPO / ".github" / "scripts")
 
 
 # Real-looking values are built from pieces, so this file passes the check
@@ -165,3 +167,19 @@ def test_bytecode_and_compiled_code_are_found() -> None:
         "tests/snapshots/entities.json",
     ]
     assert bytecode.compiled(paths) == paths[1:4]
+
+
+@pytest.mark.parametrize(
+    ("line", "flagged"),
+    [
+        ("        run: echo ${{ github.head_ref }}", True),  # a branch name can carry shell
+        ("        run: echo ${{ github.event.pull_request.title }}", True),
+        ("        run: python -m pytest", False),
+    ],
+)
+def test_merge_watch_flags_text_a_pull_request_author_picks(line: str, flagged: bool) -> None:
+    file = {
+        "filename": ".github/workflows/tests.yml", "status": "modified",
+        "patch": f"@@ -1 +1 @@\n-        run: pytest\n+{line}",
+    }
+    assert (merge_watch.first_group_reason([], file) is not None) is flagged
