@@ -640,7 +640,7 @@ def test_overlaps_compare_addresses_in_any_notation() -> None:
     assert overlaps(hosts, ["Tablet", "TV"]) == []
 
 
-# ── Creating the rule and a child's list (⚗️ untested on a firewall) ──────────
+# ── Creating the rule and a child's list ─────────────────────────────────────
 
 
 async def test_create_the_block_rule_at_the_top(

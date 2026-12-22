@@ -1240,7 +1240,7 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_parental_new_rule(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create the block rule on the firewall (⚗️ untested on a firewall).
+        """Create the block rule on the firewall.
 
         Drop, from the chosen zone to the chosen zone, first of all rules,
         switched off (SophosClient.create_block_rule). It becomes the picked
@@ -1314,7 +1314,7 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_parental_new_list(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create a MAC list for one child (⚗️ untested on a firewall).
+        """Create a MAC list for one child.
 
         The addresses come from the devices Home Assistant knows a MAC address
         of (FRITZ!Box, UniFi, ESPHome …) and from addresses typed in. The new
