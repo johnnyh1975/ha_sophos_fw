@@ -1,0 +1,41 @@
+# Watches main for first-group changes that landed without an approval
+# (#66, CLAUDE.md "Who reviews before the merge"). On every push to main it
+# checks the files against .github/CODEOWNERS and the workflow rule
+# (permissions, triggers, secrets), looks for an approval from another code
+# owner on the pull request's last commit, and opens an issue that names the
+# other maintainer if there is none. The logic is in
+# .github/scripts/merge_watch.py.
+#
+# This workflow is first group itself: it asks for issues: write.
+name: Merge watch
+
+on:
+  push:
+    branches:
+      - main
+
+# Least privilege for the workflow token. The job asks for more itself.
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: First group approved
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read        # checkout, compare, CODEOWNERS at the pushed commit
+      pull-requests: read   # the merged pull request and its reviews
+      issues: write         # open the issue when an approval is missing
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      # Runs the script from the pushed commit, which is on main and so went
+      # through review itself. No secrets: only the job's GITHUB_TOKEN.
+      - name: Check the push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/merge_watch.py
