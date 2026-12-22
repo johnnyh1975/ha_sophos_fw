@@ -49,7 +49,7 @@ created when the firewall delivers data.
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
 | Port forwards | XML | Which servers and services the NAT rules forward to, read-only, on a device "Port forwards" |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
-| Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* ⚗️ |
+| Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
 | Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
@@ -144,10 +144,10 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses` |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses |
-| `switch.<host>_internet_access` | Internet access | on | ⚗️ only with *Allow changes* and a [parental-control](#parental-control) rule, for each chosen MAC list or MAC host, on its device; on = allowed, off = the object is a source of the block rule |
-| `button.<host>_pause_internet` | Pause internet | on | ⚗️ beside each *Internet access* switch; blocks for the pause length, then allows again |
-| `select.<host>_internet` | Internet | on | ⚗️ only with *Select per child*; allowed, blocked, blocked for 30 min / 1 h / 2 h, allowed for 30 min / 1 h; mirrors the switch |
-| `sensor.myfirewall_parental_blocked` | Internet blocked | on | ⚗️ only with a [parental-control](#parental-control) rule; number of chosen MAC lists and hosts in the block rule while it is on; attribute `blocked` with their device names |
+| `switch.<host>_internet_access` | Internet access | on | only with *Allow changes* and a [parental-control](#parental-control) rule, for each chosen MAC list or MAC host, on its device; on = allowed, off = the object is a source of the block rule |
+| `button.<host>_pause_internet` | Pause internet | on | beside each *Internet access* switch; blocks for the pause length, then allows again |
+| `select.<host>_internet` | Internet | on | only with *Select per child*; allowed, blocked, blocked for 30 min / 1 h / 2 h, allowed for 30 min / 1 h; mirrors the switch |
+| `sensor.myfirewall_parental_blocked` | Internet blocked | on | only with a [parental-control](#parental-control) rule; number of chosen MAC lists and hosts in the block rule while it is on; attribute `blocked` with their device names |
 | `binary_sensor.myfirewall_wlan_wlnet1` | Wireless … | on | ⚗️ only without *Allow changes* and with the "Wireless networks" source; attributes `ssid`, `interface` |
 | `switch.myfirewall_switch_wlan_wlnet1` | Wireless … | on, Configuration | ⚗️ only with *Allow changes* and the "Wireless networks" source; e.g. guest wireless on/off |
 
@@ -371,6 +371,12 @@ source blocked the devices in it (set up by hand in the web admin, same
 firewall). On SFOS 22.0.1 MR-1 the integration's own write turned the rule on
 with a MAC list and off again, and the device in the list was blocked within
 5 s and online again afterwards ([#193](https://github.com/johnnyh1975/ha_sophos_fw/pull/193)).
+In Home Assistant, the switch, a 2-minute pause that ended by itself, the
+select and the *Internet blocked* sensor worked on the same firewall
+([#150](https://github.com/johnnyh1975/ha_sophos_fw/issues/150#issuecomment-7949492136)).
+Tested against the test fakes only: the `set_internet_access` action, two
+children paused at overlapping times, a timer across a restart, and the
+repair notices.
 
 **Timed changes.** The pause button, the select and `set_internet_access`
 store an end time on the switch (attribute `until`, kept across restarts and

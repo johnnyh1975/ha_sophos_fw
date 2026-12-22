@@ -401,11 +401,13 @@ on without any source and so blocks everyone. They
   default) and disappear once fixed.
 - **Directly connected networks only,** as with [blocking by
   MAC](#block-a-device-by-its-mac-address).
-- **⚗️ What was tested on a real firewall:** on SFOS 22.0.1, with the
-  integration's own code, creating the rule and a MAC list, blocking a device
-  in it and allowing it again; on SFOS 22.0.3, the same change of the rule
-  with a script. The switches, the pause and the checks in Home Assistant are
-  so far tested against the test fakes only.
+- **What was tested on a real firewall:** on SFOS 22.0.1 MR-1, creating the
+  rule and a MAC list, blocking a device in it and allowing it again, and in
+  Home Assistant the switch, the pause, the select and the *Internet blocked*
+  sensor ([#150](https://github.com/johnnyh1975/ha_sophos_fw/issues/150#issuecomment-7949492136)).
+  On SFOS 22.0.3, the same change of the rule with a script. ⚗️ The
+  `set_internet_access` action, overlapping pauses, a timer across a restart
+  and the repair notices are so far tested against the test fakes only.
 
 ### Data and intervals
 
