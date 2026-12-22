@@ -303,6 +303,61 @@
       },
       "parental_control": {
         "title": "Controlo parental",
+        "description": "Configure o controlo parental, ou altere quem recebe um interruptor.",
+        "menu_options": {
+          "parental_settings": "Crianças e interruptores",
+          "parental_new_rule": "Crie-me uma regra de bloqueio",
+          "parental_pick_rule": "Já tenho uma regra de bloqueio",
+          "parental_new_list": "Adicionar uma criança",
+          "parental_block_rule": "Alterar a regra de bloqueio",
+          "back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "Escolha que listas MAC e hosts MAC recebem um interruptor «Acesso à internet», e a regra de bloqueio.",
+          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada. Ainda não testado numa firewall.",
+          "parental_pick_rule": "Escolha-a entre as regras da firewall.",
+          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos. Ainda não testado numa firewall.",
+          "parental_block_rule": "O Home Assistant cria uma nova, ou escolhe outra.",
+          "back": "Para o menu de opções; nada muda."
+        }
+      },
+      "parental_block_rule": {
+        "title": "Alterar a regra de bloqueio",
+        "description": "O Home Assistant cria uma nova, ou escolhe outra.",
+        "menu_options": {
+          "parental_new_rule": "Crie-me uma regra de bloqueio",
+          "parental_pick_rule": "Já tenho uma regra de bloqueio",
+          "parental_back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada. Ainda não testado numa firewall.",
+          "parental_pick_rule": "Escolha-a entre as regras da firewall.",
+          "parental_back": "Para o controlo parental; nada muda."
+        }
+      },
+      "parental_children": {
+        "title": "Crianças e dispositivos",
+        "description": "Agora as crianças e os dispositivos partilhados. Cada um recebe um interruptor «Acesso à internet».",
+        "menu_options": {
+          "parental_new_list": "Criar uma lista MAC para uma criança",
+          "parental_settings": "Escolher hosts ou listas MAC existentes",
+          "parental_back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos. Ainda não testado numa firewall.",
+          "parental_settings": "Dos hosts e listas MAC da firewall.",
+          "parental_back": "Para o controlo parental; nada muda."
+        }
+      },
+      "parental_pick_rule": {
+        "title": "Regra de bloqueio",
+        "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
+        "data": {
+          "parental_rule": "Regra de bloqueio"
+        }
+      },
+      "parental_settings": {
+        "title": "Controlo parental",
         "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
         "data": {
           "parental_rule": "Regra de bloqueio",
@@ -316,6 +371,33 @@
           "parental_pause_minutes": "Quanto tempo o botão *Pausar internet* de uma criança bloqueia a internet.",
           "parental_select": "Dá também a cada criança um seletor com durações, como *Bloqueado 1 hora*. A ação *Definir acesso à internet* funciona sem ele."
         }
+      },
+      "parental_new_rule": {
+        "title": "Criar a regra de bloqueio",
+        "description": "O Home Assistant cria uma regra de firewall para o controlo parental: ação *Drop*, da primeira zona para a segunda, antes de todas as outras regras, desativada. Fica desativada até a primeira criança ser bloqueada. Não altere mais nada nela na firewall.\n\nA regra só abrange IPv4: um dispositivo que também tenha internet por IPv6 pode continuar online por essa via.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.\n\n⚗️ Ainda não testado numa firewall: se a firewall recusar, a mensagem diz porquê.",
+        "data": {
+          "name": "Nome da regra",
+          "source_zone": "Da zona",
+          "destination_zone": "Para a zona"
+        },
+        "data_description": {
+          "source_zone": "Onde estão os dispositivos das crianças, normalmente LAN.",
+          "destination_zone": "O que bloquear, normalmente WAN (a internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Adicionar uma criança",
+        "description": "Cria na firewall uma lista MAC com os dispositivos da criança e dá-lhe um interruptor *Acesso à internet*.\n\nTelemóveis e tablets usam um endereço Wi-Fi privado por rede. Use o endereço que o dispositivo mostra nas definições de Wi-Fi da sua rede e defina aí o endereço privado como fixo, não rotativo.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.\n\n⚗️ Ainda não testado numa firewall.",
+        "data": {
+          "name": "Nome",
+          "devices": "Dispositivos que o Home Assistant conhece",
+          "other_macs": "Outros endereços MAC"
+        },
+        "data_description": {
+          "name": "Mostrado na firewall e como dispositivo do interruptor, por exemplo o nome da criança.",
+          "devices": "Dispositivos de outras integrações (router, UniFi, ESPHome …) com um endereço MAC.",
+          "other_macs": "Separados por vírgulas, por exemplo AA:BB:CC:DD:EE:FF."
+        }
       }
     },
     "error": {
@@ -328,6 +410,11 @@
       "parental_overlap": "{names}: também está numa lista MAC escolhida. O seu próprio interruptor poderia mostrar «permitido» enquanto a lista o bloqueia, por isso escolha o dispositivo ou a lista.",
       "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
       "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
+      "parental_create_failed": "A firewall recusou: {error}",
+      "parental_name_taken": "A firewall já tem uma regra chamada {name}. Escolha outro nome. Se for a sua regra de bloqueio, selecione-a em «Já tenho uma regra de bloqueio».",
+      "parental_list_name_taken": "A firewall já tem um objeto chamado {name}. Escolha outro nome. Se for a lista MAC desta criança, selecione-a entre os hosts e listas MAC existentes.",
+      "parental_list_empty": "Escolha pelo menos um dispositivo ou escreva um endereço MAC.",
+      "parental_bad_mac": "Não é um endereço MAC: {mac}",
       "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
       "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria."
     }

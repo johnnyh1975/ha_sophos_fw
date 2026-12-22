@@ -303,6 +303,61 @@
       },
       "parental_control": {
         "title": "Parental control",
+        "description": "Set up parental control, or change who gets a switch.",
+        "menu_options": {
+          "parental_settings": "Children and switches",
+          "parental_new_rule": "Make me a block rule",
+          "parental_pick_rule": "I already have a block rule",
+          "parental_new_list": "Add a child",
+          "parental_block_rule": "Change the block rule",
+          "back": "Back"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "Choose which MAC lists and MAC hosts get an \"Internet access\" switch, and the block rule.",
+          "parental_new_rule": "Home Assistant creates a rule that drops traffic, first of all rules, switched off. Not yet tested on a firewall.",
+          "parental_pick_rule": "Pick it from the firewall's rules.",
+          "parental_new_list": "A MAC list with a child's devices, from the devices Home Assistant knows or typed addresses. Not yet tested on a firewall.",
+          "parental_block_rule": "Let Home Assistant make a new one, or pick another one.",
+          "back": "To the options menu; nothing changes."
+        }
+      },
+      "parental_block_rule": {
+        "title": "Change the block rule",
+        "description": "Let Home Assistant make a new one, or pick another one.",
+        "menu_options": {
+          "parental_new_rule": "Make me a block rule",
+          "parental_pick_rule": "I already have a block rule",
+          "parental_back": "Back"
+        },
+        "menu_option_descriptions": {
+          "parental_new_rule": "Home Assistant creates a rule that drops traffic, first of all rules, switched off. Not yet tested on a firewall.",
+          "parental_pick_rule": "Pick it from the firewall's rules.",
+          "parental_back": "To parental control; nothing changes."
+        }
+      },
+      "parental_children": {
+        "title": "Children and devices",
+        "description": "Next, the children and shared devices. Each gets an \"Internet access\" switch.",
+        "menu_options": {
+          "parental_new_list": "Create a MAC list for a child",
+          "parental_settings": "Choose existing MAC hosts or lists",
+          "parental_back": "Back"
+        },
+        "menu_option_descriptions": {
+          "parental_new_list": "A MAC list with a child's devices, from the devices Home Assistant knows or typed addresses. Not yet tested on a firewall.",
+          "parental_settings": "From the firewall's MAC hosts and lists.",
+          "parental_back": "To parental control; nothing changes."
+        }
+      },
+      "parental_pick_rule": {
+        "title": "Block rule",
+        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "data": {
+          "parental_rule": "Block rule"
+        }
+      },
+      "parental_settings": {
+        "title": "Parental control",
         "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
         "data": {
           "parental_rule": "Block rule",
@@ -316,6 +371,33 @@
           "parental_pause_minutes": "How long the *Pause internet* button of a child blocks the internet.",
           "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*. The *Set internet access* action works without it."
         }
+      },
+      "parental_new_rule": {
+        "title": "Create the block rule",
+        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\nThe rule covers IPv4 only: a device that also has IPv6 internet can stay online over it.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall: if the firewall refuses, the message says why.",
+        "data": {
+          "name": "Rule name",
+          "source_zone": "From zone",
+          "destination_zone": "To zone"
+        },
+        "data_description": {
+          "source_zone": "Where the children's devices are, usually LAN.",
+          "destination_zone": "What to block, usually WAN (the internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Add a child",
+        "description": "Creates a MAC list on the firewall with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets use a private Wi-Fi address for each network. Take the address the device shows in its Wi-Fi settings for your network, and set the private address there to fixed, not rotating.\n\nIt is created on the firewall at once: closing the options without saving does not remove it.\n\n⚗️ Not yet tested on a firewall.",
+        "data": {
+          "name": "Name",
+          "devices": "Devices Home Assistant knows",
+          "other_macs": "Other MAC addresses"
+        },
+        "data_description": {
+          "name": "Shown on the firewall and as the switch's device, for example the child's name.",
+          "devices": "Devices of other integrations (router, UniFi, ESPHome …) with a MAC address.",
+          "other_macs": "Separated by commas, for example AA:BB:CC:DD:EE:FF."
+        }
       }
     },
     "error": {
@@ -328,6 +410,11 @@
       "parental_overlap": "{names}: also in a chosen MAC list. Its own switch could show allowed while the list blocks it, so choose either the device or the list.",
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
+      "parental_create_failed": "The firewall refused: {error}",
+      "parental_name_taken": "The firewall already has a rule named {name}. Choose another name. If it is your block rule, pick it under \"I already have a block rule\" instead.",
+      "parental_list_name_taken": "The firewall already has an object named {name}. Choose another name. If it is this child's MAC list, pick it from the existing MAC hosts and lists instead.",
+      "parental_list_empty": "Choose at least one device or type a MAC address.",
+      "parental_bad_mac": "Not a MAC address: {mac}",
       "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
       "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back."
     }

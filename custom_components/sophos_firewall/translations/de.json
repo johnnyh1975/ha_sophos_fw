@@ -303,6 +303,61 @@
       },
       "parental_control": {
         "title": "Jugendschutz",
+        "description": "Jugendschutz einrichten, oder ändern, wer einen Schalter bekommt.",
+        "menu_options": {
+          "parental_settings": "Kinder und Schalter",
+          "parental_new_rule": "Sperrregel für mich anlegen",
+          "parental_pick_rule": "Ich habe schon eine Sperrregel",
+          "parental_new_list": "Kind hinzufügen",
+          "parental_block_rule": "Sperrregel ändern",
+          "back": "Zurück"
+        },
+        "menu_option_descriptions": {
+          "parental_settings": "Wählen, welche MAC-Listen und MAC-Hosts einen Schalter „Internetzugang“ bekommen, und die Sperrregel.",
+          "parental_new_rule": "Home Assistant legt eine Regel an, die Verkehr verwirft, vor allen anderen Regeln, ausgeschaltet. Noch nicht an einer Firewall getestet.",
+          "parental_pick_rule": "Aus den Regeln der Firewall wählen.",
+          "parental_new_list": "Eine MAC-Liste mit den Geräten eines Kindes, aus den Geräten, die Home Assistant kennt, oder eingetippten Adressen. Noch nicht an einer Firewall getestet.",
+          "parental_block_rule": "Home Assistant legt eine neue an, oder du wählst eine andere.",
+          "back": "Zum Optionsmenü; nichts ändert sich."
+        }
+      },
+      "parental_block_rule": {
+        "title": "Sperrregel ändern",
+        "description": "Home Assistant legt eine neue an, oder du wählst eine andere.",
+        "menu_options": {
+          "parental_new_rule": "Sperrregel für mich anlegen",
+          "parental_pick_rule": "Ich habe schon eine Sperrregel",
+          "parental_back": "Zurück"
+        },
+        "menu_option_descriptions": {
+          "parental_new_rule": "Home Assistant legt eine Regel an, die Verkehr verwirft, vor allen anderen Regeln, ausgeschaltet. Noch nicht an einer Firewall getestet.",
+          "parental_pick_rule": "Aus den Regeln der Firewall wählen.",
+          "parental_back": "Zum Jugendschutz; nichts ändert sich."
+        }
+      },
+      "parental_children": {
+        "title": "Kinder und Geräte",
+        "description": "Jetzt die Kinder und gemeinsam genutzten Geräte. Jedes bekommt einen Schalter „Internetzugang“.",
+        "menu_options": {
+          "parental_new_list": "MAC-Liste für ein Kind anlegen",
+          "parental_settings": "Vorhandene MAC-Hosts oder -Listen wählen",
+          "parental_back": "Zurück"
+        },
+        "menu_option_descriptions": {
+          "parental_new_list": "Eine MAC-Liste mit den Geräten eines Kindes, aus den Geräten, die Home Assistant kennt, oder eingetippten Adressen. Noch nicht an einer Firewall getestet.",
+          "parental_settings": "Aus den MAC-Hosts und -Listen der Firewall.",
+          "parental_back": "Zum Jugendschutz; nichts ändert sich."
+        }
+      },
+      "parental_pick_rule": {
+        "title": "Sperrregel",
+        "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
+        "data": {
+          "parental_rule": "Sperrregel"
+        }
+      },
+      "parental_settings": {
+        "title": "Jugendschutz",
         "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
         "data": {
           "parental_rule": "Sperrregel",
@@ -316,6 +371,33 @@
           "parental_pause_minutes": "Wie lange der Knopf *Internet pausieren* eines Kindes das Internet sperrt.",
           "parental_select": "Gibt jedem Kind zusätzlich ein Auswahlfeld mit Zeiten, etwa *1 Stunde gesperrt*. Die Aktion *Internetzugang setzen* geht auch ohne."
         }
+      },
+      "parental_new_rule": {
+        "title": "Sperrregel anlegen",
+        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nDie Regel gilt nur für IPv4: Ein Gerät, das auch IPv6-Internet hat, kann darüber online bleiben.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.\n\n⚗️ Noch nicht an einer Firewall getestet: Lehnt die Firewall ab, nennt die Meldung den Grund.",
+        "data": {
+          "name": "Name der Regel",
+          "source_zone": "Von Zone",
+          "destination_zone": "Nach Zone"
+        },
+        "data_description": {
+          "source_zone": "Wo die Geräte der Kinder sind, meist LAN.",
+          "destination_zone": "Was gesperrt wird, meist WAN (das Internet)."
+        }
+      },
+      "parental_new_list": {
+        "title": "Kind hinzufügen",
+        "description": "Legt auf der Firewall eine MAC-Liste mit den Geräten des Kindes an und gibt ihr einen Schalter *Internetzugang*.\n\nHandys und Tablets nutzen je WLAN eine private Adresse. Die Adresse nehmen, die das Gerät in seinen WLAN-Einstellungen für dein Netz zeigt, und die private Adresse dort auf fest stellen, nicht wechselnd.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.\n\n⚗️ Noch nicht an einer Firewall getestet.",
+        "data": {
+          "name": "Name",
+          "devices": "Geräte, die Home Assistant kennt",
+          "other_macs": "Weitere MAC-Adressen"
+        },
+        "data_description": {
+          "name": "Erscheint auf der Firewall und als Gerät des Schalters, zum Beispiel der Name des Kindes.",
+          "devices": "Geräte anderer Integrationen (Router, UniFi, ESPHome …) mit einer MAC-Adresse.",
+          "other_macs": "Mit Kommas getrennt, zum Beispiel AA:BB:CC:DD:EE:FF."
+        }
       }
     },
     "error": {
@@ -328,6 +410,11 @@
       "parental_overlap": "{names}: steht auch in einer gewählten MAC-Liste. Sein eigener Schalter könnte „erlaubt“ zeigen, während die Liste es sperrt. Wähle entweder das Gerät oder die Liste.",
       "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
+      "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
+      "parental_name_taken": "Auf der Firewall gibt es schon eine Regel namens {name}. Wähle einen anderen Namen. Ist es deine Sperrregel, wähle sie stattdessen unter „Ich habe schon eine Sperrregel“ aus.",
+      "parental_list_name_taken": "Auf der Firewall gibt es schon ein Objekt namens {name}. Wähle einen anderen Namen. Ist es die MAC-Liste dieses Kindes, wähle sie stattdessen aus den vorhandenen MAC-Hosts und -Listen aus.",
+      "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
+      "parental_bad_mac": "Keine MAC-Adresse: {mac}",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
       "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück."
     }
