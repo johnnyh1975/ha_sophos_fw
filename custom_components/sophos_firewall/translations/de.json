@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Sperrregel anlegen",
-        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nDie Regel gilt nur für IPv4: Ein Gerät, das auch IPv6-Internet hat, kann darüber online bleiben.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.",
+        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nDie Regel gilt nur für IPv4: Ein Gerät, das auch IPv6-Internet hat, kann darüber online bleiben.\n\nSie wird sofort auf der Firewall angelegt. Danach werden die Optionen gespeichert, auch andere Änderungen aus diesem Dialog, und der Dialog schließt sich. Die Optionen erneut öffnen, um die Kinder hinzuzufügen.",
         "data": {
           "name": "Name der Regel",
           "source_zone": "Von Zone",
@@ -387,7 +387,7 @@
       },
       "parental_new_list": {
         "title": "Kind hinzufügen",
-        "description": "Legt auf der Firewall eine MAC-Liste mit den Geräten des Kindes an und gibt ihr einen Schalter *Internetzugang*.\n\nHandys und Tablets nutzen je WLAN eine private Adresse. Die Adresse nehmen, die das Gerät in seinen WLAN-Einstellungen für dein Netz zeigt, und die private Adresse dort auf fest stellen, nicht wechselnd.\n\nSie wird sofort auf der Firewall angelegt: Schließen der Optionen ohne Speichern entfernt sie nicht.",
+        "description": "Legt auf der Firewall eine MAC-Liste mit den Geräten des Kindes an und gibt ihr einen Schalter *Internetzugang*.\n\nHandys und Tablets nutzen je WLAN eine private Adresse. Die Adresse nehmen, die das Gerät in seinen WLAN-Einstellungen für dein Netz zeigt, und die private Adresse dort auf fest stellen, nicht wechselnd.\n\nSie wird sofort auf der Firewall angelegt. Danach werden die Optionen gespeichert, auch andere Änderungen aus diesem Dialog, und der Dialog schließt sich. Die Optionen erneut öffnen, um ein weiteres Kind hinzuzufügen.",
         "data": {
           "name": "Name",
           "devices": "Geräte, die Home Assistant kennt",

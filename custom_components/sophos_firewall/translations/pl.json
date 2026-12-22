@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Utwórz regułę blokującą",
-        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.",
+        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu. Następnie opcje są zapisywane, razem z innymi zmianami z tego okna, a okno się zamyka. Otwórz opcje ponownie, aby dodać dzieci.",
         "data": {
           "name": "Nazwa reguły",
           "source_zone": "Ze strefy",
@@ -387,7 +387,7 @@
       },
       "parental_new_list": {
         "title": "Dodaj dziecko",
-        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.",
+        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu. Następnie opcje są zapisywane, razem z innymi zmianami z tego okna, a okno się zamyka. Otwórz opcje ponownie, aby dodać kolejne dziecko.",
         "data": {
           "name": "Nazwa",
           "devices": "Urządzenia znane Home Assistant",
