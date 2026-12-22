@@ -71,7 +71,7 @@ Pictures and what to choose:
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
 | Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
-| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
+| Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. With *Allow changes* saved, the page is a menu that can also create the block rule and a child's MAC list on the firewall ⚗️ ([creating](#parental-control)); without a rule it starts with that. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
 
 ### Data sources
@@ -388,6 +388,25 @@ timer runs at once and writes its end state.
 because the rule was renamed on the firewall) is retried after every
 successful poll with no limit. Each retry takes the request slot while it
 runs. No repair notice shows it yet ([#192](https://github.com/johnnyh1975/ha_sophos_fw/pull/192)).
+
+**Creating** ⚗️ (built from the Sophos API documentation, not yet run on a
+firewall). It needs *Allow changes* as saved, not just ticked in the same
+dialog, because it writes at once.
+
+| Menu item | Sent to the firewall |
+|---|---|
+| Make me a block rule | `FirewallRule` (add): `IPFamily` IPv4, `Status` Disable, `Position` Top, `PolicyType` Network, `Action` Drop, `LogTraffic` Disable, `SkipLocalDestined` Disable, one source and one destination zone, `Schedule` "All The Time", no source networks |
+| Create a MAC list for a child, Add a child | `MACHost` (add): `Type` MACLIST, the addresses in upper case with colons |
+
+The zones offered are read from the firewall (`Zone`); LAN and WAN are
+preselected if they exist. Before anything is created, the page refuses what
+the settings refuse: a new rule while a child is still blocked by the old one
+or allowed only for a while, and a list that holds a MAC host already chosen
+on its own. It also refuses a name the firewall already has. After a timeout
+the integration looks for the object instead of sending it again, and takes
+it only if it is as sent: for the rule its description, action, zones, off
+and without sources, for the list its addresses. So a rule or list of yours
+with the same name is never taken for the new one.
 
 **Repair notices**, checked after every read of the firewall rules; a failed
 read changes none of them:

@@ -290,21 +290,55 @@ An *Internet access* switch for each child or device, with no blueprint
 and no automation. The page is always in the options menu; it needs *Allow
 changes*, and says so while that is off.
 
-**On the firewall, once:**
+**Before you start:** turn on *Allow changes* and choose *Save and close*,
+then open the options again. Parental control needs two things: one block
+rule, and the devices of each child. Home Assistant can create both, or you
+pick what is already on the firewall. Without a block rule, the page
+*Parental control* takes you through it:
 
-1. Group each child's devices in a MAC list under *Hosts and services →
-   MAC host* ("Anna": tablet, phone, console). For a shared device such as
-   the TV, a single MAC host. Or let Home Assistant create the MAC hosts with
-   [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
-2. Create a firewall rule for Home Assistant alone, e.g. "HA Parental
-   control": action *Drop* or *Reject*, source zone LAN, destination zone
-   WAN (or what is to be blocked), **at the top of all rules**, switched off,
-   no source networks. Home Assistant manages its source networks and turns
-   it on and off; change nothing else in it.
+**1. The block rule**
 
-**In the options, page *Parental control*:** pick the rule under *Block
-rule*, and the MAC lists and MAC hosts that get a switch. The lists show
-their number of addresses. A device that is also in a chosen MAC list is
+- **Make me a block rule** ⚗️ creates one: a name (*Home Assistant parental
+  control* by default), from zone LAN to zone WAN, action *Drop*, at the top
+  of all rules, switched off, without logging. It covers IPv4 only: where
+  your network also gives the devices IPv6 internet, a blocked device can
+  still get online over it.
+- **I already have a block rule** picks one from the firewall's rules. Make
+  it for Home Assistant alone, e.g. "HA Parental control": action *Drop* or
+  *Reject*, source zone LAN, destination zone WAN (or what is to be blocked),
+  **at the top of all rules**, switched off, no source networks.
+
+Either way, Home Assistant manages the rule's source networks and turns it on
+and off; change nothing else in it on the firewall.
+
+**2. The children**
+
+- **Create a MAC list for a child** ⚗️ puts a child's devices into one list:
+  a name ("Anna"), devices Home Assistant knows a MAC address of, and
+  addresses you type. Phones and tablets use a private Wi-Fi address for each
+  network: take the one the device shows for your network, and set it to
+  fixed, not rotating.
+- **Choose existing MAC hosts or lists** takes those you made under *Hosts
+  and services → MAC host*: a MAC list per child (tablet, phone, console), a
+  single MAC host for a shared device such as the TV. Home Assistant can also
+  create single MAC hosts, with
+  [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
+
+**3. Check and save.** Both choices end on the settings below. Submit them,
+then choose *Save and close*: only then do the switches appear.
+
+A rule or list that Home Assistant creates is on the firewall **at once**. If
+you close the options without saving, it stays there unused: pick it the next
+time, or delete it on the firewall. A name the firewall already has is
+refused: choose another one, or pick the existing rule or list. If the
+firewall refuses for another reason, the page shows its answer.
+
+**Later,** the page offers *Children and switches* (the settings), *Add a
+child* and *Change the block rule*. If *Allow changes* is ticked but not
+saved yet, it offers only *Children and switches*.
+
+**The settings:** the block rule, and the MAC lists and MAC hosts that get a
+switch. The lists show their number of addresses. A device that is also in a chosen MAC list is
 refused: its own switch could show "allowed" while the list blocks it, so
 choose either the device or the list. Picking a rule turns on reading
 firewall rules and MAC hosts. An empty *Block rule* turns parental control
@@ -363,7 +397,8 @@ on without any source and so blocks everyone. They
   accepted a source and status change in one write and a MAC list as a
   rule's source, and a Drop rule at the top with a MAC list as source blocked
   the devices in it. The switches and checks themselves are so far tested
-  against the test fakes only.
+  against the test fakes only, and so is creating the rule and the MAC list:
+  that part is built from the Sophos API documentation.
 
 ### Data and intervals
 
