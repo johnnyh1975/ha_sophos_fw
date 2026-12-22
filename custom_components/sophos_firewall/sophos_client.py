@@ -1027,9 +1027,11 @@ class SophosClient:
 
         Source and status in one update, a missing <SourceNetworks> block
         appended to the policy, and a MAC list as source were all accepted
-        and read back as sent on SFOS 22.0.3 (write test, #175). Whether a
-        MAC list then blocks traffic was not tested (the test rule was off).
-        Returns False if the firewall already had the target.
+        and read back as sent on SFOS 22.0.3 (write test, #175). On SFOS
+        22.0.1 MR-1 this method, run against the rule and MAC list that
+        create_block_rule and create_mac_list made, blocked the device in the
+        list within 5 s and let it through again after the allow (field data
+        #193). Returns False if the firewall already had the target.
         """
         blocked = not allowed
 
