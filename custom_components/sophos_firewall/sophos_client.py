@@ -1334,13 +1334,14 @@ class SophosClient:
             self._confirm(root, f"Add MAC host {name!r}", f"{XML_TAG_MAC_HOST}/Status")
         return True, name
 
-    # ── Objects for parental control (⚗️ untested on a firewall) ──────────────
+    # ── Objects for parental control ──────────────────────────────────────────
 
     async def get_zone_names(self) -> list[str]:
         """Names of the firewall's zones, in the firewall's order.
 
         Entity "Zone" with a Name (Sophos API documentation, Zone; SFOS ships
-        the zones LAN, WAN, DMZ, VPN, WiFi). Untested on a firewall.
+        the zones LAN, WAN, DMZ, VPN, WiFi). Field data SFOS 22.0.1 MR-1:
+        7 zones, LAN and WAN among them (#193).
         """
         return [
             name for record in await self._get_records(XML_TAG_ZONE)
@@ -1350,7 +1351,8 @@ class SophosClient:
     async def create_block_rule(self, name: str, source_zone: str, destination_zone: str) -> None:
         """Add the parental-control block rule: first of all rules, Drop, off.
 
-        ⚗️ Untested on a firewall. Fields as every rule carries them on
+        Read back as sent on SFOS 22.0.1 MR-1: first rule, the old first one
+        now "After" it (field data #193). Fields as every rule carries them on
         SFOS 22.0.3 (Name, Description, IPFamily, Status, Position, PolicyType,
         NetworkPolicy with Action, LogTraffic, SkipLocalDestined, zones and
         Schedule; field data #175); "Position Top" places it before all
@@ -1396,7 +1398,8 @@ class SophosClient:
     async def create_mac_list(self, name: str, macs: list[str]) -> None:
         """Add a MAC list ``name`` with ``macs`` (uppercase with colons).
 
-        ⚗️ Untested on a firewall. Shape per the Sophos API documentation
+        Read back as sent on SFOS 22.0.1 MR-1 (field data #193). Shape per
+        the Sophos API documentation
         "Add/Edit Mac Host": Type "MACLIST" (the value a real firewall
         returns for lists, SFOS 22.0.1 MR-1, #47) and MACList/MACAddress per
         address. SFOS stores MACs uppercase with colons (#49). A name any IP

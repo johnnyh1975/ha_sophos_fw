@@ -776,8 +776,8 @@ async def test_mac_host_read_back_wants_name_and_address(
 async def test_timed_out_block_rule_and_mac_list_creation_is_read_back(
     client: SophosClient, xml_api: FakeSophosApi, shows_up: bool
 ) -> None:
-    """Parental control's new objects (⚗️ untested on a firewall): a timed-out
-    add is read back, never sent twice, and fails only if it never shows up."""
+    """Parental control's new objects: a timed-out add is read back,
+    never sent twice, and fails only if it never shows up."""
     xml_api.timeout_sets |= {"FirewallRule", "MACHost"}
     if not shows_up:
         xml_api.ignore_sets |= {"FirewallRule", "MACHost"}
