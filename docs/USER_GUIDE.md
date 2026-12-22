@@ -298,7 +298,7 @@ pick what is already on the firewall. Without a block rule, the page
 
 **1. The block rule**
 
-- **Make me a block rule** ⚗️ creates one: a name (*Home Assistant parental
+- **Make me a block rule** creates one: a name (*Home Assistant parental
   control* by default), from zone LAN to zone WAN (preselected, you can
   choose others), action *Drop*, at the top of all rules, switched off,
   without logging. It covers IPv4 only: where your network also gives the
@@ -313,7 +313,7 @@ and off; change nothing else in it on the firewall.
 
 **2. The children**
 
-- **Create a MAC list for a child** ⚗️ puts a child's devices into one list:
+- **Create a MAC list for a child** puts a child's devices into one list:
   a name ("Anna"), devices Home Assistant knows a MAC address of, and
   addresses you type. Phones and tablets use a private Wi-Fi address for each
   network: take the one the device shows for your network, and set it to
@@ -375,6 +375,14 @@ changes*](#allow-changes).
   on the switch cancels the timer, and nothing is undone if the state was
   changed in between. If the firewall refuses the change at the end time, it
   is tried again after each successful poll.
+- **What a blocked device shows** is often not "no connection". The firewall
+  may answer HTTPS itself: apps then report a certificate error, and a
+  browser shows the firewall's block page behind a warning (seen on SFOS
+  22.0.1). Its text is set on the firewall under *Web → User notifications*,
+  for every block page of the firewall, not just this one. A line like
+  "Paused at home, ask a parent" saves questions. The warning goes away once
+  the firewall's certificate authority is
+  [installed on the device](https://docs.sophos.com/nsg/sophos-firewall/21.0/Help/en-us/webhelp/onlinehelp/AdministratorHelp/Certificates/HowToArticles/CertificatesDownloadCAForWebFiltering/index.html).
 - **Who is offline now:** the sensor **Internet blocked** on the firewall
   device (`sensor.myfirewall_parental_blocked`) counts the blocked lists and
   hosts and names them, by their device names, in the attribute `blocked`.
@@ -393,12 +401,11 @@ on without any source and so blocks everyone. They
   default) and disappear once fixed.
 - **Directly connected networks only,** as with [blocking by
   MAC](#block-a-device-by-its-mac-address).
-- **⚗️ What was tested on a real firewall:** on SFOS 22.0.3 the firewall
-  accepted a source and status change in one write and a MAC list as a
-  rule's source, and a Drop rule at the top with a MAC list as source blocked
-  the devices in it. The switches and checks themselves are so far tested
-  against the test fakes only, and so is creating the rule and the MAC list:
-  that part is built from the Sophos API documentation.
+- **⚗️ What was tested on a real firewall:** on SFOS 22.0.1, with the
+  integration's own code, creating the rule and a MAC list, blocking a device
+  in it and allowing it again; on SFOS 22.0.3, the same change of the rule
+  with a script. The switches, the pause and the checks in Home Assistant are
+  so far tested against the test fakes only.
 
 ### Data and intervals
 

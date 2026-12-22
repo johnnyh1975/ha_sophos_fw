@@ -314,9 +314,9 @@
         },
         "menu_option_descriptions": {
           "parental_settings": "Wybierz, które listy MAC i hosty MAC dostają przełącznik „Dostęp do internetu”, oraz regułę blokującą.",
-          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
+          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną.",
           "parental_pick_rule": "Wybierz ją spośród reguł zapory.",
-          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
+          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów.",
           "parental_block_rule": "Home Assistant tworzy nową albo wybierasz inną.",
           "back": "Do menu opcji; nic się nie zmienia."
         }
@@ -330,7 +330,7 @@
           "parental_back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną. Jeszcze nie testowane na zaporze.",
+          "parental_new_rule": "Home Assistant tworzy regułę odrzucającą ruch, przed wszystkimi innymi, wyłączoną.",
           "parental_pick_rule": "Wybierz ją spośród reguł zapory.",
           "parental_back": "Do kontroli rodzicielskiej; nic się nie zmienia."
         }
@@ -344,7 +344,7 @@
           "parental_back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów. Jeszcze nie testowane na zaporze.",
+          "parental_new_list": "Lista MAC z urządzeniami dziecka, z urządzeń znanych Home Assistant lub wpisanych adresów.",
           "parental_settings": "Spośród hostów i list MAC zapory.",
           "parental_back": "Do kontroli rodzicielskiej; nic się nie zmienia."
         }
@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Utwórz regułę blokującą",
-        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.\n\n⚗️ Jeszcze nie testowane na zaporze: jeśli zapora odmówi, komunikat poda przyczynę.",
+        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.",
         "data": {
           "name": "Nazwa reguły",
           "source_zone": "Ze strefy",
@@ -387,7 +387,7 @@
       },
       "parental_new_list": {
         "title": "Dodaj dziecko",
-        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.\n\n⚗️ Jeszcze nie testowane na zaporze.",
+        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu: zamknięcie opcji bez zapisywania jej nie usuwa.",
         "data": {
           "name": "Nazwa",
           "devices": "Urządzenia znane Home Assistant",
