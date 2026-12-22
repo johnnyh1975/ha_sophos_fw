@@ -7,6 +7,8 @@ tests/test_certificate.py runs the real ones against a real TLS server.
 """
 from __future__ import annotations
 
+import dataclasses
+import json
 from typing import Any
 
 import pytest
@@ -14,6 +16,8 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.sophos_firewall.certificate import format_fingerprint
 from custom_components.sophos_firewall.const import DOMAIN
@@ -279,15 +283,104 @@ async def test_old_entry_is_pinned_once_with_a_notice(
     assert issue.severity is ir.IssueSeverity.WARNING
     assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN}
 
-    # A one-time notice: kept across restarts, or it would come back
-    # inactive and the user would never see the fingerprint.
-    assert issue.is_persistent
-
     ir.async_get(hass).async_delete(DOMAIN, issue.issue_id)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert xml_api.certificate_reads == 1  # pinned once, not on every start
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue.issue_id) is None
+
+
+def _restart_issue_registry(hass: HomeAssistant) -> None:
+    """Load the issues as Home Assistant does at its start.
+
+    Only a persistent issue comes back whole; any other keeps its id and
+    whether it was ignored, and is inactive until it is raised again
+    (IssueRegistry._async_load, HA 2025.8 and 2026.12).
+    """
+    registry = ir.async_get(hass)
+    for key, issue in list(registry.issues.items()):
+        if not issue.is_persistent:
+            registry.issues[key] = dataclasses.replace(
+                issue, active=False, data=None, is_fixable=None, severity=None,
+                translation_key=None, translation_placeholders=None,
+            )
+
+
+async def _downloaded_issues(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, entry: Any
+) -> tuple[str, list[dict[str, Any]]]:
+    """The issues in the file the user downloads, as text and parsed.
+
+    Home Assistant adds them itself, after our diagnostics.py."""
+    assert await async_setup_component(hass, "diagnostics", {})
+    await hass.async_block_till_done()
+    client = await hass_client()
+    response = await client.get(f"/api/diagnostics/config_entry/{entry.entry_id}")
+    assert response.status == 200
+    issues = json.loads(await response.text())["issues"]
+    return json.dumps(issues), issues
+
+
+async def test_diagnostics_download_hides_the_address_of_the_notice(
+    hass: HomeAssistant, xml_api: FakeSophosApi, hass_client: ClientSessionGenerator
+) -> None:
+    """Seen in a file downloaded with 1.5.0rc1: the notice brought the
+    firewall's address and fingerprint, which SECURITY.md says are left out."""
+    entry = _old_entry(hass)
+    await setup_entry(hass, entry)
+    text, issues = await _downloaded_issues(hass, hass_client, entry)
+    assert [issue["issue_id"] for issue in issues] == [issue_id(ISSUE_CERTIFICATE_PINNED, entry)]
+    assert HOST not in text
+    assert SHOWN not in text
+
+
+async def test_update_from_a_beta_hides_the_address_of_the_stored_notice(
+    hass: HomeAssistant, xml_api: FakeSophosApi, hass_client: ClientSessionGenerator
+) -> None:
+    """1.5.0b1 to rc1 stored the notice with the address, ignored or not."""
+    entry = make_entry(snmp_enabled=False)
+    notice = issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+    ir.async_create_issue(
+        hass, DOMAIN, notice, is_fixable=False, is_persistent=True,
+        severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_CERTIFICATE_PINNED,
+        translation_placeholders={"title": HOST, "host": HOST, "fingerprint": SHOWN},
+    )
+    ir.async_ignore_issue(hass, DOMAIN, notice, True)
+    await setup_entry(hass, entry)
+    text, issues = await _downloaded_issues(hass, hass_client, entry)
+    assert HOST not in text
+    assert SHOWN not in text
+    assert issues[0]["dismissed_version"] is not None  # still ignored
+
+
+@pytest.mark.parametrize("ignored", [False, True])
+async def test_notice_survives_a_restart(
+    hass: HomeAssistant, xml_api: FakeSophosApi, ignored: bool
+) -> None:
+    """Raised once, but shown until the user ignores it (review of #151)."""
+    entry = _old_entry(hass)
+    await setup_entry(hass, entry)
+    notice = issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+    if ignored:
+        ir.async_ignore_issue(hass, DOMAIN, notice, True)
+    _restart_issue_registry(hass)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, notice)
+    assert issue is not None
+    assert issue.active
+    assert (issue.dismissed_version is not None) is ignored
+    assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN}
+    assert xml_api.certificate_reads == 1
+
+
+async def test_a_pin_confirmed_at_setup_shows_no_notice(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    assert entry.data[PIN] == CERTIFICATE_SHA256
+    assert ir.async_get(hass).issues == {}
 
 
 async def test_first_pin_does_not_log_the_fingerprint(
