@@ -202,7 +202,8 @@ Each page returns to it when you submit. Change as many pages as you like,
 then choose **Save and close**: everything is saved at once, and if anything
 changed, the integration reloads once. While something is changed, the menu says
 *unsaved changes*. Closing the dialog without *Save and close* discards
-them.
+them. One exception: creating a block rule or a MAC list under *Parental
+control* saves everything and closes the dialog by itself.
 
 <img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Save and close" width="450">
 
@@ -324,14 +325,16 @@ and off; change nothing else in it on the firewall.
   create single MAC hosts, with
   [`create_mac_host_from_device`](#block-a-device-by-its-mac-address).
 
-**3. Check and save.** Both choices end on the settings below. Submit them,
-then choose *Save and close*: only then do the switches appear.
+**3. Save.** What Home Assistant creates is on the firewall **at once**, so
+it is saved at once, too, with any other change made in the same dialog, and
+the dialog closes. After making the rule, open the options again for the
+children. A new MAC list gets its switch right away; open the options again
+for the next child. If you pick existing objects instead, you get to the
+settings below: submit them, then choose *Save and close*.
 
-A rule or list that Home Assistant creates is on the firewall **at once**. If
-you close the options without saving, it stays there unused: pick it the next
-time, or delete it on the firewall. A name the firewall already has is
-refused: choose another one, or pick the existing rule or list. If the
-firewall refuses for another reason, the page shows its answer.
+A name the firewall already has is refused: choose another one, or pick the
+existing rule or list. If the firewall refuses for another reason, the page
+shows its answer.
 
 **Later,** the page offers *Children and switches* (the settings), *Add a
 child* and *Change the block rule*. If *Allow changes* is ticked but not

@@ -62,7 +62,8 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
 with four pages and *Save and close*, which
-saves all changes at once.
+saves all changes at once. Creating a block rule or a MAC list saves and
+closes by itself.
 Pictures and what to choose:
 [user guide](USER_GUIDE.md#4-tailor-it-in-the-options).
 
@@ -398,7 +399,10 @@ successful poll with no limit. Each retry takes the request slot while it
 runs. No repair notice shows it yet ([#192](https://github.com/johnnyh1975/ha_sophos_fw/pull/192)).
 
 **Creating.** It needs *Allow changes* as saved, not just ticked in the same
-dialog, because it writes at once. Built from the Sophos API documentation
+dialog, because it writes at once. When the firewall has confirmed the new
+object, the options are saved with it, including the dialog's other changes,
+and the dialog closes; it is saved even if the dialog was closed while the
+firewall was still writing. Built from the Sophos API documentation
 and checked on SFOS 22.0.1 MR-1 (virtual, [#193](https://github.com/johnnyh1975/ha_sophos_fw/pull/193)):
 both objects are read back as sent, and the new rule is the first one; the
 rule that was first follows it (`Position` After).
