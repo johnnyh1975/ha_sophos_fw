@@ -15,7 +15,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import Context, Event, HomeAssistant, callback
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -29,6 +29,7 @@ from custom_components.sophos_firewall.diagnostics import async_get_config_entry
 from custom_components.sophos_firewall.mac_hosts import device_identifier
 from custom_components.sophos_firewall.models import MacHost
 from custom_components.sophos_firewall.parental import overlaps
+from custom_components.sophos_firewall.sophos_client import SophosClient
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
@@ -661,14 +662,13 @@ async def test_create_the_block_rule_at_the_top(
         result["flow_id"],
         {"name": f" {RULE} ", "source_zone": "Guest", "destination_zone": "WAN"},
     )
-    # Next: the children, then who gets a switch, with the new rule chosen.
-    assert result["step_id"] == "parental_children"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "parental_settings"}
-    )
-    assert result["step_id"] == "parental_settings"
-    schema = {str(key): key for key in result["data_schema"].schema}
-    assert schema["parental_rule"].description == {"suggested_value": RULE}
+    # Saved and closed: the firewall has the rule, so the options know it
+    # (field test of 1.5.0rc1, #150).
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["parental_rule"] == RULE
+    assert entry.options["poll_xml_fw_rules"] is True
+    assert entry.options["poll_xml_mac_hosts"] is True
+    await hass.async_block_till_done(wait_background_tasks=True)
     rule = _rule(xml_api)
     assert xml_api.records["FirewallRule"][0] is rule
     assert rule["Status"] == "Disable"
@@ -680,16 +680,87 @@ async def test_create_the_block_rule_at_the_top(
     # The old first rule now follows it.
     assert xml_api.records["FirewallRule"][1]["After"] == {"Name": RULE}
 
+    # The next visit goes on with the children, with the new rule chosen.
+    result = await _open(hass, entry.entry_id, "parental_control")
+    assert result["menu_options"] == [
+        "parental_settings", "parental_new_list", "parental_block_rule", "back",
+    ]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_settings"}
+    )
+    schema = {str(key): key for key in result["data_schema"].schema}
+    assert schema["parental_rule"].description == {"suggested_value": RULE}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "save"}
     )
-    assert entry.options["parental_rule"] == RULE
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(KIDS) is not None
     assert _issues(hass) == {}  # first of all rules, drops, nothing foreign
+
+
+NEW_RULE = {"name": RULE, "source_zone": "LAN", "destination_zone": "WAN"}
+NEW_LIST = {"name": "Anna", "other_macs": "02:00:5E:10:00:31"}
+
+
+@pytest.mark.parametrize(
+    ("step", "user_input", "method"),
+    [
+        ("parental_new_rule", NEW_RULE, "create_block_rule"),
+        ("parental_new_list", NEW_LIST, "create_mac_list"),
+    ],
+)
+async def test_a_dialog_closed_while_creating_keeps_the_new_object(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch,
+    step: str, user_input: dict[str, str], method: str,
+) -> None:
+    """A write takes up to a minute (#46). Home Assistant drops the result of
+    a dialog closed meanwhile, but the firewall has the object."""
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    if step == "parental_new_list":
+        _add_rule(xml_api)
+        entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", step)
+    create = getattr(SophosClient, method)
+
+    async def _create_then_close(self: SophosClient, *args: Any) -> None:
+        await create(self, *args)
+        hass.config_entries.options.async_abort(result["flow_id"])
+
+    monkeypatch.setattr(SophosClient, method, _create_then_close)
+    with pytest.raises(UnknownFlow):
+        await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["parental_rule"] == RULE
+    if step == "parental_new_list":
+        assert entry.options["parental_devices"][-1] == "Anna"
+        assert hass.states.get("switch.anna_internet_access") is not None
+
+
+async def test_creating_saves_the_other_changes_of_the_dialog(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Creating closes the dialog, so what was changed before is saved too."""
+    _add_rule(xml_api)
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_pick_rule")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"parental_rule": RULE}
+    )
+    assert "parental_rule" not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "parental_new_list"}
+    )
+    result = await hass.config_entries.options.async_configure(result["flow_id"], NEW_LIST)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["parental_rule"] == RULE
+    assert entry.options["parental_devices"] == ["Anna"]
+    assert hass.states.get("switch.anna_internet_access") is not None
 
 
 async def test_create_rule_refused_shows_the_firewalls_reason(
@@ -713,8 +784,8 @@ async def test_a_new_rule_refuses_a_name_the_firewall_has(
 ) -> None:
     """Before anything is sent: a timed-out add would otherwise find the
     user's own rule under that name and take it as the block rule (#193
-    review). Common after closing the options without saving: the default
-    name is on the firewall already."""
+    review). Common after 1.5.0rc1, which didn't save a new rule at once: the
+    default name is on the firewall already."""
     entry = make_entry(snmp_enabled=False, write_access=True)
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id, "parental_control", "parental_new_rule")
@@ -801,20 +872,12 @@ async def test_add_a_child_from_known_devices_and_typed_addresses(
         {"name": "Anna", "devices": ["02:00:5E:10:00:21"],
          "other_macs": "02-00-5e-10-00-22; 02:00:5E:10:00:21"},
     )
-    assert result["step_id"] == "parental_settings"
+    # Saved and closed, with a switch for the new list.
+    assert result["type"] is FlowResultType.CREATE_ENTRY
     created = next(h for h in xml_api.records["MACHost"] if h["Name"] == "Anna")
     assert created["Type"] == "MACLIST"
     assert created["MACList"] == {"MACAddress": ["02:00:5E:10:00:21", "02:00:5E:10:00:22"]}
-    # The new list is offered and already chosen for a switch.
-    schema = {str(key): key for key in result["data_schema"].schema}
-    assert "Anna" in schema["parental_devices"].default()
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"parental_rule": RULE, "parental_devices": ["Kids Devices", "Shelly Plug", "Anna"]},
-    )
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "save"}
-    )
+    assert entry.options["parental_devices"] == ["Kids Devices", "Shelly Plug", "Anna"]
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("switch.anna_internet_access") is not None
 
@@ -930,7 +993,11 @@ async def test_changing_the_rule_refuses_to_strand_a_blocked_child(
 
     await _switch(hass, KIDS, True)
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
-    assert result["step_id"] == "parental_children"
+    if step == "parental_pick_rule":
+        assert result["step_id"] == "parental_children"
+    else:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def test_add_a_child_refuses_a_chosen_device_in_the_new_list(

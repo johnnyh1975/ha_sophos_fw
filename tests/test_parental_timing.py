@@ -764,4 +764,8 @@ async def test_a_new_rule_refuses_to_drop_a_child_allowed_for_a_while(
 
     await _switch(hass, KIDS, True)
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
-    assert result["step_id"] == "parental_children"
+    if step == "parental_pick_rule":
+        assert result["step_id"] == "parental_children"
+    else:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done(wait_background_tasks=True)

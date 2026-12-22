@@ -917,7 +917,9 @@ class SophosOptionsFlow(OptionsFlow):
     and the flow never works against a reloaded entry (#128, option A). The
     checks stay on each page's Submit, so the menu never holds a value that
     would be refused. Closing the dialog discards what wasn't saved; the
-    menu says when there is something to save.
+    menu says when there is something to save. Creating a block rule or a
+    MAC list is the exception: it writes the firewall at once, so it also
+    saves and closes at once, see ``_async_save_created``.
     """
 
     def __init__(self) -> None:
@@ -953,6 +955,24 @@ class SophosOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Save every change of this flow at once and close."""
         return self.async_create_entry(data=dict(self._options))
+
+    async def _async_save_created(self, **changes: Any) -> ConfigFlowResult:
+        """Save and close right after creating an object on the firewall.
+
+        The object is there from now on, so the options must know it, whatever
+        becomes of the dialog. When creating went on to the next page instead,
+        a dialog closed in between left an unused Drop rule at the top of the
+        firewall's rules that nothing in Home Assistant showed (field test of
+        1.5.0rc1, #150). The other changes of this flow were checked on their
+        page's Submit and are saved too: closing would lose them.
+
+        Written to the entry here, not only by the flow's result: a create can
+        take up to a minute (#46), and Home Assistant drops the result of a
+        dialog closed meanwhile (``FlowManager._async_handle_step``).
+        """
+        self._working = {**self._options, **changes}
+        self.hass.config_entries.async_update_entry(self.config_entry, options=self._working)
+        return await self.async_step_save()
 
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
@@ -1044,8 +1064,8 @@ class SophosOptionsFlow(OptionsFlow):
         # Jean-Christoph's pick): without a block rule it starts a short
         # setup, the rule first (create one or pick one), then the children.
         # With a rule it shows what is needed day to day, and changing the
-        # rule moves to the end. Creating and picking end on the same
-        # settings, so the switches and checks of #185 don't change.
+        # rule moves to the end. Creating saves and closes, so the next visit
+        # goes on with the children.
         if not self._options.get(CONF_PARENTAL_RULE):
             menu = ["parental_new_rule", "parental_pick_rule", "back"]
         else:
@@ -1244,11 +1264,12 @@ class SophosOptionsFlow(OptionsFlow):
 
         Drop, from the chosen zone to the chosen zone, first of all rules,
         switched off (SophosClient.create_block_rule). It becomes the picked
-        block rule, and the children follow. Refused before anything is
-        created while it would leave a blocked child of the old rule without
-        a switch (parental.stranded), and when the firewall already has a rule
-        with this name: that is the user's own, or one made here earlier and
-        not saved, which can be picked instead (#193 review).
+        block rule and is saved at once; the children follow on the next
+        visit. Refused before anything is created while it would leave a
+        blocked child of the old rule without a switch (parental.stranded),
+        and when the firewall already has a rule with this name: that is the
+        user's own, or one made with 1.5.0rc1 and not saved, which can be
+        picked instead (#193 review).
         """
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return await self._parental_unreadable(user_input, "parental_new_rule")
@@ -1285,12 +1306,10 @@ class SophosOptionsFlow(OptionsFlow):
                 errors["base"] = "parental_create_failed"
                 placeholders["error"] = str(err)
             if not errors:
-                self._working = {
-                    **self._options, CONF_PARENTAL_RULE: name,
+                return await self._async_save_created(**{
+                    CONF_PARENTAL_RULE: name,
                     CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True,
-                }
-                self._parental_objects = None  # read the new rule
-                return await self.async_step_parental_children()
+                })
         try:
             zones = await client.get_zone_names()
         except SophosError as err:
@@ -1318,7 +1337,7 @@ class SophosOptionsFlow(OptionsFlow):
 
         The addresses come from the devices Home Assistant knows a MAC address
         of (FRITZ!Box, UniFi, ESPHome …) and from addresses typed in. The new
-        list gets an "Internet access" switch at once.
+        list is saved at once and gets an "Internet access" switch.
         """
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return await self._parental_unreadable(user_input, "parental_new_list")
@@ -1367,12 +1386,10 @@ class SophosOptionsFlow(OptionsFlow):
                         placeholders["error"] = str(err)
                 if not errors:
                     devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
-                    self._working = {
-                        **self._options, CONF_PARENTAL_DEVICES: [*devices, name],
+                    return await self._async_save_created(**{
+                        CONF_PARENTAL_DEVICES: [*devices, name],
                         CONF_POLL_XML_MAC_HOSTS: True,
-                    }
-                    self._parental_objects = None  # read the new list
-                    return await self.async_step_parental_settings()
+                    })
         defaults = user_input or {}
         schema = {
             vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): TextSelector(),
