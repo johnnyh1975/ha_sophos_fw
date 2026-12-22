@@ -314,9 +314,9 @@
         },
         "menu_option_descriptions": {
           "parental_settings": "Escolha que listas MAC e hosts MAC recebem um interruptor «Acesso à internet», e a regra de bloqueio.",
-          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada. Ainda não testado numa firewall.",
+          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada.",
           "parental_pick_rule": "Escolha-a entre as regras da firewall.",
-          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos. Ainda não testado numa firewall.",
+          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos.",
           "parental_block_rule": "O Home Assistant cria uma nova, ou escolhe outra.",
           "back": "Para o menu de opções; nada muda."
         }
@@ -330,7 +330,7 @@
           "parental_back": "Voltar"
         },
         "menu_option_descriptions": {
-          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada. Ainda não testado numa firewall.",
+          "parental_new_rule": "O Home Assistant cria uma regra que descarta o tráfego, antes de todas as outras, desativada.",
           "parental_pick_rule": "Escolha-a entre as regras da firewall.",
           "parental_back": "Para o controlo parental; nada muda."
         }
@@ -344,7 +344,7 @@
           "parental_back": "Voltar"
         },
         "menu_option_descriptions": {
-          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos. Ainda não testado numa firewall.",
+          "parental_new_list": "Uma lista MAC com os dispositivos de uma criança, dos dispositivos que o Home Assistant conhece ou endereços escritos.",
           "parental_settings": "Dos hosts e listas MAC da firewall.",
           "parental_back": "Para o controlo parental; nada muda."
         }
@@ -374,7 +374,7 @@
       },
       "parental_new_rule": {
         "title": "Criar a regra de bloqueio",
-        "description": "O Home Assistant cria uma regra de firewall para o controlo parental: ação *Drop*, da primeira zona para a segunda, antes de todas as outras regras, desativada. Fica desativada até a primeira criança ser bloqueada. Não altere mais nada nela na firewall.\n\nA regra só abrange IPv4: um dispositivo que também tenha internet por IPv6 pode continuar online por essa via.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.\n\n⚗️ Ainda não testado numa firewall: se a firewall recusar, a mensagem diz porquê.",
+        "description": "O Home Assistant cria uma regra de firewall para o controlo parental: ação *Drop*, da primeira zona para a segunda, antes de todas as outras regras, desativada. Fica desativada até a primeira criança ser bloqueada. Não altere mais nada nela na firewall.\n\nA regra só abrange IPv4: um dispositivo que também tenha internet por IPv6 pode continuar online por essa via.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.",
         "data": {
           "name": "Nome da regra",
           "source_zone": "Da zona",
@@ -387,7 +387,7 @@
       },
       "parental_new_list": {
         "title": "Adicionar uma criança",
-        "description": "Cria na firewall uma lista MAC com os dispositivos da criança e dá-lhe um interruptor *Acesso à internet*.\n\nTelemóveis e tablets usam um endereço Wi-Fi privado por rede. Use o endereço que o dispositivo mostra nas definições de Wi-Fi da sua rede e defina aí o endereço privado como fixo, não rotativo.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.\n\n⚗️ Ainda não testado numa firewall.",
+        "description": "Cria na firewall uma lista MAC com os dispositivos da criança e dá-lhe um interruptor *Acesso à internet*.\n\nTelemóveis e tablets usam um endereço Wi-Fi privado por rede. Use o endereço que o dispositivo mostra nas definições de Wi-Fi da sua rede e defina aí o endereço privado como fixo, não rotativo.\n\nÉ criada na firewall de imediato: fechar as opções sem guardar não a remove.",
         "data": {
           "name": "Nome",
           "devices": "Dispositivos que o Home Assistant conhece",
