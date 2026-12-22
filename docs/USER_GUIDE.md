@@ -299,10 +299,10 @@ pick what is already on the firewall. Without a block rule, the page
 **1. The block rule**
 
 - **Make me a block rule** ⚗️ creates one: a name (*Home Assistant parental
-  control* by default), from zone LAN to zone WAN, action *Drop*, at the top
-  of all rules, switched off, without logging. It covers IPv4 only: where
-  your network also gives the devices IPv6 internet, a blocked device can
-  still get online over it.
+  control* by default), from zone LAN to zone WAN (preselected, you can
+  choose others), action *Drop*, at the top of all rules, switched off,
+  without logging. It covers IPv4 only: where your network also gives the
+  devices IPv6 internet, a blocked device can still get online over it.
 - **I already have a block rule** picks one from the firewall's rules. Make
   it for Home Assistant alone, e.g. "HA Parental control": action *Drop* or
   *Reject*, source zone LAN, destination zone WAN (or what is to be blocked),
