@@ -60,6 +60,8 @@ EVENTS = (
 # Handing the job's token to a step counts as a use of secrets. A
 # ${{ github.event.* }} expression can splice a PR title or comment into a
 # run: line, the usual way workflows get exploited, so it is flagged too.
+# github.head_ref is the branch name of a pull request, which its author picks
+# and which can carry shell as well (Tim's review of #213).
 # Deliberately broad: a false alarm costs one issue to close, a miss costs
 # an unreviewed permission.
 WORKFLOW_SENSITIVE = re.compile(
@@ -68,7 +70,7 @@ WORKFLOW_SENSITIVE = re.compile(
     r"|\b(read|write)-all\b"
     r"|pull_request_target|workflow_run|workflow_call|repository_dispatch"
     r"|secrets\b|github\.token|GITHUB_TOKEN"
-    r"|github\.event\."
+    r"|github\.event\.|github\.head_ref"
     r"|^\s*on\s*:"
     r"|^\s*['\"]?on['\"]?\s*:"
     rf"|^\s*-?\s*['\"]?({EVENTS})['\"]?\s*(:|$)"
