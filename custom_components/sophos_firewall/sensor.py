@@ -71,7 +71,7 @@ from .mac_hosts import (
     device_identifier,
     mac_host_device_info,
 )
-from .parental import parental_devices, parental_rule
+from .parental import blocked_by, lists_with, parental_devices, parental_rule
 from .nat import ExposedService, nat_items
 from .port_forwards import async_remove_port_forwards_device, port_forwards_device_info
 from .models import (
@@ -626,7 +626,9 @@ class SophosMacHostSensor(SophosXmlEntity, SensorEntity):
     """The address(es) of a MAC host object, on the host's own device.
 
     State: the MAC address of a single host, the number of addresses of a
-    MAC list. See mac_hosts.py for the device.
+    MAC list. See mac_hosts.py for the device. A single host also says which
+    MAC lists it is in and, with parental control, what blocks it: its own
+    switch, if it has one, can't show a block that comes from a list (#150).
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -660,11 +662,16 @@ class SophosMacHostSensor(SophosXmlEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         if (host := self._host()) is None:
             return {}
-        return {
+        attrs: dict[str, Any] = {
             "sophos_name": host.name,
             "description": host.description,
             "mac_addresses": [format_mac(mac) for mac in host.macs],
         }
+        if not host.is_list:
+            attrs["mac_lists"] = lists_with(self.xml.mac_hosts or {}, host)
+            if parental_rule(self.coordinator.config_entry):
+                attrs["blocked_by"] = blocked_by(self.coordinator.config_entry, self.xml, host)
+        return attrs
 
 
 class SophosOpenPortForwardsSensor(SophosXmlEntity, SensorEntity):
