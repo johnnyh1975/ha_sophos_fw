@@ -316,7 +316,8 @@ and off; change nothing else in it on the firewall.
 
 - **Create a MAC list for a child** puts a child's devices into one list:
   a name ("Anna"), devices Home Assistant knows a MAC address of, and
-  addresses you type. Phones and tablets use a private Wi-Fi address for each
+  addresses you type. A device that is also a MAC host under another name
+  shows both names. Phones and tablets use a private Wi-Fi address for each
   network: take the one the device shows for your network, and set it to
   fixed, not rotating.
 - **Choose existing MAC hosts or lists** takes those you made under *Hosts
@@ -336,9 +337,13 @@ A name the firewall already has is refused: choose another one, or pick the
 existing rule or list. If the firewall refuses for another reason, the page
 shows its answer.
 
-**Later,** the page offers *Children and switches* (the settings), *Add a
-child* and *Change the block rule*. If *Allow changes* is ticked but not
-saved yet, it offers only *Children and switches*.
+**Later,** the page offers *Add a child*, *Choose children and switches* (the
+settings) and *Change the block rule*. If *Allow changes* is ticked but not
+saved yet, it offers only *Choose children and switches*.
+
+**Who is blocked?** The *Internet access* switch of a MAC list names the
+list's devices in its attributes. A device with a MAC host of its own shows
+on its *MAC address* sensor which lists it is in and what blocks it now.
 
 **The settings:** the block rule, and the MAC lists and MAC hosts that get a
 switch. The lists show their number of addresses. A device that is also in a chosen MAC list is

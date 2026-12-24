@@ -305,7 +305,7 @@
         "title": "Kontrola rodzicielska",
         "description": "Skonfiguruj kontrolę rodzicielską albo zmień, kto dostaje przełącznik.",
         "menu_options": {
-          "parental_settings": "Dzieci i przełączniki",
+          "parental_settings": "Wybierz dzieci i przełączniki",
           "parental_new_rule": "Utwórz mi regułę blokującą",
           "parental_pick_rule": "Mam już regułę blokującą",
           "parental_new_list": "Dodaj dziecko",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Kontrola rodzicielska",
-        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "title": "Dzieci i przełączniki",
+        "description": "Wybierz, które listy MAC i hosty MAC dostają przełącznik *Dostęp do internetu*, oraz regułę blokującą.",
         "data": {
           "parental_rule": "Reguła blokująca",
           "parental_devices": "Przełączniki dostępu do internetu",
@@ -366,7 +366,7 @@
           "parental_select": "Lista wyboru dla dziecka"
         },
         "data_description": {
-          "parental_rule": "Reguła, którą zarządza Home Assistant. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
+          "parental_rule": "Reguła, którą zarządza Home Assistant, utworzona tylko dla niego: *Drop* lub *Reject*, na samej górze nad wszystkimi regułami. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
           "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC.",
           "parental_pause_minutes": "Jak długo przycisk *Wstrzymaj internet* dziecka blokuje internet.",
           "parental_select": "Daje każdemu dziecku także listę wyboru z czasami, np. *Zablokowany na 1 godzinę*. Akcja *Ustaw dostęp do internetu* działa też bez niej."
@@ -611,7 +611,15 @@
         "name": "PoE {port}"
       },
       "mac_host": {
-        "name": "Adres MAC"
+        "name": "Adres MAC",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "Listy MAC"
+          },
+          "blocked_by": {
+            "name": "Zablokowane przez"
+          }
+        }
       },
       "mac_host_list": {
         "name": "Adresy MAC"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Do"
+          },
+          "members": {
+            "name": "Urządzenia"
           }
         }
       }

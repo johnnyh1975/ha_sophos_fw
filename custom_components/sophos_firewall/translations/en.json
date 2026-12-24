@@ -305,7 +305,7 @@
         "title": "Parental control",
         "description": "Set up parental control, or change who gets a switch.",
         "menu_options": {
-          "parental_settings": "Children and switches",
+          "parental_settings": "Choose children and switches",
           "parental_new_rule": "Make me a block rule",
           "parental_pick_rule": "I already have a block rule",
           "parental_new_list": "Add a child",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Parental control",
-        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "title": "Children and switches",
+        "description": "Choose which MAC lists and MAC hosts get an *Internet access* switch, and the block rule.",
         "data": {
           "parental_rule": "Block rule",
           "parental_devices": "Internet access switches",
@@ -366,7 +366,7 @@
           "parental_select": "Select per child"
         },
         "data_description": {
-          "parental_rule": "The rule Home Assistant manages. Leave it empty to turn parental control off; the switches are then removed.",
+          "parental_rule": "The rule Home Assistant manages, made for it alone: *Drop* or *Reject*, at the top of all rules. Leave it empty to turn parental control off; the switches are then removed.",
           "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts.",
           "parental_pause_minutes": "How long the *Pause internet* button of a child blocks the internet.",
           "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*. The *Set internet access* action works without it."
@@ -611,7 +611,15 @@
         "name": "PoE {port}"
       },
       "mac_host": {
-        "name": "MAC address"
+        "name": "MAC address",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "MAC lists"
+          },
+          "blocked_by": {
+            "name": "Blocked by"
+          }
+        }
       },
       "mac_host_list": {
         "name": "MAC addresses"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Until"
+          },
+          "members": {
+            "name": "Devices"
           }
         }
       }

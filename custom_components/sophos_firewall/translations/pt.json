@@ -305,7 +305,7 @@
         "title": "Controlo parental",
         "description": "Configure o controlo parental, ou altere quem recebe um interruptor.",
         "menu_options": {
-          "parental_settings": "Crianças e interruptores",
+          "parental_settings": "Escolher crianças e interruptores",
           "parental_new_rule": "Crie-me uma regra de bloqueio",
           "parental_pick_rule": "Já tenho uma regra de bloqueio",
           "parental_new_list": "Adicionar uma criança",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Controlo parental",
-        "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
+        "title": "Crianças e interruptores",
+        "description": "Escolha que listas MAC e hosts MAC recebem um interruptor *Acesso à internet*, e a regra de bloqueio.",
         "data": {
           "parental_rule": "Regra de bloqueio",
           "parental_devices": "Interruptores de acesso à internet",
@@ -366,7 +366,7 @@
           "parental_select": "Seletor por criança"
         },
         "data_description": {
-          "parental_rule": "A regra que o Home Assistant gere. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
+          "parental_rule": "A regra que o Home Assistant gere, criada só para ele: *Drop* ou *Reject*, acima de todas as regras. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
           "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC.",
           "parental_pause_minutes": "Quanto tempo o botão *Pausar internet* de uma criança bloqueia a internet.",
           "parental_select": "Dá também a cada criança um seletor com durações, como *Bloqueado 1 hora*. A ação *Definir acesso à internet* funciona sem ele."
@@ -611,7 +611,15 @@
         "name": "PoE {port}"
       },
       "mac_host": {
-        "name": "Endereço MAC"
+        "name": "Endereço MAC",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "Listas MAC"
+          },
+          "blocked_by": {
+            "name": "Bloqueado por"
+          }
+        }
       },
       "mac_host_list": {
         "name": "Endereços MAC"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Até"
+          },
+          "members": {
+            "name": "Dispositivos"
           }
         }
       }
