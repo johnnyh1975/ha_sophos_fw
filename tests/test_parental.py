@@ -30,6 +30,7 @@ from custom_components.sophos_firewall.mac_hosts import device_identifier
 from custom_components.sophos_firewall.models import MacHost
 from custom_components.sophos_firewall.parental import overlaps
 from custom_components.sophos_firewall.sophos_client import SophosClient
+from custom_components.sophos_firewall.switch import SophosInternetAccessSwitch
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
@@ -115,6 +116,59 @@ async def _poll(hass: HomeAssistant) -> None:
 
 
 # ── Switches ──────────────────────────────────────────────────────────────────
+
+
+async def test_a_lists_switch_names_its_members(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Who a tap blocks: known devices by name, others by address (#150)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _poll(hass)  # now the MAC host devices exist
+    assert hass.states.get(KIDS).attributes["members"] == ["Kids Tablet", "02:00:5E:10:00:03"]
+    assert "members" not in hass.states.get(PLUG).attributes  # one device: itself
+    # It can hold addresses of devices nobody named (privacy, R67).
+    assert "members" in SophosInternetAccessSwitch._unrecorded_attributes
+    assert "pending" in SophosInternetAccessSwitch._unrecorded_attributes
+
+
+async def test_a_mac_host_shows_its_lists_and_what_blocks_it(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The tablet is blocked through a list, which nothing on its own device
+    showed (#150)."""
+    tablet, plug = "sensor.kids_tablet_mac_address", "sensor.shelly_plug_mac_address"
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    assert hass.states.get(tablet).attributes["mac_lists"] == ["Kids Devices"]
+    assert hass.states.get(tablet).attributes["blocked_by"] == []
+    assert hass.states.get(plug).attributes["mac_lists"] == []
+
+    await _switch(hass, KIDS, False)
+    assert hass.states.get(tablet).attributes["blocked_by"] == ["Kids Devices"]
+    assert hass.states.get(plug).attributes["blocked_by"] == []
+    await _switch(hass, PLUG, False)
+    await _poll(hass)
+    assert hass.states.get(plug).attributes["blocked_by"] == ["Shelly Plug"]
+
+    # Switched off on the firewall: the sources stay, but block nobody.
+    _rule(xml_api)["Status"] = "Disable"
+    await _poll(hass)
+    assert hass.states.get(tablet).attributes["blocked_by"] == []
+    # The rule is gone: unknown, not "not blocked".
+    xml_api.records["FirewallRule"].remove(_rule(xml_api))
+    await _poll(hass)
+    assert hass.states.get(tablet).attributes["blocked_by"] is None
+    assert "mac_lists" not in hass.states.get("sensor.kids_devices_mac_addresses").attributes
+
+
+async def test_without_parental_control_a_mac_host_shows_only_its_lists(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, poll_xml_mac_hosts=True))
+    attrs = hass.states.get("sensor.kids_tablet_mac_address").attributes
+    assert attrs["mac_lists"] == ["Kids Devices"]
+    assert "blocked_by" not in attrs
 
 
 async def test_switches_for_the_chosen_objects_only(
@@ -683,7 +737,7 @@ async def test_create_the_block_rule_at_the_top(
     # The next visit goes on with the children, with the new rule chosen.
     result = await _open(hass, entry.entry_id, "parental_control")
     assert result["menu_options"] == [
-        "parental_settings", "parental_new_list", "parental_block_rule", "back",
+        "parental_new_list", "parental_settings", "parental_block_rule", "back",
     ]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "parental_settings"}
@@ -882,6 +936,31 @@ async def test_add_a_child_from_known_devices_and_typed_addresses(
     assert hass.states.get("switch.anna_internet_access") is not None
 
 
+async def test_known_devices_show_both_names(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A device another integration knows and a MAC host with its address is
+    listed once, under both names; which one was shown depended on which
+    device came first (field test of 1.5.0rc2, #150)."""
+    entry = _entry()
+    await setup_entry(hass, entry)  # our MAC host device "Kids Tablet" first
+    other = MockConfigEntry(domain="router_like", title="Router")
+    other.add_to_hass(hass)
+    for name, mac in (("Anna's iPad", "02:00:5e:10:00:01"), ("shelly plug", "02:00:5e:10:00:02")):
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=other.entry_id, name=name,
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)},
+        )
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    devices = {str(k): v for k, v in result["data_schema"].schema.items()}["devices"]
+    labels = {o["value"]: o["label"] for o in devices.config["options"]}
+    assert labels == {
+        "02:00:5E:10:00:01": "Anna's iPad (Kids Tablet, 02:00:5E:10:00:01)",
+        # The same name twice is shown once.
+        "02:00:5E:10:00:02": "shelly plug (02:00:5E:10:00:02)",
+    }
+
+
 @pytest.mark.parametrize(
     ("user_input", "errors", "mac"),
     [
@@ -936,7 +1015,7 @@ async def test_without_a_rule_the_menu_starts_the_setup(
         result["flow_id"], {"next_step_id": "parental_back"}
     )
     assert result["menu_options"] == [
-        "parental_settings", "parental_new_list", "parental_block_rule", "back",
+        "parental_new_list", "parental_settings", "parental_block_rule", "back",
     ]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "parental_settings"}

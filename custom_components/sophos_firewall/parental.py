@@ -122,6 +122,31 @@ def overlaps(hosts: Mapping[str, MacHost], chosen: Iterable[str]) -> list[str]:
     )
 
 
+def lists_with(hosts: Mapping[str, MacHost], host: MacHost) -> list[str]:
+    """The MAC lists that contain the address of a single MAC host (#150)."""
+    macs = {_mac(mac) for mac in host.macs}
+    return sorted(
+        other.name for other in hosts.values()
+        if other.is_list and any(_mac(mac) in macs for mac in other.macs)
+    )
+
+
+def blocked_by(entry: ConfigEntry, data: XmlData, host: MacHost) -> list[str] | None:
+    """The block rule's sources that cover this MAC host while the rule is on.
+
+    Its own object, and every MAC list with its address. A source nobody
+    picked in the options counts too: it blocks all the same. None while the
+    rule or the MAC hosts are not known.
+    """
+    rule = (data.firewall_rules or {}).get(parental_rule(entry) or "")
+    if rule is None or data.mac_hosts is None:
+        return None
+    if rule.enabled is False:
+        return []
+    covering = {host.name, *lists_with(data.mac_hosts, host)}
+    return [source for source in rule.source_networks if source in covering]
+
+
 @callback
 def stranded(
     rules: Mapping[str, FirewallRule],

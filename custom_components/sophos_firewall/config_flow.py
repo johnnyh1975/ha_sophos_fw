@@ -137,6 +137,7 @@ from . import certificate
 from . import session as xml_session
 from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
+from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
@@ -1063,13 +1064,14 @@ class SophosOptionsFlow(OptionsFlow):
         # The menu follows the setup (#175, Tim's answer of 18.12.2026, then
         # Jean-Christoph's pick): without a block rule it starts a short
         # setup, the rule first (create one or pick one), then the children.
-        # With a rule it shows what is needed day to day, and changing the
-        # rule moves to the end. Creating saves and closes, so the next visit
+        # With a rule it shows what is needed day to day, adding a child first
+        # (#150, field test of 1.5.0rc2), and changing the rule moves to the
+        # end. Creating saves and closes, so the next visit
         # goes on with the children.
         if not self._options.get(CONF_PARENTAL_RULE):
             menu = ["parental_new_rule", "parental_pick_rule", "back"]
         else:
-            menu = ["parental_settings", "parental_new_list", "parental_block_rule", "back"]
+            menu = ["parental_new_list", "parental_settings", "parental_block_rule", "back"]
         return self.async_show_menu(step_id="parental_control", menu_options=menu)
 
     async def async_step_parental_block_rule(
@@ -1343,7 +1345,7 @@ class SophosOptionsFlow(OptionsFlow):
             return await self._parental_unreadable(user_input, "parental_new_list")
         if user_input == {}:  # Submit on the "could not be read" page
             return await self.async_step_init()
-        known = _known_macs(self.hass)
+        known = _known_macs(self.hass, self.config_entry)
         errors: dict[str, str] = {}
         placeholders = {"error": "", "mac": "", "name": "", "names": ""}
         if user_input is not None:
@@ -1396,7 +1398,7 @@ class SophosOptionsFlow(OptionsFlow):
             vol.Optional("devices", default=list(defaults.get("devices", ()))):
                 SelectSelector(SelectSelectorConfig(
                     options=[
-                        SelectOptionDict(value=mac, label=f"{label} ({mac})")
+                        SelectOptionDict(value=mac, label=label)
                         for mac, label in sorted(known.items(), key=lambda i: i[1].casefold())
                     ],
                     multiple=True, mode=SelectSelectorMode.DROPDOWN,
@@ -1571,12 +1573,32 @@ def _split_macs(text: str) -> list[str]:
     return [part for part in text.replace(";", ",").replace(" ", ",").split(",") if part]
 
 
-def _known_macs(hass: HomeAssistant) -> dict[str, str]:
-    """MAC address (as SFOS stores it) to the name of the HA device that has it."""
-    known: dict[str, str] = {}
+def _known_macs(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, str]:
+    """MAC address (as SFOS stores it) to a label for the device that has it.
+
+    "Name (MAC address)", with the name another integration gave the device
+    before that of our own MAC host device, as in mac_hosts._device_names.
+    If the address is a MAC host on the firewall under another name, that
+    name follows: "Name (MAC host name, MAC address)". Since HA 2026.8 the
+    two are separate devices, and only the first one found was listed, so a
+    device could be missing under the name the user looks for (#150).
+    """
+    names: dict[str, tuple[bool, str]] = {}  # MAC -> (is own device, name)
+    hosts: dict[str, str] = {}
     for device in all_devices(hass):
-        name = device.name_by_user or device.name
+        if not (name := device.name_by_user or device.name):
+            continue
+        host = mac_host_name(entry, device)
         for kind, value in device.connections:
-            if kind == dr.CONNECTION_NETWORK_MAC and name and (mac := _normal_mac(value)):
-                known.setdefault(mac, name)
+            if kind != dr.CONNECTION_NETWORK_MAC or (mac := _normal_mac(value)) is None:
+                continue
+            if host is not None:
+                hosts.setdefault(mac, host)
+            if mac not in names or (names[mac][0] and host is None):
+                names[mac] = (host is not None, name)
+    known: dict[str, str] = {}
+    for mac, (_, name) in names.items():
+        host = hosts.get(mac)
+        other = f"{host}, " if host and host.casefold() != name.casefold() else ""
+        known[mac] = f"{name} ({other}{mac})"
     return known

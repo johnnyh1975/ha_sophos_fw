@@ -562,11 +562,14 @@ class SophosInternetAccessSwitch(
 
     _attr_translation_key = "internet_access"
     _attr_entity_category = None
+    # MAC addresses of unknown devices, as on the rule switch (R67).
+    _unrecorded_attributes = _SophosWriteSwitch._unrecorded_attributes | {"members"}
     _change_kind = KIND_INTERNET_ACCESS
 
     def __init__(self, coordinator: SophosXmlCoordinator, host: MacHost, rule: str) -> None:
         super().__init__(coordinator, f"internet_access_{host.name}", EP_FIREWALL_RULES)
         self._name = host.name
+        self._is_list = host.is_list
         self._rule = rule
         self._attr_device_info = mac_host_device_info(
             coordinator.hass, coordinator.config_entry, host
@@ -611,8 +614,11 @@ class SophosInternetAccessSwitch(
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        until = self._timed.until if self._timed else None
-        return {**super().extra_state_attributes, "until": until}
+        attrs = super().extra_state_attributes
+        attrs["until"] = self._timed.until if self._timed else None
+        if self._is_list:  # who a tap blocks (#150)
+            attrs["members"] = rule_members(self.hass, self.coordinator, (self._name,))
+        return attrs
 
     @property
     def extra_restore_state_data(self) -> RestoredExtraData:
