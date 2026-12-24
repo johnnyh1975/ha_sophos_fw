@@ -305,7 +305,7 @@
         "title": "Contrôle parental",
         "description": "Configurez le contrôle parental, ou changez qui reçoit un interrupteur.",
         "menu_options": {
-          "parental_settings": "Enfants et interrupteurs",
+          "parental_settings": "Choisir les enfants et les interrupteurs",
           "parental_new_rule": "Créez-moi une règle de blocage",
           "parental_pick_rule": "J'ai déjà une règle de blocage",
           "parental_new_list": "Ajouter un enfant",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Contrôle parental",
-        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
+        "title": "Enfants et interrupteurs",
+        "description": "Choisissez quelles listes MAC et quels hôtes MAC reçoivent un interrupteur *Accès à Internet*, et la règle de blocage.",
         "data": {
           "parental_rule": "Règle de blocage",
           "parental_devices": "Interrupteurs d'accès à Internet",
@@ -366,7 +366,7 @@
           "parental_select": "Liste de choix par enfant"
         },
         "data_description": {
-          "parental_rule": "La règle que gère Home Assistant. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
+          "parental_rule": "La règle que gère Home Assistant, réservée à lui seul : *Drop* ou *Reject*, au-dessus de toutes les règles. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
           "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC.",
           "parental_pause_minutes": "Combien de temps le bouton *Mettre Internet en pause* d'un enfant bloque Internet.",
           "parental_select": "Donne aussi à chaque enfant une liste de choix avec des durées, comme *Bloqué 1 heure*. L'action *Définir l'accès à Internet* fonctionne sans."
@@ -611,7 +611,15 @@
         "name": "PoE {port}"
       },
       "mac_host": {
-        "name": "Adresse MAC"
+        "name": "Adresse MAC",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "Listes MAC"
+          },
+          "blocked_by": {
+            "name": "Bloqué par"
+          }
+        }
       },
       "mac_host_list": {
         "name": "Adresses MAC"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Jusqu'à"
+          },
+          "members": {
+            "name": "Appareils"
           }
         }
       }

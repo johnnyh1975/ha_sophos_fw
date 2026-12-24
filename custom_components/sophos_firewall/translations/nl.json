@@ -305,7 +305,7 @@
         "title": "Ouderlijk toezicht",
         "description": "Stel ouderlijk toezicht in, of wijzig wie een schakelaar krijgt.",
         "menu_options": {
-          "parental_settings": "Kinderen en schakelaars",
+          "parental_settings": "Kinderen en schakelaars kiezen",
           "parental_new_rule": "Maak een blokkeerregel voor me",
           "parental_pick_rule": "Ik heb al een blokkeerregel",
           "parental_new_list": "Kind toevoegen",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Ouderlijk toezicht",
-        "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall.",
+        "title": "Kinderen en schakelaars",
+        "description": "Kies welke MAC-lijsten en MAC-hosts een schakelaar *Internettoegang* krijgen, en de blokkeerregel.",
         "data": {
           "parental_rule": "Blokkeerregel",
           "parental_devices": "Schakelaars voor internettoegang",
@@ -366,7 +366,7 @@
           "parental_select": "Keuzelijst per kind"
         },
         "data_description": {
-          "parental_rule": "De regel die Home Assistant beheert. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
+          "parental_rule": "De regel die Home Assistant beheert, alleen voor Home Assistant gemaakt: *Drop* of *Reject*, bovenaan alle regels. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
           "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan.",
           "parental_pause_minutes": "Hoe lang de knop *Internet pauzeren* van een kind het internet blokkeert.",
           "parental_select": "Geeft elk kind ook een keuzelijst met tijden, zoals *1 uur geblokkeerd*. De actie *Internettoegang instellen* werkt ook zonder."
@@ -611,7 +611,15 @@
         "name": "PoE {port}"
       },
       "mac_host": {
-        "name": "MAC-adres"
+        "name": "MAC-adres",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "MAC-lijsten"
+          },
+          "blocked_by": {
+            "name": "Geblokkeerd door"
+          }
+        }
       },
       "mac_host_list": {
         "name": "MAC-adressen"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Tot"
+          },
+          "members": {
+            "name": "Apparaten"
           }
         }
       }

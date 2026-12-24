@@ -305,7 +305,7 @@
         "title": "Jugendschutz",
         "description": "Jugendschutz einrichten, oder ändern, wer einen Schalter bekommt.",
         "menu_options": {
-          "parental_settings": "Kinder und Schalter",
+          "parental_settings": "Kinder und Schalter wählen",
           "parental_new_rule": "Sperrregel für mich anlegen",
           "parental_pick_rule": "Ich habe schon eine Sperrregel",
           "parental_new_list": "Kind hinzufügen",
@@ -357,8 +357,8 @@
         }
       },
       "parental_settings": {
-        "title": "Jugendschutz",
-        "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
+        "title": "Kinder und Schalter",
+        "description": "Wähle, welche MAC-Listen und MAC-Hosts einen Schalter *Internetzugang* bekommen, und die Sperrregel.",
         "data": {
           "parental_rule": "Sperrregel",
           "parental_devices": "Schalter für den Internetzugang",
@@ -366,7 +366,7 @@
           "parental_select": "Auswahlfeld je Kind"
         },
         "data_description": {
-          "parental_rule": "Die Regel, die Home Assistant verwaltet. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
+          "parental_rule": "Die Regel, die Home Assistant verwaltet, nur für Home Assistant angelegt: *Drop* oder *Reject*, ganz oben über allen Regeln. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
           "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet.",
           "parental_pause_minutes": "Wie lange der Knopf *Internet pausieren* eines Kindes das Internet sperrt.",
           "parental_select": "Gibt jedem Kind zusätzlich ein Auswahlfeld mit Zeiten, etwa *1 Stunde gesperrt*. Die Aktion *Internetzugang setzen* geht auch ohne."
@@ -611,7 +611,15 @@
         "name": "System · PoE {port}"
       },
       "mac_host": {
-        "name": "MAC-Adresse"
+        "name": "MAC-Adresse",
+        "state_attributes": {
+          "mac_lists": {
+            "name": "MAC-Listen"
+          },
+          "blocked_by": {
+            "name": "Gesperrt durch"
+          }
+        }
       },
       "mac_host_list": {
         "name": "MAC-Adressen"
@@ -641,6 +649,9 @@
         "state_attributes": {
           "until": {
             "name": "Bis"
+          },
+          "members": {
+            "name": "Geräte"
           }
         }
       }
