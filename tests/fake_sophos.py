@@ -348,7 +348,9 @@ class FakeSophosApi:
 
         if operation == "get":
             if code := self.fail_tags.get(tag):
-                return reply(f'{login}<{tag} transactionid=""><Status code="{code}">failed</Status></{tag}>')
+                # 599: the answer to an account without the right, SFOS 22.0.3 (#151)
+                text = "You do not have permission for the requested entity" if code == "599" else "failed"
+                return reply(f'{login}<{tag} transactionid=""><Status code="{code}">{text}</Status></{tag}>')
             records = self.records.get(tag, [])
             if not records:  # as SFOS answers: no code, only this text
                 return reply(f'{login}<{tag} transactionid=""><Status>{self.empty_marker}</Status></{tag}>')

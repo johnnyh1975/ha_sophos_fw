@@ -23,6 +23,7 @@ from custom_components.sophos_firewall.sophos_client import (
     SophosAuthError,
     SophosClient,
     SophosConnectionError,
+    SophosPermissionError,
     parse_dhcp_server,
     parse_interface,
 )
@@ -867,3 +868,26 @@ async def test_ipv6_host_is_bracketed_in_the_url(
     )
     client = SophosClient(session, "2001:db8::1", PORT, USERNAME, PASSWORD)
     assert await client.test_connection() == "2200.1"
+
+
+@pytest.mark.parametrize(
+    ("tag", "area", "call"),
+    [
+        ("NATRule", "Rules and policies", lambda c: c.get_nat_rules()),
+        ("MACHost", "Objects", lambda c: c.get_mac_hosts()),
+        ("Zone", "Network", lambda c: c.get_zone_names()),
+        ("WebFilterURLGroup", "Web & content filter",
+         lambda c: c.set_url_in_group("Blocked", "example.com", True)),
+        ("IPHost", "Objects", lambda c: c.unblock_ip_in_group("Blocked", "192.0.2.9")),
+        # No area known: the type's own name.
+        ("WirelessNetworks", "WirelessNetworks", lambda c: c.get_wireless_networks()),
+    ],
+)
+async def test_missing_right_names_the_area(
+    client: SophosClient, xml_api: FakeSophosApi, tag: str, area: str, call: Any
+) -> None:
+    """599 on the object type: refused, not empty (measured, SFOS 22.0.3, #151)."""
+    xml_api.fail_tags[tag] = "599"
+    with pytest.raises(SophosPermissionError, match=tag) as err:
+        await call(client)
+    assert err.value.area == area

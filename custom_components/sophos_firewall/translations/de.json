@@ -754,6 +754,10 @@
       "title": "{title}: API-Zugriff verweigert",
       "description": "Die Sophos Firewall unter {host} lehnt die API-Anfragen von Home Assistant ab (Statuscode {code}).\n\nAuf der Firewall unter **Backup & firmware > API** die API-Konfiguration aktivieren und die IP-Adresse von Home Assistant als erlaubte IP-Adresse eintragen.\n\nDie Integration versucht es weiter; diese Meldung verschwindet, sobald der Zugriff funktioniert."
     },
+    "missing_rights": {
+      "title": "{title}: dem Konto fehlen Rechte",
+      "description": "Das Konto, das Home Assistant auf der Sophos Firewall unter {host} benutzt, darf nicht alles lesen. Diese Bereiche seines Admin-Profils sind gesperrt:\n\n{areas}\n\nDie Entitäten dazu sind nicht verfügbar, alles andere funktioniert.\n\nAuf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und diese Bereiche auf **Nur Lesen** stellen. Zum Schalten brauchen sie **Lesen + Schreiben**. Im deutschen Web-Admin heißen die Bereiche „Regeln und Richtlinien“ (Rules and policies), „Objekte“ (Objects), „Netzwerk“ (Network) und „Web- & Inhaltsfilter“ (Web & content filter).\n\nWerden diese Entitäten nicht gebraucht, stattdessen ihre Abfrage in den Optionen ausschalten. Diese Meldung verschwindet nach der nächsten erfolgreichen Abfrage, das kann so lange dauern wie das längste Abfrageintervall. Neu laden der Integration prüft sofort."
+    },
     "snmp_unreachable": {
       "title": "{title}: SNMP-Agent antwortet nicht",
       "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt eine SNMPv1/v2c-Community, deren Name mit der in Home Assistant eingetragenen Community übereinstimmt und deren IP-Adresse die von Home Assistant ist.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nWer SNMP nicht nutzt, schaltet es in den Optionen der Integration ab. Diese Meldung verschwindet, sobald der Agent antwortet."

@@ -6,6 +6,10 @@ unavailable and are logged once:
 
 * ``api_access_denied`` — the firewall answered with status 532/534: the API
   is disabled or Home Assistant's IP address is not on the API allow list.
+* ``missing_rights`` — the account's admin profile may not read some of what
+  is polled (status 599 for the object type, #233). One issue that lists the
+  areas of the profile. A warning: everything else works. Cleared once every
+  enabled poll succeeded, or by switching the polls off.
 * ``snmp_unreachable`` — the SNMP agent has not answered once since the
   entry was set up, for at least 10 minutes (agent disabled, SNMP not
   allowed in the zone, or a wrong community; an SNMPv2c agent silently
@@ -62,6 +66,7 @@ from homeassistant.helpers import issue_registry as ir
 from .const import DOMAIN, LICENSE_OIDS
 
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
+ISSUE_MISSING_RIGHTS = "missing_rights"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
 #: Text of the deprecated-typed-fields issues; see deprecated_typed_fields().
 ISSUE_DEPRECATED_TYPED_FIELDS = "deprecated_typed_fields"
@@ -93,6 +98,7 @@ PARENTAL_ISSUES = (
 )
 ISSUES = (
     ISSUE_API_ACCESS_DENIED,
+    ISSUE_MISSING_RIGHTS,
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_CERTIFICATE_CHANGED,
@@ -103,6 +109,7 @@ ISSUES = (
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
 #: Issues that inform rather than block: shown as warnings.
 _WARNINGS = (
+    ISSUE_MISSING_RIGHTS,
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     *_DEPRECATED,

@@ -47,6 +47,7 @@ from .const import (
     WRITE_READBACK_ATTEMPTS,
     WRITE_READBACK_INTERVAL,
     XML_WRITE_TIMEOUT,
+    PROFILE_AREAS,
     XML_API_PATH,
     XML_MAX_CONCURRENT_REQUESTS,
     XML_TAG_ADMIN,
@@ -87,6 +88,8 @@ BLOCK_RULE_DESCRIPTION = "Parental control of Home Assistant"
 _RESPONSE_OK_CODES = frozenset({"200", "201", "202", ""})
 _ACCESS_DENIED_CODES = frozenset({"532", "534"})
 _AUTH_FAILED_CODES = frozenset({"535"})
+# Record-level: the account's admin profile lacks the right (#151).
+_NO_PRIVILEGE_CODE = "599"
 
 
 def _is_success(code: str) -> bool:
@@ -154,6 +157,24 @@ class SophosAccessError(SophosError):
 
 class SophosAPIError(SophosError):
     """Any other API-level failure."""
+
+
+class SophosPermissionError(SophosAPIError):
+    """The account's admin profile may not read this object type (#233).
+
+    The type itself carries the refusal, the request as a whole succeeds:
+    <FirewallRule><Status code="599">You do not have permission for the
+    requested entity</Status></FirewallRule> (measured with a restricted
+    account on SFOS 22.0.3, #151). ``area`` is the area of the admin profile
+    that opens the type, or the type's own name if that is not known.
+    """
+
+    def __init__(self, tag: str, code: str) -> None:
+        self.area = PROFILE_AREAS.get(tag, tag)
+        super().__init__(
+            f"The account may not read {tag} (code {code}); its admin profile on the"
+            f" firewall needs at least read-only for {self.area!r}"
+        )
 
 
 class SophosNotFoundError(SophosAPIError):
@@ -239,6 +260,16 @@ def _is_status_only(elem: ET.Element) -> bool:
     """
     children = list(elem)
     return len(children) == 1 and children[0].tag == "Status"
+
+
+def _check_permission(root: ET.Element, tag: str) -> None:
+    """Raise if the answer refuses this object type for lack of a right."""
+    for elem in root.iter(tag):
+        if not _is_status_only(elem):
+            continue
+        code = elem[0].get("code", "")
+        if code == _NO_PRIVILEGE_CODE:
+            raise SophosPermissionError(tag, code)
 
 
 def _mac_key(mac: str) -> str:
@@ -671,10 +702,15 @@ class SophosClient:
         return root
 
     async def _get_records(self, tag: str, *, slot_held: bool = False) -> list[dict[str, Any]]:
-        """Fetch all records for an XML tag, skipping per-record errors."""
+        """Fetch all records for an XML tag, skipping per-record errors.
+
+        A missing right is not skipped: read as "no records" it left the
+        entities without a value and nothing said why (#233).
+        """
         root = await self._post(
             self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}", slot_held=slot_held
         )
+        _check_permission(root, tag)
         records: list[dict[str, Any]] = []
         for elem in root.iter(tag):
             if _is_status_only(elem):
@@ -686,6 +722,7 @@ class SophosClient:
     async def _get_record_elements(self, tag: str) -> list[ET.Element]:
         """Fetch all records of a tag unparsed (per-record errors skipped)."""
         root = await self._post(self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}")
+        _check_permission(root, tag)
         return [elem for elem in root.iter(tag) if not _is_status_only(elem)]
 
     async def _get_record_element(self, tag: str, name: str) -> ET.Element:
@@ -693,6 +730,7 @@ class SophosClient:
         root = await self._post(
             self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}", slot_held=True
         )
+        _check_permission(root, tag)
         error: ET.Element | None = None
         for elem in root.iter(tag):
             if _is_status_only(elem):
@@ -753,8 +791,17 @@ class SophosClient:
         return parse_backup(records[0] if records else {})
 
     async def get_admin_settings(self) -> AdminSettings:
-        """Return administration settings (hostname)."""
-        records = await self._get_records(XML_TAG_ADMIN)
+        """Return administration settings (hostname).
+
+        Without the right to read them there is just no name: the smallest
+        profile leaves "System" closed on purpose, and nothing else depends
+        on it (#151, #233).
+        """
+        try:
+            records = await self._get_records(XML_TAG_ADMIN)
+        except SophosPermissionError as err:
+            _LOGGER.debug("No device name: %s", err)
+            records = []
         return parse_admin(records[0] if records else {})
 
     # ── Write methods ─────────────────────────────────────────────────────────
@@ -1148,6 +1195,7 @@ class SophosClient:
             self._request(f"<Get><{XML_TAG_IP_HOST}/></Get>"),
             label=f"Get {XML_TAG_IP_HOST}", slot_held=True,
         )
+        _check_permission(root, XML_TAG_IP_HOST)
         return [
             name
             for elem in root.iter(XML_TAG_IP_HOST)

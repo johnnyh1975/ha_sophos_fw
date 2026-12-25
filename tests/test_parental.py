@@ -483,6 +483,18 @@ async def test_missing_rule_and_recovery(hass: HomeAssistant, xml_api: FakeSopho
     assert hass.states.get(KIDS).state == STATE_ON
 
 
+async def test_unreadable_rules_are_not_a_missing_rule(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A missing right (599, #233) is not "someone deleted the rule"."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _poll(hass)
+    xml_api.fail_tags["FirewallRule"] = "599"
+    await _poll(hass)
+    assert "parental_rule_missing" not in _issues(hass)
+
+
 async def test_a_failed_poll_raises_and_clears_nothing(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

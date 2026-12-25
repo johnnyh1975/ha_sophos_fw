@@ -37,8 +37,11 @@ Availability semantics
   Home Assistant logs that once (and logs the recovery once).
 * Endpoint-specific failures are logged once when they start and once when
   they recover.
+* An endpoint the account has no right to read is asked again only after its
+  tier interval: nothing changes until someone edits the profile (#233).
 * Conditions only the user can fix raise a repair issue (see issues.py):
-  API access denied (532/534) and an SNMP agent that never answered.
+  API access denied (532/534), a missing right (599) and an SNMP agent that
+  never answered.
 """
 from __future__ import annotations
 
@@ -124,6 +127,7 @@ from . import certificate
 from .issues import (
     ISSUE_API_ACCESS_DENIED,
     ISSUE_CERTIFICATE_CHANGED,
+    ISSUE_MISSING_RIGHTS,
     ISSUE_SNMP_UNREACHABLE,
     SNMP_UNREACHABLE_V3_TEXT,
     async_clear_issue,
@@ -138,6 +142,7 @@ from .sophos_client import (
     SophosClient,
     SophosConnectionError,
     SophosError,
+    SophosPermissionError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -199,7 +204,7 @@ class TierScheduler:
         return now - last >= self._intervals[tier] - self._tolerance
 
     def mark_fetched(self, key: str, when: float) -> None:
-        """Record a successful fetch."""
+        """Record a successful fetch (or a failure that lasts)."""
         self._last[key] = when
 
     def invalidate(self, key: str) -> None:
@@ -223,6 +228,8 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
     connection_errors: tuple[type[Exception], ...] = ()
     #: Exceptions the client raises by design (logged without traceback).
     expected_errors: tuple[type[Exception], ...] = ()
+    #: Errors that last until the user acts: retried at the tier's interval.
+    lasting_errors: tuple[type[Exception], ...] = ()
     #: Translation key for the UpdateFailed raised when the source is unreachable.
     unreachable_translation_key: str = ""
 
@@ -412,6 +419,11 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
                 continue  # invalidated while this cycle ran: read it again
             self._scheduler.mark_fetched(key, done)
             self._fetched_at[key] = done
+        for key, exc in failures.items():
+            if isinstance(exc, self.lasting_errors) and (
+                self._generation.get(key) == generation.get(key)
+            ):
+                self._scheduler.mark_fetched(key, done)
 
         outage = bool(failures) and not updates and all(
             isinstance(exc, self.connection_errors) for exc in failures.values()
@@ -531,12 +543,15 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
 
     connection_errors = (SophosConnectionError,)
     expected_errors = (SophosError,)
+    lasting_errors = (SophosPermissionError,)
     unreachable_translation_key = "xml_unreachable"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: SophosClient) -> None:
         super().__init__(
             hass, entry, client, name="XML", endpoints=_XML_ENDPOINTS, empty=XmlData()
         )
+        # Endpoint → area of the admin profile it needs (#233).
+        self._missing_rights: dict[str, str] = {}
 
     async def _handle_failures(
         self, updates: dict[str, Any], failures: dict[str, Exception]
@@ -594,7 +609,31 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
         if updates:
             async_clear_issue(self.hass, self.config_entry, ISSUE_API_ACCESS_DENIED)
             async_clear_issue(self.hass, self.config_entry, ISSUE_CERTIFICATE_CHANGED)
+        self._check_rights(updates, failures)
         return updates, failures
+
+    def _check_rights(
+        self, updates: Mapping[str, Any], failures: Mapping[str, Exception]
+    ) -> None:
+        """Report the areas of the admin profile the account can't read (#233)."""
+        for key in updates:
+            self._missing_rights.pop(key, None)
+        for key, exc in failures.items():
+            if isinstance(exc, SophosPermissionError):
+                self._missing_rights[key] = exc.area
+        if self._missing_rights:
+            async_raise_issue(
+                self.hass, self.config_entry, ISSUE_MISSING_RIGHTS,
+                areas="\n".join(f"- {area}" for area in sorted(set(self._missing_rights.values()))),
+            )
+        elif all(
+            key in updates or self.endpoint_available(key)
+            for key in (ep.key for ep in self._endpoints) if self.endpoint_enabled(key)
+        ):
+            # Only once everything was read: the first refresh after a start
+            # reads little, and clearing then would also forget that the user
+            # ignored the issue.
+            async_clear_issue(self.hass, self.config_entry, ISSUE_MISSING_RIGHTS)
 
 
 # ── SNMP ──────────────────────────────────────────────────────────────────────
