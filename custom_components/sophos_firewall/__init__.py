@@ -51,6 +51,7 @@ from .const import (
     CONF_ACCOUNT,
     CONF_FIREWALL_NAME,
     CONF_CERTIFICATE_SHA256,
+    CONF_SETUP_SECRETS,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
     CONFIG_ENTRY_VERSION,
@@ -81,7 +82,13 @@ from .request_slot import SLOTS, request_slot
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
-from .setup_flow import async_report_account_left
+from .rights import own_account
+from .setup_journal import (
+    LEFT_OLD,
+    account_objects,
+    async_raise_leftovers,
+    async_report_left,
+)
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
 from .syslog_receiver import SyslogReceiver, async_start_syslog
 
@@ -118,6 +125,7 @@ type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the integration's actions (block/unblock site or device)."""
     async_setup_services(hass)
+    await async_raise_leftovers(hass)
     return True
 
 
@@ -125,6 +133,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     """Set up Sophos Firewall from a config entry."""
     started = time.monotonic()
     _async_clear_issues_when_disabled(hass, entry)
+    if secrets := entry.data.get(CONF_SETUP_SECRETS):
+        hass.config_entries.async_update_entry(
+            entry, data={k: v for k, v in entry.data.items() if k != CONF_SETUP_SECRETS},
+            options={**entry.options, **secrets},
+        )
     host: str = entry.data[CONF_HOST]
     await _async_pin_first_certificate(hass, entry)
     session = xml_session.create_xml_session(
@@ -226,7 +239,7 @@ async def _async_first_reads(
     if xml.stopped:
         return  # unloaded meanwhile: the coordinator ends a cancelled refresh normally
     full_admin = False
-    if CONF_ACCOUNT not in entry.data:
+    if own_account(entry) is None:
         try:
             full_admin = await xml.async_ask(xml.client.may_read_accounts())
         except SophosError as err:
@@ -369,7 +382,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     hass.data.get(SLOTS, {}).pop(entry.entry_id, None)
     await async_forget(hass, entry)
     if account := entry.data.get(CONF_ACCOUNT):
-        async_report_account_left(hass, entry.data[CONF_HOST], account)
+        await async_report_left(
+            hass, entry.data[CONF_HOST], account_objects(account), LEFT_OLD
+        )
 
 
 async def _async_close_when_free(

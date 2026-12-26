@@ -39,6 +39,9 @@ CONF_ACCOUNT_NAME = "account_name"
 CONF_ACCOUNT_PROFILE = "account_profile"
 CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
 CONF_ACCOUNT_FUNCTIONS = "functions"
+# In a new entry only: options the setup generated that are secret. Options in
+# the setup's answer would reach the browser; async_setup_entry moves them.
+CONF_SETUP_SECRETS = "setup_secrets"
 # The firewall's name, read once with the admin login: the account itself may
 # not read it.
 CONF_FIREWALL_NAME = "firewall_name"
