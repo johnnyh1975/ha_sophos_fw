@@ -249,6 +249,7 @@ _RIGHTS: dict[str, tuple[str, ...]] = {
     "WirelessNetworkStatus": ("WirelessProtection", "WirelessProtectionNetworkNetwork"),
     "VPNIPSecConnection": ("VPN", "ConnectTunnel"),
     "User": ("Identity", "AdministratorUsers"),
+    "BackupRestore_Now": ("System", "Backup"),
 }
 
 
@@ -441,6 +442,8 @@ class FakeSophosApi:
                 action = elem[0]
                 self.ipsec_actions.append((action.tag, action.findtext("Name") or ""))
                 return reply(f'{login}<{tag}><{action.tag}><Status code="200">Configuration applied successfully.</Status></{action.tag}></{tag}>')
+            if tag == "BackupRestore_Now":  # empty record, SFOS 22.0.3 (#233)
+                return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
             new = _from_xml(elem)
             if tag == "User" and (wrong := self._unknown_policies(new)):
                 params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)

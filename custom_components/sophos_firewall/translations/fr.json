@@ -140,6 +140,7 @@
               "web_filter": "Filtre web et groupes d'URL",
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
+              "backup": "Lancer une sauvegarde du pare-feu",
               "address": "Adresse IPv4 de ce Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Filtre web et groupes d'URL",
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
+              "backup": "Lancer une sauvegarde du pare-feu",
               "address": "Adresse IPv4 de ce Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Mettre Internet en pause"
+      },
+      "backup_now": {
+        "name": "Sauvegarder maintenant"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Modifié : {done}. Les autres non : {error}"
+    },
+    "backup_failed": {
+      "message": "La sauvegarde n'a pas démarré : {error}"
+    },
+    "backup_not_allowed": {
+      "message": "Le compte utilisé par Home Assistant ne peut pas lancer de sauvegarde. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} sur Read-write."
+    },
+    "backup_unconfirmed": {
+      "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
     }
   },
   "issues": {

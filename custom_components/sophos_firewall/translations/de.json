@@ -140,6 +140,7 @@
               "web_filter": "Webfilter und URL-Gruppen",
               "wireless": "WLAN-Netze",
               "vpn": "VPN-Verbindungen",
+              "backup": "Sicherung der Firewall starten",
               "address": "IPv4-Adresse dieses Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Webfilter und URL-Gruppen",
               "wireless": "WLAN-Netze",
               "vpn": "VPN-Verbindungen",
+              "backup": "Sicherung der Firewall starten",
               "address": "IPv4-Adresse dieses Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Internet pausieren"
+      },
+      "backup_now": {
+        "name": "Jetzt sichern"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Geändert: {done}. Die anderen nicht: {error}"
+    },
+    "backup_failed": {
+      "message": "Die Sicherung wurde nicht gestartet: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "Das Konto von Home Assistant darf keine Sicherung starten. Auf der Firewall unter Profile > Appliance-Zugriff das Profil dieses Kontos bearbeiten und {area} auf Lesen + Schreiben stellen."
+    },
+    "backup_unconfirmed": {
+      "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
     }
   },
   "issues": {

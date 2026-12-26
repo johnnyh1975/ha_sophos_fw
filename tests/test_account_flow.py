@@ -217,7 +217,7 @@ async def test_other_rights_replace_the_account(
     assert entry.data["account"] == {
         "account_name": "homeassistant-2", "account_profile": "Home Assistant 2",
         "account_snmp_user": "homeassistant",
-        "functions": ["objects", "web_filter", "wireless"],
+        "functions": ["backup", "objects", "web_filter", "wireless"],
     }
     left = names(xml_api)
     assert "homeassistant" not in left["User"]

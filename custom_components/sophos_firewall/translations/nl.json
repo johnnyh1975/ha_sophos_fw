@@ -140,6 +140,7 @@
               "web_filter": "Webfilter en URL-groepen",
               "wireless": "Wifinetwerken",
               "vpn": "VPN-verbindingen",
+              "backup": "Een back-up van de firewall starten",
               "address": "IPv4-adres van deze Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Webfilter en URL-groepen",
               "wireless": "Wifinetwerken",
               "vpn": "VPN-verbindingen",
+              "backup": "Een back-up van de firewall starten",
               "address": "IPv4-adres van deze Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Internet pauzeren"
+      },
+      "backup_now": {
+        "name": "Nu back-up maken"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Gewijzigd: {done}. De andere niet: {error}"
+    },
+    "backup_failed": {
+      "message": "De back-up is niet gestart: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "Het account van Home Assistant mag geen back-up starten. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} op Read-write."
+    },
+    "backup_unconfirmed": {
+      "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
     }
   },
   "issues": {

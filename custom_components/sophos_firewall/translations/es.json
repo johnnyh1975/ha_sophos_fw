@@ -140,6 +140,7 @@
               "web_filter": "Filtro web y grupos de URL",
               "wireless": "Redes wifi",
               "vpn": "Conexiones VPN",
+              "backup": "Iniciar una copia de seguridad del firewall",
               "address": "Dirección IPv4 de este Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Filtro web y grupos de URL",
               "wireless": "Redes wifi",
               "vpn": "Conexiones VPN",
+              "backup": "Iniciar una copia de seguridad del firewall",
               "address": "Dirección IPv4 de este Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Pausar internet"
+      },
+      "backup_now": {
+        "name": "Hacer copia de seguridad ahora"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Cambiado: {done}. Los demás no: {error}"
+    },
+    "backup_failed": {
+      "message": "La copia de seguridad no se inició: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "La cuenta que usa Home Assistant no puede iniciar una copia de seguridad. En el firewall, abre Profiles > Device access, edita el perfil de esta cuenta y pon {area} en Read-write."
+    },
+    "backup_unconfirmed": {
+      "message": "El firewall no respondió a tiempo. La copia puede estar en curso: comprueba el destino de tus copias antes de iniciar otra."
     }
   },
   "issues": {

@@ -140,6 +140,7 @@
               "web_filter": "Filtro web e gruppi di URL",
               "wireless": "Reti Wi-Fi",
               "vpn": "Connessioni VPN",
+              "backup": "Avviare un backup del firewall",
               "address": "Indirizzo IPv4 di questo Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Filtro web e gruppi di URL",
               "wireless": "Reti Wi-Fi",
               "vpn": "Connessioni VPN",
+              "backup": "Avviare un backup del firewall",
               "address": "Indirizzo IPv4 di questo Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Metti in pausa internet"
+      },
+      "backup_now": {
+        "name": "Esegui backup ora"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Modificato: {done}. Gli altri no: {error}"
+    },
+    "backup_failed": {
+      "message": "Il backup non è partito: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "L'account usato da Home Assistant non può avviare un backup. Sul firewall apri Profiles > Device access, modifica il profilo di questo account e imposta {area} su Read-write."
+    },
+    "backup_unconfirmed": {
+      "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
     }
   },
   "issues": {

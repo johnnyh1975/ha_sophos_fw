@@ -58,6 +58,7 @@ from .const import (
     XML_TAG_MAC_HOST,
     XML_TAG_WIRELESS_NETWORKS,
     XML_TAG_BACKUP,
+    XML_TAG_BACKUP_NOW,
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
@@ -1011,6 +1012,23 @@ class SophosClient:
                 _LOGGER.debug("%s: read-back %d after a timed-out write failed: %s",
                               what, attempt, read_err)
         raise err
+
+    async def start_backup(self) -> None:
+        """Make a backup now and send it where the schedule's backups go.
+
+        An empty record is enough (SFOS 22.0.3, #233: code 200 after 16 s;
+        without the right System/Backup it is 599). The answer says that the
+        firewall accepted it, not that the backup arrived. After a timeout
+        there is nothing to read back, and sending it again could make a
+        second backup, so the timeout goes to the caller.
+        """
+        root = await self._post(
+            self._request(
+                f'<Set operation="update"><{XML_TAG_BACKUP_NOW}></{XML_TAG_BACKUP_NOW}></Set>'
+            ),
+            label="Backup now", write=True,
+        )
+        self._confirm(root, "Backup now", f"{XML_TAG_BACKUP_NOW}/Status")
 
     async def _update_field(
         self, tag: str, name: str, field: str, value: str, *, slot_held: bool = False

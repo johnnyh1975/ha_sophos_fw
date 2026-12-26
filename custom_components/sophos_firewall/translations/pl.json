@@ -140,6 +140,7 @@
               "web_filter": "Filtr sieciowy i grupy URL",
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
+              "backup": "Uruchamianie kopii zapasowej zapory",
               "address": "Adres IPv4 tej instancji Home Assistant"
             },
             "data_description": {
@@ -239,6 +240,7 @@
               "web_filter": "Filtr sieciowy i grupy URL",
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
+              "backup": "Uruchamianie kopii zapasowej zapory",
               "address": "Adres IPv4 tej instancji Home Assistant"
             },
             "data_description": {
@@ -664,6 +666,9 @@
     "button": {
       "internet_access_pause": {
         "name": "Wstrzymaj internet"
+      },
+      "backup_now": {
+        "name": "Utwórz kopię zapasową"
       }
     },
     "select": {
@@ -965,6 +970,15 @@
     },
     "internet_access_partly": {
       "message": "Zmieniono: {done}. Pozostałych nie: {error}"
+    },
+    "backup_failed": {
+      "message": "Kopia zapasowa nie została uruchomiona: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "Konto używane przez Home Assistant nie może uruchomić kopii zapasowej. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} na Read-write."
+    },
+    "backup_unconfirmed": {
+      "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
     }
   },
   "issues": {
