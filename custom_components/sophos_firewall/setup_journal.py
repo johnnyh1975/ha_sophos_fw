@@ -1,0 +1,171 @@
+"""What a setup may have left on the firewall, kept across a restart (#233).
+
+Home Assistant cancels background work when it stops, and its repair notices
+of this kind are not stored. So before the first change of a setup, and
+before an old account is removed, the objects are written down here: types
+and names, no passwords. The record goes when everything is stored in an
+entry or taken back. What is still there at the next start becomes a notice,
+at every start until the user ignores it.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any, Final
+
+from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.ulid import ulid_now
+
+from .const import (
+    CONF_ACCOUNT,
+    CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_USER,
+    DOMAIN,
+    XML_TAG_ADMIN_PROFILE,
+    XML_TAG_SNMP_AGENT,
+    XML_TAG_SNMP_USER,
+    XML_TAG_USER,
+    XML_TAG_ZONE,
+)
+
+#: Texts of the notices: from a setup that was given up, or from an account
+#: that is no longer used.
+LEFT_SETUP, LEFT_OLD = "setup_leftover", "account_leftover"
+
+#: (type, name) on the firewall.
+Objects = list[tuple[str, str]]
+
+#: Where the web admin console has it; the other types are named themselves.
+_WHERE: Final = {
+    XML_TAG_SNMP_AGENT: "Administration > SNMP",
+    XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
+}
+
+
+def account_objects(account: Mapping[str, Any]) -> Objects:
+    """What the setup made for this account, in the order it can be removed:
+    a profile in use stays on the firewall."""
+    objects = [
+        (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
+        (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
+        (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),
+    ]
+    return [(tag, name) for tag, name in objects if name]
+
+
+class _Journal:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.setup", private=True)
+        self.records: dict[str, Any] = {}
+        #: Records of work that is still going on: no notice yet.
+        self.active: set[str] = set()
+        self.loaded = False
+
+    async def load(self) -> None:
+        if not self.loaded:
+            stored = await self.store.async_load() or {}
+            self.records = {**stored, **self.records}
+            self.loaded = True
+
+    async def save(self) -> None:
+        await self.store.async_save(self.records)
+
+
+_JOURNAL: HassKey[_Journal] = HassKey(f"{DOMAIN}_setup_journal")
+
+
+def _journal(hass: HomeAssistant) -> _Journal:
+    if _JOURNAL not in hass.data:
+        hass.data[_JOURNAL] = _Journal(hass)
+    return hass.data[_JOURNAL]
+
+
+class JournalRecord:
+    """The objects of one piece of work."""
+
+    def __init__(self, hass: HomeAssistant, host: str, text: str) -> None:
+        self._journal = _journal(hass)
+        self._id = f"{text}_{ulid_now()}"
+        self._host, self._text = host, text
+
+    async def note(self, objects: Objects) -> None:
+        """These may be on the firewall from now on; none: forget the record."""
+        journal = self._journal
+        await journal.load()
+        journal.active.add(self._id)
+        if objects:
+            journal.records[self._id] = {
+                "host": self._host, "text": self._text, "objects": [list(o) for o in objects],
+            }
+        elif journal.records.pop(self._id, None) is None:
+            return
+        await journal.save()
+
+    async def finish(self, left: Objects) -> None:
+        """The work is over; what stays becomes a notice."""
+        await self.note(left)
+        self._journal.active.discard(self._id)
+        if left:
+            _raise(self._journal.hass, self._id, self._host, self._text, left)
+
+
+async def async_report_left(
+    hass: HomeAssistant, host: str, left: Objects, text: str = LEFT_SETUP
+) -> None:
+    """A notice for objects that nobody takes care of any more, or none."""
+    if left:
+        await JournalRecord(hass, host, text).finish(left)
+
+
+async def async_raise_leftovers(hass: HomeAssistant) -> None:
+    """Notices for what an earlier run left, unless the user ignored them."""
+    journal = _journal(hass)
+    await journal.load()
+    registry = ir.async_get(hass)
+    changed = False
+    for key, record in list(journal.records.items()):
+        if key in journal.active:
+            continue
+        # Home Assistant may have stopped between storing an account and
+        # closing its record.
+        used = [
+            item for entry in hass.config_entries.async_entries(DOMAIN)
+            if CONF_ACCOUNT in entry.data and entry.data[CONF_HOST] == record["host"]
+            for item in account_objects(entry.data[CONF_ACCOUNT])
+        ]
+        snmp_used = any(tag == XML_TAG_SNMP_USER for tag, _ in used)
+        left = [
+            (tag, name) for tag, name in record["objects"]
+            if (tag, name) not in used
+            and not (snmp_used and tag in (XML_TAG_SNMP_AGENT, XML_TAG_ZONE))
+        ]
+        issue = registry.async_get_issue(DOMAIN, key)
+        if not left or (issue is not None and issue.dismissed_version is not None):
+            del journal.records[key]
+            changed = True
+        else:
+            _raise(hass, key, record["host"], record["text"], left)
+    if changed:
+        await journal.save()
+
+
+@callback
+def _raise(hass: HomeAssistant, key: str, host: str, text: str, left: Objects) -> None:
+    ir.async_create_issue(
+        # Neither persistent nor named after the host: Home Assistant puts
+        # both into every diagnostics download (see issues.py).
+        hass, DOMAIN, key,
+        is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+        translation_key=text,
+        translation_placeholders={
+            "host": host,
+            "objects": "\n".join(
+                f"- {_WHERE.get(tag, tag + ': {name}').format(name=name)}" for tag, name in left
+            ),
+        },
+    )

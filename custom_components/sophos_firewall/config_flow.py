@@ -42,11 +42,13 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlowResult,
     OptionsFlow,
+    UnknownEntry,
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import section
+from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -61,9 +63,10 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account_flow import ExistingAccountFlow
+from .account_flow import ADMIN_LOGIN_STEPS, ExistingAccountFlow
 from .connection_check import ConnectionCheck, async_check, async_try_xml
 from .const import (
+    CONF_SETUP_SECRETS,
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
     CONF_ALLOWED_USERS,
@@ -152,12 +155,13 @@ from .const import (
 )
 from . import certificate
 from .devices import all_devices
-from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
+from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue, issue_id
 from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
-from .rights import WRITE_AREA, WriteFunction, lacks_right
+from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
 from .setup_flow import own_ipv4
+from .setup_journal import async_raise_leftovers
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAPIError,
@@ -533,8 +537,6 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         # The certificate step (#151): the form the user came from, what
         # they entered there, and the certificate read before any login.
         self._back_to = "user"
-        self._entered: dict[str, Any] = {}
-        self._pending: dict[str, Any] = {}
         self._fingerprint = ""
         self._verifies = False
         # (host, port, fingerprint) the user confirmed in this flow: a retry
@@ -546,6 +548,10 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Step 1: connection settings."""
         errors: dict[str, str] = {}
+        if user_input is None:
+            # Without an entry nothing of the integration runs at the start,
+            # so this is where a setup cut off by a restart is told.
+            await async_raise_leftovers(self.hass)
         if user_input is not None:
             self._entered = dict(user_input)
             connection, errors = _connection_input(user_input)
@@ -583,9 +589,10 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     async def _async_setup_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """The login test of setup. A full administrator goes on to the page
         that creates an account of our own (#233), others to the SNMP menu."""
-        errors, full_admin = await _async_try_xml(
-            connection, lambda client: client.may_read_accounts()
-        )
+        async with self._slot(connection):
+            errors, full_admin = await _async_try_xml(
+                connection, lambda client: client.may_read_accounts()
+            )
         if errors == {"base": "certificate_changed"}:
             return await self._async_certificate_changed("user", connection)
         if errors == {"base": "api_access_denied"}:
@@ -626,10 +633,13 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         return self._async_finish()
 
     def _existing_entry(self) -> ConfigEntry | None:
-        if self.source == SOURCE_REAUTH:
-            return self._get_reauth_entry()
-        if self.source == SOURCE_RECONFIGURE:
-            return self._get_reconfigure_entry()
+        try:
+            if self.source == SOURCE_REAUTH:
+                return self._get_reauth_entry()
+            if self.source == SOURCE_RECONFIGURE:
+                return self._get_reconfigure_entry()
+        except UnknownEntry as err:  # deleted while the dialog was open
+            raise AbortFlow("entry_removed") from err
         return None
 
     async def _async_test_admin(self, connection: Mapping[str, Any]) -> dict[str, str]:
@@ -642,7 +652,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         """The entered account stays: its name for the title, then SNMP."""
         if self._existing_entry() is not None:
             return await super()._async_keep_login()
-        errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
+        async with self._slot(self._connection):
+            errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
         if errors:
             return self._async_show_user(self._entered or self._connection, errors)
         self._title = hostname or self._connection[CONF_HOST]
@@ -656,7 +667,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         )
 
     async def _async_test_login(self, connection: Mapping[str, Any]) -> dict[str, str]:
-        return await async_test_xml_connection(self.hass, connection)
+        async with self._slot(connection):
+            return await async_test_xml_connection(self.hass, connection)
 
     # ── The certificate step (#151) ──────────────────────────────────────────
 
@@ -721,6 +733,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         """The form the certificate step came from, with an error."""
         if self._back_to == "reconfigure":
             return self._async_show_reconfigure(self._entered, errors)
+        if self._back_to in ADMIN_LOGIN_STEPS:
+            return self._show_login(self._back_to, errors, self._entered)
         return self._async_show_user(self._entered, errors)
 
     async def async_step_certificate(
@@ -747,7 +761,24 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     async def _async_continue(self, connection: dict[str, Any]) -> ConfigFlowResult:
         if self._back_to == "reconfigure":
             return await self._async_reconfigure_login(connection)
+        if self._back_to in ADMIN_LOGIN_STEPS:
+            entry = self._entry
+            pinned = connection.get(CONF_CERTIFICATE_SHA256)
+            if pinned is not None and pinned == entry.data.get(CONF_CERTIFICATE_SHA256):
+                async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
+            return await self._async_admin_login(self._back_to, connection)
         return await self._async_setup_login(connection)
+
+    def _certificate_confirmed(self) -> bool:
+        """Whether the user saw the certificate the entry is pinned to. An
+        entry from before 1.5.0 took the first one it met (#151)."""
+        entry = self._entry
+        issue = ir.async_get(self.hass).async_get_issue(
+            DOMAIN, issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+        )
+        return CONF_CERTIFICATE_SHA256 in entry.data and (
+            issue is None or issue.dismissed_version is not None
+        )
 
     async def async_step_snmp(
         self, user_input: dict[str, Any] | None = None
@@ -824,13 +855,22 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             **self._options,
         }
         placeholders = {"name": self._title}
-        if CONF_ACCOUNT in self._connection:
+        data = self._connection
+        if CONF_ACCOUNT in data:
+            # Home Assistant sends the options back to the browser, the data
+            # not. Nobody but the firewall is to see generated passwords.
+            secret = {
+                key: options.pop(key)
+                for key in (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY) if key in options
+            }
+            if secret:
+                data = {**data, CONF_SETUP_SECRETS: secret}
             placeholders["account"] = self._connection[CONF_USERNAME]
         if snmp_enabled:
             placeholders["snmp"] = "SNMPv3" if options[CONF_SNMP_PROTOCOL] == SNMP_V3 else "SNMPv2c"
         return self.async_create_entry(
             title=self._title,
-            data=self._connection,
+            data=data,
             options=options,
             description=(
                 "own_account" if CONF_ACCOUNT in self._connection
@@ -841,7 +881,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """Start re-authentication after the firewall rejected the credentials."""
-        if CONF_ACCOUNT in self._get_reauth_entry().data:
+        if own_account(self._entry) is not None:
             return await self.async_step_reauth_account()
         return await self.async_step_reauth_confirm()
 
@@ -850,7 +890,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ask for the new password."""
         errors: dict[str, str] = {}
-        entry = self._get_reauth_entry()
+        entry = self._entry
         if user_input is not None:
             errors = await async_test_xml_connection(
                 self.hass, {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
@@ -873,7 +913,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The connection, or the account Home Assistant uses on the firewall."""
-        own = CONF_ACCOUNT in self._get_reconfigure_entry().data
+        own = own_account(self._entry) is not None
         account = ["change_account", "remove_account"] if own else ["new_account"]
         return self.async_show_menu(
             step_id="reconfigure", menu_options=["reconfigure_connection", *account]
@@ -887,7 +927,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         Entity unique_ids do not contain host or port (since v1.1.0), so a new
         address keeps every entity and its history.
         """
-        entry = self._get_reconfigure_entry()
+        entry = self._entry
         errors: dict[str, str] = {}
         if user_input is not None:
             self._entered = dict(user_input)
@@ -925,7 +965,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     def _async_show_reconfigure(
         self, user_input: Mapping[str, Any] | None, errors: dict[str, str]
     ) -> ConfigFlowResult:
-        entry = self._get_reconfigure_entry()
+        entry = self._entry
         schema = _connection_schema(
             lambda key, default: entry.data.get(key, default), keep_password=True
         )
@@ -942,20 +982,16 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
 
     async def _async_reconfigure_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """Test the new connection and store it; the pin goes with it."""
-        entry = self._get_reconfigure_entry()
+        entry = self._entry
         errors = await async_test_xml_connection(self.hass, connection)
         if errors == {"base": "certificate_changed"}:
             return await self._async_certificate_changed("reconfigure", connection)
         if errors:
             return self._async_show_reconfigure(self._entered or connection, errors)
         host = connection[CONF_HOST]
-        data = self._without_foreign_account({**entry.data, **connection})
+        data = await self._async_without_foreign_account({**entry.data, **connection})
         if CONF_CERTIFICATE_SHA256 not in connection:
             data.pop(CONF_CERTIFICATE_SHA256, None)
-        if data.get(CONF_CERTIFICATE_SHA256) != entry.data.get(CONF_CERTIFICATE_SHA256):
-            # The notice of the first pin shows a fingerprint that is no
-            # longer the one in use (review of #151).
-            async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
         return self._async_update_and_finish(
             entry,
             unique_id=f"{host}:{connection[CONF_PORT]}",
@@ -976,6 +1012,10 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         the listener reload — both are reloaded here, so polling that stopped
         on rejected credentials always starts again.
         """
+        if changes["data"].get(CONF_CERTIFICATE_SHA256) != entry.data.get(CONF_CERTIFICATE_SHA256):
+            # The notice of the first pin shows a fingerprint that is no
+            # longer the one in use (review of #151).
+            async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
         reason = "reauth_successful" if self.source == SOURCE_REAUTH else "reconfigure_successful"
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_update_reload_and_abort(entry, reason=reason, **changes)
@@ -1009,6 +1049,8 @@ class SophosOptionsFlow(OptionsFlow):
         self._working: dict[str, Any] | None = None
         # The syslog page, until the pages for TLS are done too.
         self._syslog: dict[str, Any] = {}
+        # The options this flow started from.
+        self._before: dict[str, Any] = {}
         # Rules and MAC hosts read for the parental-control page, once a flow.
         self._parental_objects: tuple[dict[str, FirewallRule], dict[str, MacHost]] | None = None
         # The running check, what it found, and the pages still to show.
@@ -1020,14 +1062,15 @@ class SophosOptionsFlow(OptionsFlow):
     def _options(self) -> dict[str, Any]:
         """The options as changed in this flow so far."""
         if self._working is None:
-            self._working = dict(self.config_entry.options)
+            self._before = dict(self.config_entry.options)
+            self._working = dict(self._before)
         return self._working
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The menu; with unsaved changes it says so (step "unsaved")."""
-        unsaved = self._options != dict(self.config_entry.options)
+        unsaved = self._options != self._before
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
         menu = ["snmp", "write_access", "parental_control", "data", "syslog", "check", "save"]
@@ -1085,7 +1128,19 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Save every change of this flow at once and close."""
-        return self.async_create_entry(data=dict(self._options))
+        return self.async_create_entry(data=self._merged())
+
+    def _merged(self) -> dict[str, Any]:
+        """The entry's options of now, with what this flow changed.
+
+        Reconfigure can store others while this dialog is open: a new SNMP
+        user and Allow changes. The old ones must not come back.
+        """
+        working, before = self._options, self._before
+        gone = before.keys() - working.keys()
+        changed = {k: v for k, v in working.items() if k not in before or before[k] != v}
+        kept = {k: v for k, v in self.config_entry.options.items() if k not in gone}
+        return {**kept, **changed}
 
     async def _async_save_created(self, **changes: Any) -> ConfigFlowResult:
         """Save and close right after creating an object on the firewall.
@@ -1102,7 +1157,7 @@ class SophosOptionsFlow(OptionsFlow):
         dialog closed meanwhile (``FlowManager._async_handle_step``).
         """
         self._working = {**self._options, **changes}
-        self.hass.config_entries.async_update_entry(self.config_entry, options=self._working)
+        self.hass.config_entries.async_update_entry(self.config_entry, options=self._merged())
         return await self.async_step_save()
 
     async def async_step_snmp(
@@ -1144,7 +1199,7 @@ class SophosOptionsFlow(OptionsFlow):
         candidates = await self._allowed_user_candidates()
         errors: dict[str, str] = {}
         if user_input is not None:
-            account = self.config_entry.data.get(CONF_ACCOUNT)
+            account = own_account(self.config_entry)
             if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
                 # The switches would never appear: say where the rights are.
                 errors["base"] = "write_needs_rights"

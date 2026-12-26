@@ -31,6 +31,7 @@ from .const import (
     CONF_FIREWALL_NAME,
     CONF_PARENTAL_DEVICES,
     CONF_PARENTAL_RULE,
+    CONF_SETUP_SECRETS,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
@@ -66,6 +67,7 @@ TO_REDACT = {
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_FIREWALL_NAME,
+    CONF_SETUP_SECRETS,
     # Parental control (R12): the children's names, and the rule's name,
     # which the firewall rules show only as placeholders (#127).
     CONF_PARENTAL_DEVICES,

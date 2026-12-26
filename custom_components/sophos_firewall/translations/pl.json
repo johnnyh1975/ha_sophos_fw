@@ -144,11 +144,12 @@
               "address": "Adres IPv4 tej instancji Home Assistant"
             },
             "data_description": {
-              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
             }
           },
           "other_ways": {
             "name": "Inne sposoby",
+            "description": "Przy dwóch ostatnich żadne z powyższych ustawień nie obowiązuje.",
             "data": {
               "way": "Jak kontynuować"
             }
@@ -181,7 +182,7 @@
       },
       "snmp_missing": {
         "title": "SNMP jeszcze nie odpowiada",
-        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZwykle SNMP nie jest dozwolone w strefie, w której jest Home Assistant ({address}). Wybierz tę strefę, aby zezwolić tam na SNMP, albo zakończ bez SNMP. Użytkownik SNMP pozostaje, więc SNMP można włączyć później w opcjach integracji.",
+        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZwykle SNMP nie jest dozwolone w strefie, w której jest Home Assistant ({address}). Wybierz tę strefę, aby zezwolić tam na SNMP, albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Skonfiguruj ponownie” w menu integracji.",
         "data": {
           "next": "Jak kontynuować",
           "zone": "Zezwól na SNMP w tej strefie"
@@ -189,11 +190,11 @@
       },
       "done": {
         "title": "Gotowe",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
       },
       "done_rights": {
         "title": "Gotowe, z brakami",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -244,7 +245,7 @@
               "address": "Adres IPv4 tej instancji Home Assistant"
             },
             "data_description": {
-              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
             }
           }
         },
@@ -274,8 +275,10 @@
       "already_configured": "Ta zapora jest już skonfigurowana.",
       "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
       "reconfigure_successful": "Połączenie zaktualizowane.",
-      "setup_expired": "Konfiguracja była otwarta zbyt długo, więc Home Assistant usunął utworzone konto. Zacznij od nowa.",
-      "account_removed": "Zapora jest usuwana z Home Assistant. Jeśli czegoś nie dało się usunąć z zapory, wskazuje to komunikat w Ustawienia > Naprawy."
+      "setup_expired": "To okno nie jest już aktywne. Jeśli coś utworzyło na zaporze, Home Assistant to wycofuje. Zacznij od nowa.",
+      "account_removed": "Zapora jest usuwana z Home Assistant. Jeśli czegoś nie dało się usunąć z zapory, wskazuje to komunikat w Ustawienia > Naprawy.",
+      "already_in_progress": "Konfiguracja tej zapory jest już otwarta w innym oknie. Najpierw ją dokończ lub zamknij.",
+      "entry_removed": "Tę zaporę usunięto z Home Assistant, gdy okno było otwarte. Home Assistant wycofuje to, co okno utworzyło na zaporze."
     },
     "create_entry": {
       "with_snmp": "Połączono z {name} przez {snmp}.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
@@ -288,7 +291,8 @@
       "check_account": "Logowanie na nowe konto i sprawdzanie jego uprawnień.",
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
-      "remove_account": "Usuwanie konta z zapory."
+      "remove_account": "Usuwanie konta z zapory.",
+      "take_back_snmp": "Wycofywanie użytkownika SNMP i zmian dla SNMP."
     }
   },
   "options": {
@@ -1121,7 +1125,7 @@
     },
     "setup_leftover": {
       "title": "Pozostałości po konfiguracji Sophos Firewall",
-      "description": "Konfiguracja Sophos Firewall pod adresem {host} nie została ukończona. Home Assistant nie mógł wycofać tych zmian:\n\n{objects}\n\nUsuń je lub przywróć w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Następnie zignoruj ten komunikat."
+      "description": "Podczas konfiguracji Home Assistant wprowadził na Sophos Firewall pod adresem {host} zmiany, których nie potrzebuje. Tych nie mógł wycofać, na przykład dlatego, że został zatrzymany lub zapora nie odpowiedziała:\n\n{objects}\n\nNiektórych może tam nie być. Pozostałe usuń lub przywróć w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Następnie zignoruj ten komunikat."
     },
     "full_admin": {
       "title": "{title}: Home Assistant używa pełnego administratora",
