@@ -35,6 +35,7 @@ from .const import (
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_USER,
+    CONF_SYSLOG_SOURCE,
 )
 from .coordinator import SophosCoordinator
 
@@ -46,6 +47,7 @@ TO_REDACT = {
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_HOST,
+    CONF_SYSLOG_SOURCE,
     "serial",
     "ssid",
     "ip_address",
@@ -244,6 +246,7 @@ async def async_get_config_entry_diagnostics(
             },
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
+            "syslog": None if runtime.syslog is None else runtime.syslog.diagnostics(),
             # The last *Check the connection*; not run here, it takes up to a
             # minute and would hold up the download.
             "connection_check": None if check is None else check.as_diagnostics(),

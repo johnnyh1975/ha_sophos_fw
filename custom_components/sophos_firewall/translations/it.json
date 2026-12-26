@@ -300,6 +300,7 @@
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
@@ -308,6 +309,7 @@
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
           "save": "Applica tutte le modifiche fatte qui; se qualcosa è cambiato, l'integrazione si ricarica una sola volta."
         }
@@ -320,6 +322,7 @@
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
@@ -328,6 +331,7 @@
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "Questa versione non è ancora stata provata",
         "description": "Il firewall riporta la versione API {version}. Nessuno ha ancora provato l'integrazione con essa. Nulla è bloccato.\n\nSe qualcosa non funziona, è utile il file di diagnostica dal menu dell'integrazione: allegalo a una segnalazione su GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant riceve le righe di log del firewall su una porta UDP. Sul firewall aggiungi un server syslog in **System services > Log settings** con l'indirizzo IP di Home Assistant, questa porta e il formato **Standard syslog protocol**, e seleziona **Admin events** per questo server.\n\nIl syslog via UDP non è cifrato. Usalo solo nella tua rete.",
+        "data": {
+          "syslog_enabled": "Ricevi syslog",
+          "syslog_port": "Porta UDP",
+          "syslog_source": "Indirizzo di invio del firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Resta in ascolto sulla porta dal prossimo salvataggio.",
+          "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi. Le porte sotto la 1024 possono richiedere diritti particolari.",
+          "syslog_source": "L'indirizzo IP da cui invia il firewall. Lascia vuoto per usare {host}."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "Il firewall nega l'accesso all'API. Abilita la XML API e consenti l'indirizzo IP di questo Home Assistant nella configurazione API del firewall.",
       "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "certificate_not_trusted": "Home Assistant non considera attendibile il certificato del firewall. Con il certificato autofirmato del firewall, disattiva «Verifica il certificato TLS».",
-      "cannot_connect": "Impossibile raggiungere il firewall. Controlla host e porta."
+      "cannot_connect": "Impossibile raggiungere il firewall. Controlla host e porta.",
+      "syslog_invalid_port": "Questa porta non può essere usata.",
+      "syslog_port_in_use": "Un altro programma usa già questa porta.",
+      "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",
+      "syslog_port_used_by_other": "Un'altra integrazione è già in ascolto su questa porta con altre impostazioni.",
+      "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host."
     },
     "progress": {
       "check": "Verifica della connessione. Può richiedere un minuto, perché il firewall risponde a una richiesta dopo l'altra."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Ricezione syslog"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Accessi amministratore non riusciti",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Più accessi non riusciti"
+            }
+          },
+          "source_address": {
+            "name": "Indirizzo di origine"
+          },
+          "attempts": {
+            "name": "Tentativi"
+          },
+          "service": {
+            "name": "Servizio"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title}: dopo l'aggiornamento qualcosa non funziona più",
       "description": "Il firewall ora esegue {version}. Una verifica della connessione ha trovato qualcosa che non funziona.\n\nApri le opzioni dell'integrazione e scegli **Verifica la connessione**: indica che cosa non va e che cosa fare. Questo messaggio scompare quando la verifica non trova più nulla."
+    },
+    "syslog_silent": {
+      "title": "Nessun syslog da {title}",
+      "description": "Il firewall non invia righe di log alla porta UDP {port} da più di {minutes} minuti, quindi gli accessi non riusciti non vengono segnalati.\n\nSul firewall controlla il server syslog in **System services > Log settings**: servono l'indirizzo IP di Home Assistant, la porta {port} e **Admin events** selezionato. Se non vuoi più il syslog, disattivalo nelle opzioni dell'integrazione."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog non ricevuto da {title}",
+      "description": "Home Assistant non è riuscito ad aprire la porta UDP {port}. Di solito la usa un altro programma. Scegli un'altra porta nelle opzioni dell'integrazione, in **Syslog**, e inserisci la stessa porta sul firewall."
+    },
+    "syslog_no_address": {
+      "title": "Syslog non ricevuto da {title}",
+      "description": "Il firewall è configurato con un nome host. Per accettare il suo syslog, Home Assistant ha bisogno dell'indirizzo IP da cui invia il firewall. Inseriscilo nelle opzioni dell'integrazione, in **Syslog**."
     }
   },
   "services": {

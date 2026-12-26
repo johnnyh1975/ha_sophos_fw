@@ -83,6 +83,7 @@ from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
 from .setup_flow import async_report_account_left
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
+from .syslog_receiver import SyslogReceiver, async_start_syslog
 
 if TYPE_CHECKING:
     from .switch import SophosInternetAccessSwitch
@@ -107,6 +108,8 @@ class SophosRuntimeData:
     #: "Internet access" switches by MAC host name, for the pause button,
     #: the select and the set_internet_access action (R19)
     internet_access: dict[str, SophosInternetAccessSwitch] = field(default_factory=dict)
+    #: receives the firewall's syslog, if switched on and the port is free (#125)
+    syslog: SyslogReceiver | None = None
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
@@ -179,6 +182,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         async_clear_issue(hass, entry, ISSUE_SNMP_UNREACHABLE)
         async_check_licenses(hass, entry, None)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
+    entry.runtime_data.syslog = await async_start_syslog(hass, entry)
 
     # Before the first refreshes: they tell the version.
     await async_watch_version(hass, entry)

@@ -19,6 +19,7 @@ Options (#71)
     snmp            a menu: SNMPv3 / SNMPv2c / without SNMP, as in setup
     write_access    one switch
     data            the data sources by topic, the intervals collapsed
+    syslog          receive the firewall's syslog, and on which port (#125)
 
 Each page saves on its own and keeps every other option. The option keys
 are the ones from before the menu, so entries need no migration.
@@ -99,6 +100,9 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_PRIV_PROTOCOL,
     CONF_SNMP_V3_USER,
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     CONFIG_ENTRY_VERSION,
@@ -128,6 +132,7 @@ from .const import (
     DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PRIV_PROTOCOL,
+    DEFAULT_SYSLOG_PORT,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
     DOMAIN,
@@ -154,6 +159,7 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
+from .syslog_receiver import async_test_port
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1015,7 +1021,7 @@ class SophosOptionsFlow(OptionsFlow):
         unsaved = self._options != dict(self.config_entry.options)
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
-        menu = ["snmp", "write_access", "parental_control", "data", "check", "save"]
+        menu = ["snmp", "write_access", "parental_control", "data", "syslog", "check", "save"]
         return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
@@ -1614,6 +1620,49 @@ class SophosOptionsFlow(OptionsFlow):
             ),
             errors=errors,
             description_placeholders=placeholders,
+        )
+
+    async def async_step_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Receive the firewall's syslog or not (#125).
+
+        When it is switched on, the port is opened for a moment as a test.
+        """
+        shown: Mapping[str, Any] = self._options
+        host = str(self.config_entry.data[CONF_HOST])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {
+                CONF_SYSLOG_ENABLED: user_input[CONF_SYSLOG_ENABLED],
+                CONF_SYSLOG_PORT: int(user_input[CONF_SYSLOG_PORT]),
+                CONF_SYSLOG_SOURCE: (user_input.get(CONF_SYSLOG_SOURCE) or "").strip(),
+            }
+            if settings[CONF_SYSLOG_ENABLED]:
+                errors = await async_test_port(
+                    self.config_entry, settings[CONF_SYSLOG_PORT],
+                    settings[CONF_SYSLOG_SOURCE] or host,
+                )
+            if not errors:
+                return await self._update(settings)
+            shown = settings
+        port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
+        return self.async_show_form(
+            step_id="syslog",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_SYSLOG_ENABLED, default=shown.get(CONF_SYSLOG_ENABLED, False)
+                ): bool,
+                vol.Required(
+                    CONF_SYSLOG_PORT, default=shown.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)
+                ): NumberSelector(port),
+                vol.Optional(
+                    CONF_SYSLOG_SOURCE,
+                    description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE, "")},
+                ): TextSelector(),
+            }),
+            errors=errors,
+            description_placeholders={"host": host},
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:

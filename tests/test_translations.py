@@ -26,6 +26,7 @@ STRINGS = json.loads((COMPONENT / "strings.json").read_text(encoding="utf-8"))
 PLATFORM_FILES = {
     "binary_sensor": "binary_sensor.py",
     "button": "button.py",
+    "event": "event.py",
     "select": "select.py",
     "sensor": "sensor.py",
     "switch": "switch.py",
@@ -137,6 +138,7 @@ VERIFIED_MDI = {
     "ethernet", "ethernet-off", "fan", "filter-check-outline", "filter-outline",
     "filter-remove-outline", "folder-network-outline", "harddisk", "license", "memory",
     "server-network", "server-network-off", "server-network-outline",
+    "shield-alert-outline", "text-box-check-outline", "text-box-remove-outline",
     "shield-bug-outline", "shield-check-outline", "shield-off-outline", "shield-outline",
     "swap-horizontal", "vpn", "web", "web-check",
     "cpu-64-bit", "download-network-outline", "upload-network-outline",
@@ -213,13 +215,16 @@ def test_issue_translations_exist() -> None:
         ISSUE_DEPRECATED_TYPED_FIELDS,
         ISSUES,
         SNMP_UNREACHABLE_V3_TEXT,
+        SYSLOG_NO_ADDRESS_TEXT,
         deprecated_typed_fields,
     )
 
     # The per-action deprecation issues share one text.
     per_action = {deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS}
     kinds = [kind for kind in ISSUES if kind not in per_action]
-    for kind in (*kinds, SNMP_UNREACHABLE_V3_TEXT, ISSUE_DEPRECATED_TYPED_FIELDS):
+    for kind in (
+        *kinds, SNMP_UNREACHABLE_V3_TEXT, SYSLOG_NO_ADDRESS_TEXT, ISSUE_DEPRECATED_TYPED_FIELDS,
+    ):
         issue = STRINGS["issues"][kind]
         # A fixable issue has a fix flow instead of a description (hassfest:
         # the two exclude each other).
@@ -232,6 +237,7 @@ def test_issue_translations_exist() -> None:
             placeholders = set(re.findall(r"{(\w+)}", text))
             allowed = {
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
+                "port", "minutes",  # syslog (syslog_receiver.py)
                 "command",  # how to compare the fingerprint
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects", "version",

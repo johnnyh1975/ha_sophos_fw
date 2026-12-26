@@ -300,6 +300,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "syslog": "Syslog",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -308,6 +309,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
@@ -320,6 +322,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "syslog": "Syslog",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -328,6 +331,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "Deze versie is nog niet getest",
         "description": "De firewall meldt API-versie {version}. Niemand heeft de integratie hiermee nog geprobeerd. Er is niets geblokkeerd.\n\nWerkt iets niet, dan helpt het diagnosebestand uit het menu van de integratie: voeg het toe aan een issue op GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant ontvangt de logregels van de firewall op een UDP-poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nSyslog via UDP is niet versleuteld. Gebruik dit alleen in je eigen netwerk.",
+        "data": {
+          "syslog_enabled": "Syslog ontvangen",
+          "syslog_port": "UDP-poort",
+          "syslog_source": "Afzenderadres van de firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
+          "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten.",
+          "syslog_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
-      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort."
+      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort.",
+      "syslog_invalid_port": "Deze poort kan niet worden gebruikt.",
+      "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
+      "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
+      "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
+      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Syslog-ontvangst"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Mislukte beheerdersaanmeldingen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Meerdere mislukte aanmeldingen"
+            }
+          },
+          "source_address": {
+            "name": "Bronadres"
+          },
+          "attempts": {
+            "name": "Pogingen"
+          },
+          "service": {
+            "name": "Dienst"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title}: sinds de update werkt er iets niet meer",
       "description": "Op de firewall draait nu {version}. Een controle van de verbinding vond iets dat niet werkt.\n\nOpen de opties van de integratie en kies **Verbinding controleren**: daar staat wat er mis is en wat je kunt doen. Deze melding verdwijnt zodra de controle niets meer vindt."
+    },
+    "syslog_silent": {
+      "title": "Geen syslog van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar UDP-poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
+    },
+    "syslog_port_unavailable": {
+      "title": "Geen syslog ontvangen van {title}",
+      "description": "Home Assistant kon UDP-poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **Syslog** en vul dezelfde poort in op de firewall."
+    },
+    "syslog_no_address": {
+      "title": "Geen syslog ontvangen van {title}",
+      "description": "De firewall is ingesteld met een hostnaam. Om de syslog te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **Syslog**."
     }
   },
   "services": {

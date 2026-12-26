@@ -300,6 +300,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "syslog": "Syslog",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
@@ -308,6 +309,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
@@ -320,6 +322,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "syslog": "Syslog",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
@@ -328,6 +331,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "Cette version n'a pas encore été testée",
         "description": "Le pare-feu indique la version d'API {version}. Personne n'a encore essayé l'intégration avec elle. Rien n'est bloqué.\n\nSi quelque chose ne fonctionne pas, le fichier de diagnostic du menu de l'intégration est utile : joignez-le à un ticket sur GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port UDP. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nLe syslog par UDP n'est pas chiffré. Utilisez-le uniquement dans votre propre réseau.",
+        "data": {
+          "syslog_enabled": "Recevoir le syslog",
+          "syslog_port": "Port UDP",
+          "syslog_source": "Adresse d'envoi du pare-feu"
+        },
+        "data_description": {
+          "syslog_enabled": "Écoute sur le port dès le prochain enregistrement.",
+          "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "syslog_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
-      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port."
+      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port.",
+      "syslog_invalid_port": "Ce port ne peut pas être utilisé.",
+      "syslog_port_in_use": "Un autre programme utilise déjà ce port.",
+      "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
+      "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
+      "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Réception du syslog"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Échecs de connexion d'administrateur",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Plusieurs échecs de connexion"
+            }
+          },
+          "source_address": {
+            "name": "Adresse source"
+          },
+          "attempts": {
+            "name": "Tentatives"
+          },
+          "service": {
+            "name": "Service"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title} : quelque chose ne fonctionne plus depuis la mise à jour",
       "description": "Le pare-feu exécute maintenant {version}. Une vérification de la connexion a trouvé quelque chose qui ne fonctionne pas.\n\nOuvrez les options de l'intégration et choisissez **Vérifier la connexion** : la page indique le problème et la solution. Ce message disparaît dès que la vérification ne trouve plus rien."
+    },
+    "syslog_silent": {
+      "title": "Pas de syslog de {title}",
+      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port UDP {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog non reçu de {title}",
+      "description": "Home Assistant n'a pas pu ouvrir le port UDP {port}. Le plus souvent, un autre programme l'utilise. Choisissez un autre port dans les options de l'intégration, sous **Syslog**, et saisissez le même port sur le pare-feu."
+    },
+    "syslog_no_address": {
+      "title": "Syslog non reçu de {title}",
+      "description": "Le pare-feu est configuré avec un nom d'hôte. Pour accepter son syslog, Home Assistant a besoin de l'adresse IP depuis laquelle il envoie. Saisissez-la dans les options de l'intégration, sous **Syslog**."
     }
   },
   "services": {

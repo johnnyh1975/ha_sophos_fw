@@ -300,6 +300,7 @@
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "syslog": "Syslog",
           "check": "Check the connection",
           "save": "Save and close"
         },
@@ -308,6 +309,7 @@
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
           "save": "Applies every change made here; if anything changed, the integration reloads once."
         }
@@ -320,6 +322,7 @@
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "syslog": "Syslog",
           "check": "Check the connection",
           "save": "Save and close"
         },
@@ -328,6 +331,7 @@
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
           "save": "Applies every change made here; the integration reloads once."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "This version was not tested yet",
         "description": "The firewall reports API version {version}. Nobody has tried the integration with it yet. Nothing is blocked.\n\nIf something does not work, the diagnostics file from the integration's menu helps: please attach it to an issue on GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant listens for the firewall's log lines on a UDP port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nSyslog over UDP is not encrypted. Use it only in your own network.",
+        "data": {
+          "syslog_enabled": "Receive syslog",
+          "syslog_port": "UDP port",
+          "syslog_source": "Firewall's sender address"
+        },
+        "data_description": {
+          "syslog_enabled": "Listens on the port from the next save on.",
+          "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights.",
+          "syslog_source": "The IP address the firewall sends from. Leave empty to use {host}."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "The firewall denies API access. Enable the XML API and allow this Home Assistant's IP address in the firewall's API configuration.",
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
-      "cannot_connect": "Cannot reach the firewall. Check host and port."
+      "cannot_connect": "Cannot reach the firewall. Check host and port.",
+      "syslog_invalid_port": "This port can't be used.",
+      "syslog_port_in_use": "Another program already uses this port.",
+      "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
+      "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
+      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Syslog reception"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Failed admin sign-ins",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Several failed sign-ins"
+            }
+          },
+          "source_address": {
+            "name": "Source address"
+          },
+          "attempts": {
+            "name": "Attempts"
+          },
+          "service": {
+            "name": "Service"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title}: something no longer works after the update",
       "description": "The firewall now runs {version}. A check of the connection found something that does not work.\n\nOpen the integration's options and choose **Check the connection**: it says what is wrong and what to do. This message disappears once the check finds nothing."
+    },
+    "syslog_silent": {
+      "title": "No syslog from {title}",
+      "description": "The firewall has sent no log lines to UDP port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog is not received from {title}",
+      "description": "Home Assistant could not open UDP port {port}. Usually another program uses it. Choose another port in the options of the integration under **Syslog**, and enter the same port on the firewall."
+    },
+    "syslog_no_address": {
+      "title": "Syslog is not received from {title}",
+      "description": "The firewall is set up with a host name. To accept its syslog, Home Assistant needs the IP address the firewall sends from. Enter it in the options of the integration under **Syslog**."
     }
   },
   "services": {

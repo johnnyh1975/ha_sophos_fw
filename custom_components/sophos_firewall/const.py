@@ -14,7 +14,8 @@ from homeassistant.const import Platform
 # ── Integration identity ──────────────────────────────────────────────────────
 DOMAIN: Final = "sophos_firewall"
 PLATFORMS: Final = [
-    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.SELECT, Platform.SENSOR,
+    Platform.SWITCH,
 ]
 MANUFACTURER: Final = "Sophos"
 
@@ -152,6 +153,13 @@ SNMP_RETRIES           = 2    # attempts per PDU
 SNMP_MAX_CONCURRENT    = 2    # requests in flight per firewall
 SNMP_OPERATION_BUDGET  = 20   # seconds for one complete GET or walk (incl. queueing)
 SNMP_BULK_SIZE         = 25   # max-repetitions per GETBULK
+
+# Receiving the firewall's syslog (#125), in entry.options
+CONF_SYSLOG_ENABLED = "syslog_enabled"
+CONF_SYSLOG_PORT    = "syslog_port"
+# The address the firewall sends from; empty: the host of the XML API.
+CONF_SYSLOG_SOURCE  = "syslog_source"
+DEFAULT_SYSLOG_PORT = 5140  # 514 needs root
 
 # Polling tier defaults (seconds)
 DEFAULT_INTERVAL_REALTIME  = 30

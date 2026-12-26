@@ -300,6 +300,7 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
@@ -308,6 +309,7 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
@@ -320,6 +322,7 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
@@ -328,6 +331,7 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "Diese Version wurde noch nicht getestet",
         "description": "Die Firewall meldet die API-Version {version}. Mit ihr hat die Integration noch niemand ausprobiert. Gesperrt ist nichts.\n\nFunktioniert etwas nicht, hilft die Diagnosedatei aus dem Menü der Integration: bitte an ein Issue auf GitHub anhängen."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem UDP-Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nSyslog über UDP ist nicht verschlüsselt. Nur im eigenen Netzwerk verwenden.",
+        "data": {
+          "syslog_enabled": "Syslog empfangen",
+          "syslog_port": "UDP-Port",
+          "syslog_source": "Absenderadresse der Firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
+          "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
+          "syslog_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "Die Firewall verweigert den API-Zugriff. XML-API aktivieren und die IP-Adresse dieses Home Assistant in der API-Konfiguration der Firewall erlauben.",
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
-      "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen."
+      "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen.",
+      "syslog_invalid_port": "Dieser Port kann nicht verwendet werden.",
+      "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
+      "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
+      "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
+      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Syslog-Empfang"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Fehlgeschlagene Admin-Anmeldungen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Mehrere fehlgeschlagene Anmeldungen"
+            }
+          },
+          "source_address": {
+            "name": "Quelladresse"
+          },
+          "attempts": {
+            "name": "Versuche"
+          },
+          "service": {
+            "name": "Dienst"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title}: Seit dem Update funktioniert etwas nicht mehr",
       "description": "Auf der Firewall läuft jetzt {version}. Eine Prüfung der Verbindung hat etwas gefunden, das nicht funktioniert.\n\nIn den Optionen der Integration **Verbindung prüfen** wählen: Dort steht, was fehlt und was zu tun ist. Diese Meldung verschwindet, sobald die Prüfung nichts mehr findet."
+    },
+    "syslog_silent": {
+      "title": "Kein Syslog von {title}",
+      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an UDP-Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
+    },
+    "syslog_port_unavailable": {
+      "title": "Kein Syslog-Empfang von {title}",
+      "description": "Home Assistant konnte UDP-Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **Syslog** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
+    },
+    "syslog_no_address": {
+      "title": "Kein Syslog-Empfang von {title}",
+      "description": "Die Firewall ist mit einem Hostnamen eingerichtet. Um ihren Syslog anzunehmen, braucht Home Assistant die IP-Adresse, von der die Firewall sendet. Sie wird in den Optionen der Integration unter **Syslog** eingetragen."
     }
   },
   "services": {

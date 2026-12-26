@@ -51,6 +51,12 @@ unavailable and are logged once:
   (``issue_registry.async_get_or_create``, HA 2026.10), so the log warning,
   once per action and entry after each start, is what remains (#173 review).
 
+* ``syslog_port_unavailable`` — syslog is switched on, but its port could not
+  be opened (#125), with the text ``syslog_no_address`` if the firewall is set
+  up by host name and no sender address is given. Tried again at every setup.
+* ``syslog_silent`` — no syslog line for an hour. A warning: polling still
+  works. Cleared by the next line.
+
 * ``parental_rule_missing``, ``parental_rule_off``, ``parental_not_blocking``,
   ``parental_not_top``, ``parental_foreign_source`` — the parental-control
   rule (R12, R9a, #175) is gone, is off while it holds blocked devices, does
@@ -92,6 +98,10 @@ ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_FULL_ADMIN = "full_admin"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
 ISSUE_AFTER_UPDATE = "after_update"
+ISSUE_SYSLOG_PORT = "syslog_port_unavailable"
+ISSUE_SYSLOG_SILENT = "syslog_silent"
+#: Text of ISSUE_SYSLOG_PORT when the firewall's address is a host name.
+SYSLOG_NO_ADDRESS_TEXT = "syslog_no_address"
 ISSUE_PARENTAL_RULE_MISSING = "parental_rule_missing"
 ISSUE_PARENTAL_RULE_OFF = "parental_rule_off"
 ISSUE_PARENTAL_NOT_BLOCKING = "parental_not_blocking"
@@ -114,6 +124,8 @@ ISSUES = (
     ISSUE_CERTIFICATE_CHANGED,
     ISSUE_FULL_ADMIN,
     ISSUE_AFTER_UPDATE,
+    ISSUE_SYSLOG_PORT,
+    ISSUE_SYSLOG_SILENT,
     *_DEPRECATED,
     *PARENTAL_ISSUES,
 )
@@ -126,6 +138,8 @@ _WARNINGS = (
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_FULL_ADMIN,
     ISSUE_AFTER_UPDATE,
+    ISSUE_SYSLOG_PORT,
+    ISSUE_SYSLOG_SILENT,
     *_DEPRECATED,
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_FOREIGN_SOURCE,

@@ -45,6 +45,27 @@ connections:
       in clear text.
     x-authenticated: always
 
+x-listeners:
+  - protocol: udp
+    port: 5140
+    port_set_by: user
+    bind: all
+    accepts_from: setup_address
+    authenticated: never
+    receives: [logs]
+    when: setting
+    setting: Syslog > Receive syslog
+    on_by_default: false
+    purpose: >-
+      The firewall's own log lines, to report failed sign-ins of
+      administrators and whether the firewall still sends.
+    note: >-
+      Only lines from the firewall's address are parsed, everything else is
+      dropped and counted. UDP is not encrypted, and someone on the local
+      network can forge the sender. The lines are not stored; an event keeps
+      the source address, the number of attempts and the service, not the
+      user name.
+
 links:
   - url: https://github.com/johnnyh1975/ha_sophos_fw
     purpose: Setup guide, documentation and issue links in setup, repairs and the device page.

@@ -300,6 +300,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "syslog": "Syslog",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -308,6 +309,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -320,6 +322,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "syslog": "Syslog",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -328,6 +331,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -605,6 +609,20 @@
       "check_untested": {
         "title": "Ta wersja nie była jeszcze testowana",
         "description": "Zapora podaje wersję API {version}. Nikt jeszcze nie wypróbował z nią integracji. Nic nie jest zablokowane.\n\nJeśli coś nie działa, pomoże plik diagnostyczny z menu integracji: dołącz go do zgłoszenia na GitHubie."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie UDP. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nSyslog przez UDP nie jest szyfrowany. Używaj go tylko we własnej sieci.",
+        "data": {
+          "syslog_enabled": "Odbieraj syslog",
+          "syslog_port": "Port UDP",
+          "syslog_source": "Adres nadawczy zapory"
+        },
+        "data_description": {
+          "syslog_enabled": "Nasłuchuje na porcie od następnego zapisania.",
+          "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "syslog_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
+        }
       }
     },
     "error": {
@@ -630,7 +648,12 @@
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
-      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port."
+      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
+      "syslog_invalid_port": "Tego portu nie można użyć.",
+      "syslog_port_in_use": "Inny program używa już tego portu.",
+      "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
+      "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -661,6 +684,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Odbiór syslog"
       }
     },
     "button": {
@@ -875,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Nieudane logowania administratora",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Kilka nieudanych logowań"
+            }
+          },
+          "source_address": {
+            "name": "Adres źródłowy"
+          },
+          "attempts": {
+            "name": "Próby"
+          },
+          "service": {
+            "name": "Usługa"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1070,6 +1117,18 @@
     "after_update": {
       "title": "{title}: po aktualizacji coś przestało działać",
       "description": "Na zaporze działa teraz {version}. Sprawdzenie połączenia wykryło coś, co nie działa.\n\nOtwórz opcje integracji i wybierz **Sprawdź połączenie**: zobaczysz, co jest nie tak i co zrobić. Ten komunikat zniknie, gdy sprawdzenie niczego nie wykryje."
+    },
+    "syslog_silent": {
+      "title": "Brak syslog z {title}",
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port UDP {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog nie jest odbierany z {title}",
+      "description": "Home Assistant nie mógł otworzyć portu UDP {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **Syslog** i wpisz ten sam port na zaporze."
+    },
+    "syslog_no_address": {
+      "title": "Syslog nie jest odbierany z {title}",
+      "description": "Zapora jest skonfigurowana z nazwą hosta. Aby przyjmować jej syslog, Home Assistant potrzebuje adresu IP, z którego wysyła zapora. Wpisz go w opcjach integracji w **Syslog**."
     }
   },
   "services": {
