@@ -13,6 +13,10 @@ It takes about three minutes and writes the seven pictures of `docs/images`.
 Look at them before committing: a Home Assistant release that renames a
 button or moves a dialog breaks a step, or changes a picture.
 
+`parental-control.png` is not one of them: it was taken by hand on
+26 December 2026, in the same kind of demo with a dashboard made for the
+picture.
+
 ## What it needs
 
 | | |

@@ -291,6 +291,11 @@ An *Internet access* switch for each child or device, with no blueprint
 and no automation. The page is always in the options menu; it needs *Allow
 changes*, and says so while that is off.
 
+<img src="images/parental-control.png" alt="A family dashboard: an Internet access switch and a pause button for each child, and the logbook of who changed what" width="400">
+
+*An example with Home Assistant's own cards: tiles for the switches and the
+pause buttons, a logbook card below.*
+
 **Before you start:** turn on *Allow changes* and choose *Save and close*,
 then open the options again. Parental control needs two things: one block
 rule, and the devices of each child. Home Assistant can create both, or you
