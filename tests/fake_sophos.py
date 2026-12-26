@@ -45,6 +45,7 @@ def _records_from_capture(name: str, tag: str) -> list[dict[str, Any]]:
 DEFAULT_RECORDS: dict[str, list[dict[str, Any]]] = {
     "Interface": [
         {"Name": "PortA", "Hardware": "PortA", "InterfaceStatus": "ON", "NetworkZone": "LAN",
+         "IPAddress": "192.0.2.1", "Netmask": "255.255.255.0",
          "IPv4Assignment": "Static", "InterfaceSpeed": "Auto Negotiate", "MTU": "1500"},
         {"Name": "PortB", "Hardware": "PortB", "InterfaceStatus": "OFF", "NetworkZone": "WAN",
          "IPv4Assignment": "DHCP", "InterfaceSpeed": "Auto Negotiate", "MTU": "1500"},
@@ -158,6 +159,8 @@ MANDATORY: dict[str, tuple[str, ...]] = {
     "FirewallRule": ("Name", "PolicyType", "Position"),
     "WebFilterPolicy": ("Name", "DefaultAction", "DownloadFileSizeRestriction"),
     "IPHost": ("Name", "HostType", "IPAddress"),
+    "SNMPv3User": ("Username",),
+    "SNMPAgentConfiguration": ("Name", "Location", "ContactPerson"),
 }
 # Tags whose names must be unique across each other (field data, #52).
 _SHARED_NAMES: dict[str, tuple[str, ...]] = {
@@ -168,6 +171,11 @@ _SHARED_NAMES: dict[str, tuple[str, ...]] = {
 # entities which are not editable").
 def _is_default(record: dict[str, Any]) -> bool:
     return str(record.get("IsDefault", "No")).lower() not in ("", "no")
+
+
+def _name(record: dict[str, Any]) -> str | None:
+    """Up to SFOS 21 an SNMPv3 user has a Username only (Ansible collection)."""
+    return record.get("Name") or record.get("Username")
 
 
 def _from_xml(elem: ET.Element) -> Any:
@@ -198,11 +206,64 @@ def _to_xml(tag: str, value: Any) -> str:
 DEFAULT_RECORDS["NATRule"] = _records_from_capture("nat_rules_sfos_22_0_1.xml", "NATRule")
 
 
+# What the setup with the one-time admin login reads and writes. Shapes: Sophos
+# SDK (createuser.j2, createadminprofile.j2), Sophos' Ansible collection
+# (sfos_snmp_user.py), exports and measurements of #151 and #233 (SFOS 22.0.3
+# and 22.0.1 MR-1). The names of group and policies are those of a firewall
+# set up in German.
+ADMIN_RECORDS: dict[str, list[dict[str, Any]]] = {
+    "User": [
+        {"Username": "admin", "Name": "admin", "UserType": "Administrator",
+         "Profile": "Administrator", "Group": "Offene Gruppe"},
+    ],
+    "UserGroup": [
+        {"Name": "Offene Gruppe", "SurfingQuotaPolicy": "Unbegrenzter Internetzugriff",
+         "AccessTimePolicy": "Immer erlaubt"},
+    ],
+    "AdministrationProfile": [
+        {"Name": "Audit Admin", "Objects": "None", "Network": "None",
+         "VPN": {"ConnectTunnel": "None", "OtherVPNConfigurations": "None"},
+         "WirelessProtection": {
+             "WirelessProtectionOverview": "None", "WirelessProtectionNetworkNetwork": "None",
+         }},
+    ],
+    "SNMPAgentConfiguration": [
+        {"Name": "fw", "Location": "rack", "ContactPerson": "it", "Description": "",
+         "EnableAgent": "false", "ManagerPort": "162", "AgentPort": "161"},
+    ],
+    "SNMPv3User": [{"Username": "nagios", "Name": "nagios", "AcceptQueries": "true"}],
+    "VLAN": [
+        {"Name": "PortA.30", "Zone": "IoT", "IPAddress": "198.51.100.1",
+         "Netmask": "255.255.255.128", "VLANID": "30"},
+    ],
+}
+_LEVELS = ("None", "Read-Only", "Read-Write")
+#: Type → (area, item): what a restricted account needs (measured, #151, #233).
+#: Types not named here are always readable in the fake.
+_RIGHTS: dict[str, tuple[str, ...]] = {
+    "FirewallRule": ("Firewall",), "NATRule": ("Firewall",),
+    "IPHost": ("Objects",), "IPHostGroup": ("Objects",), "MACHost": ("Objects",),
+    "Interface": ("Network",), "VLAN": ("Network",), "DHCPServer": ("Network",),
+    "Zone": ("Network",),
+    "WebFilterPolicy": ("WebFilter",), "WebFilterURLGroup": ("WebFilter",),
+    "WirelessNetworkStatus": ("WirelessProtection", "WirelessProtectionNetworkNetwork"),
+    "VPNIPSecConnection": ("VPN", "ConnectTunnel"),
+    "User": ("Identity", "AdministratorUsers"),
+}
+
+
 class FakeSophosApi:
     """Stateful fake of the SFOS XML API."""
 
     def __init__(self) -> None:
-        self.records = copy.deepcopy(DEFAULT_RECORDS)
+        self.records = copy.deepcopy({**DEFAULT_RECORDS, **ADMIN_RECORDS})
+        # Where Home Assistant's requests come from, for accounts that may
+        # only log in from one address.
+        self.client_address = "192.0.2.10"
+        self.api_version = "2200.1"
+        self.reject_removes: set[str] = set()   # tags whose <Remove> is refused
+        # tags whose <Set> creates the record but answers with an error
+        self.lying_sets: set[str] = set()
         self.password = PASSWORD
         self.access_code: str | None = None     # "532" / "534" → access denied
         self.http_status = 200
@@ -294,7 +355,7 @@ class FakeSophosApi:
             if self.delay:
                 await self._wait(self.delay, session)
             response = self._answer(url, data)
-            if self.requests and self.requests[-1][0] == "set" and self.requests[-1][1] in self.timeout_sets:
+            if self.requests and self.requests[-1][0] in ("set", "remove") and self.requests[-1][1] in self.timeout_sets:
                 raise TimeoutError
             return response
         finally:
@@ -321,51 +382,47 @@ class FakeSophosApi:
         user = request.findtext("Login/Username")
         password = request.findtext("Login/Password")
 
-        operation, tag = "login", ""
-        for op in ("Get", "Set"):
+        operation, tag, tags = "login", "", [""]
+        for op in ("Get", "Set", "Remove"):
             if (elem := request.find(op)) is not None and len(elem):
-                operation, tag = op.lower(), elem[0].tag
+                operation, tags = op.lower(), [child.tag for child in elem]
+                tag = tags[0]
                 break
-        self.requests.append((operation, tag))
+        self.requests.extend((operation, each) for each in tags)
 
         def reply(body: str, status: int | None = None) -> AiohttpClientMockResponse:
             return AiohttpClientMockResponse(
                 "post", url, status=status or self.http_status,
-                text=f'<?xml version="1.0" encoding="UTF-8"?><Response APIVersion="2200.1">{body}</Response>',
+                text=f'<?xml version="1.0" encoding="UTF-8"?><Response APIVersion="{self.api_version}">{body}</Response>',
             )
 
         if self.http_status != 200:
             return reply("")
         if self.access_code:
             return reply(f'<Status code="{self.access_code}">API access denied</Status>')
-        if self.auth_failures_left > 0 or user != "admin" or password != self.password:
+        if self.auth_failures_left > 0 or not self._login_ok(user, password):
             self.auth_failures_left = max(0, self.auth_failures_left - 1)
             return reply("<Login><status>Authentication Failure</status></Login>")
         login = "<Login><status>Authentication Successful</status></Login>"
 
-        if tag in self.broken_tags or (operation == "get" and tag in self.broken_gets):
+        broken = self.broken_tags | (self.broken_gets if operation == "get" else set())
+        if broken & set(tags):
             return reply(f'{login}<Status code="500">Internal error</Status>')
 
         if operation == "get":
-            if code := self.fail_tags.get(tag):
-                # 599: the answer to an account without the right, SFOS 22.0.3 (#151)
-                text = "You do not have permission for the requested entity" if code == "599" else "failed"
-                return reply(f'{login}<{tag} transactionid=""><Status code="{code}">{text}</Status></{tag}>')
-            records = self.records.get(tag, [])
-            if not records:  # as SFOS answers: no code, only this text
-                return reply(f'{login}<{tag} transactionid=""><Status>{self.empty_marker}</Status></{tag}>')
-            # as SFOS sends records: transactionid attribute, pretty-printed
-            body = "".join(
-                _to_xml(tag, rec).replace(f"<{tag}>", f'\n  <{tag} transactionid="">', 1)
-                .replace("><", ">\n    <")
-                for rec in records
-            )
-            return reply(login + body + "\n")
+            return reply(login + "".join(self._get(each, user) for each in tags) + "\n")
+
+        if operation == "remove":
+            return reply(login + self._remove(request, tag))
 
         if operation == "set":
             elem = request.find(f"Set/{tag}")
             assert elem is not None
-            if code := self.set_codes.get(tag):
+            if not self._may(user, tag, "Read-Write"):
+                return reply(f'{login}<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>')
+            if (code := self.set_codes.get(tag)) == "599":  # no right to write, SFOS 22.0.3 (#151)
+                return reply(f'{login}<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>')
+            if code:
                 return reply(f'{login}<{tag} transactionid=""><Status code="{code}">Maximum limit reached for entity.</Status></{tag}>')
             if tag in self.reject_sets:
                 return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>')
@@ -385,16 +442,21 @@ class FakeSophosApi:
                 self.ipsec_actions.append((action.tag, action.findtext("Name") or ""))
                 return reply(f'{login}<{tag}><{action.tag}><Status code="200">Configuration applied successfully.</Status></{action.tag}></{tag}>')
             new = _from_xml(elem)
+            if tag == "User" and (wrong := self._unknown_policies(new)):
+                params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)
+                return reply(f'{login}<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>')
+            if tag == "AdministrationProfile":
+                _apply_group_switches(new)
             records = self.records.setdefault(tag, [])
             index = next(
-                (i for i, rec in enumerate(records) if rec.get("Name") == new.get("Name")), None
+                (i for i, rec in enumerate(records) if _name(rec) == _name(new)), None
             )
             # IP and MAC hosts share one name namespace: adding a MACHost with
             # the name of an IP host or a MAC host answers the same 502
             # (field data, SFOS 22.0.1 MR-1, #52).
             namespace = _SHARED_NAMES.get(tag, (tag,))
             taken = any(
-                rec.get("Name") == new.get("Name")
+                _name(rec) == _name(new)
                 for other in namespace for rec in self.records.get(other, [])
             )
             if set_op == "add" and taken:
@@ -402,6 +464,8 @@ class FakeSophosApi:
             if missing := [f for f in MANDATORY.get(tag, ("Name",)) if f not in new]:
                 params = "".join(f"<Params>/{tag}/{f}</Params>" for f in missing)
                 return reply(f'{login}<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>')
+            if tag == "SNMPAgentConfiguration":  # one instance, whatever its name
+                index = 0
             if index is not None and set_op == "update" and _is_default(records[index]):
                 return reply(f'{login}<{tag} transactionid=""><Status code="528">Trying to update default entities which are not editable.</Status></{tag}>')
             if index is None and set_op == "update":
@@ -417,8 +481,94 @@ class FakeSophosApi:
                 records.append(new)
             else:  # an update replaces the whole object
                 records[index] = new
+            if tag in self.lying_sets:
+                return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>')
             if tag in self.break_gets_after_set:
                 self.broken_gets.add(tag)
             return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
 
         return reply(login)
+
+    def _login_ok(self, user: str | None, password: str | None) -> bool:
+        if user == USERNAME:
+            return password == self.password
+        for record in self.records["User"]:
+            if record["Username"] == user and record.get("Password") == password:
+                # How SFOS refuses another address is not measured; a refused
+                # login is the only answer the client can tell apart anyway.
+                nodes = record.get("AdminAccessNodeList") or {}
+                return nodes.get("IPAddress", self.client_address) == self.client_address
+        return False
+
+    def _may(self, user: str | None, tag: str, level: str) -> bool:
+        """Whether the profile of an account allows ``level`` for a type."""
+        if user == USERNAME:
+            return True
+        if (path := _RIGHTS.get(tag)) is None:
+            return level == "Read-Only"
+        profile = next(u["Profile"] for u in self.records["User"] if u["Username"] == user)
+        value: Any = next(p for p in self.records["AdministrationProfile"] if p["Name"] == profile)
+        for part in path:
+            value = value.get(part, {}) if isinstance(value, dict) else {}
+        return isinstance(value, str) and _LEVELS.index(value) >= _LEVELS.index(level)
+
+    def _get(self, tag: str, user: str | None) -> str:
+        """The answer to one type of a <Get>."""
+        code = self.fail_tags.get(tag)
+        if not self._may(user, tag, "Read-Only"):
+            code = "599"
+        if code:
+            # 599: the answer to an account without the right, SFOS 22.0.3 (#151)
+            text = "You do not have permission for the requested entity" if code == "599" else "failed"
+            return f'<{tag} transactionid=""><Status code="{code}">{text}</Status></{tag}>'
+        records = self.records.get(tag, [])
+        if not records:  # as SFOS answers: no code, only this text
+            return f'<{tag} transactionid=""><Status>{self.empty_marker}</Status></{tag}>'
+        # Passwords are never sent back; SFOS 22 sends those of an SNMPv3 user
+        # as fields without the value that was set (measured, #233).
+        hidden = {"Password", "AuthenticationPassword", "EncryptionPassword"}
+        # as SFOS sends records: transactionid attribute, pretty-printed
+        return "".join(
+            _to_xml(tag, {k: v for k, v in rec.items() if k not in hidden})
+            .replace(f"<{tag}>", f'\n  <{tag} transactionid="">', 1)
+            .replace("><", ">\n    <")
+            for rec in records
+        )
+
+    def _remove(self, request: ET.Element, tag: str) -> str:
+        """<Remove><Tag><Name/></Tag></Remove>, as measured in #233."""
+        elem = request.find(f"Remove/{tag}")
+        assert elem is not None
+        name = elem.findtext("Name") or elem.findtext("Username")
+        used = tag == "AdministrationProfile" and any(
+            user.get("Profile") == name for user in self.records["User"]
+        )
+        records = self.records.get(tag, [])
+        kept = [rec for rec in records if _name(rec) != name]
+        if tag in self.reject_removes or used or len(kept) == len(records):
+            code, text = "500", "Operation could not be performed on Entity."
+        else:
+            self.records[tag] = kept
+            code, text = "200", "Configuration applied successfully."
+        return f'<{tag} transactionid=""><Status code="{code}">{text}</Status></{tag}>'
+
+    def _unknown_policies(self, user: dict[str, Any]) -> list[str]:
+        """Group and policies are matched by their localised names (#151)."""
+        groups = self.records["UserGroup"]
+        wanted = {
+            "Group": {group["Name"] for group in groups},
+            "SurfingQuotaPolicy": {group["SurfingQuotaPolicy"] for group in groups},
+            "AccessTimePolicy": {group["AccessTimePolicy"] for group in groups},
+            "Profile": {profile["Name"] for profile in self.records["AdministrationProfile"]},
+        }
+        return [field for field, names in wanted.items() if user.get(field) not in names]
+
+
+def _apply_group_switches(profile: dict[str, Any]) -> None:
+    """A group switch (SetVPNProfile …) overrides every item of its group
+    (measured, SFOS 22.0.3, #233)."""
+    for area in profile.values():
+        if isinstance(area, dict):
+            for switch in [item for item in area if item.startswith("Set")]:
+                level = area.pop(switch)
+                area.update(dict.fromkeys(area, level))

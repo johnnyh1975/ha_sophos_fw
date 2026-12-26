@@ -23,9 +23,10 @@ from custom_components.sophos_firewall.const import (
 )
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from .conftest import CONNECTION, make_entry, setup_entry
+from .conftest import CONNECTION, make_entry, setup_entry, start_reconfigure
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
+
 
 INTERVALS: dict[str, Any] = {
     "interval_realtime": 30, "interval_fast": 120, "interval_operative": 600,
@@ -185,11 +186,14 @@ async def test_setup_stores_every_polling_option(
     assert bool(snmp_keys) is (snmp == "snmp_v3")
 
 
-async def test_setup_logs_in_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    """Step 1 is one request: the hostname read is the connection test."""
+async def test_setup_with_a_restricted_login_reads_twice(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Whether it is a full administrator, which is also the connection test,
+    then the name of the firewall."""
     result = await _user_step(hass)
     assert result["type"] is FlowResultType.MENU
-    assert xml_api.requests == [("get", "AdminSettings")]
+    assert xml_api.requests == [("get", "User"), ("get", "AdminSettings")]
 
 
 async def test_snmp_menu_offers_v3_first(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -317,7 +321,6 @@ async def test_snmp_step_error_and_recovery(
     ("setup_fake", "error"),
     [
         (lambda api: setattr(api, "password", "other"), "invalid_auth"),
-        (lambda api: setattr(api, "access_code", "534"), "api_access_denied"),
         (lambda api: setattr(api, "exc", TimeoutError()), "cannot_connect"),
         (lambda api: setattr(api, "exc", _certificate_error()), "certificate_not_trusted"),
         (lambda api: setattr(api, "exc", RuntimeError("bug")), "unknown"),
@@ -335,6 +338,21 @@ async def test_user_step_errors_and_recovery(
     fresh = FakeSophosApi()
     xml_api.password, xml_api.access_code, xml_api.exc = fresh.password, None, None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CONNECTION)
+    assert result["step_id"] == "snmp"
+
+
+async def test_api_not_allowed_names_the_address_and_checks_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The most common first problem gets a page of its own; Submit tries again."""
+    xml_api.access_code = "534"
+    result = await _user_step(hass)
+    assert result["step_id"] == "api_blocked"
+    assert result["description_placeholders"] == {"host": HOST, "address": "192.0.2.10"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "api_blocked"
+    xml_api.access_code = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "snmp"
 
 
@@ -446,7 +464,7 @@ async def test_reconfigure_reloads_a_loaded_entry_once(
     await setup_entry(hass, entry)
     before = xml_api.count("get", "AdminSettings")
     xml_api.password = "rotated"
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "password": "rotated"}
     )
@@ -543,8 +561,8 @@ async def test_a_firewall_is_found_whatever_the_case_of_its_host(
 async def test_reconfigure_validates_credentials(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
-    assert result["step_id"] == "reconfigure"
+    result = await start_reconfigure(hass, entry)
+    assert result["step_id"] == "reconfigure_connection"
     assert result["description_placeholders"]["host"] == HOST
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "password": "wrong"}
@@ -566,7 +584,7 @@ async def test_reconfigure_keeps_the_password_when_left_empty(
 ) -> None:
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     without_password = {k: v for k, v in CONNECTION.items() if k != "password"}
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**without_password, "verify_ssl": False}
@@ -580,7 +598,7 @@ async def test_reconfigure_with_invalid_host_asks_again(
 ) -> None:
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "fw.example:abc"}
     )
@@ -597,7 +615,7 @@ async def test_reconfigure_to_another_host_keeps_entities(
     before = {e.entity_id: e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
     aioclient_mock.post("https://localhost:4444/webconsole/APIController", side_effect=xml_api.handle)
 
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "localhost"}
     )
@@ -620,7 +638,7 @@ async def test_reconfigure_to_unique_id_of_another_entry_is_refused(
     ).add_to_hass(hass)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
     )
@@ -637,7 +655,7 @@ async def test_reconfigure_to_an_address_of_another_entry_is_refused(
     other.add_to_hass(hass)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "192.0.2.99"}
     )
@@ -653,7 +671,7 @@ async def test_reconfigure_to_another_entry_in_other_case_is_refused(
     ).add_to_hass(hass)
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {**CONNECTION, "host": "https://fw.example:4444"}
     )

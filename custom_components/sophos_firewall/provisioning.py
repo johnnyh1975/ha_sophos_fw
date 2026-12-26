@@ -1,0 +1,804 @@
+"""Create what Home Assistant needs on the firewall with a one-time admin login.
+
+A profile with the smallest rights, an account with it, an SNMPv3 user, and if
+needed the SNMP agent and SNMP in one zone (#151, #233). No dialog in here:
+``Provisioner`` does the work step by step, remembers what it changed, and
+``undo`` takes exactly that back.
+
+Rules that hold throughout:
+- Nothing that was there before is changed or removed, except the two
+  switches named above, and only when the plan says so.
+- The names are read again right before the first write, so an object somebody
+  else made meanwhile is never taken for ours (and never removed).
+- A write that times out is read back, never sent again (#46).
+- Passwords are generated here and never logged.
+
+Sources: measured with the tester script of #233 on SFOS 22.0.3 and
+22.0.1 MR-1, everything below unless a comment says otherwise. Shapes of
+<User> and <AdministrationProfile>: Sophos SDK (createuser.j2,
+createadminprofile.j2). <SNMPv3User> is not in Sophos' API documentation;
+its fields are those of Sophos' Ansible collection
+(plugins/modules/sfos_snmp_user.py).
+"""
+from __future__ import annotations
+
+import asyncio
+import copy
+import ipaddress
+import logging
+import re
+import secrets
+import string
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
+from dataclasses import dataclass, field, replace
+from xml.etree import ElementTree as ET
+from xml.sax.saxutils import escape as _xml_escape
+
+from .const import (
+    XML_TAG_ADMIN,
+    XML_TAG_ADMIN_PROFILE,
+    XML_TAG_INTERFACE,
+    XML_TAG_IPSEC_ACTION,
+    XML_TAG_SNMP_AGENT,
+    XML_TAG_SNMP_USER,
+    XML_TAG_USER,
+    XML_TAG_USER_GROUP,
+    XML_TAG_VLAN,
+    XML_TAG_WIRELESS_NETWORKS,
+    XML_TAG_ZONE,
+)
+from .rights import READ_AREAS, WRITE_AREA, Area, WriteFunction
+from .sophos_client import (
+    SophosAPIError,
+    SophosAuthError,
+    SophosClient,
+    SophosError,
+    SophosPermissionError,
+    SophosTimeoutError,
+    SophosWriteError,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+ACCOUNT_NAME = "homeassistant"
+PROFILE_NAME = "Home Assistant"
+SNMP_USER_NAME = "homeassistant"
+
+NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
+
+#: The new agent answers 5 to 10 s after it was switched on.
+SNMP_ANSWER_WITHIN = 60.0
+SNMP_RETRY_EVERY = 3.0
+#: Refused logins of the new account before giving up: the firewall can block
+#: this computer after a few (Administration > Admin and user settings).
+LOGIN_ATTEMPTS = 2
+LOGIN_RETRY_AFTER = 5.0
+
+_OK_READ_CODES = frozenset({"", "526"})  # 526: record does not exist
+
+#: Areas and items of <AdministrationProfile> (Sophos SDK, createadminprofile.j2;
+#: API documentation 22.0). An area with items has no value of its own, so all
+#: its items are sent. What the firewall itself names in its profiles is added.
+PROFILE_TREE: dict[str, tuple[str, ...]] = {
+    "Dashboard": (),
+    "Wizard": (),
+    "System": (
+        "Profile", "Password", "CentralManagement", "Backup", "Restore", "Firmware",
+        "Licensing", "Services", "Updates", "RebootShutdown", "HA",
+        "DownloadCertificates", "OtherCertificateConfiguration", "Diagnostics",
+        "OtherSystemConfiguration",
+    ),
+    "Objects": (),
+    "Network": (),
+    "Identity": (
+        "Authentication", "Groups", "ExportUsers", "Users", "AdministratorUsers",
+        "GuestUsersManagement", "OtherGuestUserSettings", "Policy",
+        "TestExternalServerConnectivity", "ManageLiveUser",
+    ),
+    "Firewall": (),
+    "VPN": ("ConnectTunnel", "OtherVPNConfigurations"),
+    "IPS": (),
+    "WebFilter": (),
+    "CloudApplicationDashboard": (),
+    "ZeroDayProtection": (),
+    "ApplicationFilter": (),
+    "WAF": ("Alerts", "OtherWAFConfiguration"),
+    "IM": (),
+    "QoS": (),
+    "AntiVirus": ("DownloadQuarantineMail", "OtherAntiVirusConfigurations"),
+    "AntiSpam": ("DownloadReleaseQuarantineMail", "OtherAntiSpamConfigurations"),
+    "TrafficDiscovery": (),
+    "LogsReports": (
+        "Configuration", "LogViewer", "ReportsAccess",
+        "Four-EyeAuthenticationSettings", "De-Anonymization",
+    ),
+}
+
+
+class NameTakenError(SophosError):
+    """An object with a planned name appeared since the preview."""
+
+
+class ProfileNotStoredError(SophosError):
+    """The firewall keeps other rights than the ones sent."""
+
+
+class AccountLoginError(SophosError):
+    """The new account can't log in.
+
+    Known cause: the firewall sees Home Assistant under another address than
+    the only one the account may log in from (a container network, NAT).
+    """
+
+
+@dataclass(frozen=True, slots=True)
+class Survey:
+    """What the admin login shows before anything is planned."""
+
+    #: The login may not read the admin accounts: it can't create one either.
+    restricted: bool
+    accounts: frozenset[str] = frozenset()
+    profiles: frozenset[str] = frozenset()
+    snmp_users: frozenset[str] = frozenset()
+    agent_on: bool = False
+    #: The zone Home Assistant's address belongs to, if an interface tells.
+    zone: str | None = None
+    zones_without_snmp: tuple[str, ...] = ()
+    has_wireless: bool = False
+    has_vpn: bool = False
+    hostname: str | None = None
+
+    def free_name(self, wanted: str, taken: Collection[str], separator: str) -> str:
+        """``wanted``, or with the first free number behind it."""
+        name, number = wanted, 2
+        while name.casefold() in taken:
+            name, number = f"{wanted}{separator}{number}", number + 1
+        return name
+
+    @property
+    def zone_needs_snmp(self) -> bool:
+        """SNMP is not allowed in the zone Home Assistant is in."""
+        return self.zone is not None and self.zone in self.zones_without_snmp
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """What to create: exactly what the user confirmed."""
+
+    account: str
+    profile: str
+    #: The only IPv4 address the account and the SNMP user accept.
+    address: str
+    functions: frozenset[WriteFunction] = frozenset()
+    snmp_user: str | None = None
+    #: Zone to allow SNMP in, or None to leave the zones alone.
+    snmp_zone: str | None = None
+
+
+@dataclass(slots=True)
+class Outcome:
+    """What came out. The passwords go into the config entry, nowhere else."""
+
+    password: str = field(repr=False)
+    auth_password: str = field(repr=False)
+    priv_password: str = field(repr=False)
+    #: Areas the new account can't read although its profile was stored.
+    missing: tuple[str, ...] = ()
+    #: Records per object type the new account read.
+    found: dict[str, int] = field(default_factory=dict)
+    snmp_works: bool = False
+    #: Why SNMP doesn't work, for the log and the dialog.
+    snmp_error: str | None = None
+
+
+# ── Passwords ─────────────────────────────────────────────────────────────────
+
+
+def new_password() -> str:
+    """32 characters with every kind the firewall's password rules can ask for.
+
+    Rules: AdminSettings/PasswordComplexitySettings (length, letters, numbers,
+    special characters). The special characters are ones SFOS accepted.
+    """
+    pools = (string.ascii_uppercase, string.ascii_lowercase, string.digits, "!#%+-_=")
+    chars = [secrets.choice(pool) for pool in pools for _ in range(3)]
+    chars += [secrets.choice("".join(pools)) for _ in range(32 - len(chars))]
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+def new_snmp_password() -> str:
+    """20 letters and digits; other characters are not measured for SNMPv3."""
+    letters = string.ascii_letters + string.digits
+    return "".join(secrets.choice(letters) for _ in range(20))
+
+
+# ── Reading records ───────────────────────────────────────────────────────────
+
+
+def _is_on(value: str | None) -> bool:
+    return (value or "").strip().lower() in ("true", "enable", "enabled", "on", "1")
+
+
+def _names(records: Iterable[ET.Element]) -> frozenset[str]:
+    """Every name in use, casefolded; users have a Username besides the Name."""
+    return frozenset(
+        text.casefold()
+        for record in records for tag in ("Name", "Username")
+        if (text := (record.findtext(tag) or "").strip())
+    )
+
+
+def profile_tree(records: Iterable[ET.Element]) -> dict[str, tuple[str, ...]]:
+    """PROFILE_TREE plus every area and item this firewall's own profiles name.
+
+    WirelessProtection for example is in no documentation. The switches for a
+    whole group (SetSystemProfile, SetVPNProfile …) stay out: sent as "None"
+    they make the firewall store every item of the group as "None", whatever
+    the item itself says.
+    """
+    values = {NONE, READ, WRITE}
+    tree = dict(PROFILE_TREE)
+    for record in records:
+        for area in record:
+            items = [
+                item.tag for item in area
+                if (item.text or "").strip() in values
+                and not (item.tag.startswith("Set") and item.tag.endswith("Profile"))
+            ]
+            if items or (area.text or "").strip() in values:
+                tree[area.tag] = tuple(dict.fromkeys((*tree.get(area.tag, ()), *items)))
+    return tree
+
+
+def wanted_rights(functions: Collection[WriteFunction]) -> dict[Area, str]:
+    """Area → access level for a profile that allows these functions."""
+    return dict.fromkeys(READ_AREAS, READ) | {WRITE_AREA[f]: WRITE for f in functions}
+
+
+def _stored_rights(record: ET.Element) -> dict[tuple[str, ...], str]:
+    """Path → level of everything in a profile that is more than "None"."""
+    stored = {}
+    for area in record:
+        for path, item in (((area.tag,), area), *(((area.tag, i.tag), i) for i in area)):
+            if (level := (item.text or "").strip()) in (READ, WRITE):
+                stored[path] = level
+    return stored
+
+
+def _policies(groups: Iterable[ET.Element]) -> dict[str, str]:
+    """The group for the account, and the policies that belong to it.
+
+    Their names depend on the language the firewall was set up in ("Open
+    Group" / "Offene Gruppe"); the English ones answer 501 on a German one.
+    An open group is preferred, any complete one works: a group has no effect
+    on an administrator's rights.
+    """
+    found = []
+    for group in groups:
+        names = {
+            "Group": (group.findtext("Name") or "").strip(),
+            "SurfingQuotaPolicy": (group.findtext("SurfingQuotaPolicy") or "").strip(),
+            "AccessTimePolicy": (group.findtext("AccessTimePolicy") or "").strip(),
+        }
+        if all(names.values()):
+            found.append(names)
+    for names in found:
+        if names["Group"] in ("Open Group", "Offene Gruppe"):
+            return names
+    if found:
+        return found[0]
+    return {
+        "Group": "Open Group",
+        "SurfingQuotaPolicy": "Unlimited Internet Access",
+        "AccessTimePolicy": "Allowed all the time",
+    }
+
+
+def _zone_of(address: str, interfaces: Iterable[ET.Element]) -> str | None:
+    """The zone of the interface whose network contains ``address``.
+
+    Fields: <Interface> has IPAddress, Netmask and NetworkZone, <VLAN> has
+    Zone instead (export of a firewall with SFOS 22.0.3). The smallest
+    network wins. None if Home Assistant sits behind another router.
+    """
+    try:
+        own = ipaddress.IPv4Address(address)
+    except ValueError:
+        return None
+    best: tuple[int, str] | None = None
+    for item in interfaces:
+        zone = (item.findtext("NetworkZone") or item.findtext("Zone") or "").strip()
+        try:
+            network = ipaddress.IPv4Network(
+                f"{(item.findtext('IPAddress') or '').strip()}/"
+                f"{(item.findtext('Netmask') or '').strip()}",
+                strict=False,
+            )
+        except ValueError:
+            continue
+        if zone and own in network and (best is None or network.prefixlen > best[0]):
+            best = (network.prefixlen, zone)
+    return None if best is None else best[1]
+
+
+def _tag(tag: str, text: str) -> str:
+    return f"<{tag}>{_xml_escape(text)}</{tag}>"
+
+
+# ── The admin login ───────────────────────────────────────────────────────────
+
+
+class SophosAdminClient(SophosClient):
+    """The one-time admin login: what only the setup may do."""
+
+    async def get_many(self, *tags: str) -> tuple[str, dict[str, list[ET.Element]]]:
+        """(API version, records of each type), all in one request.
+
+        Several types per <Get> are answered in one response. Unlike the polls
+        this never takes an error for "none there": what is planned and
+        removed depends on it.
+        """
+        root = await self._post(
+            # write: the longer timeout. Several types take longer than one.
+            self._request(f"<Get>{''.join(f'<{tag}/>' for tag in tags)}</Get>"),
+            label=f"Get {', '.join(tags)}", write=True,
+        )
+        return root.get("APIVersion", ""), {tag: self._strict(root, tag) for tag in tags}
+
+    @staticmethod
+    def _strict(root: ET.Element, tag: str) -> list[ET.Element]:
+        found = []
+        for elem in root.findall(tag):
+            if [child.tag for child in elem] != ["Status"]:
+                found.append(elem)
+                continue
+            code = elem[0].get("code", "")
+            if code == "599":
+                raise SophosPermissionError(tag, code)
+            if code not in _OK_READ_CODES and not code.startswith("2"):
+                raise SophosAPIError(f"Reading {tag} failed (code {code}): {elem[0].text or ''}")
+        return found
+
+    async def exists(self, tag: str, name: str) -> bool:
+        """Whether the firewall has an object of this type with this name."""
+        _, records = await self.get_many(tag)
+        return name.casefold() in _names(records[tag])
+
+    async def add(self, tag: str, name: str, body: str) -> None:
+        """Add one object. An error is only believed after looking.
+
+        SFOS has reported an error for a record it created all the same, so
+        the caller must have checked before that the name was free.
+        """
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="add">{body}</Set>'),
+                label=f"Add {tag}", write=True,
+            )
+            self._confirm(root, f"Add {tag}", f"{tag}/Status")
+        except SophosTimeoutError as err:
+            await self._read_back_after_timeout(f"Add {tag}", lambda: self.exists(tag, name), err)
+        except SophosWriteError as err:
+            if err.area is not None or err.code == "502" or not await self.exists(tag, name):
+                raise
+            _LOGGER.debug("%s was created although the firewall answered: %s", tag, err)
+
+    async def replace(self, tag: str, body: str) -> None:
+        """Update one object with a complete record; the caller reads it back."""
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="update">{body}</Set>'),
+                label=f"Set {tag}", write=True,
+            )
+        except SophosTimeoutError as err:
+            # No resend: the caller's read-back decides (#46).
+            _LOGGER.debug("Set %s timed out, reading it back: %s", tag, err)
+            return
+        self._confirm(root, f"Set {tag}", f"{tag}/Status")
+
+    async def remove(self, tag: str, name: str) -> None:
+        """Remove one object; only its absence afterwards counts."""
+        answer = ""
+        # SNMPv3 users go by Name on SFOS 22; Username is the older key.
+        for key in ("Name", "Username") if tag == XML_TAG_SNMP_USER else ("Name",):
+            if not await self.exists(tag, name):
+                return
+            try:
+                root = await self._post(
+                    self._request(f"<Remove><{tag}>{_tag(key, name)}</{tag}></Remove>"),
+                    label=f"Remove {tag}", write=True,
+                )
+            except SophosTimeoutError as err:
+                await self._read_back_after_timeout(
+                    f"Remove {tag}", lambda: self._is_gone(tag, name), err
+                )
+                return
+            status = root.find(f"{tag}/Status")
+            answer = "" if status is None else f"{status.get('code')} {status.text or ''}"
+        if await self.exists(tag, name):
+            raise SophosWriteError(f"Remove {tag} failed: {answer}")
+
+    async def _is_gone(self, tag: str, name: str) -> bool:
+        return not await self.exists(tag, name)
+
+    async def allow_snmp_in_zone(self, zone: str, allowed: bool = True) -> None:
+        """Set ApplianceAccess/OtherServices/SNMP; the rest of the zone stays."""
+        value = "Enable" if allowed else "Disable"
+
+        def switch(elem: ET.Element) -> ET.Element:
+            for part in ("ApplianceAccess", "OtherServices", "SNMP"):
+                child = elem.find(part)
+                elem = ET.SubElement(elem, part) if child is None else child
+            return elem
+
+        def change(elem: ET.Element) -> bool:
+            switch(elem).text = value
+            return True
+
+        await self._modify_record(
+            XML_TAG_ZONE, zone, change,
+            verify=lambda e: _is_on(e.findtext("ApplianceAccess/OtherServices/SNMP")) is allowed,
+        )
+
+    async def snmp_allowed_in(self, zone: str) -> bool:
+        """Whether a zone lets SNMP through."""
+        _, records = await self.get_many(XML_TAG_ZONE)
+        return any(
+            _is_on(record.findtext("ApplianceAccess/OtherServices/SNMP"))
+            for record in records[XML_TAG_ZONE]
+            if (record.findtext("Name") or "").strip() == zone
+        )
+
+    async def snmp_agent_on(self) -> bool:
+        """Whether the SNMP agent is switched on."""
+        return _is_on(self._agent_switch(await self._agent()).text)
+
+    async def switch_snmp_agent(self, on: bool) -> None:
+        """Switch the agent, everything else stays as it is.
+
+        The record has one instance; Name, Location and ContactPerson are
+        mandatory, so it goes back whole.
+        """
+        record = await self._agent()
+        for status in record.findall("Status"):
+            record.remove(status)
+        switch = self._agent_switch(record)
+        words = ("true", "false") if switch.tag == "EnableAgent" else ("Enable", "Disable")
+        switch.text = words[0 if on else 1]
+        await self.replace(XML_TAG_SNMP_AGENT, ET.tostring(record, encoding="unicode"))
+        if await self.snmp_agent_on() is not on:
+            raise SophosWriteError("The SNMP agent did not switch", code="not_applied")
+
+    @staticmethod
+    def _agent_switch(record: ET.Element) -> ET.Element:
+        """EnableAgent on SFOS 22, Configuration before (changelog of Sophos'
+        Ansible collection, the older one is not measured)."""
+        for name in ("EnableAgent", "Configuration"):
+            if (switch := record.find(name)) is not None:
+                return switch
+        raise SophosAPIError("The SNMP agent's record has no switch")
+
+    async def _agent(self) -> ET.Element:
+        _, records = await self.get_many(XML_TAG_SNMP_AGENT)
+        if not records[XML_TAG_SNMP_AGENT]:
+            raise SophosAPIError("The firewall sent no SNMP agent configuration")
+        return copy.deepcopy(records[XML_TAG_SNMP_AGENT][0])
+
+
+async def survey(client: SophosAdminClient, address: str | None) -> Survey:
+    """Look at what is there, with the admin login. Reads only.
+
+    ``address``: Home Assistant's own IPv4 address, to find its zone.
+    """
+    tags = (
+        XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER, XML_TAG_SNMP_AGENT,
+        XML_TAG_ZONE, XML_TAG_INTERFACE, XML_TAG_VLAN, XML_TAG_WIRELESS_NETWORKS,
+    )
+    try:
+        # Alone first: a restricted account is refused here with 599, and the
+        # rest would only cost time.
+        _, users = await client.get_many(XML_TAG_USER)
+        _, records = await client.get_many(*tags[1:])
+    except SophosPermissionError:
+        return Survey(restricted=True, hostname=await _hostname(client))
+    zones = records[XML_TAG_ZONE]
+    agent = next(iter(records[XML_TAG_SNMP_AGENT]), None)
+    return Survey(
+        restricted=False,
+        accounts=_names(users[XML_TAG_USER]),
+        profiles=_names(records[XML_TAG_ADMIN_PROFILE]),
+        snmp_users=_names(records[XML_TAG_SNMP_USER]),
+        agent_on=agent is not None and _is_on(
+            agent.findtext("EnableAgent") or agent.findtext("Configuration")
+        ),
+        zone=_zone_of(address or "", (*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN])),
+        zones_without_snmp=tuple(
+            name for zone in zones
+            if (name := (zone.findtext("Name") or "").strip())
+            and not _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP"))
+        ),
+        has_wireless=bool(records[XML_TAG_WIRELESS_NETWORKS]),
+        has_vpn=await _has_vpn(client),
+        hostname=await _hostname(client),
+    )
+
+
+async def _has_vpn(client: SophosAdminClient) -> bool:
+    """Whether there are IPsec connections; only preselects a tick.
+
+    On its own and forgiving: reading this type is documented by Sophos but
+    not measured.
+    """
+    try:
+        _, records = await client.get_many(XML_TAG_IPSEC_ACTION)
+    except SophosAPIError as err:
+        _LOGGER.debug("Could not look for IPsec connections: %s", err)
+        return False
+    return bool(records[XML_TAG_IPSEC_ACTION])
+
+
+async def _hostname(client: SophosAdminClient) -> str | None:
+    """The firewall's name, which the new account may not read later (#151).
+
+    It takes up to 50 s on SFOS 22.0.3 and is not worth failing for.
+    """
+    try:
+        _, records = await client.get_many(XML_TAG_ADMIN)
+    except SophosError as err:
+        _LOGGER.debug("Could not read the firewall's name: %s", err)
+        return None
+    for record in records[XML_TAG_ADMIN]:
+        if name := (record.findtext("HostnameSettings/HostName") or "").strip():
+            return name
+    return None
+
+
+# ── The work ──────────────────────────────────────────────────────────────────
+
+
+def _profile_body(
+    name: str, functions: Collection[WriteFunction], tree: Mapping[str, tuple[str, ...]]
+) -> str:
+    """The whole profile; every area not needed is sent as "None"."""
+    levels = {area.path: level for area, level in wanted_rights(functions).items()}
+    parts = []
+    whole = dict(tree)
+    for path in levels:  # an item this firewall's own profiles don't name
+        whole[path[0]] = tuple(dict.fromkeys((*whole.get(path[0], ()), *path[1:])))
+    for area, items in whole.items():
+        if items:
+            inner = "".join(_tag(item, levels.get((area, item), NONE)) for item in items)
+            parts.append(f"<{area}>{inner}</{area}>")
+        else:
+            parts.append(_tag(area, levels.get((area,), NONE)))
+    return (
+        f"<{XML_TAG_ADMIN_PROFILE}>{_tag('Name', name)}{''.join(parts)}"
+        f"</{XML_TAG_ADMIN_PROFILE}>"
+    )
+
+
+def _user_body(plan: Plan, password: str, policies: Mapping[str, str]) -> str:
+    """The account, with every field Sophos' SDK sends (createuser.j2).
+
+    The web admin demands an e-mail address; .invalid (RFC 2606) never
+    reaches anybody. AdminAccessNodeList restricts the login to one address.
+    """
+    return (
+        f'<{XML_TAG_USER} transactionid="">'
+        f"{_tag('Username', plan.account)}{_tag('Name', plan.account)}"
+        "<Description>Created by Home Assistant</Description>"
+        f"{_tag('Password', password)}<UserType>Administrator</UserType>"
+        f"{_tag('Profile', plan.profile)}{_tag('Group', policies['Group'])}"
+        "<EmailList><EmailID>homeassistant@example.invalid</EmailID></EmailList>"
+        f"{_tag('AccessTimePolicy', policies['AccessTimePolicy'])}"
+        "<DataTransferPolicy/><QoSPolicy/>"
+        "<SSLVPNPolicy>No Policy Applied</SSLVPNPolicy><SSLVPNIPv4Address/><SSLVPNIPv6Address/>"
+        "<ClientlessPolicy>No Policy Applied</ClientlessPolicy>"
+        "<L2TP>Disable</L2TP><PPTP>Disable</PPTP><CISCO>Disable</CISCO>"
+        "<MACBinding>Disable</MACBinding><LoginRestriction>UserGroupNode</LoginRestriction>"
+        "<IsEncryptCert>Disable</IsEncryptCert>"
+        "<SimultaneousLoginsGlobal>Disable</SimultaneousLoginsGlobal>"
+        f"{_tag('SurfingQuotaPolicy', policies['SurfingQuotaPolicy'])}"
+        "<QuarantineDigest>Disable</QuarantineDigest>"
+        "<ScheduleForApplianceAccess>All The Time</ScheduleForApplianceAccess>"
+        "<LoginRestrictionForAppliance>SelectedNodes</LoginRestrictionForAppliance>"
+        f"<AdminAccessNodeList>{_tag('IPAddress', plan.address)}</AdminAccessNodeList>"
+        f"</{XML_TAG_USER}>"
+    )
+
+
+def _snmp_body(name: str, address: str, outcome: Outcome, major: int) -> str:
+    """The SNMPv3 user: SHA256 and AES, asked only from ``address``.
+
+    Up to SFOS 21 the fields are named differently (Ansible collection, not
+    measured).
+    """
+    secrets_ = (  # 1 = AES, 2 = SHA256
+        f"<EncryptionAlgorithm>1</EncryptionAlgorithm>"
+        f"{_tag('EncryptionPassword', outcome.priv_password)}"
+        f"<AuthenticationAlgorithm>2</AuthenticationAlgorithm>"
+        f"{_tag('AuthenticationPassword', outcome.auth_password)}"
+    )
+    if major < 22:
+        fields = (
+            f"{_tag('Username', name)}<AcceptQueries>Enable</AcceptQueries>"
+            f"<SendTraps>Disable</SendTraps>{_tag('AuthorizedHosts', address)}"
+        )
+    else:
+        fields = (
+            f"{_tag('Username', name)}{_tag('Name', name)}"
+            "<AcceptQueries>true</AcceptQueries><SendTraps>false</SendTraps>"
+            f"{_tag('AuthorizedHostsIpv4', address)}<AuthorizedHostsIpv6></AuthorizedHostsIpv6>"
+        )
+    return f"<{XML_TAG_SNMP_USER}>{fields}{secrets_}</{XML_TAG_SNMP_USER}>"
+
+
+class Provisioner:
+    """Creates what ``plan`` says, in steps a dialog can show one by one.
+
+    Call ``create_account``, ``check_account`` and, with SNMP, ``set_up_snmp``
+    in this order. If one raises, or the user gives up, call ``undo``.
+    A failure of ``set_up_snmp`` is no exception: the account is good without
+    it, the reason is in ``outcome.snmp_error`` and the step can be repeated.
+    """
+
+    def __init__(
+        self,
+        admin: SophosAdminClient,
+        plan: Plan,
+        *,
+        login: Callable[[str, str], SophosClient],
+        ask_snmp: Callable[[str, str, str], Awaitable[object]],
+    ) -> None:
+        """``login``: a client for the new account. ``ask_snmp``: one query
+        with (user, authentication password, privacy password); it raises
+        when the agent doesn't answer."""
+        self._admin = admin
+        self.plan = plan
+        self._login = login
+        self._ask_snmp = ask_snmp
+        self.outcome = Outcome(new_password(), new_snmp_password(), new_snmp_password())
+        #: (type, name) that may exist on the firewall because of us.
+        self.created: list[tuple[str, str]] = []
+        self._agent_switched = False
+        self._opened_zone: str | None = None
+
+    def allow_zone(self, zone: str | None) -> None:
+        """Another zone for the next ``set_up_snmp``, picked by the user."""
+        self.plan = replace(self.plan, snmp_zone=zone)
+
+    async def create_account(self) -> None:
+        """Add the profile, read it back, add the account."""
+        plan = self.plan
+        _, records = await self._admin.get_many(
+            XML_TAG_ADMIN_PROFILE, XML_TAG_USER, XML_TAG_USER_GROUP
+        )
+        for tag, name in ((XML_TAG_ADMIN_PROFILE, plan.profile), (XML_TAG_USER, plan.account)):
+            if name.casefold() in _names(records[tag]):
+                raise NameTakenError(name)
+        tree = profile_tree(records[XML_TAG_ADMIN_PROFILE])
+        await self._add(
+            XML_TAG_ADMIN_PROFILE, plan.profile, _profile_body(plan.profile, plan.functions, tree)
+        )
+        await _check_profile(self._admin, plan.profile, plan.functions)
+        await self._add(
+            XML_TAG_USER, plan.account,
+            _user_body(plan, self.outcome.password, _policies(records[XML_TAG_USER_GROUP])),
+        )
+
+    async def check_account(self) -> None:
+        """Log in with the new account and read every type the polls need."""
+        client = self._login(self.plan.account, self.outcome.password)
+        for attempt in range(1, LOGIN_ATTEMPTS + 1):
+            try:
+                await client.test_connection()
+                break
+            except SophosAuthError as err:
+                if attempt == LOGIN_ATTEMPTS:
+                    raise AccountLoginError(str(err)) from err
+                await asyncio.sleep(LOGIN_RETRY_AFTER)
+        self.outcome.found, self.outcome.missing = await client.check_rights()
+
+    async def set_up_snmp(self) -> None:
+        """Add the SNMPv3 user, switch the agent and the zone, then ask it."""
+        name = self.plan.snmp_user
+        if name is None:
+            return
+        self.outcome.snmp_error = None
+        try:
+            if (XML_TAG_SNMP_USER, name) not in self.created:
+                version, records = await self._admin.get_many(XML_TAG_SNMP_USER)
+                if name.casefold() in _names(records[XML_TAG_SNMP_USER]):
+                    raise NameTakenError(name)
+                major = re.match(r"\d{2}", version)
+                await self._add(XML_TAG_SNMP_USER, name, _snmp_body(
+                    name, self.plan.address, self.outcome,
+                    int(major.group()) if major else 22,
+                ))
+            # Both are noted before they are sent, and only when they were off:
+            # undo must neither forget a write whose answer got lost nor
+            # switch off what was on before.
+            if not await self._admin.snmp_agent_on():
+                self._agent_switched = True
+                await self._admin.switch_snmp_agent(True)
+            zone = self.plan.snmp_zone
+            if zone is not None and not await self._admin.snmp_allowed_in(zone):
+                self._opened_zone = zone
+                await self._admin.allow_snmp_in_zone(zone)
+        except SophosError as err:
+            _LOGGER.warning("SNMP could not be set up on the firewall: %s", err)
+            self.outcome.snmp_error = str(err)
+            return
+        await self._wait_for_snmp(name)
+
+    async def _wait_for_snmp(self, name: str) -> None:
+        deadline = asyncio.get_running_loop().time() + SNMP_ANSWER_WITHIN
+        while True:
+            try:
+                await self._ask_snmp(name, self.outcome.auth_password, self.outcome.priv_password)
+            except Exception as err:  # noqa: BLE001  (whatever the SNMP client raises)
+                if asyncio.get_running_loop().time() >= deadline:
+                    _LOGGER.warning("The new SNMPv3 user gets no answer: %s", err)
+                    self.outcome.snmp_error = str(err) or type(err).__name__
+                    return
+                await asyncio.sleep(SNMP_RETRY_EVERY)
+            else:
+                self.outcome.snmp_works = True
+                return
+
+    async def _add(self, tag: str, name: str, body: str) -> None:
+        # Noted before it is sent: if the answer gets lost it may exist.
+        self.created.append((tag, name))
+        try:
+            await self._admin.add(tag, name, body)
+        except SophosWriteError as err:
+            if err.code == "502":  # somebody was faster, so it isn't ours
+                self.created.remove((tag, name))
+                raise NameTakenError(name) from err
+            raise
+
+    async def undo(self) -> list[tuple[str, str]]:
+        """Take everything back; returns what is still there or unknown.
+
+        The account goes before the profile it uses.
+        """
+        left: list[tuple[str, str]] = []
+        for tag, name in reversed(self.created):
+            try:
+                await self._admin.remove(tag, name)
+            except SophosError as err:
+                _LOGGER.warning("Could not remove %s from the firewall: %s", tag, err)
+                left.append((tag, name))
+        self.created = list(reversed(left))
+        if self._agent_switched:
+            try:
+                await self._admin.switch_snmp_agent(False)
+                self._agent_switched = False
+            except SophosError as err:
+                _LOGGER.warning("Could not switch the SNMP agent off again: %s", err)
+                left.append((XML_TAG_SNMP_AGENT, ""))
+        if (zone := self._opened_zone) is not None:
+            try:
+                await self._admin.allow_snmp_in_zone(zone, False)
+                self._opened_zone = None
+            except SophosError as err:
+                _LOGGER.warning("Could not take SNMP out of the zone again: %s", err)
+                left.append((XML_TAG_ZONE, zone))
+        return left
+
+
+async def _check_profile(
+    admin: SophosAdminClient, name: str, functions: Collection[WriteFunction]
+) -> None:
+    """Raise unless the firewall stored exactly the rights that were sent."""
+    _, records = await admin.get_many(XML_TAG_ADMIN_PROFILE)
+    wanted = {area.path: level for area, level in wanted_rights(functions).items()}
+    for record in records[XML_TAG_ADMIN_PROFILE]:
+        if (record.findtext("Name") or "").strip() == name:
+            if (stored := _stored_rights(record)) == wanted:
+                return
+            raise ProfileNotStoredError(
+                f"The firewall stored other rights than sent: {sorted(stored.items())}"
+            )
+    raise ProfileNotStoredError("The profile is not there after creating it")

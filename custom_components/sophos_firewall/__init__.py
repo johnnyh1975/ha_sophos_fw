@@ -48,6 +48,8 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
+    CONF_ACCOUNT,
+    CONF_FIREWALL_NAME,
     CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
@@ -55,7 +57,6 @@ from .const import (
     DEFAULT_PORT,
     DOMAIN,
     EP_ADMIN,
-    XML_MAX_CONCURRENT_REQUESTS,
     XML_SESSION_CLOSE_WAIT,
     MANUFACTURER,
     OBSOLETE_KEYS,
@@ -66,6 +67,7 @@ from . import session as xml_session
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .issues import (
     ISSUE_CERTIFICATE_PINNED,
+    ISSUE_FULL_ADMIN,
     ISSUE_SNMP_UNREACHABLE,
     async_clear_all_issues,
     async_clear_issue,
@@ -74,10 +76,12 @@ from .issues import (
 )
 from .licenses import async_check_licenses
 from .mac_hosts import device_removable
+from .request_slot import SLOTS, request_slot
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient, SophosConnectionError, url_host
+from .setup_flow import async_report_account_left
+from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
 
 if TYPE_CHECKING:
     from .switch import SophosInternetAccessSwitch
@@ -88,8 +92,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 #: Entries whose state is watched to clear their repair issues when disabled.
 _WATCHED: HassKey[set[str]] = HassKey(f"{DOMAIN}_watched_entries")
-# One request slot per entry, kept across reloads (#143).
-_SLOTS: HassKey[dict[str, asyncio.Semaphore]] = HassKey(f"{DOMAIN}_request_slots")
 
 
 @dataclass(slots=True)
@@ -125,7 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         entry.data.get(CONF_VERIFY_SSL, False),
         fingerprint=entry.data.get(CONF_CERTIFICATE_SHA256),
     )
-    slot = _request_slot(hass, entry)
+    slot = request_slot(hass, entry)
 
     @callback
     def _close_session_when_free() -> None:
@@ -180,7 +182,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     _async_update_device(hass, entry)
     entry.async_on_unload(xml.async_add_listener(lambda: _async_update_device(hass, entry)))
     entry.async_create_background_task(
-        hass, xml.async_refresh(), f"{DOMAIN} XML initial refresh {host}"
+        hass, _async_first_reads(hass, entry, xml), f"{DOMAIN} XML initial refresh {host}"
     )
     if snmp is not None:
         entry.async_on_unload(
@@ -202,6 +204,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         host, done - started, xml_done - started, snmp_done - xml_done, done - snmp_done,
     )
     return True
+
+
+async def _async_first_reads(
+    hass: HomeAssistant, entry: SophosConfigEntry, xml: SophosXmlCoordinator
+) -> None:
+    """Fill the entities, then look whether the login may do far too much.
+
+    A full administrator's password in Home Assistant opens the whole
+    firewall. The notice says how to get an account with only the needed
+    rights (#233). Once ignored, it stays ignored.
+    """
+    await xml.async_refresh()
+    if xml.stopped:
+        return  # unloaded meanwhile: the coordinator ends a cancelled refresh normally
+    full_admin = False
+    if CONF_ACCOUNT not in entry.data:
+        try:
+            full_admin = await xml.async_ask(xml.client.may_read_accounts())
+        except SophosError as err:
+            _LOGGER.debug("Could not check the rights of the login: %s", err)
+            return
+    if full_admin:
+        async_raise_issue(hass, entry, ISSUE_FULL_ADMIN)
+    else:
+        async_clear_issue(hass, entry, ISSUE_FULL_ADMIN)
 
 
 CONNECTION_KEYS = frozenset({CONF_HOST, CONF_PORT, CONF_USERNAME, CONF_PASSWORD, CONF_VERIFY_SSL})
@@ -332,15 +359,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     """
     async_clear_all_issues(hass, entry)
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
-    hass.data.get(_SLOTS, {}).pop(entry.entry_id, None)
-
-
-def _request_slot(hass: HomeAssistant, entry: SophosConfigEntry) -> asyncio.Semaphore:
-    """The entry's request slot, the same one after a reload (#143)."""
-    slots = hass.data.setdefault(_SLOTS, {})
-    if entry.entry_id not in slots:
-        slots[entry.entry_id] = asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
-    return slots[entry.entry_id]
+    hass.data.get(SLOTS, {}).pop(entry.entry_id, None)
+    if account := entry.data.get(CONF_ACCOUNT):
+        async_report_account_left(hass, entry.data[CONF_HOST], account)
 
 
 async def _async_close_when_free(
@@ -388,10 +409,13 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     Runs before the update listener is added, so storing the pin does not
     reload the entry.
     """
+    command = certificate.compare_command(
+        entry.data[CONF_HOST], entry.data.get(CONF_PORT, DEFAULT_PORT)
+    )
     if pinned := entry.data.get(CONF_CERTIFICATE_SHA256):
         async_restore_issue(
             hass, entry, ISSUE_CERTIFICATE_PINNED,
-            fingerprint=certificate.format_fingerprint(pinned),
+            fingerprint=certificate.format_fingerprint(pinned), command=command,
         )
         return
     if entry.data.get(CONF_VERIFY_SSL, False):
@@ -410,7 +434,7 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     _LOGGER.info("Pinned the certificate of %s", host)
     async_raise_issue(
         hass, entry, ISSUE_CERTIFICATE_PINNED,
-        fingerprint=certificate.format_fingerprint(fingerprint),
+        fingerprint=certificate.format_fingerprint(fingerprint), command=command,
     )
 
 
@@ -479,7 +503,9 @@ def _async_update_device(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     if name := (admin.hostname if admin else None) or (device.name if device else None):
         details["name"] = name
     elif not dr.async_entries_for_config_entry(registry, entry.entry_id):
-        details["name"] = host  # brand-new device and no hostname known yet
+        # Brand-new device and no hostname known yet: the one the setup read,
+        # or the address.
+        details["name"] = entry.data.get(CONF_FIREWALL_NAME) or host
     if device is not None:
         for key, value in (
             ("model", device.model),

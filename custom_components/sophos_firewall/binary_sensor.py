@@ -14,7 +14,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import SophosConfigEntry
 from .const import (
     CONF_SNMP_ENABLED,
-    CONF_WRITE_ACCESS,
     EP_FIREWALL_RULES,
     EP_HA,
     EP_HEALTH,
@@ -52,6 +51,7 @@ from .models import (
     VpnTunnel,
     WirelessNetwork,
 )
+from .rights import WriteFunction, may_change
 
 PARALLEL_UPDATES = 0
 
@@ -63,7 +63,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary sensors."""
     runtime = entry.runtime_data
-    write_access: bool = entry.options.get(CONF_WRITE_ACCESS, False)
 
     xml_families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
         DynamicFamily(
@@ -75,12 +74,11 @@ async def async_setup_entry(
             "natfwd_", EP_NAT_RULES, lambda d: nat_items(d.nat_rules), SophosPortForwardSensor,
         ),
     ]
-    if write_access:
-        # The switch platform owns firewall rules; drop read-only rule sensors
-        # left over from before write access was enabled (configuration-driven,
-        # so removing the whole family is safe).
-        for prefix in ("fwrule_", "wlan_"):
-            async_remove_stale_entities(hass, entry, "binary_sensor", prefix, (), remove_all=True)
+    # What Home Assistant may change is a switch instead; drop the read-only
+    # sensors left over from before (configuration-driven, so removing the
+    # whole family is safe).
+    if may_change(entry, WriteFunction.RULES):
+        async_remove_stale_entities(hass, entry, "binary_sensor", "fwrule_", (), remove_all=True)
     else:
         xml_families.append(
             DynamicFamily(
@@ -88,6 +86,9 @@ async def async_setup_entry(
                 lambda d: _keyed("fwrule_", d.firewall_rules), SophosFirewallRuleSensor,
             )
         )
+    if may_change(entry, WriteFunction.WIRELESS):
+        async_remove_stale_entities(hass, entry, "binary_sensor", "wlan_", (), remove_all=True)
+    else:
         xml_families.append(
             DynamicFamily(
                 "wlan_", EP_WIRELESS,
