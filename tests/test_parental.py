@@ -961,6 +961,34 @@ async def test_known_devices_show_both_names(
     }
 
 
+@pytest.mark.parametrize("identifier", [("legacy_like", "abc", "extra"), ("legacy_like",)])
+async def test_a_device_with_an_odd_identifier_breaks_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi, identifier: tuple[str, ...]
+) -> None:
+    """Home Assistant stores identifiers that are no pairs; one such device
+    of another integration broke *Add a child* and, with the address of a MAC
+    host, a list's members (field test of 1.5.0rc3, #150)."""
+    _add_rule(xml_api)
+    entry = _entry()
+    other = MockConfigEntry(domain="legacy_like", title="Legacy")
+    other.add_to_hass(hass)
+    for name, mac, identifiers in (
+        ("Old hub", "02:00:5e:10:00:09", {identifier}),
+        ("Old tag", "02:00:5e:10:00:03", {(*identifier, "tag", "x")}),
+    ):
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=other.entry_id, name=name,
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)}, identifiers=identifiers,
+        )
+    await setup_entry(hass, entry)
+    await _poll(hass)
+    assert hass.states.get(KIDS).attributes["members"] == ["Kids Tablet", "Old tag"]
+    result = await _open(hass, entry.entry_id, "parental_control", "parental_new_list")
+    devices = {str(k): v for k, v in result["data_schema"].schema.items()}["devices"]
+    labels = {o["value"]: o["label"] for o in devices.config["options"]}
+    assert labels["02:00:5E:10:00:09"] == "Old hub (02:00:5E:10:00:09)"
+
+
 @pytest.mark.parametrize(
     ("user_input", "errors", "mac"),
     [

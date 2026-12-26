@@ -58,11 +58,24 @@ def mac_host_device_info(hass: HomeAssistant, entry: ConfigEntry, host: MacHost)
     )
 
 
+def _own_identifiers(device: dr.DeviceEntry) -> list[str]:
+    """The device's identifiers that belong to this integration.
+
+    Never unpack ``device.identifiers`` as pairs: the registry is typed
+    ``set[tuple[str, str]]`` but does not enforce it, and some integrations
+    register identifiers with three parts (field report in #150, HA 2026.10.4).
+    """
+    return [
+        identifier[1] for identifier in device.identifiers
+        if len(identifier) == 2 and identifier[0] == DOMAIN
+    ]
+
+
 def mac_host_name(entry: ConfigEntry, device: dr.DeviceEntry) -> str | None:
     """Return the host name if the device is one of this entry's MAC hosts."""
     prefix = _identifier_prefix(entry)
-    for domain, identifier in device.identifiers:
-        if domain == DOMAIN and identifier.startswith(prefix):
+    for identifier in _own_identifiers(device):
+        if identifier.startswith(prefix):
             return identifier[len(prefix):]
     return None
 
@@ -138,7 +151,7 @@ def _device_names(hass: HomeAssistant, macs: set[str]) -> dict[str, str]:
         name = device.name_by_user or device.name
         if not name:
             continue
-        is_own = any(domain == DOMAIN for domain, _ in device.identifiers)
+        is_own = bool(_own_identifiers(device))
         for kind, value in device.connections:
             if kind == dr.CONNECTION_NETWORK_MAC and value in macs:
                 if value not in best or (best[value][0] and not is_own):
