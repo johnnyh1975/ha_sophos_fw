@@ -10,6 +10,7 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
+| A beta or release candidate of 1.5.0 | Nothing to do |
 | 1.4.0 | [1.5.0](#to-150-from-140) |
 | 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code, then 1.5.0 |
 | 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
