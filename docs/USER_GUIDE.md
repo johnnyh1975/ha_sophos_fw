@@ -284,8 +284,9 @@ what it may change; add more under
 **Backup now** ⚗️ is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
 request was tested on real firewalls with FTP and e-mail, the button itself not
-yet. With e-mail, the firewall reports success even if the mail does not arrive: send a test mail first, under
-*Administration → Notification settings*, and look for the first backup yourself.
+yet. With e-mail, the firewall reports success even if the mail does not arrive:
+send a test mail first, under *Administration → Notification settings*, and look
+for the first backup yourself.
 The built-in mail server delivers directly over port 25, which often fails from a
 home connection; an external mail server avoids that.
 
