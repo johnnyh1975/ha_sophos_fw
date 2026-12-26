@@ -411,6 +411,7 @@
       "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
       "parental_create_failed": "Le pare-feu a refusé : {error}",
+      "parental_create_not_allowed": "Le compte utilisé par Home Assistant n'est pas autorisé à créer cela. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write.",
       "parental_name_taken": "Le pare-feu a déjà une règle nommée {name}. Choisissez un autre nom. S'il s'agit de votre règle de blocage, sélectionnez-la plutôt sous « J'ai déjà une règle de blocage ».",
       "parental_list_name_taken": "Le pare-feu a déjà un objet nommé {name}. Choisissez un autre nom. S'il s'agit de la liste MAC de cet enfant, sélectionnez-la plutôt parmi les hôtes et listes MAC existants.",
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
@@ -675,6 +676,9 @@
     },
     "write_failed": {
       "message": "Impossible de modifier {name} : {error}"
+    },
+    "write_not_allowed": {
+      "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
     },
     "no_data": {
       "message": "Le Sophos Firewall à l'adresse {host} n'a renvoyé aucune donnée exploitable : {error}"

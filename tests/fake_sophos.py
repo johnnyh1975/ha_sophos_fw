@@ -365,7 +365,9 @@ class FakeSophosApi:
         if operation == "set":
             elem = request.find(f"Set/{tag}")
             assert elem is not None
-            if code := self.set_codes.get(tag):
+            if (code := self.set_codes.get(tag)) == "599":  # no right to write, SFOS 22.0.3 (#151)
+                return reply(f'{login}<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>')
+            if code:
                 return reply(f'{login}<{tag} transactionid=""><Status code="{code}">Maximum limit reached for entity.</Status></{tag}>')
             if tag in self.reject_sets:
                 return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>')
