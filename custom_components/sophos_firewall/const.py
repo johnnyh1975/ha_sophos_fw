@@ -231,6 +231,13 @@ XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
+# Used by the setup with the one-time admin login (provisioning.py)
+XML_TAG_USER           = "User"
+XML_TAG_USER_GROUP     = "UserGroup"
+XML_TAG_ADMIN_PROFILE  = "AdministrationProfile"
+XML_TAG_SNMP_USER      = "SNMPv3User"
+XML_TAG_SNMP_AGENT     = "SNMPAgentConfiguration"
+XML_TAG_VLAN           = "VLAN"
 # Written only: status of a wireless network, up/down of an IPsec connection
 XML_TAG_WIRELESS_STATUS = "WirelessNetworkStatus"
 XML_TAG_IPSEC_ACTION   = "VPNIPSecConnection"

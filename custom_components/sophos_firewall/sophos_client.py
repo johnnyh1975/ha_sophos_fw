@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -75,7 +76,7 @@ from .models import (
     WirelessNetwork,
 )
 from .nat import classify_nat_rule
-from .rights import read_label, write_label
+from .rights import READ_AREA_OF_TAG, read_label, write_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -626,7 +627,7 @@ class SophosClient:
         (XML_MAX_CONCURRENT_REQUESTS) and how long the firewall took.
         ``slot_held``: the caller already holds the request slot (a read and
         the write that depends on it must not let other requests in between).
-        ``write``: a <Set>; it gets the longer XML_WRITE_TIMEOUT.
+        ``write``: a <Set>, or the setup's big reads: XML_WRITE_TIMEOUT.
         """
         queued = time.monotonic()
         started: float | None = None
@@ -758,6 +759,28 @@ class SophosClient:
         """Verify credentials and connectivity; return the API version."""
         root = await self._post(self._request(), label="login")
         return root.get("APIVersion", "unknown")
+
+    async def check_rights(self) -> tuple[dict[str, int], tuple[str, ...]]:
+        """(records per readable type, labels of the areas that are closed).
+
+        Asks for every type the integration reads that needs a right. Up to
+        seven types per request were measured (SFOS 22.0.3 and 22.0.1 MR-1).
+        """
+        found: dict[str, int] = {}
+        closed: dict[str, None] = {}
+        for tags in itertools.batched(READ_AREA_OF_TAG, 7):
+            root = await self._post(
+                self._request(f"<Get>{''.join(f'<{tag}/>' for tag in tags)}</Get>"),
+                label="Get of all types", write=True,
+            )
+            for tag in tags:
+                try:
+                    _check_permission(root, tag)
+                except SophosPermissionError as err:
+                    closed[err.area] = None
+                    continue
+                found[tag] = sum(not _is_status_only(elem) for elem in root.findall(tag))
+        return found, tuple(closed)
 
     # ── Data fetch methods ────────────────────────────────────────────────────
 
