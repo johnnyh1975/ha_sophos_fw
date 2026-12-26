@@ -31,6 +31,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
+from homeassistant.util.ulid import ulid_now
 
 from . import session as xml_session
 from .const import (
@@ -198,8 +199,10 @@ def async_report_leftover(
         XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
     }
     ir.async_create_issue(
-        hass, DOMAIN, f"{ISSUE_SETUP_LEFTOVER}_{host}",
-        is_fixable=False, is_persistent=True, severity=ir.IssueSeverity.WARNING,
+        # Neither persistent nor named after the host: Home Assistant puts
+        # both into every diagnostics download (see issues.py).
+        hass, DOMAIN, f"{ISSUE_SETUP_LEFTOVER}_{ulid_now()}",
+        is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_SETUP_LEFTOVER,
         translation_placeholders={
             "host": host,

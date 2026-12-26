@@ -269,8 +269,10 @@ async def test_what_cannot_be_taken_back_is_named(
     xml_api.reject_removes = {"AdministrationProfile"}
     result = await _next(hass, await _login(hass), _scope())
     assert result["step_id"] == "refused"
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"setup_leftover_{HOST}")
-    assert issue is not None
+    [issue] = ir.async_get(hass).issues.values()
+    assert issue.translation_key == "setup_leftover"
+    # Home Assistant adds the issues to every diagnostics download.
+    assert HOST not in str(issue.to_json())
     assert issue.translation_placeholders == {
         "host": HOST, "objects": "- AdministrationProfile: Home Assistant",
     }
