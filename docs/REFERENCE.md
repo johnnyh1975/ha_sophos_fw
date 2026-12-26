@@ -51,7 +51,7 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the account may not read some areas, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -687,8 +687,23 @@ availability, traffic, hardware).
 | `BackupRestore` | yes | — | Backup frequency |
 | `AdminSettings` | yes | — | Hostname for the device name |
 
-Writes need *Allow changes*. Which permissions of an administration profile
-each request needs is not measured yet (#151).
+Writes need *Allow changes*.
+
+**Rights of the account.** What a profile under **Profiles > Device access**
+needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
+([#151](https://github.com/johnnyh1975/ha_sophos_fw/issues/151),
+[#233](https://github.com/johnnyh1975/ha_sophos_fw/issues/233)):
+
+| Area | Read-only opens | Read-write also allows |
+|---|---|---|
+| Rules and policies | `FirewallRule`, `NATRule` | switching a rule, its source networks |
+| Objects | `IPHost`, `IPHostGroup`, `MACHost` | IP hosts and groups, MAC hosts and lists |
+| Network | `Interface`, `DHCPServer`, `Zone` | not used |
+| Web & content filter | `WebFilterPolicy`, `WebFilterURLGroup` | default action, URL groups |
+
+The device name (`AdminSettings`) needs a right under *System*. Without it
+only the name is missing. The firewall answers a refused read or change with
+code 599; a refused read shows the repair notice "the account lacks rights".
 
 The Sophos documentation of the XML API, per firmware version: it lists
 every object with its operations and a sample request. The objects used here
