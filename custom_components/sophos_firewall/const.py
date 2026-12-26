@@ -232,6 +232,24 @@ XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
 
+#: Area of the admin profile (Profiles > Device access) that opens each object
+#: type with "Read-only", measured type by type with a restricted account on
+#: SFOS 22.0.3 (#151). Menu and access levels: Sophos help, "Add a device access
+#: profile" (22.0). The help doesn't list the areas; their English names are
+#: translated from a German web admin and not checked in an English one yet.
+PROFILE_AREAS = {
+    XML_TAG_FIREWALL_RULE: "Rules and policies",
+    XML_TAG_NAT_RULE:      "Rules and policies",
+    XML_TAG_IP_HOST:       "Objects",
+    XML_TAG_IP_HOST_GROUP: "Objects",
+    XML_TAG_MAC_HOST:      "Objects",
+    XML_TAG_INTERFACE:     "Network",
+    XML_TAG_DHCP_SERVER:   "Network",
+    XML_TAG_ZONE:          "Network",
+    XML_TAG_WEB_FILTER:    "Web & content filter",
+    XML_TAG_URL_GROUP:     "Web & content filter",
+}
+
 # ── SNMP OIDs (Sophos MIB: enterprises.2604.5.1.x) ───────────────────────────
 _BASE = "1.3.6.1.4.1.2604.5.1"
 

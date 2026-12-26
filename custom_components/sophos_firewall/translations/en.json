@@ -754,6 +754,10 @@
       "title": "{title}: API access denied",
       "description": "The Sophos Firewall at {host} rejects the API requests of Home Assistant (status code {code}).\n\nOn the firewall, open **Backup & firmware > API**, enable the API configuration and add the IP address of Home Assistant to the allowed IP addresses.\n\nThe integration keeps retrying; this message disappears as soon as access works."
     },
+    "missing_rights": {
+      "title": "{title}: the account lacks rights",
+      "description": "The account Home Assistant uses on the Sophos Firewall at {host} may not read everything. These areas of its admin profile are closed:\n\n{areas}\n\nThe entities that need them are unavailable; everything else works.\n\nOn the firewall, open **Profiles > Device access**, edit the profile of this account and set these areas to **Read-only**. To use switches for them, they need **Read-write**.\n\nIf you don't need these entities, switch off their polling in the options instead. This message disappears after the next successful poll, which can take up to the longest polling interval. Reloading the integration checks at once."
+    },
     "snmp_unreachable": {
       "title": "{title}: SNMP agent not answering",
       "description": "The SNMP agent of the Sophos Firewall at {host} has not answered for more than 10 minutes since the integration started, so all SNMP sensors are unavailable.\n\nCheck on the firewall:\n- **Administration > SNMP**: the SNMP agent is enabled, and an SNMPv1/v2c community exists whose name matches the community configured in Home Assistant and whose IP address is the one of Home Assistant.\n- **Administration > Device access**: SNMP is allowed for the zone Home Assistant is in.\n\nIf you do not use SNMP, turn it off in the integration's options. This message disappears as soon as the agent answers."

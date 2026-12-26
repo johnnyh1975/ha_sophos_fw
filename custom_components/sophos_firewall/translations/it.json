@@ -754,6 +754,10 @@
       "title": "{title}: accesso API negato",
       "description": "Il Sophos Firewall all'indirizzo {host} rifiuta le richieste API di Home Assistant (codice di stato {code}).\n\nSul firewall, apri **Backup & firmware > API**, abilita la configurazione API e aggiungi l'indirizzo IP di Home Assistant agli indirizzi IP consentiti.\n\nL'integrazione continua a riprovare; questo messaggio scompare non appena l'accesso funziona."
     },
+    "missing_rights": {
+      "title": "{title}: all'account mancano dei diritti",
+      "description": "L'account che Home Assistant usa sul Sophos Firewall all'indirizzo {host} non può leggere tutto. Queste aree del suo profilo amministratore sono chiuse (nomi in inglese):\n\n{areas}\n\nLe entità che ne hanno bisogno non sono disponibili; tutto il resto funziona.\n\nSul firewall, apri **Profiles > Device access**, modifica il profilo di questo account e imposta queste aree su **Read-only**. Per usare i relativi interruttori serve **Read-write**.\n\nSe queste entità non servono, disattiva invece la loro interrogazione nelle opzioni. Questo messaggio scompare dopo la prossima interrogazione riuscita, che può richiedere fino all'intervallo di interrogazione più lungo. Ricaricando l'integrazione il controllo è immediato."
+    },
     "snmp_unreachable": {
       "title": "{title}: l'agente SNMP non risponde",
       "description": "L'agente SNMP del Sophos Firewall all'indirizzo {host} non risponde da oltre 10 minuti dall'avvio dell'integrazione, quindi tutti i sensori SNMP non sono disponibili.\n\nControlla sul firewall:\n- **Administration > SNMP**: l'agente SNMP è abilitato ed esiste una community SNMPv1/v2c il cui nome corrisponde alla community configurata in Home Assistant e il cui indirizzo IP è quello di Home Assistant.\n- **Administration > Device access**: SNMP è consentito per la zona in cui si trova Home Assistant.\n\nSe non usi SNMP, disattivalo nelle opzioni dell'integrazione. Questo messaggio scompare non appena l'agente risponde."

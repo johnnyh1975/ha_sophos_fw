@@ -234,6 +234,7 @@ def test_issue_translations_exist() -> None:
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects",
+                    "areas",  # missing rights (coordinator.py)
             }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"
 

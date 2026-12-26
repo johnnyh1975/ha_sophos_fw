@@ -6,11 +6,15 @@ from datetime import timedelta
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
-from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.const import DOMAIN, EMPTY_CONFIRMATIONS
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_snmp import FakeSnmpAgent
@@ -300,3 +304,113 @@ async def test_reloading_keeps_the_issue(
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert _issue(hass, ACCESS) is not None
+
+
+# ── Missing rights (599 for an object type, #233) ─────────────────────────────
+
+RIGHTS = f"missing_rights_{ENTRY_ID}"
+
+
+async def _poll_xml(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Read everything again, as the next polls would."""
+    xml = entry.runtime_data.xml
+    xml.invalidate(*(ep.key for ep in xml.endpoints))
+    await xml.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def test_missing_rights_are_one_issue_until_granted(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The answer to a restricted account, measured on SFOS 22.0.3 (#151)."""
+    xml_api.fail_tags = {"FirewallRule": "599", "Interface": "599", "DHCPServer": "599"}
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    issue = _issue(hass, RIGHTS)
+    assert issue is not None
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert not issue.is_fixable
+    assert issue.translation_placeholders == {
+        "title": HOST, "host": HOST, "areas": "- Network\n- Rules and policies",
+    }
+    warnings = [r.getMessage() for r in caplog.records if "may not read" in r.getMessage()]
+    assert len(warnings) == 3
+    assert any("FirewallRule" in w and "'Rules and policies'" in w for w in warnings)
+
+    xml_api.fail_tags = {"Interface": "599"}
+    await _poll_xml(hass, entry)
+    issue = _issue(hass, RIGHTS)
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["areas"] == "- Network"
+
+    xml_api.fail_tags = {}
+    await _poll_xml(hass, entry)
+    assert _issue(hass, RIGHTS) is None
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_right_taken_away_makes_entities_unavailable(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Read as "no rules" it left them "unknown" without a reason."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    rules = [
+        state.entity_id for state in hass.states.async_all("binary_sensor")
+        if "_fwrule_" in state.entity_id and state.state != STATE_UNAVAILABLE
+    ]
+    assert rules
+    xml_api.fail_tags = {"FirewallRule": "599"}
+    for _ in range(EMPTY_CONFIRMATIONS + 1):
+        await _poll_xml(hass, entry)
+    for entity_id in rules:
+        state = hass.states.get(entity_id)
+        assert state is not None and state.state == STATE_UNAVAILABLE, entity_id
+
+
+async def test_closed_admin_settings_are_no_missing_right(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The smallest profile keeps System closed on purpose (#151)."""
+    xml_api.fail_tags = {"AdminSettings": "599"}
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    assert _issue(hass, RIGHTS) is None
+
+
+async def test_missing_right_is_asked_again_at_the_tiers_interval(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi
+) -> None:
+    """Not on every run like an outage: each request takes the firewall seconds."""
+    xml_api.fail_tags = {"FirewallRule": "599"}
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    asked = xml_api.count("get", "FirewallRule")
+    for _ in range(3):
+        await _tick(hass, freezer, 30)
+    assert xml_api.count("get", "FirewallRule") == asked
+    xml_api.fail_tags = {}
+    await _tick(hass, freezer, 600)
+    assert xml_api.count("get", "FirewallRule") == asked + 1
+    assert _issue(hass, RIGHTS) is None
+
+
+async def test_ignored_missing_rights_stay_ignored_after_a_reload(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The first refresh reads only a part: it must not clear the issue."""
+    xml_api.fail_tags = {"FirewallRule": "599"}
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    ir.async_ignore_issue(hass, DOMAIN, RIGHTS, True)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    issue = _issue(hass, RIGHTS)
+    assert issue is not None
+    assert issue.dismissed_version is not None

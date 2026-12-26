@@ -754,6 +754,10 @@
       "title": "{title} : accès à l'API refusé",
       "description": "Le Sophos Firewall à l'adresse {host} refuse les requêtes API de Home Assistant (code d'état {code}).\n\nSur le pare-feu, ouvrez **Backup & firmware > API**, activez la configuration de l'API et ajoutez l'adresse IP de Home Assistant aux adresses IP autorisées.\n\nL'intégration continue de réessayer ; ce message disparaît dès que l'accès fonctionne."
     },
+    "missing_rights": {
+      "title": "{title} : des droits manquent au compte",
+      "description": "Le compte que Home Assistant utilise sur le Sophos Firewall à l'adresse {host} ne peut pas tout lire. Ces zones de son profil d'administrateur sont fermées (noms en anglais) :\n\n{areas}\n\nLes entités qui en dépendent sont indisponibles ; tout le reste fonctionne.\n\nSur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez ces zones sur **Read-only**. Pour utiliser leurs interrupteurs, il faut **Read-write**.\n\nSi vous n'avez pas besoin de ces entités, désactivez plutôt leur interrogation dans les options. Ce message disparaît après la prochaine interrogation réussie, ce qui peut prendre jusqu'à l'intervalle d'interrogation le plus long. Recharger l'intégration vérifie immédiatement."
+    },
     "snmp_unreachable": {
       "title": "{title} : l'agent SNMP ne répond pas",
       "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe une communauté SNMPv1/v2c dont le nom correspond à la communauté configurée dans Home Assistant et dont l'adresse IP est celle de Home Assistant.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nSi vous n'utilisez pas SNMP, désactivez-le dans les options de l'intégration. Ce message disparaît dès que l'agent répond."
