@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "Własne konto",
-        "description": "Podaj administratora utworzonego na zaporze dla Home Assistant. Poprzednie logowanie nie jest zapisywane."
+        "description": "Podaj administratora utworzonego na zaporze dla Home Assistant. Poprzednie logowanie nie jest zapisywane.",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
       },
       "snmp_missing": {
         "title": "SNMP jeszcze nie odpowiada",

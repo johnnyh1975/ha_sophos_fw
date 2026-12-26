@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "A sua própria conta",
-        "description": "Introduza o administrador que criou na firewall para o Home Assistant. O acesso anterior não é guardado."
+        "description": "Introduza o administrador que criou na firewall para o Home Assistant. O acesso anterior não é guardado.",
+        "data": {
+          "username": "Nome de utilizador",
+          "password": "Palavra-passe"
+        }
       },
       "snmp_missing": {
         "title": "O SNMP ainda não responde",

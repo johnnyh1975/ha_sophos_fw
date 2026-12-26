@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "Your own account",
-        "description": "Enter the administrator you created on the firewall for Home Assistant. The login from before is not stored."
+        "description": "Enter the administrator you created on the firewall for Home Assistant. The login from before is not stored.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       },
       "snmp_missing": {
         "title": "SNMP does not answer yet",

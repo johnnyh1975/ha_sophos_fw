@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "Votre propre compte",
-        "description": "Saisissez l'administrateur que vous avez créé sur le pare-feu pour Home Assistant. L'identifiant précédent n'est pas enregistré."
+        "description": "Saisissez l'administrateur que vous avez créé sur le pare-feu pour Home Assistant. L'identifiant précédent n'est pas enregistré.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
       },
       "snmp_missing": {
         "title": "SNMP ne répond pas encore",

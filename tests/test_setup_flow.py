@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -27,6 +30,9 @@ HERE = "192.0.2.10"
 MADE = ("User", "AdministrationProfile", "SNMPv3User")
 ALL = {function.value: True for function in WriteFunction}
 KEYS = "generated-pass1"
+STRINGS = json.loads(
+    (Path(__file__).parent.parent / "custom_components/sophos_firewall/strings.json").read_text()
+)
 
 
 @pytest.fixture(autouse=True)
@@ -71,6 +77,33 @@ def _scope(**changes: Any) -> dict[str, Any]:
             "other_ways": {"way": way}, **changes}
 
 
+def _check_texts(result: Any) -> None:
+    """Every page has its texts, every field a label, every placeholder a value."""
+    config = STRINGS["config"]
+    if result["type"] is FlowResultType.SHOW_PROGRESS:
+        assert result["progress_action"] in config["progress"]
+    if result["type"] is FlowResultType.ABORT:
+        assert result["reason"] in config["abort"]
+    if result["type"] not in (FlowResultType.FORM, FlowResultType.MENU):
+        return
+    texts = config["step"][result["step_id"]]
+    assert texts["title"]
+    used = set(re.findall(r"{(\w+)}", json.dumps(texts)))
+    assert used <= set(result["description_placeholders"] or ())
+    assert set(result.get("menu_options") or ()) == set(texts.get("menu_options", ()))
+    assert set((result.get("errors") or {}).values()) <= set(config["error"])
+    if result["type"] is FlowResultType.MENU:
+        return
+    schema = result["data_schema"]
+    for key, value in (schema.schema if schema else {}).items():
+        if isinstance(value, section):
+            labels = texts["sections"][str(key)]
+            assert labels["name"]
+            assert {str(field) for field in value.schema.schema} == set(labels["data"])
+        else:
+            assert texts["data"][str(key)]
+
+
 async def _next(hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None) -> Any:
     """Submit, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
@@ -78,9 +111,11 @@ async def _next(hass: HomeAssistant, result: Any, data: dict[str, Any] | None = 
 
 
 async def _through_progress(hass: HomeAssistant, result: Any) -> Any:
+    _check_texts(result)
     while result["type"] in (FlowResultType.SHOW_PROGRESS, FlowResultType.SHOW_PROGRESS_DONE):
         await hass.async_block_till_done(wait_background_tasks=True)
         result = await hass.config_entries.flow.async_configure(result["flow_id"])
+        _check_texts(result)
     return result
 
 

@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "Eigenes Konto",
-        "description": "Den Administrator eingeben, der auf der Firewall für Home Assistant angelegt wurde. Der Login von vorher wird nicht gespeichert."
+        "description": "Den Administrator eingeben, der auf der Firewall für Home Assistant angelegt wurde. Der Login von vorher wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
       },
       "snmp_missing": {
         "title": "SNMP antwortet noch nicht",

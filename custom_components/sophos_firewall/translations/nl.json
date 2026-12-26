@@ -156,7 +156,11 @@
       },
       "own_account": {
         "title": "Je eigen account",
-        "description": "Vul de beheerder in die je op de firewall voor Home Assistant hebt aangemaakt. De eerdere login wordt niet opgeslagen."
+        "description": "Vul de beheerder in die je op de firewall voor Home Assistant hebt aangemaakt. De eerdere login wordt niet opgeslagen.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
       },
       "snmp_missing": {
         "title": "SNMP antwoordt nog niet",
