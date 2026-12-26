@@ -276,6 +276,7 @@ class FakeSophosApi:
         self.reject_sets: set[str] = set()      # tags whose <Set> is rejected
         self.ignore_sets: set[str] = set()      # tags whose <Set> answers 200 but changes nothing
         self.set_operations: list[str] = []     # operation attribute of each <Set>
+        self.backups = 0                        # backups made by BackupRestore_Now
         self.ipsec_actions: list[tuple[str, str]] = []  # (Active|DeActive, name)
         self.set_codes: dict[str, str] = {}     # tag → status code answered to a <Set>
         self.auth_failures_left = 0             # transient auth failures
@@ -442,7 +443,11 @@ class FakeSophosApi:
                 action = elem[0]
                 self.ipsec_actions.append((action.tag, action.findtext("Name") or ""))
                 return reply(f'{login}<{tag}><{action.tag}><Status code="200">Configuration applied successfully.</Status></{action.tag}></{tag}>')
-            if tag == "BackupRestore_Now":  # empty record, SFOS 22.0.3 (#233)
+            if tag == "BackupRestore_Now":
+                # With an empty <ScheduleBackup/> the file arrived (FTP, SFOS
+                # 22.0.1 MR-1). Without it the answer is 200 too, but nothing
+                # came (mail, SFOS 22.0.3).
+                self.backups += elem.find("ScheduleBackup") is not None
                 return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
             new = _from_xml(elem)
             if tag == "User" and (wrong := self._unknown_policies(new)):

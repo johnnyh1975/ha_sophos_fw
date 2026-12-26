@@ -21,9 +21,9 @@ async def _press(hass: HomeAssistant, context: Context | None = None) -> None:
 
 async def test_starts_one_backup(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
-    assert xml_api.count("set", NOW) == 0
+    assert xml_api.backups == 0
     await _press(hass)
-    assert xml_api.count("set", NOW) == 1
+    assert xml_api.backups == 1
 
 
 async def test_only_with_allow_changes(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -49,7 +49,7 @@ async def test_only_with_the_right(hass: HomeAssistant, xml_api: FakeSophosApi) 
 
 
 @pytest.mark.parametrize(
-    ("code", "key"), [("599", "backup_not_allowed"), ("522", "backup_failed")]
+    ("code", "key"), [("599", "backup_not_allowed"), ("541", "backup_failed")]
 )
 async def test_refusal_is_told(
     hass: HomeAssistant, xml_api: FakeSophosApi, code: str, key: str

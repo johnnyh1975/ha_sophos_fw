@@ -1016,15 +1016,20 @@ class SophosClient:
     async def start_backup(self) -> None:
         """Make a backup now and send it where the schedule's backups go.
 
-        An empty record is enough (SFOS 22.0.3, #233: code 200 after 16 s;
-        without the right System/Backup it is 599). The answer says that the
-        firewall accepted it, not that the backup arrived. After a timeout
-        there is nothing to read back, and sending it again could make a
-        second backup, so the timeout goes to the caller.
+        An empty <ScheduleBackup/> uses the stored settings and changes none
+        of them: hdcoffeeboy's test on SFOS 22.0.1 MR-1 with FTP, where the
+        file arrived, 200 came only after the upload, and a failed upload was
+        541. The block is needed: without it SFOS 22.0.3 answered 200 too,
+        but no mail came. Mail with the block and local are not tested.
+        Without the right System/Backup it is 599 (SFOS 22.0.3, #233).
+
+        After a timeout there is nothing to read back, and sending it again
+        could make a second backup, so the timeout goes to the caller.
         """
         root = await self._post(
             self._request(
-                f'<Set operation="update"><{XML_TAG_BACKUP_NOW}></{XML_TAG_BACKUP_NOW}></Set>'
+                f'<Set operation="update"><{XML_TAG_BACKUP_NOW}><ScheduleBackup/>'
+                f'</{XML_TAG_BACKUP_NOW}></Set>'
             ),
             label="Backup now", write=True,
         )
