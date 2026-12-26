@@ -50,7 +50,7 @@ created when the firewall delivers data.
 | Port forwards | XML | Which servers and services the NAT rules forward to, read-only, on a device "Port forwards" |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
-| Logbook | — | An entry for each change the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
+| Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
 | Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
@@ -439,10 +439,12 @@ it (field data, all 18 rules of a firewall on SFOS 22.0.3, #175).
 
 ## Logbook and the change event
 
-After every write the firewall confirmed (a 2xx answer, or the read-back
-after a timeout), the integration fires the event `sophos_firewall_change`,
-with the context of the call. The logbook shows it with the person or the
-automation behind it. Failed writes fire nothing; the caller gets the error.
+After every write by a switch or an action that the firewall confirmed (a 2xx
+answer, or the read-back after a timeout), the integration fires the event
+`sophos_firewall_change`, with the context of the call. The logbook shows it
+with the person or the automation behind it. Creating the block rule or a
+child's MAC list in the options fires no event. Failed writes fire nothing
+either; the caller gets the error.
 Nor does a tap or call that finds the firewall already in the target state,
 because nothing is written then. Changes made in the firewall's web admin
 are not seen.
