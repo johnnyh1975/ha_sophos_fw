@@ -95,7 +95,7 @@ def issue(hass: HomeAssistant, kind: str) -> ir.IssueEntry | None:
 def port_is_free(port: int = PORT) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         try:
-            sock.bind(("0.0.0.0", port))
+            sock.bind((HOST, port))
         except OSError:
             return False
     return True
@@ -214,7 +214,7 @@ async def test_a_receiver_that_was_not_started(hass: HomeAssistant) -> None:
 async def test_a_taken_port_is_reported_and_the_rest_works(hass: HomeAssistant) -> None:
     entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
-        other.bind(("0.0.0.0", PORT))
+        other.bind((HOST, PORT))
         await setup_entry(hass, entry)
     assert entry.runtime_data.syslog is None
     assert hass.states.get(RECEPTION) is None
@@ -285,7 +285,7 @@ async def test_the_page_refuses_what_would_not_work(hass: HomeAssistant) -> None
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
-        other.bind(("0.0.0.0", PORT))
+        other.bind((HOST, PORT))
         result = await submit(hass, entry, syslog_enabled=True)
     assert result["errors"] == {"syslog_port": "syslog_port_in_use"}
     result = await submit(hass, entry, syslog_enabled=True, syslog_source="fw.example")
