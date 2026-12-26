@@ -30,6 +30,17 @@ CONF_VERIFY_SSL     = "verify_ssl"
 # colons, pinned while "Verify TLS certificate" is off (#151). Absent: not
 # pinned yet, or verification on.
 CONF_CERTIFICATE_SHA256 = "certificate_sha256"
+# The account the setup created (#233): its names on the firewall, so it can
+# be changed or removed later, and what its profile lets it change. Not there
+# for an account the user made.
+CONF_ACCOUNT = "account"
+CONF_ACCOUNT_NAME = "account_name"
+CONF_ACCOUNT_PROFILE = "account_profile"
+CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
+CONF_ACCOUNT_FUNCTIONS = "functions"
+# The firewall's name, read once with the admin login: the account itself may
+# not read it.
+CONF_FIREWALL_NAME = "firewall_name"
 CONF_SNMP_ENABLED   = "snmp_enabled"
 CONF_SNMP_COMMUNITY = "snmp_community"
 CONF_SNMP_VERSION   = "snmp_version"  # 1.0.x only, see OBSOLETE_KEYS
@@ -218,11 +229,16 @@ XML_API_PATH = "/webconsole/APIController"
 # running — the admin settings timed out that way (20.03 s in a debug log,
 # timeouts in the first 1.1 field test). Sequential requests take no longer.
 XML_MAX_CONCURRENT_REQUESTS = 1
+#: The API versions the integration was run against on real firewalls: SFOS
+#: 22.0.1 MR-1 and 22.0.3 both report 2200.1 (field data, README). Another one
+#: only adds a hint to the setup and to the check; nothing is blocked.
+TESTED_API_VERSIONS = frozenset({"2200.1"})
 XML_TAG_INTERFACE      = "Interface"
 XML_TAG_FIREWALL_RULE  = "FirewallRule"
 XML_TAG_WEB_FILTER     = "WebFilterPolicy"
 XML_TAG_DHCP_SERVER    = "DHCPServer"
 XML_TAG_BACKUP         = "BackupRestore"
+XML_TAG_BACKUP_NOW     = "BackupRestore_Now"
 XML_TAG_ADMIN          = "AdminSettings"
 XML_TAG_URL_GROUP      = "WebFilterURLGroup"
 XML_TAG_IP_HOST        = "IPHost"
@@ -231,24 +247,16 @@ XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
-
-#: Area of the admin profile (Profiles > Device access) that opens each object
-#: type with "Read-only", measured type by type with a restricted account on
-#: SFOS 22.0.3 (#151). Menu and access levels: Sophos help, "Add a device access
-#: profile" (22.0). The help doesn't list the areas; their English names are
-#: translated from a German web admin and not checked in an English one yet.
-PROFILE_AREAS = {
-    XML_TAG_FIREWALL_RULE: "Rules and policies",
-    XML_TAG_NAT_RULE:      "Rules and policies",
-    XML_TAG_IP_HOST:       "Objects",
-    XML_TAG_IP_HOST_GROUP: "Objects",
-    XML_TAG_MAC_HOST:      "Objects",
-    XML_TAG_INTERFACE:     "Network",
-    XML_TAG_DHCP_SERVER:   "Network",
-    XML_TAG_ZONE:          "Network",
-    XML_TAG_WEB_FILTER:    "Web & content filter",
-    XML_TAG_URL_GROUP:     "Web & content filter",
-}
+# Used by the setup with the one-time admin login (provisioning.py)
+XML_TAG_USER           = "User"
+XML_TAG_USER_GROUP     = "UserGroup"
+XML_TAG_ADMIN_PROFILE  = "AdministrationProfile"
+XML_TAG_SNMP_USER      = "SNMPv3User"
+XML_TAG_SNMP_AGENT     = "SNMPAgentConfiguration"
+XML_TAG_VLAN           = "VLAN"
+# Written only: status of a wireless network, up/down of an IPsec connection
+XML_TAG_WIRELESS_STATUS = "WirelessNetworkStatus"
+XML_TAG_IPSEC_ACTION   = "VPNIPSecConnection"
 
 # ── SNMP OIDs (Sophos MIB: enterprises.2604.5.1.x) ───────────────────────────
 _BASE = "1.3.6.1.4.1.2604.5.1"

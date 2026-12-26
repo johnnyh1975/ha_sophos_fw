@@ -548,7 +548,7 @@ async def test_parental_control_without_allow_changes_says_what_to_turn_on(
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id)
     assert result["menu_options"] == [
-        "snmp", "write_access", "parental_control", "data", "save",
+        "snmp", "write_access", "parental_control", "data", "check", "save",
     ]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "parental_control"}
@@ -827,6 +827,29 @@ async def test_creating_saves_the_other_changes_of_the_dialog(
     assert entry.options["parental_rule"] == RULE
     assert entry.options["parental_devices"] == ["Anna"]
     assert hass.states.get("switch.anna_internet_access") is not None
+
+
+@pytest.mark.parametrize(
+    ("step", "user_input", "tag", "area"),
+    [
+        ("parental_new_rule", NEW_RULE, "FirewallRule", "Rules and policies"),
+        ("parental_new_list", NEW_LIST, "MACHost", "Objects"),
+    ],
+)
+async def test_creating_without_the_right_names_the_area(
+    hass: HomeAssistant, xml_api: FakeSophosApi,
+    step: str, user_input: dict[str, str], tag: str, area: str,
+) -> None:
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    if step == "parental_new_list":
+        _add_rule(xml_api)
+        entry = _entry()
+    await setup_entry(hass, entry)
+    result = await _open(hass, entry.entry_id, "parental_control", step)
+    xml_api.set_codes[tag] = "599"
+    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input)
+    assert result["errors"] == {"base": "parental_create_not_allowed"}
+    assert result["description_placeholders"]["area"] == area
 
 
 async def test_create_rule_refused_shows_the_firewalls_reason(

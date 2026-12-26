@@ -232,8 +232,9 @@ def test_issue_translations_exist() -> None:
             placeholders = set(re.findall(r"{(\w+)}", text))
             allowed = {
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
+                "command",  # how to compare the fingerprint
                 # parental control (parental.py)
-                "rule", "devices", "after", "objects",
+                "rule", "devices", "after", "objects", "version",
                     "areas",  # missing rights (coordinator.py)
             }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"
