@@ -41,14 +41,21 @@ The menu paths on the firewall are those of the English SFOS 22 interface.
 2. **Administration → Device access:** allow HTTPS for the zone that Home
    Assistant is in. The API runs on the port of the web admin console,
    usually 4444.
-3. **User:** a dedicated administrator for Home Assistant with a read-only
-   profile is recommended: *Rules and policies*, *Objects*, *Network* and
-   *Web & content filter* on **Read-only**. If Home Assistant is to switch
-   things or use the actions, the affected areas need **Read-write**, also
-   wireless and VPN if you switch those. Which area opens what:
-   [Reference, Firewall APIs used](REFERENCE.md#firewall-apis-used).
+3. **An administrator** for the setup. With a full administrator, Home
+   Assistant creates its own account with only the rights it needs and does
+   not store the administrator's login.
+
+If you would rather make the account yourself, create an administrator with a
+read-only profile: *Rules and policies*, *Objects*, *Network* and *Web &
+content filter* on **Read-only**, and **Read-write** for the areas Home
+Assistant is to change. Which area opens what:
+[Reference, Firewall APIs used](REFERENCE.md#firewall-apis-used).
 
 ### SNMP (optional, recommended)
+
+**Applies to:** accounts you make yourself. With its own account, Home Assistant
+also creates the SNMPv3 user, turns the SNMP agent on and offers to allow SNMP
+in its zone.
 
 SNMP adds what the XML API does not offer: system statistics, traffic,
 services, licenses, VPN, hardware and cluster data. The integration speaks
@@ -89,11 +96,13 @@ Then *Settings → Devices & services → Add integration → "Sophos Firewall"*
 |---|---|
 | Host | IP address or hostname of the firewall. A pasted address such as `https://firewall:4444/webconsole/…` works too: the integration takes the host and sets the port from it |
 | API port | Port of the web admin console, default 4444 |
-| Username, Password | the administrator from [before you start](#the-xml-api-required) |
+| Username, Password | a full administrator, only for the setup, or the account you made for Home Assistant ([before you start](#the-xml-api-required)) |
 | Verify TLS certificate | leave off with the firewall's self-signed certificate; turn on if the firewall uses a certificate that Home Assistant trusts |
 
 The connection is checked at once. Wrong credentials, an unreachable firewall,
-denied API access and an untrusted certificate are reported in the form.
+and an untrusted certificate are reported in the form. If the firewall does not
+allow API access yet, a page shows the address to enter there and tries again
+with the data you entered.
 
 ### The firewall's certificate
 
@@ -104,9 +113,11 @@ firewall presents, as its SHA-256 fingerprint:
 
 <img src="images/setup-certificate.png" alt="Confirm the firewall's certificate: its SHA-256 fingerprint and where to compare it" width="450">
 
-Compare it with the firewall: in its web admin console, open **Certificates**
-and the certificate of the admin console (by default ApplianceCertificate).
-If it matches, submit. Home Assistant remembers the certificate and connects
+Compare it with the firewall. Some versions show the fingerprint in the web
+admin console under **Certificates**, at the certificate of the admin console
+(by default ApplianceCertificate): 22.0.1 does, 22.0.3 does not. If yours does
+not, run the command the page shows on a computer in the firewall's network, not
+on this Home Assistant. If it matches, submit. Home Assistant remembers the certificate and connects
 only to a firewall that presents it, so nothing on the network path can pose
 as the firewall later. When the certificate changes, Home Assistant asks
 again ("certificate changed" in [Troubleshooting](#7-troubleshooting)).
@@ -124,9 +135,48 @@ the WAN address works too, but only while that address stays the same.
 Verification keeps working when the certificate is renewed; a remembered
 certificate has to be confirmed again after every renewal.
 
-### Step 2: SNMP
+### Step 2: what Home Assistant may do
 
-<img src="images/setup-snmp.png" alt="The SNMP step: SNMPv3 (recommended), SNMPv2c or without SNMP" width="450">
+**Applies to:** a login that is a full administrator. With an account you made
+yourself, the setup goes on with [SNMP](#step-3-snmp).
+
+Home Assistant looks at the firewall, which can take a minute, and then shows
+what it will create:
+
+<img src="images/setup-scope.png" alt="What may Home Assistant do: view only, or view and switch, with SNMP allowed in the zone" width="450">
+
+- **View only** or **View and switch**. The second also turns
+  [*Allow changes*](#allow-changes) on.
+- **Allow SNMP in the zone …** appears if the firewall does not answer SNMP in
+  Home Assistant's zone yet. It applies to all devices in the zone; they still
+  need the SNMPv3 user.
+- **Details:** for *View and switch*, what Home Assistant may change, one by one,
+  and the only IPv4 address the account may log in from. In a container or behind
+  another router, enter the address the firewall sees.
+- **Other ways:** without SNMP, with an account you made yourself, or with the
+  administrator you entered. The last one stores its password and is not
+  recommended.
+
+Home Assistant then creates, checks and uses:
+
+| On the firewall | Name |
+|---|---|
+| Administrator | `homeassistant` |
+| Admin profile with only the rights needed | `Home Assistant` |
+| SNMPv3 user (SHA256, AES) | `homeassistant` |
+
+If a name is taken, it picks another and shows it. It generates the passwords and
+never shows them. If something fails, or you close the dialog before the
+last page is submitted, Home Assistant takes back what it created; if only the
+browser was closed, after 30 minutes. What it could not remove is named in a
+repair notice.
+
+⚗️ Each request of this step was measured on SFOS 22.0.1 MR-1 and 22.0.3; the
+dialog as a whole has only run against the simulated firewall.
+
+### Step 3: SNMP
+
+**Applies to:** an account you made yourself, or the administrator you entered.
 
 - **SNMPv3 (recommended)**: checks a user and password and encrypts the
   traffic.
@@ -135,8 +185,6 @@ certificate has to be confirmed again after every renewal.
   *Configure*.
 
 SNMPv3 and SNMPv2c ask for the credentials of that version:
-
-<img src="images/setup-snmpv3.png" alt="The SNMPv3 user: user name, algorithms and passwords" width="450">
 
 | Field | Meaning |
 |---|---|
@@ -151,15 +199,16 @@ like an agent that cannot be reached, so that message names both causes.
 
 ### Done
 
-<img src="images/setup-done.png" alt="The last step: connected to MyFirewall with SNMPv3, changes are off" width="450">
+<img src="images/setup-done.png" alt="Ready: the account, its profile, the SNMPv3 user, and what was read with it" width="450">
+
+With its own account, the page shows what was created and what could be read with
+it. Submit it to keep the account. If the firewall reports an API version nobody
+has tried the integration with yet, a page says so; nothing is blocked.
 
 The entry is named after the firewall's hostname (the IP address if the
-hostname can't be read). The message names the firewall and the SNMP version.
-
-Setup does not ask about changes and polling. A new firewall starts with
-**changes off** and the default intervals and data sources, which suit most
-installations. Change both under *Configure*
-([options](#4-tailor-it-in-the-options)).
+hostname can't be read). A new firewall starts with the default intervals and
+data sources, and with **changes off** unless you chose *View and switch*. Change
+all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
 
 ---
 
@@ -206,11 +255,11 @@ changed, the integration reloads once. While something is changed, the menu says
 them. One exception: creating a block rule or a MAC list under *Parental
 control* saves everything and closes the dialog by itself.
 
-<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Check the connection, Save and close" width="450">
 
 ### SNMP
 
-The same choices as in [setup](#step-2-snmp):
+The same choices as in [setup](#step-3-snmp):
 
 - **SNMPv3** or **SNMPv2c** opens the credentials for that version. Password
   fields stay empty: leave them empty to keep the stored passwords. Changed
@@ -228,7 +277,18 @@ The same choices as in [setup](#step-2-snmp):
 Off by default. Creates switches for firewall rules, web filter policies,
 wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
-permission for them.
+permission for them. An account Home Assistant created shows entities only for
+what it may change; add more under
+[*Reconfigure*](#change-the-connection-or-the-account).
+
+**Backup now** ⚗️ is a button that makes the firewall back up at once, with the
+backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
+request was tested on real firewalls with FTP and e-mail, the button itself not
+yet. With e-mail, the firewall reports success even if the mail does not arrive:
+send a test mail first, under *Administration → Notification settings*, and look
+for the first backup yourself.
+The built-in mail server delivers directly over port 25, which often fails from a
+home connection; an external mail server avoids that.
 
 **Turning it off undoes nothing.** Every change Home Assistant made stays on
 the firewall: blocked devices stay blocked, and the switches that showed it
@@ -440,15 +500,36 @@ range, and the section opens so you can correct it.
 Every source with its default, and every interval with its range:
 [options](REFERENCE.md#options).
 
-### Change the connection
+### Check the connection
 
-- **Host, port, credentials, TLS verification:** *⋮ → Reconfigure*. Entities
-  and their history are kept. Leave the password empty to keep the stored
-  one, for example when only the address changed. With verification off, a
-  certificate that differs from the remembered one is shown to confirm, as
-  in [setup](#the-firewalls-certificate); turning verification on forgets
-  the remembered certificate.
-- **Password rejected:** Home Assistant starts re-authentication by itself.
+Says what works and what is missing on the firewall, and what to do about it:
+the login, the rights of the account, SNMP, and whether this API version has been
+tried before. It only reads. After a firmware update of the firewall the check
+runs by itself once, and a repair notice tells you if something no longer works.
+
+### Change the connection or the account
+
+*⋮ → Reconfigure* opens a menu. Entities and their history are kept.
+
+- **Change the connection:** host, port, login, TLS verification. Leave the
+  password empty to keep the stored one, for example when only the address
+  changed. With verification off, a certificate that differs from the remembered
+  one is shown to confirm, as in [setup](#the-firewalls-certificate); turning
+  verification on forgets the remembered certificate.
+- **Let Home Assistant create its own account:** for a firewall that was set up
+  with another login. Home Assistant creates and checks the account as in
+  [setup](#step-2-what-home-assistant-may-do), then uses it instead. The account
+  used so far stays on the firewall; remove it there if nothing else needs it.
+- **Change what Home Assistant may do:** with an account Home Assistant
+  created. It makes a new account with the new choice and removes the old one.
+- **Remove the integration and its account:** also with an account Home Assistant
+  created, see [Remove the integration](#8-remove-the-integration).
+
+The last three ask once for a full administrator, which is not stored.
+
+- **Password rejected:** Home Assistant starts re-authentication by itself. If it
+  created the account itself, it asks for a full administrator and makes a new
+  one.
 
 ---
 
@@ -721,6 +802,31 @@ to **Read-only** under **Profiles > Device access** (**Read-write** to switch
 things), or switch off their polling in the options. The notice disappears once
 every poll has succeeded; reloading the integration checks at once.
 
+**Repair notice "Home Assistant uses a full administrator"**
+The stored login may change everything on the firewall. Home Assistant can create
+its own account with far less: *⋮ → Reconfigure → Let Home Assistant create its
+own account*. To keep the administrator, ignore the notice.
+
+**"The new account cannot log in" during the setup**
+The firewall created the account but refused its login. Most likely it sees Home
+Assistant under another address, for example in a container or behind another
+router. The log viewer of the firewall (*Admin* events) shows the address. Try
+again and enter it under *Details*.
+
+**Repair notice "Left over from the setup" or "An account Home Assistant no longer uses"**
+Home Assistant could not remove something it had created, for example because the
+firewall was unreachable. The notice names it. Remove it in the web admin console,
+the account before its profile, then ignore the notice.
+
+**Repair notice "something no longer works after the update"**
+The firewall runs a new firmware and the check of the connection found something.
+Open *Configure → Check the connection*.
+
+**"The account Home Assistant uses may not …"**
+A change was refused because the account's profile lacks the right; the message
+names the area. With an account Home Assistant created, use *Reconfigure → Change
+what Home Assistant may do*; with your own, set the area to **Read-write**.
+
 **Repair notice "SNMP agent not answering"**
 Appears when the agent has not answered for over 10 minutes since the
 integration started. The notice names what to check for the SNMP version in
@@ -845,12 +951,16 @@ pause.
 
 ## 8. Remove the integration
 
-1. *Settings → Devices & services → Sophos Firewall → ⋮ → Delete*. This
-   removes the device, the entities and the integration's repair notices.
+1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
+   integration and its account*. It asks for a full administrator and removes
+   the account, its profile and its SNMP user from the firewall, then this
+   firewall from Home Assistant. The SNMP agent and the zones stay as they are.
+   Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
+   integration's repair notices.
 2. Remove the integration in the Marketplace or HACS, or delete the
    `config/custom_components/sophos_firewall` folder if you installed it by
    hand.
 3. Restart Home Assistant.
-4. Optionally on the firewall: remove the API administrator, the entry under
-   *Backup & firmware → API* and the SNMP user or community for Home
+4. Optionally on the firewall: remove what is still there of the API
+   administrator, the entry under *Backup & firmware → API* and the SNMP user or community for Home
    Assistant.
