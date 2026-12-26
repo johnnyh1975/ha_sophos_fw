@@ -33,6 +33,14 @@ unavailable and are logged once:
   the pinned one, so the XML API is not used (#151). Fixable: the repair
   flow (``repairs.py``) shows both fingerprints and pins the new one once
   the user confirms it. Cleared as soon as the XML API answers again.
+* ``full_admin`` — the login may read the firewall's admin accounts, so it is
+  a full administrator, far more than the integration needs (#233). A
+  warning, looked at once after every start. Cleared once the entry uses
+  another account.
+* ``after_update`` — the firewall reports another version than before, and
+  the check that runs once then found something that does not work (#233).
+  A warning that points to *Check the connection* in the options. Cleared by
+  the next check without a finding.
 * ``deprecated_typed_fields_<action>`` — an automation or script called
   *Add to rule* or *Remove from rule* with a typed rule or host name (#165).
   They still work for one release. One issue per action, so each names its
@@ -81,7 +89,9 @@ def deprecated_typed_fields(action: str) -> str:
 
 _DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS)
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
+ISSUE_FULL_ADMIN = "full_admin"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
+ISSUE_AFTER_UPDATE = "after_update"
 ISSUE_PARENTAL_RULE_MISSING = "parental_rule_missing"
 ISSUE_PARENTAL_RULE_OFF = "parental_rule_off"
 ISSUE_PARENTAL_NOT_BLOCKING = "parental_not_blocking"
@@ -102,6 +112,8 @@ ISSUES = (
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_CERTIFICATE_CHANGED,
+    ISSUE_FULL_ADMIN,
+    ISSUE_AFTER_UPDATE,
     *_DEPRECATED,
     *PARENTAL_ISSUES,
 )
@@ -112,6 +124,8 @@ _WARNINGS = (
     ISSUE_MISSING_RIGHTS,
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
+    ISSUE_FULL_ADMIN,
+    ISSUE_AFTER_UPDATE,
     *_DEPRECATED,
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_FOREIGN_SOURCE,

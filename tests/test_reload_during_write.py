@@ -20,8 +20,8 @@ from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, SERVICE_TURN_ON
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.sophos_firewall import _SLOTS
 from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.request_slot import SLOTS
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import PORT, FakeSophosApi
@@ -184,10 +184,10 @@ async def test_removing_the_entry_drops_its_slot(
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.runtime_data.xml.client.request_slot() is slot  # kept across a reload
-    assert entry.entry_id in hass.data[_SLOTS]
+    assert entry.entry_id in hass.data[SLOTS]
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert entry.entry_id not in hass.data[_SLOTS]
+    assert entry.entry_id not in hass.data[SLOTS]
 
 
 async def test_stopping_during_the_wait_still_closes_the_session(

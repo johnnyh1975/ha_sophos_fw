@@ -14,14 +14,14 @@
         "data_description": {
           "host": "Endereço IP ou nome de anfitrião da firewall. Um endereço colado como https://firewall:4444 também define a porta.",
           "port": "Porta da consola de administração web / XML API, normalmente 4444.",
-          "username": "Um administrador da firewall. Recomenda-se um administrador de API dedicado com um perfil só de leitura (leitura/escrita apenas se ativar o acesso de escrita).",
+          "username": "Um administrador da firewall. Com um administrador completo, o Home Assistant cria a sua própria conta restrita e esquece esta. Uma conta que criou para o Home Assistant é usada diretamente.",
           "password": "Palavra-passe desse administrador.",
           "verify_ssl": "Deixe desligado para o certificado autoassinado da firewall. Ligue se a firewall usar um certificado em que o Home Assistant confia."
         }
       },
       "certificate": {
         "title": "Confirmar o certificado da firewall",
-        "description": "«Verificar certificado TLS» está desligado, por isso o Home Assistant reconhece a firewall em {host} pelo seu certificado. A firewall apresenta este certificado:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração (por omissão ApplianceCertificate). Se corresponder, submeta. O Home Assistant memoriza este certificado e só se liga a uma firewall que o apresente."
+        "description": "«Verificar certificado TLS» está desligado, por isso o Home Assistant reconhece a firewall em {host} pelo seu certificado. A firewall apresenta este certificado:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: algumas versões mostram-no na consola web de administração em **Certificates**, em ApplianceCertificate. Se a sua não o mostrar, execute este comando num computador da rede da firewall, não neste Home Assistant:\n\n`{command}`\n\nSe corresponder, submeta. O Home Assistant memoriza este certificado e só se liga a uma firewall que o apresente."
       },
       "certificate_trusted": {
         "title": "O Home Assistant confia no certificado da firewall",
@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Reconfigurar",
+        "description": "As entidades e o respetivo histórico são mantidos.",
+        "menu_options": {
+          "reconfigure_connection": "Alterar a ligação",
+          "new_account": "Deixar o Home Assistant criar a sua própria conta",
+          "change_account": "Alterar o que o Home Assistant pode fazer",
+          "remove_account": "Remover a integração e a sua conta"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Endereço, porta, certificado ou outro acesso.",
+          "new_account": "Só com os direitos necessários. Pede uma vez um administrador.",
+          "change_account": "Dá também uma nova palavra-passe à conta. Pede uma vez um administrador.",
+          "remove_account": "Elimina esta firewall do Home Assistant e a conta da firewall."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Alterar ligação",
         "description": "Definições de ligação da firewall, atualmente em {host}. As entidades e o respetivo histórico são mantidos.",
         "data": {
@@ -99,6 +115,142 @@
           "password": "Deixe vazio para manter a palavra-passe guardada.",
           "verify_ssl": "Deixe desligado para o certificado autoassinado da firewall. Ligue se a firewall usar um certificado em que o Home Assistant confia."
         }
+      },
+      "api_blocked": {
+        "title": "A firewall ainda não permite o acesso à API",
+        "description": "A firewall em {host} responde, mas não a este Home Assistant. Na consola web de administração, abra **Backup & firmware > API**, ative a API e adicione este endereço:\n\n`{address}`\n\nSe o Home Assistant estiver num contentor ou atrás de outro router, a firewall pode ver outro endereço. Depois submeta: o Home Assistant tenta de novo com os dados introduzidos."
+      },
+      "scope": {
+        "title": "O que pode o Home Assistant fazer?",
+        "description": "Este acesso é de um administrador completo. O Home Assistant usa-o apenas para esta configuração e não o guarda. Cria a sua própria conta, só com os direitos necessários:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n- Utilizador SNMPv3 `{snmp_user}`; o serviço SNMP é ativado se estiver desligado\n\nO Home Assistant gera as palavras-passe e guarda-as. Se algo falhar, remove o que criou.",
+        "data": {
+          "mode": "O Home Assistant pode",
+          "allow_zone": "Permitir SNMP na zona {zone}"
+        },
+        "data_description": {
+          "allow_zone": "O Home Assistant está nesta zona e a firewall ainda não responde aí a SNMP. A alteração vale para todos os dispositivos da zona; continuam a precisar do utilizador SNMPv3. Sem ela, o SNMP não funciona."
+        },
+        "sections": {
+          "details": {
+            "name": "Detalhes",
+            "description": "Os interruptores só contam se o Home Assistant também puder comutar. Uma função omitida pode ser adicionada mais tarde com um acesso de administrador.",
+            "data": {
+              "rules": "Regras de firewall e NAT, controlo parental",
+              "objects": "Grupos de hosts IP e listas MAC",
+              "web_filter": "Filtro web e grupos de URL",
+              "wireless": "Redes Wi-Fi",
+              "vpn": "Ligações VPN",
+              "address": "Endereço IPv4 deste Home Assistant"
+            },
+            "data_description": {
+              "address": "A conta e o utilizador SNMP só aceitam este endereço. Num contentor ou atrás de outro router, introduza o que a firewall vê."
+            }
+          },
+          "other_ways": {
+            "name": "Outras opções",
+            "data": {
+              "way": "Como continuar"
+            }
+          }
+        }
+      },
+      "refused": {
+        "title": "Não foi possível criar a conta",
+        "description": "A firewall respondeu:\n\n{error}\n\nO Home Assistant desfez o que tinha criado. Se algo não pôde ser removido, uma mensagem em **Definições > Reparações** indica-o.",
+        "menu_options": {
+          "look_again": "Tentar de novo",
+          "own_account": "Usar uma conta criada por mim"
+        }
+      },
+      "refused_login": {
+        "title": "A nova conta não consegue iniciar sessão",
+        "description": "A firewall criou a conta, mas recusou o início de sessão. Causa mais provável: vê o Home Assistant com outro endereço que não {address}, por exemplo por causa de uma rede de contentores ou de outro router. O visualizador de registos da firewall (eventos **Admin**) mostra o endereço do acesso recusado.\n\nO Home Assistant desfez o que tinha criado. Tente de novo e introduza esse endereço em **Detalhes**.",
+        "menu_options": {
+          "look_again": "Tentar de novo",
+          "own_account": "Usar uma conta criada por mim"
+        }
+      },
+      "own_account": {
+        "title": "A sua própria conta",
+        "description": "Introduza o administrador que criou na firewall para o Home Assistant. O acesso anterior não é guardado.",
+        "data": {
+          "username": "Nome de utilizador",
+          "password": "Palavra-passe"
+        }
+      },
+      "snmp_missing": {
+        "title": "O SNMP ainda não responde",
+        "description": "A conta funciona, o SNMP não:\n\n{error}\n\nNormalmente o SNMP não é permitido na zona em que está o Home Assistant ({address}). Escolha essa zona para permitir aí o SNMP, ou termine sem SNMP. O utilizador SNMP mantém-se, por isso pode ativar o SNMP mais tarde nas opções da integração.",
+        "data": {
+          "next": "Como continuar",
+          "zone": "Permitir SNMP nesta zona"
+        }
+      },
+      "done": {
+        "title": "Pronto",
+        "description": "O Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nSubmeta para terminar. Se, em vez disso, fechar a janela, o Home Assistant remove tudo o que criou."
+      },
+      "done_rights": {
+        "title": "Pronto, com lacunas",
+        "description": "O Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nNão consegue ler estas áreas (nomes em inglês), embora o perfil o permita. As respetivas entidades estarão indisponíveis; tudo o resto funciona:\n\n{areas}\n\nSubmeta para terminar. Se, em vez disso, fechar a janela, o Home Assistant remove tudo o que criou."
+      },
+      "admin_login": {
+        "title": "Acesso de administrador",
+        "description": "Introduza um administrador completo da firewall em {host}. O Home Assistant usa este acesso só agora e não o guarda. Na página seguinte escolhe o que o Home Assistant pode fazer.",
+        "data": {
+          "username": "Nome de utilizador",
+          "password": "Palavra-passe"
+        }
+      },
+      "reauth_account": {
+        "title": "A conta tem de ser renovada",
+        "description": "A firewall em {host} já não aceita a conta `{account}` que o Home Assistant criou para si. Foi alterada ou apagada lá, ou o Home Assistant tem um novo endereço.\n\nIntroduza um administrador completo. O Home Assistant usa este acesso só agora e não o guarda. Cria uma nova conta e remove a antiga.",
+        "data": {
+          "username": "Nome de utilizador",
+          "password": "Palavra-passe"
+        }
+      },
+      "remove_account": {
+        "title": "Remover a integração e a sua conta",
+        "description": "Submeter remove a conta `{account}`, o seu perfil de administrador e o seu utilizador SNMP da firewall em {host} e, depois, esta firewall com todas as entidades do Home Assistant. Não pode ser desfeito.\n\nO serviço SNMP e as zonas ficam como estão. Introduza um administrador completo; o acesso não é guardado.",
+        "data": {
+          "username": "Nome de utilizador",
+          "password": "Palavra-passe"
+        }
+      },
+      "scope_existing": {
+        "title": "O que pode o Home Assistant fazer?",
+        "data": {
+          "mode": "O Home Assistant pode",
+          "allow_zone": "Permitir SNMP na zona {zone}",
+          "snmp": "Criar também um utilizador SNMPv3"
+        },
+        "data_description": {
+          "allow_zone": "O Home Assistant está nesta zona e a firewall ainda não responde aí a SNMP. A alteração vale para todos os dispositivos da zona; continuam a precisar do utilizador SNMPv3. Sem ela, o SNMP não funciona.",
+          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está."
+        },
+        "sections": {
+          "details": {
+            "name": "Detalhes",
+            "description": "Os interruptores só contam se o Home Assistant também puder comutar. Uma função omitida pode ser adicionada mais tarde com um acesso de administrador.",
+            "data": {
+              "rules": "Regras de firewall e NAT, controlo parental",
+              "objects": "Grupos de hosts IP e listas MAC",
+              "web_filter": "Filtro web e grupos de URL",
+              "wireless": "Redes Wi-Fi",
+              "vpn": "Ligações VPN",
+              "address": "Endereço IPv4 deste Home Assistant"
+            },
+            "data_description": {
+              "address": "A conta e o utilizador SNMP só aceitam este endereço. Num contentor ou atrás de outro router, introduza o que a firewall vê."
+            }
+          }
+        },
+        "description": "O Home Assistant cria uma nova conta só com os direitos necessários, verifica-a e passa a usá-la em vez de `{old_account}`:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n\nUma conta criada antes pelo Home Assistant é depois removida. Qualquer outra conta fica na firewall. Se algo falhar, nada muda."
+      },
+      "untested": {
+        "title": "Esta versão ainda não foi testada",
+        "description": "A firewall indica a versão de API {version}. Ninguém experimentou ainda a integração com ela. Nada é bloqueado.\n\nSe algo não funcionar, o ficheiro de diagnóstico do menu da integração ajuda: anexe-o a um issue no GitHub."
       }
     },
     "error": {
@@ -112,16 +264,29 @@
       "snmp_v3_key_missing": "Introduza o nome de utilizador, a palavra-passe de autenticação e, exceto com a cifra Nenhuma, a palavra-passe de cifra.",
       "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
-      "invalid_host": "Anfitrião inválido: introduza um endereço IP ou nome de anfitrião, opcionalmente com :porta."
+      "invalid_host": "Anfitrião inválido: introduza um endereço IP ou nome de anfitrião, opcionalmente com :porta.",
+      "address_needed": "Introduza um endereço IPv4 em Detalhes, por exemplo 192.0.2.10.",
+      "admin_needed": "Este acesso não é de um administrador completo. É preciso um para criar ou remover contas."
     },
     "abort": {
       "already_configured": "Esta firewall já está configurada.",
       "reauth_successful": "Reautenticação bem-sucedida.",
-      "reconfigure_successful": "Ligação atualizada."
+      "reconfigure_successful": "Ligação atualizada.",
+      "setup_expired": "A configuração ficou aberta demasiado tempo, por isso o Home Assistant removeu a conta que tinha criado. Comece de novo.",
+      "account_removed": "A firewall está a ser removida do Home Assistant. Se algo não pôde ser removido da firewall, uma mensagem em Definições > Reparações indica-o."
     },
     "create_entry": {
       "with_snmp": "Ligado a {name} com {snmp}.\n\nAs alterações na firewall estão desativadas. Para as permitir, ou para escolher que dados são lidos e com que frequência, abra as opções da integração.",
-      "without_snmp": "Ligado a {name}, sem SNMP.\n\nAs alterações na firewall estão desativadas. Para as permitir, adicionar SNMP ou escolher que dados são lidos e com que frequência, abra as opções da integração."
+      "without_snmp": "Ligado a {name}, sem SNMP.\n\nAs alterações na firewall estão desativadas. Para as permitir, adicionar SNMP ou escolher que dados são lidos e com que frequência, abra as opções da integração.",
+      "own_account": "Ligado a {name} com a conta {account}. O acesso de administrador não foi guardado.\n\nPara escolher que dados são lidos e com que frequência, abra as opções da integração."
+    },
+    "progress": {
+      "look": "A consultar a firewall. Pode demorar um minuto.",
+      "create_account": "A criar o perfil e a conta. A firewall pode demorar um minuto em cada um.",
+      "check_account": "A iniciar sessão com a nova conta e a verificar os seus direitos.",
+      "set_up_snmp": "A configurar o SNMP e a aguardar a primeira resposta.",
+      "undo": "Algo falhou. A desfazer o que foi criado.",
+      "remove_account": "A remover a conta da firewall."
     }
   },
   "options": {
@@ -133,6 +298,7 @@
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "check": "Verificar a ligação",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
@@ -140,6 +306,7 @@
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
           "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
         }
       },
@@ -151,6 +318,7 @@
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "check": "Verificar a ligação",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
@@ -158,6 +326,7 @@
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
           "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
         }
       },
@@ -398,6 +567,42 @@
           "devices": "Dispositivos de outras integrações (router, UniFi, ESPHome …) com um endereço MAC.",
           "other_macs": "Separados por vírgulas, por exemplo AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Tudo funciona",
+        "description": "O acesso funciona, a conta pode ler tudo o que a integração precisa e o SNMP responde.\n\nLido agora: {rules} regras de firewall, {interfaces} interfaces. Versão da API da firewall: {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Tudo funciona",
+        "description": "O acesso funciona e a conta pode ler tudo o que a integração precisa. O SNMP está desligado nas opções.\n\nLido agora: {rules} regras de firewall, {interfaces} interfaces. Versão da API da firewall: {version}."
+      },
+      "check_failed": {
+        "title": "Sem ligação à firewall",
+        "description": "O endereço e o acesso alteram-se no menu da integração em **Reconfigurar**. O SNMP não foi verificado."
+      },
+      "check_rights": {
+        "title": "Faltam direitos à conta",
+        "description": "A conta não pode ler estas áreas da firewall:\n\n{areas}\n\nNa firewall, abra **Profiles > Device access**, edite o perfil desta conta e defina-as como **Read-only**. Para os interruptores é preciso **Read-write**.\n\nSe não precisar delas, desligue a consulta nas opções de dados e intervalos."
+      },
+      "check_unread": {
+        "title": "A firewall respondeu de forma inesperada",
+        "description": "A firewall recusou estes tipos de objeto com um código que a integração não conhece:\n\n{types}\n\nPode dever-se a uma nova versão de firmware. Transfira o ficheiro de diagnóstico no menu da integração e anexe-o a um issue no GitHub."
+      },
+      "check_snmp_login": {
+        "title": "O SNMP recusa o acesso",
+        "description": "A firewall responde por SNMP, mas não aceita o utilizador ou a palavra-passe. Verifique o utilizador na firewall em **Administration > SNMP** e introduza-o de novo nestas opções em **SNMP**."
+      },
+      "check_snmp_zone": {
+        "title": "O SNMP não responde",
+        "description": "O Home Assistant está na zona **{zone}**, onde a firewall não permite SNMP. Na firewall, abra **Administration > Device access** e assinale SNMP para esta zona."
+      },
+      "check_snmp_silent": {
+        "title": "O SNMP não responde",
+        "description": "Verifique na firewall, por esta ordem:\n\n1. **Administration > SNMP**: o agente SNMP está ligado.\n2. O utilizador ou a comunidade corresponde a estas opções em **SNMP**. Com uma comunidade ou palavra-passe de cifragem errada, a firewall não responde.\n3. O endereço permitido é o do Home Assistant.\n4. **Administration > Device access**: o SNMP é permitido na zona do Home Assistant."
+      },
+      "check_untested": {
+        "title": "Esta versão ainda não foi testada",
+        "description": "A firewall indica a versão de API {version}. Ninguém experimentou ainda a integração com ela. Nada é bloqueado.\n\nSe algo não funcionar, o ficheiro de diagnóstico do menu da integração ajuda: anexe-o a um issue no GitHub."
       }
     },
     "error": {
@@ -411,12 +616,22 @@
       "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
       "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
       "parental_create_failed": "A firewall recusou: {error}",
+      "parental_create_not_allowed": "A conta usada pelo Home Assistant não pode criar isto. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write.",
       "parental_name_taken": "A firewall já tem uma regra chamada {name}. Escolha outro nome. Se for a sua regra de bloqueio, selecione-a em «Já tenho uma regra de bloqueio».",
       "parental_list_name_taken": "A firewall já tem um objeto chamado {name}. Escolha outro nome. Se for a lista MAC desta criança, selecione-a entre os hosts e listas MAC existentes.",
       "parental_list_empty": "Escolha pelo menos um dispositivo ou escreva um endereço MAC.",
       "parental_bad_mac": "Não é um endereço MAC: {mac}",
       "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
-      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria."
+      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria.",
+      "write_needs_rights": "A conta que o Home Assistant criou só pode ler. Para alterar isso, abra o menu da integração, escolha «Reconfigurar» e depois «Alterar o que o Home Assistant pode fazer».",
+      "invalid_auth": "A firewall rejeitou o nome de utilizador ou a palavra-passe.",
+      "api_access_denied": "A firewall nega o acesso à API. Ative a XML API e permita o endereço IP deste Home Assistant na configuração da API da firewall.",
+      "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
+      "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
+      "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta."
+    },
+    "progress": {
+      "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."
     }
   },
   "entity": {
@@ -676,6 +891,9 @@
     "write_failed": {
       "message": "Não foi possível alterar {name}: {error}"
     },
+    "write_not_allowed": {
+      "message": "Não foi possível alterar {name}: a conta usada pelo Home Assistant não tem permissão. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write."
+    },
     "no_data": {
       "message": "A Sophos Firewall em {host} não devolveu dados utilizáveis: {error}"
     },
@@ -760,11 +978,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: o agente SNMP não responde",
-      "description": "O agente SNMP da Sophos Firewall em {host} não responde há mais de 10 minutos desde o arranque da integração, por isso todos os sensores SNMP estão indisponíveis.\n\nVerifique na firewall:\n- **Administration > SNMP**: o agente SNMP está ativado e existe uma comunidade SNMPv1/v2c cujo nome corresponde à comunidade configurada no Home Assistant e cujo endereço IP é o do Home Assistant.\n- **Administration > Device access**: o SNMP está permitido para a zona em que o Home Assistant se encontra.\n\nSe não usar SNMP, desligue-o nas opções da integração. Esta mensagem desaparece assim que o agente responder."
+      "description": "O agente SNMP da Sophos Firewall em {host} não responde há mais de 10 minutos desde o arranque da integração, por isso todos os sensores SNMP estão indisponíveis.\n\nVerifique na firewall:\n- **Administration > SNMP**: o agente SNMP está ativado e existe uma comunidade SNMPv1/v2c cujo nome corresponde à comunidade configurada no Home Assistant e cujo endereço IP é o do Home Assistant.\n- **Administration > Device access**: o SNMP está permitido para a zona em que o Home Assistant se encontra.\n\nSe não usar SNMP, desligue-o nas opções da integração. Esta mensagem desaparece assim que o agente responder.\n\nPara encontrar a causa, abra as opções da integração e escolha **Verificar a ligação**."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: o agente SNMP não responde",
-      "description": "O agente SNMP da Sophos Firewall em {host} não responde há mais de 10 minutos desde o arranque da integração, por isso todos os sensores SNMP estão indisponíveis.\n\nVerifique na firewall:\n- **Administration > SNMP**: o agente SNMP está ativado e existe um utilizador SNMPv3 com **Accept queries** ativado, o nome de utilizador configurado no Home Assistant, o mesmo algoritmo e palavra-passe de autenticação e o mesmo algoritmo e palavra-passe de cifra. Se a palavra-passe ou o algoritmo de cifra estiverem errados, a firewall não responde de todo.\n- **Administration > Device access**: o SNMP está permitido para a zona em que o Home Assistant se encontra.\n\nPara alterar o utilizador ou as palavras-passe, abra as opções da integração e escolha **SNMP**. Se não usar SNMP, desligue-o aí. Esta mensagem desaparece assim que o agente responder."
+      "description": "O agente SNMP da Sophos Firewall em {host} não responde há mais de 10 minutos desde o arranque da integração, por isso todos os sensores SNMP estão indisponíveis.\n\nVerifique na firewall:\n- **Administration > SNMP**: o agente SNMP está ativado e existe um utilizador SNMPv3 com **Accept queries** ativado, o nome de utilizador configurado no Home Assistant, o mesmo algoritmo e palavra-passe de autenticação e o mesmo algoritmo e palavra-passe de cifra. Se a palavra-passe ou o algoritmo de cifra estiverem errados, a firewall não responde de todo.\n- **Administration > Device access**: o SNMP está permitido para a zona em que o Home Assistant se encontra.\n\nPara alterar o utilizador ou as palavras-passe, abra as opções da integração e escolha **SNMP**. Se não usar SNMP, desligue-o aí. Esta mensagem desaparece assim que o agente responder.\n\nPara encontrar a causa, abra as opções da integração e escolha **Verificar a ligação**."
     },
     "license_expiring": {
       "title": "{title}: a subscrição {name} expira a {date}",
@@ -780,7 +998,7 @@
     },
     "certificate_pinned": {
       "title": "{title}: certificado memorizado",
-      "description": "«Verificar certificado TLS» está desligado para a Sophos Firewall em {host}. A partir desta versão, o Home Assistant memoriza o certificado que a firewall apresentou e só se liga a uma firewall que o apresente:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração (por omissão ApplianceCertificate). Se não corresponder, algo entre o Home Assistant e a firewall apresenta um certificado próprio: verifique a sua rede e depois escolha **Reconfigurar** no menu da integração para confirmar o certificado da firewall.\n\nSe corresponder, ignore esta mensagem."
+      "description": "«Verificar certificado TLS» está desligado para a Sophos Firewall em {host}. A partir desta versão, o Home Assistant memoriza o certificado que a firewall apresentou e só se liga a uma firewall que o apresente:\n\nSHA-256 `{fingerprint}`\n\nCompare-o com a firewall: algumas versões mostram-no na consola web de administração em **Certificates**, em ApplianceCertificate. Se a sua não o mostrar, execute este comando num computador da rede da firewall, não neste Home Assistant:\n\n`{command}`\n\nSe não corresponder, algo entre o Home Assistant e a firewall apresenta um certificado próprio: verifique a sua rede e depois escolha **Reconfigurar** no menu da integração para confirmar o certificado da firewall.\n\nSe corresponder, ignore esta mensagem."
     },
     "certificate_changed": {
       "title": "{title}: certificado alterado",
@@ -788,7 +1006,7 @@
         "step": {
           "confirm": {
             "title": "Confirmar o novo certificado da firewall",
-            "description": "A Sophos Firewall em {host} apresenta um certificado diferente do que o Home Assistant memorizou:\n\nMemorizado: `{pinned}`\nApresentado agora: `{presented}`\n\nIsto é esperado depois de o certificado ter sido substituído ou renovado na firewall. Compare-o com a firewall: na consola web de administração, abra **Certificates** e o certificado da consola de administração. Submeta apenas se corresponder. Se ninguém alterou o certificado, talvez algo entre o Home Assistant e a firewall apresente um certificado próprio.\n\nSe for mostrado **Verificar certificado TLS**, o Home Assistant confia no novo certificado. Mantenha-o ligado: a verificação continua a funcionar quando o certificado é renovado.",
+            "description": "A Sophos Firewall em {host} apresenta um certificado diferente do que o Home Assistant memorizou:\n\nMemorizado: `{pinned}`\nApresentado agora: `{presented}`\n\nIsto é esperado depois de o certificado ter sido substituído ou renovado na firewall. Compare-o com a firewall: algumas versões mostram-no na consola web de administração em **Certificates**, em ApplianceCertificate. Se a sua não o mostrar, execute este comando num computador da rede da firewall, não neste Home Assistant:\n\n`{command}`\n\nSubmeta apenas se corresponder. Se ninguém alterou o certificado, talvez algo entre o Home Assistant e a firewall apresente um certificado próprio.\n\nSe for mostrado **Verificar certificado TLS**, o Home Assistant confia no novo certificado. Mantenha-o ligado: a verificação continua a funcionar quando o certificado é renovado.",
             "data": {
               "verify_ssl": "Verificar certificado TLS"
             }
@@ -822,6 +1040,22 @@
     "parental_foreign_source": {
       "title": "{title}: a regra de controlo parental contém outros objetos",
       "description": "A regra de controlo parental **{rule}** tem redes de origem que não foram escolhidas no Home Assistant: {objects}. Ficam bloqueadas sempre que a regra está ativa, e nenhum interruptor o mostra.\n\nRemova-as da regra na firewall, ou escolha-as nas opções da integração, em **Controlo parental**, se devem ter um interruptor."
+    },
+    "setup_leftover": {
+      "title": "Restos da configuração da Sophos Firewall",
+      "description": "A configuração da Sophos Firewall em {host} não foi concluída. O Home Assistant não conseguiu desfazer estas alterações:\n\n{objects}\n\nRemova-as ou reponha-as na consola web da firewall: `User` e `AdministrationProfile` são a conta e o seu perfil de administrador, `SNMPv3User` está em **Administration > SNMP**. Depois ignore esta mensagem."
+    },
+    "full_admin": {
+      "title": "{title}: o Home Assistant usa um administrador completo",
+      "description": "O acesso guardado para a Sophos Firewall em {host} pode alterar tudo nela. O Home Assistant precisa de muito menos.\n\nPode criar a sua própria conta só com os direitos necessários: abra o menu da integração, escolha **Reconfigurar** e depois **Deixar o Home Assistant criar a sua própria conta**. Demora alguns minutos; as entidades e o respetivo histórico são mantidos.\n\nPara manter o administrador, ignore esta mensagem."
+    },
+    "account_leftover": {
+      "title": "Na Sophos Firewall ainda há uma conta que o Home Assistant já não usa",
+      "description": "O Home Assistant criou estes objetos na Sophos Firewall em {host} e já não precisa deles:\n\n{objects}\n\nRemova-os na consola web da firewall: `User` e `AdministrationProfile` são a conta e o seu perfil de administrador, `SNMPv3User` está em **Administration > SNMP**. Remova a conta antes do perfil. Depois ignore esta mensagem."
+    },
+    "after_update": {
+      "title": "{title}: algo deixou de funcionar após a atualização",
+      "description": "A firewall executa agora {version}. Uma verificação da ligação encontrou algo que não funciona.\n\nAbra as opções da integração e escolha **Verificar a ligação**: indica o que está mal e o que fazer. Esta mensagem desaparece quando a verificação não encontrar nada."
     }
   },
   "services": {
@@ -1017,6 +1251,31 @@
         "aes": "AES",
         "des": "DES",
         "none": "Nenhuma"
+      }
+    },
+    "setup_mode": {
+      "options": {
+        "view": "Apenas ver",
+        "switch": "Ver e comutar (regras, filtro web, Wi-Fi …)"
+      }
+    },
+    "setup_way": {
+      "options": {
+        "create": "Criar a conta (recomendado)",
+        "no_snmp": "Criar a conta, sem SNMP",
+        "own_account": "Usar uma conta criada por mim",
+        "admin": "Continuar com este administrador (a palavra-passe é guardada)"
+      }
+    },
+    "setup_next": {
+      "options": {
+        "retry": "Tentar o SNMP de novo",
+        "finish": "Terminar sem SNMP"
+      }
+    },
+    "setup_zone": {
+      "options": {
+        "none": "Não alterar nenhuma zona"
       }
     }
   },

@@ -21,9 +21,14 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import SophosConfigEntry
+from .connection_check import last_check
 from .const import (
+    CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_USER,
     CONF_ALLOWED_USERS,
     CONF_CERTIFICATE_SHA256,
+    CONF_FIREWALL_NAME,
     CONF_PARENTAL_DEVICES,
     CONF_PARENTAL_RULE,
     CONF_SNMP_COMMUNITY,
@@ -51,6 +56,12 @@ TO_REDACT = {
     CONF_ALLOWED_USERS,
     # Identifies the device, like a serial (#151).
     CONF_CERTIFICATE_SHA256,
+    # The account the setup created (#233): login names on the firewall, and
+    # the firewall's own name. What it may change stays readable.
+    CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_USER,
+    CONF_FIREWALL_NAME,
     # Parental control (R12): the children's names, and the rule's name,
     # which the firewall rules show only as placeholders (#127).
     CONF_PARENTAL_DEVICES,
@@ -216,6 +227,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     runtime = entry.runtime_data
+    check = last_check(hass, entry)
     snmp: dict[str, Any] | None = None
     if runtime.snmp is not None:
         snmp = {
@@ -232,6 +244,9 @@ async def async_get_config_entry_diagnostics(
             },
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
+            # The last *Check the connection*; not run here, it takes up to a
+            # minute and would hold up the download.
+            "connection_check": None if check is None else check.as_diagnostics(),
         },
         TO_REDACT,
     )

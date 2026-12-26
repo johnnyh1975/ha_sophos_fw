@@ -268,10 +268,12 @@ def _raise(
 ) -> NoReturn:
     """Translate a failed write; the firewall's code picks the message."""
     code = err.code if isinstance(err, SophosWriteError) else None
+    area = err.area if isinstance(err, SophosWriteError) else None
     key = {
         "528": "group_not_editable",
         "522": "group_full", "523": "group_full", "524": "group_full", "525": "group_full",
         "not_applied": "write_not_applied",
+        "599": "write_not_allowed",
         "source_any": "source_any",
         "last_source": "last_source",
     }.get(code or "", "write_failed")
@@ -281,7 +283,9 @@ def _raise(
         key, name = "host_name_taken", host_name
     raise HomeAssistantError(
         translation_domain=DOMAIN, translation_key=key,
-        translation_placeholders={"name": name, "network": network, "error": str(err)},
+        translation_placeholders={
+            "name": name, "network": network, "error": str(err), "area": area or "",
+        },
     ) from err
 
 
