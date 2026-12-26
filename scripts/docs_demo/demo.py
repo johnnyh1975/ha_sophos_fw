@@ -23,7 +23,6 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from firewall import DEMO_V3_USER
 
 HA = "http://127.0.0.1:8123"
 #: The demo's own login, used by nobody else.
@@ -155,34 +154,34 @@ def shots(demo: Path, chrome: str) -> None:
             )
             page = await ctx.new_page()
 
-            # Setup: the connection, the SNMP menu, the SNMPv3 user, done.
+            # Setup: the connection, the certificate, what Home Assistant may do,
+            # its own account, done.
             await page.goto(HA + "/config/integrations/dashboard/add?domain=sophos_firewall")
-            await page.get_by_role("button", name="OK", exact=True).click()
+            # A freshly installed Home Assistant can take a while to get here.
+            await page.get_by_role("button", name="OK", exact=True).click(timeout=120000)
             await page.get_by_role("textbox", name="Host").fill("127.0.0.1")
+            await page.get_by_role("textbox", name="Username").fill("admin")
             await page.get_by_role("textbox", name="Password").fill("secret")
             await next_step(page)
             # Verification off: the certificate is shown before the login (#151).
             await page.get_by_text("Confirm the firewall's certificate").wait_for(timeout=30000)
             await dialog(page, "setup_certificate")
             await next_step(page)
-            await page.get_by_text("SNMPv3 (recommended)").wait_for(timeout=30000)
-            await dialog(page, "setup_snmp")
-            await page.get_by_text("SNMPv3 (recommended)").click()
-            user, _auth, auth_key, _priv, priv_key = DEMO_V3_USER
-            await page.get_by_role("textbox", name="User name").fill(user)
-            await page.get_by_role("textbox", name="Authentication password").fill(auth_key)
-            await page.get_by_role("textbox", name="Encryption password").fill(priv_key)
-            await dialog(page, "setup_snmpv3")
+            await page.get_by_text("What may Home Assistant do?").wait_for(timeout=30000)
+            await page.get_by_text("View and switch").click()
+            await page.get_by_role("checkbox", name="Allow SNMP in the zone").click(force=True)
+            await dialog(page, "setup_scope")
+            await next_step(page)
+            await page.get_by_text("Home Assistant now has its own account").wait_for(timeout=90000)
+            await dialog(page, "setup_done")
             await next_step(page)
             await page.get_by_text("Connected to").wait_for(timeout=60000)
-            await dialog(page, "setup_done")
             await page.keyboard.press("Escape")
 
-            # Options: the menu, Allow changes (turned on), Data and intervals.
+            # Options: the menu, Allow changes (on since the setup), Data and intervals.
             await options(page)
             await dialog(page, "options_menu")
             await page.get_by_text("Allow changes").first.click()
-            await page.get_by_role("checkbox", name="Allow changes").click(force=True)
             await page.get_by_role("checkbox", name=HOUSEHOLD[1]).click(force=True)
             await dialog(page, "options_write_access")
             await next_step(page)
@@ -195,7 +194,7 @@ def shots(demo: Path, chrome: str) -> None:
             await dialog(page, "options_data")
             await page.keyboard.press("Escape")
 
-            # The device, after the reload that Allow changes started, and
+            # The device, after the reload that the options started, and
             # once traffic rates have their second sample (30 s polling).
             await page.wait_for_timeout(75000)
             await page.set_viewport_size({"width": 940, "height": 1100})
@@ -212,8 +211,7 @@ def shots(demo: Path, chrome: str) -> None:
 #: shot: file in docs/images, width in pixels
 IMAGES: dict[str, tuple[str, int]] = {
     "setup_certificate": ("setup-certificate.png", 900),
-    "setup_snmp": ("setup-snmp.png", 900),
-    "setup_snmpv3": ("setup-snmpv3.png", 900),
+    "setup_scope": ("setup-scope.png", 900),
     "setup_done": ("setup-done.png", 900),
     "options_menu": ("options-menu.png", 900),
     "options_write_access": ("options-allow-changes.png", 900),

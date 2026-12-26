@@ -5,7 +5,8 @@ It serves the test fakes on the ports the integration uses:
 * the XML API (tests/fake_sophos.py) over HTTPS on 127.0.0.1:4444, with a
   self-signed certificate;
 * the SNMP agent (tests/fake_snmp.py) on UDP 127.0.0.1:161, with the
-  community "public" and one SNMPv3 user (DEMO_V3_USER below).
+  community "public" and the SNMPv3 users created over the XML API, as the
+  setup does.
 
 So the firewall in the screenshots is the one the tests talk to: a virtual
 appliance named MyFirewall with the rules, interfaces and SNMP values of the
@@ -31,9 +32,6 @@ from yarl import URL  # noqa: E402
 import tests.fake_snmp as fake_snmp  # noqa: E402
 from tests.fake_sophos import URL_API, FakeSophosApi  # noqa: E402
 
-#: user, authentication, its password, encryption, its password
-DEMO_V3_USER = ("homeassistant", "sha256", "demo-auth-pass", "aes", "demo-priv-pass")
-
 
 class _Port161(socket.socket):
     """The fake agent binds a free port for the tests; the integration asks 161."""
@@ -53,10 +51,14 @@ class _Socket:
 async def main(cert: Path, key: Path) -> None:
     fake_snmp.socket = _Socket  # type: ignore[assignment]
     agent = fake_snmp.FakeSnmpAgent(fake_snmp.sophos_mib())
-    agent.add_v3_user(*DEMO_V3_USER)
     await agent.start()
 
     api = FakeSophosApi()
+    # Home Assistant runs on this machine, so it is in the zone of this port.
+    api.client_address = "127.0.0.1"
+    port = next(i for i in api.records["Interface"] if i["NetworkZone"] == "LAN")
+    port["IPAddress"], port["Netmask"] = "127.0.0.1", "255.0.0.0"
+    known = {user["Name"] for user in api.records["SNMPv3User"]}
 
     async def handle(request: web.Request) -> web.Response:
         form = dict(await request.post())
@@ -68,6 +70,11 @@ async def main(cert: Path, key: Path) -> None:
         if "<!DOCTYPE" in reqxml.upper() or "<!ENTITY" in reqxml.upper():
             return web.Response(status=400, text="DTDs are not accepted")
         answer = await api.handle("post", URL(URL_API), form)
+        for user in api.records["SNMPv3User"]:
+            if user["Name"] not in known:
+                known.add(user["Name"])
+                agent.add_v3_user(user["Name"], "sha256", user["AuthenticationPassword"],
+                                  "aes", user["EncryptionPassword"])
         return web.Response(
             status=answer.status, text=await answer.text(), content_type="application/xml"
         )
