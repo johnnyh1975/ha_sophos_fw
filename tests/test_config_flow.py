@@ -689,7 +689,7 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     result = await _options(hass, entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "save"]
+    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "check", "save"]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp", "back"]
@@ -712,7 +712,7 @@ async def test_options_change_several_pages_and_save_once(
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "unsaved"
     # Allow changes brings the parental-control page (R12).
-    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "save"]
+    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "check", "save"]
     assert dict(entry.options) == before  # nothing written yet
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "data"}

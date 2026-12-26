@@ -25,6 +25,7 @@ are the ones from before the menu, so entries need no migration.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
@@ -58,6 +59,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .account_flow import ExistingAccountFlow
+from .connection_check import ConnectionCheck, async_check, async_try_xml
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
@@ -138,7 +140,6 @@ from .const import (
     SNMP_V3_KEYS,
 )
 from . import certificate
-from . import session as xml_session
 from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .mac_hosts import mac_host_name
@@ -148,11 +149,7 @@ from .rights import WRITE_AREA, WriteFunction, lacks_right
 from .setup_flow import own_ipv4
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
-    SophosAccessError,
     SophosAPIError,
-    SophosAuthError,
-    SophosCertificateChangedError,
-    SophosCertificateError,
     SophosClient,
     SophosError,
     SophosWriteError,
@@ -443,33 +440,8 @@ async def _async_try_xml[T](
     data: Mapping[str, Any], attempt: Callable[[SophosClient], Awaitable[T]]
 ) -> tuple[dict[str, str], T | None]:
     """Run ``attempt`` on a client for these settings; map failures to errors."""
-    session = xml_session.create_xml_session(
-        data.get(CONF_VERIFY_SSL, False), fingerprint=data.get(CONF_CERTIFICATE_SHA256)
-    )
-    client = SophosClient(
-        session,
-        host=data[CONF_HOST],
-        port=data[CONF_PORT],
-        username=data[CONF_USERNAME],
-        password=data[CONF_PASSWORD],
-    )
-    try:
-        return {}, await attempt(client)
-    except SophosAuthError:
-        return {"base": "invalid_auth"}, None
-    except SophosAccessError:
-        return {"base": "api_access_denied"}, None
-    except SophosCertificateChangedError:
-        return {"base": "certificate_changed"}, None
-    except SophosCertificateError:
-        return {"base": "certificate_not_trusted"}, None
-    except SophosError:
-        return {"base": "cannot_connect"}, None
-    except Exception:
-        _LOGGER.exception("Unexpected error during XML connection test")
-        return {"base": "unknown"}, None
-    finally:
-        await session.close()
+    error, result = await async_try_xml(data, attempt, SophosClient)
+    return {} if error is None else {"base": error}, result
 
 
 async def async_test_xml_connection(
@@ -1024,6 +996,10 @@ class SophosOptionsFlow(OptionsFlow):
         self._working: dict[str, Any] | None = None
         # Rules and MAC hosts read for the parental-control page, once a flow.
         self._parental_objects: tuple[dict[str, FirewallRule], dict[str, MacHost]] | None = None
+        # The running check, what it found, and the pages still to show.
+        self._checking: asyncio.Task[ConnectionCheck] | None = None
+        self._found: ConnectionCheck | None = None
+        self._pages: list[str] = []
 
     @property
     def _options(self) -> dict[str, Any]:
@@ -1039,7 +1015,7 @@ class SophosOptionsFlow(OptionsFlow):
         unsaved = self._options != dict(self.config_entry.options)
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
-        menu = ["snmp", "write_access", "parental_control", "data", "save"]
+        menu = ["snmp", "write_access", "parental_control", "data", "check", "save"]
         return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
@@ -1047,6 +1023,48 @@ class SophosOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """The menu, shown while there are unsaved changes."""
         return await self.async_step_init()
+
+    # ── Check the connection (#233) ───────────────────────────────────────────
+
+    async def async_step_check(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Check with the saved settings; reads only, so it may be closed."""
+        if self._checking is None:
+            self._checking = self.hass.async_create_task(
+                async_check(self.hass, self.config_entry), f"{DOMAIN} check"
+            )
+        if not self._checking.done():
+            return self.async_show_progress(
+                step_id="check", progress_action="check", progress_task=self._checking
+            )
+        self._found = self._checking.result()
+        self._checking = None
+        self._pages = self._found.pages
+        return self.async_show_progress_done(next_step_id="check_result")
+
+    async def async_step_check_result(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """One finding per page, then back to the menu."""
+        if self._found is None or not self._pages:
+            return await self.async_step_init()
+        page = self._pages.pop(0)
+        return self.async_show_form(
+            step_id=page, data_schema=vol.Schema({}),
+            errors={"base": self._found.error} if self._found.error else None,
+            description_placeholders=self._found.placeholders,
+        )
+
+    async_step_check_ok = async_step_check_result
+    async_step_check_ok_no_snmp = async_step_check_result
+    async_step_check_failed = async_step_check_result
+    async_step_check_rights = async_step_check_result
+    async_step_check_unread = async_step_check_result
+    async_step_check_snmp_login = async_step_check_result
+    async_step_check_snmp_zone = async_step_check_result
+    async_step_check_snmp_silent = async_step_check_result
+    async_step_check_untested = async_step_check_result
 
     async def async_step_save(
         self, user_input: dict[str, Any] | None = None

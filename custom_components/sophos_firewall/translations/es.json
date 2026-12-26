@@ -247,6 +247,10 @@
           }
         },
         "description": "Home Assistant crea una cuenta nueva solo con los permisos necesarios, la comprueba y después la usa en lugar de `{old_account}`:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`; solo puede iniciar sesión desde la dirección de este Home Assistant\n\nUna cuenta creada antes por Home Assistant se elimina después. Cualquier otra cuenta se queda en el firewall. Si algo falla, no cambia nada."
+      },
+      "untested": {
+        "title": "Esta versión aún no se ha probado",
+        "description": "El firewall indica la versión de API {version}. Nadie ha probado aún la integración con ella. No se bloquea nada.\n\nSi algo no funciona, el archivo de diagnóstico del menú de la integración ayuda: adjúntalo a una incidencia en GitHub."
       }
     },
     "error": {
@@ -294,6 +298,7 @@
           "write_access": "Permitir cambios",
           "parental_control": "Control parental",
           "data": "Datos e intervalos",
+          "check": "Comprobar la conexión",
           "save": "Guardar y cerrar"
         },
         "menu_option_descriptions": {
@@ -301,6 +306,7 @@
           "write_access": "Interruptores y acciones que cambian el firewall.",
           "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
+          "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; si algo ha cambiado, la integración se recarga una vez."
         }
       },
@@ -312,6 +318,7 @@
           "write_access": "Permitir cambios",
           "parental_control": "Control parental",
           "data": "Datos e intervalos",
+          "check": "Comprobar la conexión",
           "save": "Guardar y cerrar"
         },
         "menu_option_descriptions": {
@@ -319,6 +326,7 @@
           "write_access": "Interruptores y acciones que cambian el firewall.",
           "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
+          "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
       },
@@ -559,6 +567,42 @@
           "devices": "Dispositivos de otras integraciones (router, UniFi, ESPHome …) con una dirección MAC.",
           "other_macs": "Separadas por comas, por ejemplo AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Todo funciona",
+        "description": "El acceso funciona, la cuenta puede leer todo lo que la integración necesita y SNMP responde.\n\nLeído ahora: {rules} reglas de firewall, {interfaces} interfaces. Versión de la API del firewall: {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Todo funciona",
+        "description": "El acceso funciona y la cuenta puede leer todo lo que la integración necesita. SNMP está desactivado en las opciones.\n\nLeído ahora: {rules} reglas de firewall, {interfaces} interfaces. Versión de la API del firewall: {version}."
+      },
+      "check_failed": {
+        "title": "Sin conexión con el firewall",
+        "description": "La dirección y el acceso se cambian en el menú de la integración, en **Reconfigurar**. SNMP no se ha comprobado."
+      },
+      "check_rights": {
+        "title": "A la cuenta le faltan permisos",
+        "description": "La cuenta no puede leer estas áreas del firewall:\n\n{areas}\n\nEn el firewall, abre **Profiles > Device access**, edita el perfil de esta cuenta y ponlas en **Read-only**. Para los interruptores necesitan **Read-write**.\n\nSi no las necesitas, desactiva su consulta en las opciones de datos e intervalos."
+      },
+      "check_unread": {
+        "title": "El firewall respondió de forma inesperada",
+        "description": "El firewall rechazó estos tipos de objeto con un código que la integración no conoce:\n\n{types}\n\nPuede deberse a una nueva versión de firmware. Descarga el archivo de diagnóstico desde el menú de la integración y adjúntalo a una incidencia en GitHub."
+      },
+      "check_snmp_login": {
+        "title": "SNMP rechaza el acceso",
+        "description": "El firewall responde por SNMP, pero no acepta el usuario o su contraseña. Comprueba el usuario en el firewall en **Administration > SNMP** e introdúcelo de nuevo en estas opciones en **SNMP**."
+      },
+      "check_snmp_zone": {
+        "title": "SNMP no responde",
+        "description": "Home Assistant está en la zona **{zone}**, y el firewall no permite SNMP allí. En el firewall, abre **Administration > Device access** y marca SNMP para esta zona."
+      },
+      "check_snmp_silent": {
+        "title": "SNMP no responde",
+        "description": "Comprueba en el firewall, en este orden:\n\n1. **Administration > SNMP**: el agente SNMP está activado.\n2. El usuario o la comunidad coinciden con estas opciones en **SNMP**. Con una comunidad o contraseña de cifrado incorrecta el firewall no responde.\n3. La dirección permitida es la de Home Assistant.\n4. **Administration > Device access**: SNMP está permitido en la zona de Home Assistant."
+      },
+      "check_untested": {
+        "title": "Esta versión aún no se ha probado",
+        "description": "El firewall indica la versión de API {version}. Nadie ha probado aún la integración con ella. No se bloquea nada.\n\nSi algo no funciona, el archivo de diagnóstico del menú de la integración ayuda: adjúntalo a una incidencia en GitHub."
       }
     },
     "error": {
@@ -579,7 +623,15 @@
       "parental_bad_mac": "No es una dirección MAC: {mac}",
       "parental_still_blocked": "{names}: todavía bloqueados por la regla actual. Enciende primero sus interruptores «Acceso a internet»; si no, quedarían sin conexión y sin interruptor.",
       "parental_timer_running": "{names}: permitido solo por un tiempo. Termina eso primero tocando su interruptor Acceso a internet; si no, el bloqueo nunca volvería.",
-      "write_needs_rights": "La cuenta que creó Home Assistant solo puede leer. Para cambiarlo, abre el menú de la integración, elige «Reconfigurar» y luego «Cambiar lo que Home Assistant puede hacer»."
+      "write_needs_rights": "La cuenta que creó Home Assistant solo puede leer. Para cambiarlo, abre el menú de la integración, elige «Reconfigurar» y luego «Cambiar lo que Home Assistant puede hacer».",
+      "invalid_auth": "El firewall ha rechazado el nombre de usuario o la contraseña.",
+      "api_access_denied": "El firewall deniega el acceso a la API. Activa la XML API y permite la dirección IP de este Home Assistant en la configuración de la API del firewall.",
+      "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija «Reconfigurar» para confirmar el nuevo.",
+      "certificate_not_trusted": "Home Assistant no confía en el certificado del firewall. Con el certificado autofirmado del propio firewall, desactiva «Verificar el certificado TLS».",
+      "cannot_connect": "No se puede acceder al firewall. Comprueba el host y el puerto."
+    },
+    "progress": {
+      "check": "Comprobando la conexión. Puede tardar un minuto, porque el firewall responde a las solicitudes una tras otra."
     }
   },
   "entity": {
@@ -926,11 +978,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: el agente SNMP no responde",
-      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe una comunidad SNMPv1/v2c cuyo nombre coincide con la comunidad configurada en Home Assistant y cuya dirección IP es la de Home Assistant.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nSi no usas SNMP, desactívalo en las opciones de la integración. Este mensaje desaparece en cuanto el agente responda."
+      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe una comunidad SNMPv1/v2c cuyo nombre coincide con la comunidad configurada en Home Assistant y cuya dirección IP es la de Home Assistant.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nSi no usas SNMP, desactívalo en las opciones de la integración. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: el agente SNMP no responde",
-      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda."
+      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
     },
     "license_expiring": {
       "title": "{title}: la suscripción {name} vence el {date}",
@@ -1000,6 +1052,10 @@
     "account_leftover": {
       "title": "En el Sophos Firewall queda una cuenta que Home Assistant ya no usa",
       "description": "Home Assistant creó estos objetos en el Sophos Firewall en {host} y ya no los necesita:\n\n{objects}\n\nElimínalos en la consola web del firewall: `User` y `AdministrationProfile` son la cuenta y su perfil de administrador, `SNMPv3User` está en **Administration > SNMP**. Elimina la cuenta antes que su perfil. Después ignora este mensaje."
+    },
+    "after_update": {
+      "title": "{title}: algo ya no funciona tras la actualización",
+      "description": "El firewall ejecuta ahora {version}. Una comprobación de la conexión encontró algo que no funciona.\n\nAbre las opciones de la integración y elige **Comprobar la conexión**: indica qué falla y qué hacer. Este mensaje desaparece cuando la comprobación no encuentra nada."
     }
   },
   "services": {

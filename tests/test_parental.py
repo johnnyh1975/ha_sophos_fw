@@ -548,7 +548,7 @@ async def test_parental_control_without_allow_changes_says_what_to_turn_on(
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id)
     assert result["menu_options"] == [
-        "snmp", "write_access", "parental_control", "data", "save",
+        "snmp", "write_access", "parental_control", "data", "check", "save",
     ]
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "parental_control"}

@@ -524,6 +524,17 @@ async def survey(client: SophosAdminClient, address: str | None) -> Survey:
     )
 
 
+async def zone_without_snmp(client: SophosAdminClient, address: str | None) -> str | None:
+    """The zone Home Assistant is in, if it does not allow SNMP; else None."""
+    _, records = await client.get_many(XML_TAG_ZONE, XML_TAG_INTERFACE, XML_TAG_VLAN)
+    name = _zone_of(address or "", (*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN]))
+    for zone in records[XML_TAG_ZONE]:
+        if (zone.findtext("Name") or "").strip() == name:
+            allowed = _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP"))
+            return None if allowed else name
+    return None
+
+
 async def _has_vpn(client: SophosAdminClient) -> bool:
     """Whether there are IPsec connections; only preselects a tick.
 

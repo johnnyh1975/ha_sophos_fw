@@ -229,6 +229,10 @@ XML_API_PATH = "/webconsole/APIController"
 # running — the admin settings timed out that way (20.03 s in a debug log,
 # timeouts in the first 1.1 field test). Sequential requests take no longer.
 XML_MAX_CONCURRENT_REQUESTS = 1
+#: The API versions the integration was run against on real firewalls: SFOS
+#: 22.0.1 MR-1 and 22.0.3 both report 2200.1 (field data, README). Another one
+#: only adds a hint to the setup and to the check; nothing is blocked.
+TESTED_API_VERSIONS = frozenset({"2200.1"})
 XML_TAG_INTERFACE      = "Interface"
 XML_TAG_FIREWALL_RULE  = "FirewallRule"
 XML_TAG_WEB_FILTER     = "WebFilterPolicy"

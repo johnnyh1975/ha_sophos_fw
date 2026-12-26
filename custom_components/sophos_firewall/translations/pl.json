@@ -247,6 +247,10 @@
           }
         },
         "description": "Home Assistant tworzy nowe konto tylko z potrzebnymi uprawnieniami, sprawdza je i używa go zamiast `{old_account}`:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n\nKonto utworzone wcześniej przez Home Assistant zostanie potem usunięte. Każde inne konto pozostaje na zaporze. Jeśli coś się nie uda, nic się nie zmieni."
+      },
+      "untested": {
+        "title": "Ta wersja nie była jeszcze testowana",
+        "description": "Zapora podaje wersję API {version}. Nikt jeszcze nie wypróbował z nią integracji. Nic nie jest zablokowane.\n\nJeśli coś nie działa, pomoże plik diagnostyczny z menu integracji: dołącz go do zgłoszenia na GitHubie."
       }
     },
     "error": {
@@ -294,6 +298,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
@@ -301,6 +306,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
       },
@@ -312,6 +318,7 @@
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
@@ -319,6 +326,7 @@
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
       },
@@ -559,6 +567,42 @@
           "devices": "Urządzenia innych integracji (router, UniFi, ESPHome …) z adresem MAC.",
           "other_macs": "Rozdzielone przecinkami, na przykład AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Wszystko działa",
+        "description": "Logowanie działa, konto może odczytać wszystko, czego potrzebuje integracja, a SNMP odpowiada.\n\nOdczytano teraz: reguły zapory: {rules}, interfejsy: {interfaces}. Wersja API zapory: {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Wszystko działa",
+        "description": "Logowanie działa, a konto może odczytać wszystko, czego potrzebuje integracja. SNMP jest wyłączone w opcjach.\n\nOdczytano teraz: reguły zapory: {rules}, interfejsy: {interfaces}. Wersja API zapory: {version}."
+      },
+      "check_failed": {
+        "title": "Brak połączenia z zaporą",
+        "description": "Adres i logowanie zmienia się w menu integracji w **Skonfiguruj ponownie**. SNMP nie sprawdzono."
+      },
+      "check_rights": {
+        "title": "Kontu brakuje uprawnień",
+        "description": "Konto nie może odczytać tych obszarów zapory:\n\n{areas}\n\nNa zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw je na **Read-only**. Do przełączników potrzebne jest **Read-write**.\n\nJeśli ich nie potrzebujesz, wyłącz ich odpytywanie w opcjach danych i interwałów."
+      },
+      "check_unread": {
+        "title": "Zapora odpowiedziała nieoczekiwanie",
+        "description": "Zapora odrzuciła te typy obiektów z kodem nieznanym integracji:\n\n{types}\n\nPrzyczyną może być nowa wersja oprogramowania. Pobierz plik diagnostyczny z menu integracji i dołącz go do zgłoszenia na GitHubie."
+      },
+      "check_snmp_login": {
+        "title": "SNMP odrzuca logowanie",
+        "description": "Zapora odpowiada przez SNMP, ale nie przyjmuje użytkownika lub jego hasła. Sprawdź użytkownika na zaporze w **Administration > SNMP** i wpisz go ponownie w tych opcjach w **SNMP**."
+      },
+      "check_snmp_zone": {
+        "title": "SNMP nie odpowiada",
+        "description": "Home Assistant jest w strefie **{zone}**, a zapora nie zezwala tam na SNMP. Na zaporze otwórz **Administration > Device access** i zaznacz SNMP dla tej strefy."
+      },
+      "check_snmp_silent": {
+        "title": "SNMP nie odpowiada",
+        "description": "Sprawdź na zaporze, w tej kolejności:\n\n1. **Administration > SNMP**: agent SNMP jest włączony.\n2. Użytkownik lub społeczność zgadza się z tymi opcjami w **SNMP**. Przy błędnej społeczności lub haśle szyfrowania zapora milczy.\n3. Dozwolony adres to adres Home Assistant.\n4. **Administration > Device access**: SNMP jest dozwolone w strefie Home Assistant."
+      },
+      "check_untested": {
+        "title": "Ta wersja nie była jeszcze testowana",
+        "description": "Zapora podaje wersję API {version}. Nikt jeszcze nie wypróbował z nią integracji. Nic nie jest zablokowane.\n\nJeśli coś nie działa, pomoże plik diagnostyczny z menu integracji: dołącz go do zgłoszenia na GitHubie."
       }
     },
     "error": {
@@ -579,7 +623,15 @@
       "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
       "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
-      "write_needs_rights": "Konto utworzone przez Home Assistant może tylko odczytywać. Aby to zmienić, otwórz menu integracji, wybierz „Skonfiguruj ponownie”, a potem „Zmień, co może robić Home Assistant”."
+      "write_needs_rights": "Konto utworzone przez Home Assistant może tylko odczytywać. Aby to zmienić, otwórz menu integracji, wybierz „Skonfiguruj ponownie”, a potem „Zmień, co może robić Home Assistant”.",
+      "invalid_auth": "Zapora odrzuciła nazwę użytkownika lub hasło.",
+      "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
+      "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
+      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port."
+    },
+    "progress": {
+      "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
     }
   },
   "entity": {
@@ -926,11 +978,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: agent SNMP nie odpowiada",
-      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje community SNMPv1/v2c, którego nazwa odpowiada community ustawionemu w Home Assistant, a adres IP jest adresem Home Assistant.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nJeśli nie używasz SNMP, wyłącz je w opcjach integracji. Ten komunikat zniknie, gdy tylko agent odpowie."
+      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje community SNMPv1/v2c, którego nazwa odpowiada community ustawionemu w Home Assistant, a adres IP jest adresem Home Assistant.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nJeśli nie używasz SNMP, wyłącz je w opcjach integracji. Ten komunikat zniknie, gdy tylko agent odpowie.\n\nAby znaleźć przyczynę, otwórz opcje integracji i wybierz **Sprawdź połączenie**."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: agent SNMP nie odpowiada",
-      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie."
+      "description": "Agent SNMP urządzenia Sophos Firewall pod adresem {host} nie odpowiada od ponad 10 minut od uruchomienia integracji, więc wszystkie czujniki SNMP są niedostępne.\n\nSprawdź na zaporze:\n- **Administration > SNMP**: agent SNMP jest włączony i istnieje użytkownik SNMPv3 z włączonym **Accept queries**, o nazwie ustawionej w Home Assistant, z tym samym algorytmem i hasłem uwierzytelniania oraz tym samym algorytmem i hasłem szyfrowania. Jeśli hasło lub algorytm szyfrowania są błędne, zapora w ogóle nie odpowiada.\n- **Administration > Device access**: SNMP jest dozwolone dla strefy, w której znajduje się Home Assistant.\n\nAby zmienić użytkownika lub hasła, otwórz opcje integracji i wybierz **SNMP**. Jeśli nie używasz SNMP, wyłącz je tam. Ten komunikat zniknie, gdy tylko agent odpowie.\n\nAby znaleźć przyczynę, otwórz opcje integracji i wybierz **Sprawdź połączenie**."
     },
     "license_expiring": {
       "title": "{title}: subskrypcja {name} wygasa {date}",
@@ -1000,6 +1052,10 @@
     "account_leftover": {
       "title": "Na Sophos Firewall nadal jest konto, którego Home Assistant już nie używa",
       "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Usuń konto przed jego profilem. Następnie zignoruj ten komunikat."
+    },
+    "after_update": {
+      "title": "{title}: po aktualizacji coś przestało działać",
+      "description": "Na zaporze działa teraz {version}. Sprawdzenie połączenia wykryło coś, co nie działa.\n\nOtwórz opcje integracji i wybierz **Sprawdź połączenie**: zobaczysz, co jest nie tak i co zrobić. Ten komunikat zniknie, gdy sprawdzenie niczego nie wykryje."
     }
   },
   "services": {

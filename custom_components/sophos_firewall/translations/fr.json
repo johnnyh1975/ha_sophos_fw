@@ -247,6 +247,10 @@
           }
         },
         "description": "Home Assistant crée un nouveau compte avec les seuls droits nécessaires, le vérifie, puis l'utilise à la place de `{old_account}` :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n\nUn compte créé auparavant par Home Assistant est ensuite supprimé. Tout autre compte reste sur le pare-feu. En cas d'échec, rien ne change."
+      },
+      "untested": {
+        "title": "Cette version n'a pas encore été testée",
+        "description": "Le pare-feu indique la version d'API {version}. Personne n'a encore essayé l'intégration avec elle. Rien n'est bloqué.\n\nSi quelque chose ne fonctionne pas, le fichier de diagnostic du menu de l'intégration est utile : joignez-le à un ticket sur GitHub."
       }
     },
     "error": {
@@ -294,6 +298,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
@@ -301,6 +306,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
       },
@@ -312,6 +318,7 @@
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
@@ -319,6 +326,7 @@
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
@@ -559,6 +567,42 @@
           "devices": "Appareils d'autres intégrations (routeur, UniFi, ESPHome …) avec une adresse MAC.",
           "other_macs": "Séparées par des virgules, par exemple AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Tout fonctionne",
+        "description": "La connexion fonctionne, le compte peut lire tout ce dont l'intégration a besoin et SNMP répond.\n\nLu à l'instant : {rules} règles de pare-feu, {interfaces} interfaces. Version de l'API du pare-feu : {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Tout fonctionne",
+        "description": "La connexion fonctionne et le compte peut lire tout ce dont l'intégration a besoin. SNMP est désactivé dans les options.\n\nLu à l'instant : {rules} règles de pare-feu, {interfaces} interfaces. Version de l'API du pare-feu : {version}."
+      },
+      "check_failed": {
+        "title": "Pas de connexion au pare-feu",
+        "description": "L'adresse et l'identifiant se modifient dans le menu de l'intégration sous **Reconfigurer**. SNMP n'a pas été vérifié."
+      },
+      "check_rights": {
+        "title": "Il manque des droits au compte",
+        "description": "Le compte ne peut pas lire ces zones du pare-feu :\n\n{areas}\n\nSur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez-les sur **Read-only**. Pour les interrupteurs, il faut **Read-write**.\n\nSi vous n'en avez pas besoin, désactivez leur interrogation dans les options de données et d'intervalles."
+      },
+      "check_unread": {
+        "title": "Le pare-feu a répondu de façon inattendue",
+        "description": "Le pare-feu a refusé ces types d'objet avec un code que l'intégration ne connaît pas :\n\n{types}\n\nCela peut venir d'une nouvelle version du micrologiciel. Téléchargez le fichier de diagnostic depuis le menu de l'intégration et joignez-le à un ticket sur GitHub."
+      },
+      "check_snmp_login": {
+        "title": "SNMP refuse l'identifiant",
+        "description": "Le pare-feu répond via SNMP mais n'accepte pas l'utilisateur ou son mot de passe. Vérifiez l'utilisateur sur le pare-feu sous **Administration > SNMP** et saisissez-le à nouveau dans ces options sous **SNMP**."
+      },
+      "check_snmp_zone": {
+        "title": "SNMP ne répond pas",
+        "description": "Home Assistant se trouve dans la zone **{zone}**, où le pare-feu n'autorise pas SNMP. Sur le pare-feu, ouvrez **Administration > Device access** et cochez SNMP pour cette zone."
+      },
+      "check_snmp_silent": {
+        "title": "SNMP ne répond pas",
+        "description": "Vérifiez sur le pare-feu, dans cet ordre :\n\n1. **Administration > SNMP** : l'agent SNMP est activé.\n2. L'utilisateur ou la communauté correspond à ces options sous **SNMP**. Avec une communauté ou un mot de passe de chiffrement erroné, le pare-feu reste muet.\n3. L'adresse autorisée est celle de Home Assistant.\n4. **Administration > Device access** : SNMP est autorisé dans la zone de Home Assistant."
+      },
+      "check_untested": {
+        "title": "Cette version n'a pas encore été testée",
+        "description": "Le pare-feu indique la version d'API {version}. Personne n'a encore essayé l'intégration avec elle. Rien n'est bloqué.\n\nSi quelque chose ne fonctionne pas, le fichier de diagnostic du menu de l'intégration est utile : joignez-le à un ticket sur GitHub."
       }
     },
     "error": {
@@ -579,7 +623,15 @@
       "parental_bad_mac": "Pas une adresse MAC : {mac}",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
       "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
-      "write_needs_rights": "Le compte créé par Home Assistant ne peut que lire. Pour changer cela, ouvrez le menu de l'intégration, choisissez « Reconfigurer », puis « Modifier ce que Home Assistant peut faire »."
+      "write_needs_rights": "Le compte créé par Home Assistant ne peut que lire. Pour changer cela, ouvrez le menu de l'intégration, choisissez « Reconfigurer », puis « Modifier ce que Home Assistant peut faire ».",
+      "invalid_auth": "Le pare-feu a refusé le nom d'utilisateur ou le mot de passe.",
+      "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
+      "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
+      "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
+      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port."
+    },
+    "progress": {
+      "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
     }
   },
   "entity": {
@@ -926,11 +978,11 @@
     },
     "snmp_unreachable": {
       "title": "{title} : l'agent SNMP ne répond pas",
-      "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe une communauté SNMPv1/v2c dont le nom correspond à la communauté configurée dans Home Assistant et dont l'adresse IP est celle de Home Assistant.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nSi vous n'utilisez pas SNMP, désactivez-le dans les options de l'intégration. Ce message disparaît dès que l'agent répond."
+      "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe une communauté SNMPv1/v2c dont le nom correspond à la communauté configurée dans Home Assistant et dont l'adresse IP est celle de Home Assistant.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nSi vous n'utilisez pas SNMP, désactivez-le dans les options de l'intégration. Ce message disparaît dès que l'agent répond.\n\nPour trouver la cause, ouvrez les options de l'intégration et choisissez **Vérifier la connexion**."
     },
     "snmp_unreachable_v3": {
       "title": "{title} : l'agent SNMP ne répond pas",
-      "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond."
+      "description": "L'agent SNMP du Sophos Firewall à l'adresse {host} n'a pas répondu depuis plus de 10 minutes après le démarrage de l'intégration ; tous les capteurs SNMP sont donc indisponibles.\n\nVérifiez sur le pare-feu :\n- **Administration > SNMP** : l'agent SNMP est activé et il existe un utilisateur SNMPv3 avec **Accept queries** activé, le nom d'utilisateur configuré dans Home Assistant, le même algorithme et mot de passe d'authentification, et le même algorithme et mot de passe de chiffrement. Si le mot de passe ou l'algorithme de chiffrement est faux, le pare-feu ne répond pas du tout.\n- **Administration > Device access** : SNMP est autorisé pour la zone dans laquelle se trouve Home Assistant.\n\nPour modifier l'utilisateur ou les mots de passe, ouvrez les options de l'intégration et choisissez **SNMP**. Si vous n'utilisez pas SNMP, désactivez-le à cet endroit. Ce message disparaît dès que l'agent répond.\n\nPour trouver la cause, ouvrez les options de l'intégration et choisissez **Vérifier la connexion**."
     },
     "license_expiring": {
       "title": "{title} : l'abonnement {name} expire le {date}",
@@ -1000,6 +1052,10 @@
     "account_leftover": {
       "title": "Un compte que Home Assistant n'utilise plus est encore sur le Sophos Firewall",
       "description": "Home Assistant a créé ces objets sur le Sophos Firewall à {host} et n'en a plus besoin :\n\n{objects}\n\nSupprimez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Supprimez le compte avant son profil. Ignorez ensuite ce message."
+    },
+    "after_update": {
+      "title": "{title} : quelque chose ne fonctionne plus depuis la mise à jour",
+      "description": "Le pare-feu exécute maintenant {version}. Une vérification de la connexion a trouvé quelque chose qui ne fonctionne pas.\n\nOuvrez les options de l'intégration et choisissez **Vérifier la connexion** : la page indique le problème et la solution. Ce message disparaît dès que la vérification ne trouve plus rien."
     }
   },
   "services": {

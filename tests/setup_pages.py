@@ -37,9 +37,9 @@ def scope(**changes: Any) -> dict[str, Any]:
             "other_ways": {"way": way}, **changes}
 
 
-def check_texts(result: Any) -> None:
+def check_texts(result: Any, flow: str = "config") -> None:
     """Every page has its texts, every field a label, every placeholder a value."""
-    config = STRINGS["config"]
+    config = STRINGS[flow]
     if result["type"] is FlowResultType.SHOW_PROGRESS:
         assert result["progress_action"] in config["progress"]
     if result["type"] is FlowResultType.ABORT:

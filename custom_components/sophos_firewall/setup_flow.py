@@ -54,6 +54,7 @@ from .const import (
     DEFAULT_SNMP_PROTOCOL_NEW,
     DOMAIN,
     SNMP_V3,
+    TESTED_API_VERSIONS,
     XML_MAX_CONCURRENT_REQUESTS,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_FIREWALL_RULE,
@@ -283,6 +284,7 @@ class AccountSetupFlow(ConfigFlow):
         self._error = ""
         self._forgotten: CALLBACK_TYPE | None = None
         self._expired = False
+        self._said_untested = False
 
     # ── What the flow has to add ──────────────────────────────────────────────
 
@@ -624,9 +626,22 @@ class AccountSetupFlow(ConfigFlow):
         provisioner = self._finished()
         if provisioner is None:
             return self.async_abort(reason="setup_expired")
+        version = None if self._work is None else self._work.admin.api_version
+        if not self._said_untested and version not in TESTED_API_VERSIONS:
+            self._said_untested = True
+            return self.async_show_form(
+                step_id="untested", data_schema=vol.Schema({}),
+                description_placeholders={"version": version or "–"},
+            )
         if provisioner.plan.snmp_user is not None and not provisioner.outcome.snmp_works:
             return await self.async_step_snmp_missing()
         return await self.async_step_done()
+
+    async def async_step_untested(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Nobody ran the integration with this SFOS version yet; go on."""
+        return await self.async_step_result()
 
     def _finished(self) -> Provisioner | None:
         return None if self._expired or self._work is None else self._work.provisioner

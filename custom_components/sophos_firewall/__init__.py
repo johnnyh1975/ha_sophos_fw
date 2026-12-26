@@ -64,6 +64,7 @@ from .const import (
 )
 from . import certificate
 from . import session as xml_session
+from .connection_check import async_forget, async_watch_version
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .issues import (
     ISSUE_CERTIFICATE_PINNED,
@@ -179,6 +180,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         async_check_licenses(hass, entry, None)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
 
+    # Before the first refreshes: they tell the version.
+    await async_watch_version(hass, entry)
     _async_update_device(hass, entry)
     entry.async_on_unload(xml.async_add_listener(lambda: _async_update_device(hass, entry)))
     entry.async_create_background_task(
@@ -360,6 +363,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     async_clear_all_issues(hass, entry)
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
     hass.data.get(SLOTS, {}).pop(entry.entry_id, None)
+    await async_forget(hass, entry)
     if account := entry.data.get(CONF_ACCOUNT):
         async_report_account_left(hass, entry.data[CONF_HOST], account)
 

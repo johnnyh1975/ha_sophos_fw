@@ -21,6 +21,7 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import SophosConfigEntry
+from .connection_check import last_check
 from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
@@ -226,6 +227,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     runtime = entry.runtime_data
+    check = last_check(hass, entry)
     snmp: dict[str, Any] | None = None
     if runtime.snmp is not None:
         snmp = {
@@ -242,6 +244,9 @@ async def async_get_config_entry_diagnostics(
             },
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
+            # The last *Check the connection*; not run here, it takes up to a
+            # minute and would hold up the download.
+            "connection_check": None if check is None else check.as_diagnostics(),
         },
         TO_REDACT,
     )

@@ -247,6 +247,10 @@
           }
         },
         "description": "Home Assistant maakt een nieuw account aan met alleen de benodigde rechten, controleert het en gebruikt het daarna in plaats van `{old_account}`:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n\nEen eerder door Home Assistant aangemaakt account wordt daarna verwijderd. Elk ander account blijft op de firewall. Als er iets mislukt, verandert er niets."
+      },
+      "untested": {
+        "title": "Deze versie is nog niet getest",
+        "description": "De firewall meldt API-versie {version}. Niemand heeft de integratie hiermee nog geprobeerd. Er is niets geblokkeerd.\n\nWerkt iets niet, dan helpt het diagnosebestand uit het menu van de integratie: voeg het toe aan een issue op GitHub."
       }
     },
     "error": {
@@ -294,6 +298,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
@@ -301,6 +306,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
       },
@@ -312,6 +318,7 @@
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
@@ -319,6 +326,7 @@
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
       },
@@ -559,6 +567,42 @@
           "devices": "Apparaten van andere integraties (router, UniFi, ESPHome …) met een MAC-adres.",
           "other_macs": "Gescheiden door komma's, bijvoorbeeld AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Alles werkt",
+        "description": "De login werkt, het account mag alles lezen wat de integratie nodig heeft en SNMP antwoordt.\n\nZojuist gelezen: {rules} firewallregels, {interfaces} interfaces. API-versie van de firewall: {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Alles werkt",
+        "description": "De login werkt en het account mag alles lezen wat de integratie nodig heeft. SNMP staat uit in de opties.\n\nZojuist gelezen: {rules} firewallregels, {interfaces} interfaces. API-versie van de firewall: {version}."
+      },
+      "check_failed": {
+        "title": "Geen verbinding met de firewall",
+        "description": "Adres en login wijzig je in het menu van de integratie onder **Opnieuw configureren**. SNMP is niet gecontroleerd."
+      },
+      "check_rights": {
+        "title": "Het account mist rechten",
+        "description": "Het account mag deze onderdelen van de firewall niet lezen:\n\n{areas}\n\nOpen op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet ze op **Read-only**. Voor schakelaars is **Read-write** nodig.\n\nHeb je ze niet nodig, zet dan het opvragen uit in de opties voor gegevens en intervallen."
+      },
+      "check_unread": {
+        "title": "De firewall gaf een onverwacht antwoord",
+        "description": "De firewall weigerde deze objecttypen met een code die de integratie niet kent:\n\n{types}\n\nDit kan aan een nieuwe firmwareversie liggen. Download het diagnosebestand via het menu van de integratie en voeg het toe aan een issue op GitHub."
+      },
+      "check_snmp_login": {
+        "title": "SNMP weigert de login",
+        "description": "De firewall antwoordt via SNMP maar accepteert de gebruiker of het wachtwoord niet. Controleer de gebruiker op de firewall onder **Administration > SNMP** en vul hem opnieuw in bij deze opties onder **SNMP**."
+      },
+      "check_snmp_zone": {
+        "title": "SNMP antwoordt niet",
+        "description": "Home Assistant staat in de zone **{zone}**, en daar staat de firewall geen SNMP toe. Open op de firewall **Administration > Device access** en vink SNMP aan voor deze zone."
+      },
+      "check_snmp_silent": {
+        "title": "SNMP antwoordt niet",
+        "description": "Controleer op de firewall, in deze volgorde:\n\n1. **Administration > SNMP**: de SNMP-agent staat aan.\n2. De gebruiker of community komt overeen met deze opties onder **SNMP**. Bij een verkeerde community of verkeerd versleutelingswachtwoord zwijgt de firewall.\n3. Het toegestane adres is dat van Home Assistant.\n4. **Administration > Device access**: SNMP is toegestaan in de zone van Home Assistant."
+      },
+      "check_untested": {
+        "title": "Deze versie is nog niet getest",
+        "description": "De firewall meldt API-versie {version}. Niemand heeft de integratie hiermee nog geprobeerd. Er is niets geblokkeerd.\n\nWerkt iets niet, dan helpt het diagnosebestand uit het menu van de integratie: voeg het toe aan een issue op GitHub."
       }
     },
     "error": {
@@ -579,7 +623,15 @@
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
       "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
-      "write_needs_rights": "Het account dat Home Assistant heeft aangemaakt mag alleen lezen. Open om dat te wijzigen het menu van de integratie, kies ‘Opnieuw configureren’ en daarna ‘Wijzigen wat Home Assistant mag’."
+      "write_needs_rights": "Het account dat Home Assistant heeft aangemaakt mag alleen lezen. Open om dat te wijzigen het menu van de integratie, kies ‘Opnieuw configureren’ en daarna ‘Wijzigen wat Home Assistant mag’.",
+      "invalid_auth": "De firewall heeft de gebruikersnaam of het wachtwoord geweigerd.",
+      "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
+      "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
+      "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
+      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort."
+    },
+    "progress": {
+      "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
     }
   },
   "entity": {
@@ -926,11 +978,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: SNMP-agent reageert niet",
-      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv1/v2c-community waarvan de naam overeenkomt met de community die in Home Assistant is ingesteld en waarvan het IP-adres dat van Home Assistant is.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nGebruik je geen SNMP, schakel het dan uit in de opties van de integratie. Deze melding verdwijnt zodra de agent reageert."
+      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv1/v2c-community waarvan de naam overeenkomt met de community die in Home Assistant is ingesteld en waarvan het IP-adres dat van Home Assistant is.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nGebruik je geen SNMP, schakel het dan uit in de opties van de integratie. Deze melding verdwijnt zodra de agent reageert.\n\nOpen om de oorzaak te vinden de opties van de integratie en kies **Verbinding controleren**."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-agent reageert niet",
-      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv3-gebruiker met **Accept queries** ingeschakeld, de gebruikersnaam die in Home Assistant is ingesteld, hetzelfde authenticatie-algoritme en -wachtwoord en hetzelfde versleutelingsalgoritme en -wachtwoord. Is het versleutelingswachtwoord of -algoritme fout, dan antwoordt de firewall helemaal niet.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nOm de gebruiker of de wachtwoorden te wijzigen, open je de opties van de integratie en kies je **SNMP**. Gebruik je geen SNMP, schakel het daar dan uit. Deze melding verdwijnt zodra de agent reageert."
+      "description": "De SNMP-agent van de Sophos Firewall op {host} reageert sinds de start van de integratie al meer dan 10 minuten niet, dus alle SNMP-sensoren zijn niet beschikbaar.\n\nControleer op de firewall:\n- **Administration > SNMP**: de SNMP-agent is ingeschakeld en er bestaat een SNMPv3-gebruiker met **Accept queries** ingeschakeld, de gebruikersnaam die in Home Assistant is ingesteld, hetzelfde authenticatie-algoritme en -wachtwoord en hetzelfde versleutelingsalgoritme en -wachtwoord. Is het versleutelingswachtwoord of -algoritme fout, dan antwoordt de firewall helemaal niet.\n- **Administration > Device access**: SNMP is toegestaan voor de zone waarin Home Assistant zich bevindt.\n\nOm de gebruiker of de wachtwoorden te wijzigen, open je de opties van de integratie en kies je **SNMP**. Gebruik je geen SNMP, schakel het daar dan uit. Deze melding verdwijnt zodra de agent reageert.\n\nOpen om de oorzaak te vinden de opties van de integratie en kies **Verbinding controleren**."
     },
     "license_expiring": {
       "title": "{title}: abonnement {name} verloopt op {date}",
@@ -1000,6 +1052,10 @@
     "account_leftover": {
       "title": "Op de Sophos Firewall staat nog een account dat Home Assistant niet meer gebruikt",
       "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Verwijder het account vóór het profiel. Negeer daarna deze melding."
+    },
+    "after_update": {
+      "title": "{title}: sinds de update werkt er iets niet meer",
+      "description": "Op de firewall draait nu {version}. Een controle van de verbinding vond iets dat niet werkt.\n\nOpen de opties van de integratie en kies **Verbinding controleren**: daar staat wat er mis is en wat je kunt doen. Deze melding verdwijnt zodra de controle niets meer vindt."
     }
   },
   "services": {
