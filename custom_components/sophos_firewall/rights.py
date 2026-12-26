@@ -12,13 +12,15 @@ The backup was measured on SFOS 22.0.3 only.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
+    CONF_ACCOUNT_NAME,
     CONF_WRITE_ACCESS,
     XML_TAG_BACKUP_NOW,
     XML_TAG_DHCP_SERVER,
@@ -128,9 +130,19 @@ def may_change(entry: ConfigEntry, function: WriteFunction) -> bool:
     return entry.options.get(CONF_WRITE_ACCESS, False) and not lacks_right(entry, function)
 
 
+def own_account(entry: ConfigEntry) -> Mapping[str, Any] | None:
+    """The account the setup created, if the entry logs in with it.
+
+    After a change to another login the entry may still hold the names of
+    other objects of the setup, the SNMP user for example.
+    """
+    account: Mapping[str, Any] | None = entry.data.get(CONF_ACCOUNT)
+    return account if account and account[CONF_ACCOUNT_NAME] else None
+
+
 def lacks_right(entry: ConfigEntry, function: WriteFunction) -> bool:
     """Whether the account the setup created was made without this right."""
-    account = entry.data.get(CONF_ACCOUNT)
+    account = own_account(entry)
     return account is not None and function not in account[CONF_ACCOUNT_FUNCTIONS]
 
 

@@ -144,11 +144,12 @@
               "address": "This Home Assistant's IPv4 address"
             },
             "data_description": {
-              "address": "The account and the SNMP user accept only this address. In a container or behind another router, enter the one the firewall sees."
+              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees."
             }
           },
           "other_ways": {
             "name": "Other ways",
+            "description": "With the last two, none of the choices above apply.",
             "data": {
               "way": "How to go on"
             }
@@ -181,7 +182,7 @@
       },
       "snmp_missing": {
         "title": "SNMP does not answer yet",
-        "description": "The account works, SNMP does not:\n\n{error}\n\nUsually SNMP is not allowed in the zone Home Assistant ({address}) is in. Choose that zone to allow SNMP there, or finish without SNMP. The SNMP user stays, so you can turn SNMP on later in the integration's options.",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nUsually SNMP is not allowed in the zone Home Assistant ({address}) is in. Choose that zone to allow SNMP there, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
         "data": {
           "next": "How to go on",
           "zone": "Allow SNMP in this zone"
@@ -189,11 +190,11 @@
       },
       "done": {
         "title": "Ready",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nSubmit to finish. If you close the dialog instead, Home Assistant removes everything it created."
+        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
       },
       "done_rights": {
         "title": "Ready, with gaps",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}\n\nSubmit to finish. If you close the dialog instead, Home Assistant removes everything it created."
+        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
       },
       "admin_login": {
         "title": "Administrator login",
@@ -244,7 +245,7 @@
               "address": "This Home Assistant's IPv4 address"
             },
             "data_description": {
-              "address": "The account and the SNMP user accept only this address. In a container or behind another router, enter the one the firewall sees."
+              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees."
             }
           }
         },
@@ -274,8 +275,10 @@
       "already_configured": "This firewall is already configured.",
       "reauth_successful": "Re-authentication successful.",
       "reconfigure_successful": "Connection updated.",
-      "setup_expired": "The setup was left open too long, so Home Assistant removed the account it had created. Start again.",
-      "account_removed": "The firewall is being removed from Home Assistant. If something could not be removed from the firewall, a message under Settings > Repairs names it."
+      "setup_expired": "This dialog is no longer active. If it had created something on the firewall, Home Assistant takes it back. Start again.",
+      "account_removed": "The firewall is being removed from Home Assistant. If something could not be removed from the firewall, a message under Settings > Repairs names it.",
+      "already_in_progress": "The setup of this firewall is already open in another dialog. Finish or close that one first.",
+      "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall."
     },
     "create_entry": {
       "with_snmp": "Connected to {name} with {snmp}.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
@@ -288,7 +291,8 @@
       "check_account": "Logging in with the new account and checking its rights.",
       "set_up_snmp": "Setting up SNMP and waiting for its first answer.",
       "undo": "Something failed. Taking back what was created.",
-      "remove_account": "Removing the account from the firewall."
+      "remove_account": "Removing the account from the firewall.",
+      "take_back_snmp": "Taking back the SNMP user and the changes for SNMP."
     }
   },
   "options": {
@@ -1057,7 +1061,7 @@
     },
     "setup_leftover": {
       "title": "Left over from the setup of the Sophos Firewall",
-      "description": "The setup for the Sophos Firewall at {host} was not finished. Home Assistant could not take back these changes:\n\n{objects}\n\nRemove or reset them in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. Then ignore this message."
+      "description": "During a setup, Home Assistant made changes to the Sophos Firewall at {host} that it does not need. It could not take these back, for example because it was stopped or the firewall did not answer:\n\n{objects}\n\nSome of them may not be there. Remove or reset the others in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. Then ignore this message."
     },
     "full_admin": {
       "title": "{title}: Home Assistant uses a full administrator",

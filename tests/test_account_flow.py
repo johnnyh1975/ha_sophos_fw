@@ -1,25 +1,47 @@
 """An account of our own for a firewall that is already set up (#233)."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState, OperationNotAllowed
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
+from custom_components.sophos_firewall import setup_flow
 from custom_components.sophos_firewall.const import DOMAIN
-from custom_components.sophos_firewall.issues import ISSUE_FULL_ADMIN, issue_id
+from custom_components.sophos_firewall.issues import (
+    ISSUE_CERTIFICATE_PINNED,
+    ISSUE_FULL_ADMIN,
+    async_raise_issue,
+    issue_id,
+)
 from custom_components.sophos_firewall.sophos_client import SophosClient, SophosTimeoutError
 
 from .conftest import KEYS, make_entry, setup_entry, start_reconfigure
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, USERNAME, FakeSophosApi
-from .setup_pages import ALL, HERE, STRINGS, check_texts, close, names, next_page
+from .setup_pages import (
+    ALL,
+    HERE,
+    STRINGS,
+    check_texts,
+    close,
+    close_during,
+    names,
+    next_page,
+)
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
@@ -438,3 +460,233 @@ async def test_unreadable_rights_raise_no_notice(
         await _settle(hass)
     assert entry.state is ConfigEntryState.LOADED
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id(ISSUE_FULL_ADMIN, entry)) is None
+
+
+# ── Hardening ────────────────────────────────────────────────────────────────
+
+
+async def test_the_certificate_comes_before_the_administrators_password(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """An entry from before 1.5.0 pinned the first certificate it met: nobody
+    compared it, so the password must not go there unasked."""
+    entry = await _own_account(hass, xml_api)
+    async_raise_issue(hass, entry, ISSUE_CERTIFICATE_PINNED, fingerprint="AA", command="x")
+    result = await _open(hass, entry, "change_account")
+    sent = len(xml_api.requests)
+    result = await next_page(hass, result, ADMIN)
+    assert result["step_id"] == "certificate"
+    assert len(xml_api.requests) == sent
+    result = await next_page(hass, result, {})
+    assert result["step_id"] == "scope_existing"
+    assert ir.async_get(hass).async_get_issue(
+        DOMAIN, issue_id(ISSUE_CERTIFICATE_PINNED, entry)
+    ) is None
+    await close(hass, result)
+    # From now on it is confirmed.
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    assert result["step_id"] == "scope_existing"
+    await close(hass, result)
+
+
+async def test_another_certificate_is_shown_and_stored(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    result = await _open(hass, entry, "change_account")
+    xml_api.certificate_sha256 = "ab" * 32
+    result = await next_page(hass, result, ADMIN)
+    assert result["step_id"] == "certificate"
+    result = await next_page(hass, result, {})
+    result = await next_page(hass, result, _scope())
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.data["certificate_sha256"] == "ab" * 32
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_verification_turned_on_drops_the_pin(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    async_raise_issue(hass, entry, ISSUE_CERTIFICATE_PINNED, fingerprint="AA", command="x")
+    xml_api.certificate_verifies = True
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    assert result["step_id"] == "certificate_trusted"
+    result = await next_page(hass, result, {"verify_ssl": True})
+    result = await next_page(hass, result, _scope())
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.data["verify_ssl"]
+    assert "certificate_sha256" not in entry.data
+
+
+async def test_unreachable_at_the_certificate(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = await _own_account(hass, xml_api)
+    async_raise_issue(hass, entry, ISSUE_CERTIFICATE_PINNED, fingerprint="AA", command="x")
+    result = await _open(hass, entry, "remove_account")
+    xml_api.handshake_fails = True
+    result = await next_page(hass, result, ADMIN)
+    assert result["step_id"] == "remove_account"
+    assert result["errors"] == {"base": "cannot_connect"}
+    # The password is not sent back to the browser.
+    assert PASSWORD not in str([key.description for key in result["data_schema"].schema])
+    await close(hass, result)
+
+
+@pytest.mark.parametrize("page", ["change_account", "remove_account"])
+async def test_closed_during_the_administrators_login(
+    hass: HomeAssistant, xml_api: FakeSophosApi, page: str
+) -> None:
+    """Above all it must not remove the account and the entry."""
+    entry = await _own_account(hass, xml_api)
+    before = names(xml_api)
+    result = await _open(hass, entry, page)
+    xml_api.delay = 0.1
+    await close_during(hass, result, ADMIN)
+    xml_api.delay = 0
+    await _settle(hass)
+    assert hass.config_entries.async_get_entry(entry.entry_id) is entry
+    assert entry.state is ConfigEntryState.LOADED
+    assert names(xml_api) == before
+    assert "account" in entry.data
+
+
+async def test_given_up_login_dialog_asks_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    entry.async_start_reauth(hass)
+    await _settle(hass)
+    [flow] = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"])
+    result = await next_page(hass, result, ADMIN)
+    assert result["step_id"] == "scope_existing"
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1)
+    )
+    await _settle(hass)
+    [again] = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert again["flow_id"] != flow["flow_id"]
+    assert again["step_id"] == "reauth_account"
+
+
+async def test_options_opened_before_do_not_come_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Saving an older dialog keeps what Reconfigure stored meanwhile."""
+    entry = await _own_account(hass, xml_api)
+    flow = hass.config_entries.options
+    options = await flow.async_init(entry.entry_id)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope(mode="switch"))
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.options["write_access"]
+    options = await flow.async_configure(options["flow_id"], {"next_step_id": "save"})
+    await _settle(hass)
+    assert entry.options["write_access"]
+    options = await flow.async_init(entry.entry_id)
+    dialog = flow._progress[options["flow_id"]]  # noqa: SLF001
+    dialog._before = {"write_access": False, "gone": 1, "poll_nat": True}  # noqa: SLF001
+    dialog._working = {"write_access": False, "poll_nat": False, "new": 2}  # noqa: SLF001
+    assert dialog._merged() == {  # noqa: SLF001
+        **entry.options, "poll_nat": False, "new": 2,
+    }
+    flow.async_abort(options["flow_id"])
+
+
+async def test_firewall_deleted_while_the_dialog_is_open(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope())
+    assert result["step_id"] == "done"
+    await hass.config_entries.async_remove(entry.entry_id)
+    with contextlib.suppress(UnknownFlow):  # some versions end the dialog themselves
+        result = await next_page(hass, result, {})
+        assert result["reason"] == "entry_removed"
+    await _settle(hass)
+    assert "homeassistant-2" not in names(xml_api)["User"]
+    assert "Error removing" not in caplog.text
+
+
+async def test_firewall_deleted_while_its_account_is_removed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    result = await _open(hass, entry, "remove_account")
+    xml_api.delay = 0.02
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], ADMIN)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await _settle(hass)
+    assert "homeassistant" not in names(xml_api)["User"]
+    assert "Error removing" not in caplog.text
+    assert not _leftovers(hass)
+
+
+async def test_remove_while_the_entry_is_being_set_up(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Home Assistant refuses to unload it then; the account goes all the same."""
+    entry = await _own_account(hass, xml_api)
+    result = await _open(hass, entry, "remove_account")
+    unload = hass.config_entries.async_unload
+    refusals = [OperationNotAllowed]
+
+    async def busy(entry_id: str, **kwargs: Any) -> bool:
+        if refusals:
+            raise refusals.pop()
+        return await unload(entry_id, **kwargs)
+
+    with patch.object(hass.config_entries, "async_unload", busy):
+        result = await next_page(hass, result, ADMIN)
+    assert result["reason"] == "account_removed"
+    assert not refusals
+    await _settle(hass)
+    assert "homeassistant" not in names(xml_api)["User"]
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+
+
+async def test_other_login_by_hand_keeps_the_snmp_user_in_use(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    entry = await _own_account(hass, xml_api, **{**SNMP_KEYS, "snmp_enabled": True})
+    result = await _open(hass, entry, "reconfigure_connection")
+    await next_page(hass, result, {"host": HOST, "port": 4444, "verify_ssl": False, **ADMIN})
+    await _settle(hass)
+    [issue] = _leftovers(hass)
+    assert issue.translation_placeholders["objects"].splitlines() == [
+        "- User: homeassistant", "- AdministrationProfile: Home Assistant",
+    ]
+    # It is no account of ours, but its SNMP user still is.
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["menu_options"] == ["reconfigure_connection", "new_account"]
+    await close(hass, result)
+    result = await next_page(hass, await _open(hass, entry, "new_account"), ADMIN)
+    result = await next_page(hass, result, _scope())
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.data["account"]["account_snmp_user"] == "homeassistant"
+    assert entry.data["account"]["account_name"] == "homeassistant-2"
+
+
+async def test_a_stop_while_the_old_account_goes(
+    hass: HomeAssistant, xml_api: FakeSophosApi, hass_storage: dict[str, Any]
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope())
+    xml_api.delay = 0.05
+    await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    while ("remove", "User") not in xml_api.requests:
+        await asyncio.sleep(0.01)
+    [record] = hass_storage[f"{DOMAIN}.setup"]["data"].values()
+    assert record["text"] == "account_leftover"
+    assert record["objects"] == [
+        ["User", "homeassistant"], ["AdministrationProfile", "Home Assistant"],
+    ]
+    xml_api.delay = 0
+    await _settle(hass)
+    assert hass_storage[f"{DOMAIN}.setup"]["data"] == {}

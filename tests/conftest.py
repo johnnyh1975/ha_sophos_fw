@@ -39,6 +39,12 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 
 
 @pytest.fixture(autouse=True)
+def storage(hass_storage: dict[str, Any]) -> dict[str, Any]:
+    """Home Assistant's .storage in memory: nothing goes from test to test."""
+    return hass_storage
+
+
+@pytest.fixture(autouse=True)
 def fast_snmp() -> Generator[None]:
     """Shrink SNMP timeouts so timeout tests take about a second."""
     with (
