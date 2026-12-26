@@ -20,6 +20,9 @@ pytest-homeassistant-custom-component==0.13.375  # pins homeassistant==2026.10.2
 # (homeassistant/components/snmp/manifest.json at 2026.10.2), #57.
 pysnmp==7.1.27
 
+# The syslog receiver (#125), the exact version of manifest.json.
+aio-syslog-netflow==1.5.0
+
 # Bluetooth library of HA's bluetooth integration. Home Assistant pins it only
 # in package_constraints, which pip does not apply here, so pip took the newest.
 # habluetooth 10.0.0 (20.12.2026) removed habluetooth.util.recover_adapter,

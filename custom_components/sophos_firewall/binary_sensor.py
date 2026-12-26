@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import SophosConfigEntry
 from .const import (
     CONF_SNMP_ENABLED,
-    CONF_WRITE_ACCESS,
+    CONF_SYSLOG_ENABLED,
     EP_FIREWALL_RULES,
     EP_HA,
     EP_HEALTH,
@@ -33,6 +33,7 @@ from .const import (
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .entity import (
     DynamicFamily,
+    SophosEntity,
     SophosSnmpEntity,
     SophosXmlEntity,
     async_add_static_entities,
@@ -52,8 +53,12 @@ from .models import (
     VpnTunnel,
     WirelessNetwork,
 )
+from .rights import WriteFunction, may_change
+from .syslog_receiver import SyslogReceiver
 
 PARALLEL_UPDATES = 0
+
+SYSLOG_RECEPTION = "syslog_reception"
 
 
 async def async_setup_entry(
@@ -63,7 +68,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary sensors."""
     runtime = entry.runtime_data
-    write_access: bool = entry.options.get(CONF_WRITE_ACCESS, False)
 
     xml_families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
         DynamicFamily(
@@ -75,12 +79,11 @@ async def async_setup_entry(
             "natfwd_", EP_NAT_RULES, lambda d: nat_items(d.nat_rules), SophosPortForwardSensor,
         ),
     ]
-    if write_access:
-        # The switch platform owns firewall rules; drop read-only rule sensors
-        # left over from before write access was enabled (configuration-driven,
-        # so removing the whole family is safe).
-        for prefix in ("fwrule_", "wlan_"):
-            async_remove_stale_entities(hass, entry, "binary_sensor", prefix, (), remove_all=True)
+    # What Home Assistant may change is a switch instead; drop the read-only
+    # sensors left over from before (configuration-driven, so removing the
+    # whole family is safe).
+    if may_change(entry, WriteFunction.RULES):
+        async_remove_stale_entities(hass, entry, "binary_sensor", "fwrule_", (), remove_all=True)
     else:
         xml_families.append(
             DynamicFamily(
@@ -88,6 +91,9 @@ async def async_setup_entry(
                 lambda d: _keyed("fwrule_", d.firewall_rules), SophosFirewallRuleSensor,
             )
         )
+    if may_change(entry, WriteFunction.WIRELESS):
+        async_remove_stale_entities(hass, entry, "binary_sensor", "wlan_", (), remove_all=True)
+    else:
         xml_families.append(
             DynamicFamily(
                 "wlan_", EP_WIRELESS,
@@ -97,6 +103,11 @@ async def async_setup_entry(
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "binary_sensor", async_add_entities, xml_families
     )
+
+    if not entry.options.get(CONF_SYSLOG_ENABLED, False):
+        async_remove_entities(hass, entry, "binary_sensor", [SYSLOG_RECEPTION])
+    elif runtime.syslog is not None:
+        async_add_entities([SophosSyslogSensor(runtime.xml, runtime.syslog)])
 
     if (snmp := runtime.snmp) is None:
         if not entry.options.get(CONF_SNMP_ENABLED, False):
@@ -315,6 +326,34 @@ class SophosPortForwardSensor(SophosXmlEntity, BinarySensorEntity):
                 {"name": r.name, "kind": r.kind, "enabled": r.enabled} for r in item.rules
             ],
         }
+
+
+# ── Syslog ────────────────────────────────────────────────────────────────────
+
+
+class SophosSyslogSensor(SophosEntity[SophosXmlCoordinator], BinarySensorEntity):
+    """Whether the firewall's syslog arrives (#125)."""
+
+    _attr_translation_key = "syslog_reception"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: SophosXmlCoordinator, syslog: SyslogReceiver) -> None:
+        super().__init__(coordinator, SYSLOG_RECEPTION, None)
+        self._syslog = syslog
+
+    @property
+    def available(self) -> bool:
+        """Syslog arrives whether or not the XML API answers."""
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._syslog.async_on_reception(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool | None:
+        return self._syslog.receiving
 
 
 # ── SNMP entities ─────────────────────────────────────────────────────────────

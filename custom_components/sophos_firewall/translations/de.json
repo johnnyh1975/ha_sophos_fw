@@ -14,14 +14,14 @@
         "data_description": {
           "host": "IP-Adresse oder Hostname der Firewall. Eine eingefügte Adresse wie https://firewall:4444 setzt auch den Port.",
           "port": "Port der Web-Admin-Konsole bzw. der XML-API, meist 4444.",
-          "username": "Ein Firewall-Administrator. Empfohlen: ein eigener API-Administrator mit Nur-Lese-Profil (Lesen/Schreiben nur mit aktiviertem Schreibzugriff).",
+          "username": "Ein Firewall-Administrator. Mit einem vollen Administrator legt Home Assistant ein eigenes, eingeschränktes Konto an und vergisst diesen Login. Ein für Home Assistant angelegtes Konto benutzt es selbst.",
           "password": "Passwort dieses Administrators.",
           "verify_ssl": "Beim selbstsignierten Zertifikat der Firewall ausgeschaltet lassen. Einschalten, wenn die Firewall ein von Home Assistant vertrautes Zertifikat nutzt."
         }
       },
       "certificate": {
         "title": "Zertifikat der Firewall bestätigen",
-        "description": "„TLS-Zertifikat prüfen“ ist aus, darum erkennt Home Assistant die Firewall unter {host} stattdessen an ihrem Zertifikat. Die Firewall zeigt dieses Zertifikat:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es überein, absenden. Home Assistant merkt sich dieses Zertifikat und verbindet sich nur mit einer Firewall, die es zeigt."
+        "description": "„TLS-Zertifikat prüfen“ ist aus, darum erkennt Home Assistant die Firewall unter {host} stattdessen an ihrem Zertifikat. Die Firewall zeigt dieses Zertifikat:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: Manche Versionen zeigen es in der Web-Admin-Konsole unter **Zertifikate** beim ApplianceCertificate. Zeigt deine es nicht, diesen Befehl auf einem Computer im Netz der Firewall ausführen, nicht auf diesem Home Assistant:\n\n`{command}`\n\nStimmt es überein, absenden. Home Assistant merkt sich dieses Zertifikat und verbindet sich nur mit einer Firewall, die es zeigt."
       },
       "certificate_trusted": {
         "title": "Home Assistant vertraut dem Zertifikat der Firewall",
@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Neu konfigurieren",
+        "description": "Entitäten und ihre Historie bleiben erhalten.",
+        "menu_options": {
+          "reconfigure_connection": "Verbindung ändern",
+          "new_account": "Home Assistant ein eigenes Konto anlegen lassen",
+          "change_account": "Ändern, was Home Assistant darf",
+          "remove_account": "Integration und ihr Konto entfernen"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Adresse, Port, Zertifikat oder ein anderer Login.",
+          "new_account": "Nur mit den nötigen Rechten. Fragt einmal nach einem Administrator.",
+          "change_account": "Gibt dem Konto auch ein neues Passwort. Fragt einmal nach einem Administrator.",
+          "remove_account": "Löscht diese Firewall aus Home Assistant und das Konto von der Firewall."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Verbindung ändern",
         "description": "Verbindungseinstellungen der Firewall, derzeit unter {host}. Entitäten und ihre Historie bleiben erhalten.",
         "data": {
@@ -99,6 +115,144 @@
           "password": "Leer lassen, um das gespeicherte Passwort zu behalten.",
           "verify_ssl": "Beim selbstsignierten Zertifikat der Firewall ausgeschaltet lassen. Einschalten, wenn die Firewall ein von Home Assistant vertrautes Zertifikat nutzt."
         }
+      },
+      "api_blocked": {
+        "title": "Die Firewall erlaubt den API-Zugriff noch nicht",
+        "description": "Die Firewall unter {host} antwortet, aber nicht diesem Home Assistant. In ihrer Web-Admin-Konsole **Sicherung & Firmware > API** öffnen, die API einschalten und diese Adresse eintragen:\n\n`{address}`\n\nLäuft Home Assistant in einem Container oder hinter einem weiteren Router, sieht die Firewall möglicherweise eine andere Adresse. Danach absenden: Home Assistant versucht es mit den eingegebenen Daten erneut."
+      },
+      "scope": {
+        "title": "Was darf Home Assistant?",
+        "description": "Dieser Login ist ein voller Administrator. Home Assistant benutzt ihn nur für diese Einrichtung und speichert ihn nicht. Es legt ein eigenes Konto an, das nur die nötigen Rechte hat:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n- SNMPv3-Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist\n\nHome Assistant erzeugt die Passwörter und bewahrt sie auf. Schlägt etwas fehl, entfernt es das Angelegte wieder.",
+        "data": {
+          "mode": "Home Assistant darf",
+          "allow_zone": "SNMP in der Zone {zone} erlauben"
+        },
+        "data_description": {
+          "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht."
+        },
+        "sections": {
+          "details": {
+            "name": "Einzelheiten",
+            "description": "Die Schalter zählen nur, wenn Home Assistant auch schalten darf. Eine weggelassene Funktion lässt sich später mit einem Administrator-Login ergänzen.",
+            "data": {
+              "rules": "Firewall- und NAT-Regeln, Jugendschutz",
+              "objects": "IP-Host-Gruppen und MAC-Listen",
+              "web_filter": "Webfilter und URL-Gruppen",
+              "wireless": "WLAN-Netze",
+              "vpn": "VPN-Verbindungen",
+              "backup": "Sicherung der Firewall starten",
+              "address": "IPv4-Adresse dieses Home Assistant"
+            },
+            "data_description": {
+              "address": "Konto und SNMP-Benutzer nehmen nur diese Adresse an. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht."
+            }
+          },
+          "other_ways": {
+            "name": "Andere Wege",
+            "data": {
+              "way": "Wie es weitergeht"
+            }
+          }
+        }
+      },
+      "refused": {
+        "title": "Das Konto konnte nicht angelegt werden",
+        "description": "Die Firewall hat geantwortet:\n\n{error}\n\nHome Assistant hat das bereits Angelegte zurückgenommen. Ließ sich etwas nicht entfernen, nennt es eine Meldung unter **Einstellungen > Reparaturen**.",
+        "menu_options": {
+          "look_again": "Erneut versuchen",
+          "own_account": "Ein selbst angelegtes Konto benutzen"
+        }
+      },
+      "refused_login": {
+        "title": "Das neue Konto kann sich nicht anmelden",
+        "description": "Die Firewall hat das Konto angelegt, aber seine Anmeldung abgelehnt. Wahrscheinlichste Ursache: Sie sieht Home Assistant unter einer anderen Adresse als {address}, etwa wegen eines Container-Netzes oder eines weiteren Routers. Die Protokollansicht der Firewall (**Admin**-Ereignisse) zeigt die Adresse der abgelehnten Anmeldung.\n\nHome Assistant hat das bereits Angelegte zurückgenommen. Erneut versuchen und diese Adresse unter **Einzelheiten** eintragen.",
+        "menu_options": {
+          "look_again": "Erneut versuchen",
+          "own_account": "Ein selbst angelegtes Konto benutzen"
+        }
+      },
+      "own_account": {
+        "title": "Eigenes Konto",
+        "description": "Den Administrator eingeben, der auf der Firewall für Home Assistant angelegt wurde. Der Login von vorher wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "snmp_missing": {
+        "title": "SNMP antwortet noch nicht",
+        "description": "Das Konto funktioniert, SNMP nicht:\n\n{error}\n\nMeist ist SNMP in der Zone nicht erlaubt, in der Home Assistant ({address}) ist. Diese Zone auswählen, um SNMP dort zu erlauben, oder ohne SNMP abschließen. Der SNMP-Benutzer bleibt, SNMP lässt sich also später in den Optionen der Integration einschalten.",
+        "data": {
+          "next": "Wie es weitergeht",
+          "zone": "SNMP in dieser Zone erlauben"
+        }
+      },
+      "done": {
+        "title": "Fertig",
+        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen, entfernt Home Assistant alles Angelegte wieder."
+      },
+      "done_rights": {
+        "title": "Fertig, mit Lücken",
+        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen, entfernt Home Assistant alles Angelegte wieder."
+      },
+      "admin_login": {
+        "title": "Administrator-Login",
+        "description": "Einen vollen Administrator der Firewall unter {host} eingeben. Home Assistant benutzt diesen Login nur jetzt und speichert ihn nicht. Auf der nächsten Seite wird gewählt, was Home Assistant darf.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "reauth_account": {
+        "title": "Das Konto muss erneuert werden",
+        "description": "Die Firewall unter {host} nimmt das Konto `{account}` nicht mehr an, das Home Assistant für sich angelegt hat. Es wurde dort geändert oder gelöscht, oder Home Assistant hat eine neue Adresse.\n\nEinen vollen Administrator eingeben. Home Assistant benutzt diesen Login nur jetzt und speichert ihn nicht. Es legt ein neues Konto an und entfernt das alte.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "remove_account": {
+        "title": "Integration und ihr Konto entfernen",
+        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil und seinen SNMP-Benutzer von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "scope_existing": {
+        "title": "Was darf Home Assistant?",
+        "data": {
+          "mode": "Home Assistant darf",
+          "allow_zone": "SNMP in der Zone {zone} erlauben",
+          "snmp": "Auch einen SNMPv3-Benutzer anlegen"
+        },
+        "data_description": {
+          "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist."
+        },
+        "sections": {
+          "details": {
+            "name": "Einzelheiten",
+            "description": "Die Schalter zählen nur, wenn Home Assistant auch schalten darf. Eine weggelassene Funktion lässt sich später mit einem Administrator-Login ergänzen.",
+            "data": {
+              "rules": "Firewall- und NAT-Regeln, Jugendschutz",
+              "objects": "IP-Host-Gruppen und MAC-Listen",
+              "web_filter": "Webfilter und URL-Gruppen",
+              "wireless": "WLAN-Netze",
+              "vpn": "VPN-Verbindungen",
+              "backup": "Sicherung der Firewall starten",
+              "address": "IPv4-Adresse dieses Home Assistant"
+            },
+            "data_description": {
+              "address": "Konto und SNMP-Benutzer nehmen nur diese Adresse an. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht."
+            }
+          }
+        },
+        "description": "Home Assistant legt ein neues Konto an, das nur die nötigen Rechte hat, prüft es und benutzt es danach statt `{old_account}`:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n\nEin früher von Home Assistant angelegtes Konto wird danach entfernt. Jedes andere Konto bleibt auf der Firewall. Schlägt etwas fehl, ändert sich nichts."
+      },
+      "untested": {
+        "title": "Diese Version wurde noch nicht getestet",
+        "description": "Die Firewall meldet die API-Version {version}. Mit ihr hat die Integration noch niemand ausprobiert. Gesperrt ist nichts.\n\nFunktioniert etwas nicht, hilft die Diagnosedatei aus dem Menü der Integration: bitte an ein Issue auf GitHub anhängen."
       }
     },
     "error": {
@@ -112,16 +266,29 @@
       "snmp_v3_key_missing": "Benutzername, Authentifizierungspasswort und, außer bei Verschlüsselung „Keine“, das Verschlüsselungspasswort eingeben.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
-      "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port."
+      "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port.",
+      "address_needed": "Unter Einzelheiten eine IPv4-Adresse eingeben, zum Beispiel 192.0.2.10.",
+      "admin_needed": "Dieser Login ist kein voller Administrator. Zum Anlegen und Entfernen von Konten ist einer nötig."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
-      "reconfigure_successful": "Verbindung aktualisiert."
+      "reconfigure_successful": "Verbindung aktualisiert.",
+      "setup_expired": "Die Einrichtung war zu lange offen, darum hat Home Assistant das angelegte Konto wieder entfernt. Bitte neu beginnen.",
+      "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen."
     },
     "create_entry": {
       "with_snmp": "Mit {name} über {snmp} verbunden.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
-      "without_snmp": "Mit {name} verbunden, ohne SNMP.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben, SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
+      "without_snmp": "Mit {name} verbunden, ohne SNMP.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben, SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "own_account": "Mit {name} über das Konto {account} verbunden. Der Administrator-Login wurde nicht gespeichert.\n\nUm festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
+    },
+    "progress": {
+      "look": "Home Assistant sieht sich die Firewall an. Das kann eine Minute dauern.",
+      "create_account": "Profil und Konto werden angelegt. Die Firewall kann für jedes davon eine Minute brauchen.",
+      "check_account": "Anmeldung mit dem neuen Konto und Prüfung seiner Rechte.",
+      "set_up_snmp": "SNMP wird eingerichtet, Home Assistant wartet auf die erste Antwort.",
+      "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen.",
+      "remove_account": "Das Konto wird von der Firewall entfernt."
     }
   },
   "options": {
@@ -133,6 +300,8 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog",
+          "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
@@ -140,6 +309,8 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
+          "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
       },
@@ -151,6 +322,8 @@
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "syslog": "Syslog",
+          "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
@@ -158,6 +331,8 @@
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
+          "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
       },
@@ -398,6 +573,56 @@
           "devices": "Geräte anderer Integrationen (Router, UniFi, ESPHome …) mit einer MAC-Adresse.",
           "other_macs": "Mit Kommas getrennt, zum Beispiel AA:BB:CC:DD:EE:FF."
         }
+      },
+      "check_ok": {
+        "title": "Alles funktioniert",
+        "description": "Der Login funktioniert, das Konto darf alles lesen, was die Integration braucht, und SNMP antwortet.\n\nGerade gelesen: {rules} Firewall-Regeln, {interfaces} Schnittstellen. API-Version der Firewall: {version}."
+      },
+      "check_ok_no_snmp": {
+        "title": "Alles funktioniert",
+        "description": "Der Login funktioniert, und das Konto darf alles lesen, was die Integration braucht. SNMP ist in den Optionen ausgeschaltet.\n\nGerade gelesen: {rules} Firewall-Regeln, {interfaces} Schnittstellen. API-Version der Firewall: {version}."
+      },
+      "check_failed": {
+        "title": "Keine Verbindung zur Firewall",
+        "description": "Adresse und Login werden im Menü der Integration unter **Neu konfigurieren** geändert. SNMP wurde nicht geprüft."
+      },
+      "check_rights": {
+        "title": "Dem Konto fehlen Rechte",
+        "description": "Diese Bereiche der Firewall darf das Konto nicht lesen:\n\n{areas}\n\nAuf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und sie auf **Nur Lesen** stellen. Zum Schalten brauchen sie **Lesen + Schreiben**.\n\nWerden sie nicht gebraucht, ihre Abfrage unter **Daten und Intervalle** ausschalten."
+      },
+      "check_unread": {
+        "title": "Die Firewall hat unerwartet geantwortet",
+        "description": "Die Firewall hat diese Objekttypen mit einem Code abgelehnt, den die Integration nicht kennt:\n\n{types}\n\nDas kann an einer neuen Firmware-Version liegen. Bitte im Menü der Integration die Diagnosedatei herunterladen und an ein Issue auf GitHub anhängen."
+      },
+      "check_snmp_login": {
+        "title": "SNMP lehnt den Login ab",
+        "description": "Die Firewall antwortet über SNMP, nimmt aber den Benutzer oder sein Passwort nicht an. Den Benutzer auf der Firewall unter **Administration > SNMP** prüfen und in diesen Optionen unter **SNMP** neu eingeben."
+      },
+      "check_snmp_zone": {
+        "title": "SNMP antwortet nicht",
+        "description": "Home Assistant steht in der Zone **{zone}**, und dort erlaubt die Firewall kein SNMP. Auf der Firewall unter **Administration > Device access** SNMP für diese Zone ankreuzen."
+      },
+      "check_snmp_silent": {
+        "title": "SNMP antwortet nicht",
+        "description": "Auf der Firewall in dieser Reihenfolge prüfen:\n\n1. **Administration > SNMP**: Der SNMP-Agent ist eingeschaltet.\n2. Benutzer oder Community dort stimmen mit diesen Optionen unter **SNMP** überein. Bei falscher Community oder falschem Verschlüsselungspasswort schweigt die Firewall.\n3. Die erlaubte Adresse ist die von Home Assistant.\n4. **Administration > Device access**: SNMP ist in der Zone erlaubt, in der Home Assistant steht."
+      },
+      "check_untested": {
+        "title": "Diese Version wurde noch nicht getestet",
+        "description": "Die Firewall meldet die API-Version {version}. Mit ihr hat die Integration noch niemand ausprobiert. Gesperrt ist nichts.\n\nFunktioniert etwas nicht, hilft die Diagnosedatei aus dem Menü der Integration: bitte an ein Issue auf GitHub anhängen."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem UDP-Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nSyslog über UDP ist nicht verschlüsselt. Nur im eigenen Netzwerk verwenden.",
+        "data": {
+          "syslog_enabled": "Syslog empfangen",
+          "syslog_port": "UDP-Port",
+          "syslog_source": "Absenderadresse der Firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
+          "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
+          "syslog_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
+        }
       }
     },
     "error": {
@@ -411,12 +636,27 @@
       "parental_cannot_read": "Die Regeln und MAC-Hosts der Firewall konnten nicht gelesen werden. Prüfe, ob die Integration läuft und die Firewall erreichbar ist, und öffne diese Seite dann erneut. Absenden führt zurück zum Menü.",
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. Absenden führt zurück zum Menü.",
       "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
+      "parental_create_not_allowed": "Das Konto, das Home Assistant benutzt, darf das nicht anlegen. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen.",
       "parental_name_taken": "Auf der Firewall gibt es schon eine Regel namens {name}. Wähle einen anderen Namen. Ist es deine Sperrregel, wähle sie stattdessen unter „Ich habe schon eine Sperrregel“ aus.",
       "parental_list_name_taken": "Auf der Firewall gibt es schon ein Objekt namens {name}. Wähle einen anderen Namen. Ist es die MAC-Liste dieses Kindes, wähle sie stattdessen aus den vorhandenen MAC-Hosts und -Listen aus.",
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
       "parental_bad_mac": "Keine MAC-Adresse: {mac}",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
-      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück."
+      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
+      "write_needs_rights": "Das Konto, das Home Assistant angelegt hat, darf nur lesen. Um das zu ändern, im Menü der Integration „Neu konfigurieren“ und dann „Ändern, was Home Assistant darf“ wählen.",
+      "invalid_auth": "Die Firewall hat Benutzername oder Passwort abgelehnt.",
+      "api_access_denied": "Die Firewall verweigert den API-Zugriff. XML-API aktivieren und die IP-Adresse dieses Home Assistant in der API-Konfiguration der Firewall erlauben.",
+      "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
+      "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
+      "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen.",
+      "syslog_invalid_port": "Dieser Port kann nicht verwendet werden.",
+      "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
+      "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
+      "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
+      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen."
+    },
+    "progress": {
+      "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
     }
   },
   "entity": {
@@ -444,11 +684,17 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Syslog-Empfang"
       }
     },
     "button": {
       "internet_access_pause": {
         "name": "Internet pausieren"
+      },
+      "backup_now": {
+        "name": "Jetzt sichern"
       }
     },
     "select": {
@@ -655,6 +901,27 @@
           }
         }
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Fehlgeschlagene Admin-Anmeldungen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Mehrere fehlgeschlagene Anmeldungen"
+            }
+          },
+          "source_address": {
+            "name": "Quelladresse"
+          },
+          "attempts": {
+            "name": "Versuche"
+          },
+          "service": {
+            "name": "Dienst"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -675,6 +942,9 @@
     },
     "write_failed": {
       "message": "{name} konnte nicht geändert werden: {error}"
+    },
+    "write_not_allowed": {
+      "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
     },
     "no_data": {
       "message": "Die Sophos Firewall unter {host} hat keine verwertbaren Daten geliefert: {error}"
@@ -747,6 +1017,15 @@
     },
     "internet_access_partly": {
       "message": "Geändert: {done}. Die anderen nicht: {error}"
+    },
+    "backup_failed": {
+      "message": "Die Sicherung wurde nicht gestartet: {error}"
+    },
+    "backup_not_allowed": {
+      "message": "Das Konto von Home Assistant darf keine Sicherung starten. Auf der Firewall unter Profile > Appliance-Zugriff das Profil dieses Kontos bearbeiten und {area} auf Lesen + Schreiben stellen."
+    },
+    "backup_unconfirmed": {
+      "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
     }
   },
   "issues": {
@@ -760,11 +1039,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: SNMP-Agent antwortet nicht",
-      "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt eine SNMPv1/v2c-Community, deren Name mit der in Home Assistant eingetragenen Community übereinstimmt und deren IP-Adresse die von Home Assistant ist.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nWer SNMP nicht nutzt, schaltet es in den Optionen der Integration ab. Diese Meldung verschwindet, sobald der Agent antwortet."
+      "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt eine SNMPv1/v2c-Community, deren Name mit der in Home Assistant eingetragenen Community übereinstimmt und deren IP-Adresse die von Home Assistant ist.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nWer SNMP nicht nutzt, schaltet es in den Optionen der Integration ab. Diese Meldung verschwindet, sobald der Agent antwortet.\n\nDie Ursache findet **Verbindung prüfen** in den Optionen der Integration."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: SNMP-Agent antwortet nicht",
-      "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet."
+      "description": "Der SNMP-Agent der Sophos Firewall unter {host} hat seit dem Start der Integration über 10 Minuten lang nicht geantwortet, daher sind alle SNMP-Sensoren nicht verfügbar.\n\nAuf der Firewall prüfen:\n- **Administration > SNMP**: Der SNMP-Agent ist aktiviert, und es gibt einen SNMPv3-Benutzer mit aktiviertem **Accept queries**, dem in Home Assistant eingetragenen Benutzernamen, demselben Authentifizierungsalgorithmus und -passwort und demselben Verschlüsselungsalgorithmus und -passwort. Sind Verschlüsselungspasswort oder -algorithmus falsch, antwortet die Firewall gar nicht.\n- **Administration > Device access**: SNMP ist für die Zone erlaubt, in der Home Assistant steht.\n\nBenutzer oder Passwörter ändert man in den Optionen der Integration unter **SNMP**. Wer SNMP nicht nutzt, schaltet es dort ab. Diese Meldung verschwindet, sobald der Agent antwortet.\n\nDie Ursache findet **Verbindung prüfen** in den Optionen der Integration."
     },
     "license_expiring": {
       "title": "{title}: Abonnement {name} läuft am {date} ab",
@@ -780,7 +1059,7 @@
     },
     "certificate_pinned": {
       "title": "{title}: Zertifikat gemerkt",
-      "description": "„TLS-Zertifikat prüfen“ ist für die Sophos Firewall unter {host} aus. Ab dieser Version merkt sich Home Assistant das Zertifikat, das die Firewall gezeigt hat, und verbindet sich nur mit einer Firewall, die es zeigt:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole (standardmäßig ApplianceCertificate). Stimmt es nicht überein, zeigt etwas zwischen Home Assistant und der Firewall ein eigenes Zertifikat: Prüfe dein Netzwerk und wähle dann im Menü der Integration **Neu konfigurieren**, um das Zertifikat der Firewall zu bestätigen.\n\nStimmt es überein, diese Meldung ignorieren."
+      "description": "„TLS-Zertifikat prüfen“ ist für die Sophos Firewall unter {host} aus. Ab dieser Version merkt sich Home Assistant das Zertifikat, das die Firewall gezeigt hat, und verbindet sich nur mit einer Firewall, die es zeigt:\n\nSHA-256 `{fingerprint}`\n\nVergleiche es mit der Firewall: Manche Versionen zeigen es in der Web-Admin-Konsole unter **Zertifikate** beim ApplianceCertificate. Zeigt deine es nicht, diesen Befehl auf einem Computer im Netz der Firewall ausführen, nicht auf diesem Home Assistant:\n\n`{command}`\n\nStimmt es nicht überein, zeigt etwas zwischen Home Assistant und der Firewall ein eigenes Zertifikat: Prüfe dein Netzwerk und wähle dann im Menü der Integration **Neu konfigurieren**, um das Zertifikat der Firewall zu bestätigen.\n\nStimmt es überein, diese Meldung ignorieren."
     },
     "certificate_changed": {
       "title": "{title}: Zertifikat geändert",
@@ -788,7 +1067,7 @@
         "step": {
           "confirm": {
             "title": "Neues Zertifikat der Firewall bestätigen",
-            "description": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das, das Home Assistant sich gemerkt hat:\n\nGemerkt: `{pinned}`\nJetzt gezeigt: `{presented}`\n\nDas ist zu erwarten, nachdem das Zertifikat auf der Firewall ersetzt oder erneuert wurde. Vergleiche es mit der Firewall: In ihrer Web-Admin-Konsole **Certificates** öffnen und das Zertifikat der Admin-Konsole. Nur absenden, wenn es übereinstimmt. Hat niemand das Zertifikat geändert, zeigt vielleicht etwas zwischen Home Assistant und der Firewall ein eigenes.\n\nWird **TLS-Zertifikat prüfen** angezeigt, vertraut Home Assistant dem neuen Zertifikat. Lass es an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter.",
+            "description": "Die Sophos Firewall unter {host} zeigt ein anderes Zertifikat als das, das Home Assistant sich gemerkt hat:\n\nGemerkt: `{pinned}`\nJetzt gezeigt: `{presented}`\n\nDas ist zu erwarten, nachdem das Zertifikat auf der Firewall ersetzt oder erneuert wurde. Vergleiche es mit der Firewall: Manche Versionen zeigen es in der Web-Admin-Konsole unter **Zertifikate** beim ApplianceCertificate. Zeigt deine es nicht, diesen Befehl auf einem Computer im Netz der Firewall ausführen, nicht auf diesem Home Assistant:\n\n`{command}`\n\nNur absenden, wenn es übereinstimmt. Hat niemand das Zertifikat geändert, zeigt vielleicht etwas zwischen Home Assistant und der Firewall ein eigenes.\n\nWird **TLS-Zertifikat prüfen** angezeigt, vertraut Home Assistant dem neuen Zertifikat. Lass es an: Die Prüfung funktioniert auch nach einer Erneuerung des Zertifikats weiter.",
             "data": {
               "verify_ssl": "TLS-Zertifikat prüfen"
             }
@@ -822,6 +1101,34 @@
     "parental_foreign_source": {
       "title": "{title}: Jugendschutz-Regel enthält weitere Objekte",
       "description": "Die Jugendschutz-Regel **{rule}** hat Quellnetzwerke, die in Home Assistant nicht gewählt wurden: {objects}. Sie sind gesperrt, sobald die Regel an ist, und kein Schalter zeigt es.\n\nEntferne sie auf der Firewall aus der Regel, oder wähle sie in den Optionen der Integration unter **Jugendschutz**, wenn sie einen Schalter bekommen sollen."
+    },
+    "setup_leftover": {
+      "title": "Rest von der Einrichtung der Sophos Firewall",
+      "description": "Die Einrichtung der Sophos Firewall unter {host} wurde nicht abgeschlossen. Diese Änderungen konnte Home Assistant nicht zurücknehmen:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen oder zurückstellen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Danach diese Meldung ignorieren."
+    },
+    "full_admin": {
+      "title": "{title}: Home Assistant benutzt einen vollen Administrator",
+      "description": "Der für die Sophos Firewall unter {host} gespeicherte Login darf dort alles ändern. Home Assistant braucht viel weniger.\n\nEs kann sich ein eigenes Konto anlegen, das nur die nötigen Rechte hat: im Menü der Integration **Neu konfigurieren** und dann **Home Assistant ein eigenes Konto anlegen lassen** wählen. Das dauert ein paar Minuten, Entitäten und ihre Historie bleiben erhalten.\n\nSoll der Administrator bleiben, diese Meldung ignorieren."
+    },
+    "account_leftover": {
+      "title": "Auf der Sophos Firewall ist noch ein Konto, das Home Assistant nicht mehr benutzt",
+      "description": "Home Assistant hat diese Objekte auf der Sophos Firewall unter {host} angelegt und braucht sie nicht mehr:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Das Konto vor seinem Profil entfernen. Danach diese Meldung ignorieren."
+    },
+    "after_update": {
+      "title": "{title}: Seit dem Update funktioniert etwas nicht mehr",
+      "description": "Auf der Firewall läuft jetzt {version}. Eine Prüfung der Verbindung hat etwas gefunden, das nicht funktioniert.\n\nIn den Optionen der Integration **Verbindung prüfen** wählen: Dort steht, was fehlt und was zu tun ist. Diese Meldung verschwindet, sobald die Prüfung nichts mehr findet."
+    },
+    "syslog_silent": {
+      "title": "Kein Syslog von {title}",
+      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an UDP-Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
+    },
+    "syslog_port_unavailable": {
+      "title": "Kein Syslog-Empfang von {title}",
+      "description": "Home Assistant konnte UDP-Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **Syslog** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
+    },
+    "syslog_no_address": {
+      "title": "Kein Syslog-Empfang von {title}",
+      "description": "Die Firewall ist mit einem Hostnamen eingerichtet. Um ihren Syslog anzunehmen, braucht Home Assistant die IP-Adresse, von der die Firewall sendet. Sie wird in den Optionen der Integration unter **Syslog** eingetragen."
     }
   },
   "services": {
@@ -1017,6 +1324,31 @@
         "aes": "AES",
         "des": "DES",
         "none": "Keine"
+      }
+    },
+    "setup_mode": {
+      "options": {
+        "view": "Nur anzeigen",
+        "switch": "Anzeigen und schalten (Regeln, Webfilter, WLAN …)"
+      }
+    },
+    "setup_way": {
+      "options": {
+        "create": "Das Konto anlegen (empfohlen)",
+        "no_snmp": "Das Konto anlegen, ohne SNMP",
+        "own_account": "Ein selbst angelegtes Konto benutzen",
+        "admin": "Mit diesem Administrator weitermachen (sein Passwort wird gespeichert)"
+      }
+    },
+    "setup_next": {
+      "options": {
+        "retry": "SNMP erneut versuchen",
+        "finish": "Ohne SNMP abschließen"
+      }
+    },
+    "setup_zone": {
+      "options": {
+        "none": "Keine Zone ändern"
       }
     }
   },

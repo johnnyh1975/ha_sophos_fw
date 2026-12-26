@@ -9,7 +9,9 @@ connections:
     source: home_assistant
     purpose: >-
       The firewall's XML API (/webconsole/APIController): reads the firewall's
-      state, and writes only with "Allow changes" turned on.
+      state, and writes only with "Allow changes" turned on, or during the
+      setup and under Reconfigure with an administrator login the user enters
+      for it.
     run_by: user
     network: home
     encrypted: always
@@ -43,6 +45,27 @@ connections:
       in clear text.
     x-authenticated: always
 
+x-listeners:
+  - protocol: udp
+    port: 5140
+    port_set_by: user
+    bind: all
+    accepts_from: setup_address
+    authenticated: never
+    receives: [logs]
+    when: setting
+    setting: Syslog > Receive syslog
+    on_by_default: false
+    purpose: >-
+      The firewall's own log lines, to report failed sign-ins of
+      administrators and whether the firewall still sends.
+    note: >-
+      Only lines from the firewall's address are parsed, everything else is
+      dropped and counted. UDP is not encrypted, and someone on the local
+      network can forge the sender. The lines are not stored; an event keeps
+      the source address, the number of attempts and the service, not the
+      user name.
+
 links:
   - url: https://github.com/johnnyh1975/ha_sophos_fw
     purpose: Setup guide, documentation and issue links in setup, repairs and the device page.
@@ -50,7 +73,28 @@ links:
 pages: []
 
 credentials:
-  - what: User name and password of a firewall administrator for the XML API
+  - what: User name and password of a full firewall administrator, for the setup and Reconfigure only
+    asked_in: config_flow
+    sent_to: [setup_address]
+    note: >-
+      Not stored: held in memory while the dialog is open, to create the
+      account below, and forgotten afterwards. It is stored only if the user
+      chooses to go on with this administrator instead.
+    x-privilege: full_admin
+  - what: >-
+      User name and password of the firewall account the setup creates for Home
+      Assistant, and its SNMPv3 user
+    asked_in: config_flow
+    stored_in: config_entry
+    sent_to: [setup_address]
+    note: >-
+      Nobody enters them: the setup generates the passwords, sends them to the
+      firewall and does not show them. The account may read, change only what
+      the user allows, and log in only from Home Assistant's address.
+    x-privilege: read_only
+  - what: >-
+      User name and password of a firewall administrator for the XML API, if
+      the user made an account for Home Assistant
     asked_in: config_flow
     stored_in: config_entry
     sent_to: [setup_address]
@@ -85,10 +129,21 @@ x-changes:
       Firewall rules on or off and their source networks, web filter, wireless
       networks, IPsec connections, URL and IP host groups, MAC hosts, IP hosts,
       internet access per device (parental control). Parental control can also
-      create its block rule (Drop, switched off) and MAC lists.
+      create its block rule (Drop, switched off) and MAC lists. A button
+      starts a backup of the firewall, which the firewall sends where its own
+      backup settings say.
     "on": device
     setting: Allow changes
     on_by_default: false
+  - what: >-
+      The setup creates an administrator account, its admin profile and an
+      SNMPv3 user, and turns the SNMP agent on. It allows SNMP in Home
+      Assistant's zone if the user ticks that. If it fails or is cancelled, it
+      takes these changes back. Under Reconfigure the user can have the
+      account created, replaced or removed later.
+    "on": device
+    setting: The page "What may Home Assistant do?" during setup
+    on_by_default: true
 
 embedded_keys: []
 telemetry: []

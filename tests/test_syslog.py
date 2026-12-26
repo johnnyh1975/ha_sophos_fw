@@ -1,0 +1,320 @@
+"""Syslog reception (#125): the options page, the two entities, the repairs.
+
+Real UDP sockets on the loopback interface; the sender is 127.0.0.1, the
+fake firewall's API host too. FAILED_LOGIN is the line of a real SFOS 22.0.3
+(standard syslog format, 26.12.2026) for a login over the API with a name
+that doesn't exist; names, serial number and addresses are placeholders.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import socket
+from collections.abc import AsyncGenerator
+from typing import Any
+
+import aio_syslog_netflow as asnf
+import pytest
+from aio_syslog_netflow import testing
+from aio_syslog_netflow.errors import (
+    AddressNotAvailableError,
+    ConfigError,
+    ListenerConflictError,
+    PermissionDeniedError,
+)
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.sophos_firewall.const import DEFAULT_SYSLOG_PORT, DOMAIN
+from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.syslog_receiver import (
+    HEALTH_CONFIRM,
+    SILENT_AFTER,
+    SyslogReceiver,
+    async_test_port,
+)
+
+from .conftest import ENTRY_ID, make_entry, setup_entry
+from .fake_sophos import HOST, FakeSophosApi
+
+#: One port per pytest-xdist worker, so that two never open the same one.
+PORT = 25140 + int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw") or 0)
+RECEPTION = "binary_sensor.myfirewall_syslog_reception"
+LOGINS = "event.myfirewall_failed_admin_logins"
+
+FAILED_LOGIN = (
+    '<29>device_name="fw1" timestamp="2026-12-26T23:54:10+0100" device_model="SFVH" '
+    'device_serial_id="X1" log_id="065709517507" log_type="Event" log_component="API" '
+    'log_subtype="Admin" status="Failed" severity="Notice" log_version=1 '
+    'user_name="{name}" src_ip="192.0.2.7" '
+    'message="{name} couldn\'t sign in to web admin console. wrong credentials"'
+)
+LOGIN = FAILED_LOGIN.replace('status="Failed"', 'status="Successful"')
+
+
+@pytest.fixture(autouse=True)
+def _sockets(socket_enabled: None, xml_api: FakeSophosApi) -> None:
+    """Every test here opens real sockets and has a firewall to ask."""
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant) -> AsyncGenerator[MockConfigEntry]:
+    entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
+    await setup_entry(hass, entry)
+    yield entry
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def send(hass: HomeAssistant, *lines: str) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for line in lines:
+            sock.sendto(line.encode(), (HOST, PORT))
+    await asyncio.sleep(0.4)  # the library delivers in batches, ten a second
+    await hass.async_block_till_done()
+
+
+async def silence(hass: HomeAssistant, receiver: SyslogReceiver, reads: int) -> None:
+    """The clock moves past the limit; then this many looks at the health."""
+    assert receiver.handle is not None
+    testing.advance_clock(receiver.handle, SILENT_AFTER + 1)
+    for _ in range(reads):
+        # Called directly: moving Home Assistant's own clock would also stop
+        # the loop that receives.
+        receiver._async_check_health()  # noqa: SLF001
+    await hass.async_block_till_done()
+
+
+def issue(hass: HomeAssistant, kind: str) -> ir.IssueEntry | None:
+    return ir.async_get(hass).async_get_issue(DOMAIN, f"{kind}_{ENTRY_ID}")
+
+
+def port_is_free(port: int = PORT) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.bind((HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def state(hass: HomeAssistant, entity_id: str) -> Any:
+    found = hass.states.get(entity_id)
+    assert found is not None
+    return found
+
+
+# ── Failed sign-ins ───────────────────────────────────────────────────────────
+
+
+async def test_three_failed_logins_are_one_event(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    line = FAILED_LOGIN.format(name="somebody")
+    await send(hass, line, LOGIN.format(name="ha"), line)
+    assert state(hass, LOGINS).state == "unknown"  # two typing errors
+
+    await send(hass, line)
+    event = state(hass, LOGINS)
+    assert event.attributes["event_type"] == "failed"
+    assert event.attributes["source_address"] == "192.0.2.7"
+    assert event.attributes["attempts"] == 3
+    assert event.attributes["service"] == "API"
+    assert "somebody" not in repr(event.attributes)
+
+    await send(hass, line, line, line)  # the pause after an event
+    assert state(hass, LOGINS).state == event.state
+
+
+async def test_a_made_up_address_in_the_user_name_is_not_shown(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """SFOS does not escape quotes, so a user name can bring its own src_ip."""
+    line = FAILED_LOGIN.format(name='x" src_ip="198.51.100.1')
+    await send(hass, line, line, line)
+    event = state(hass, LOGINS)
+    assert event.attributes["event_type"] == "failed"
+    assert event.attributes["source_address"] is None
+    assert event.attributes["service"] is None
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["syslog"]["events_ambiguous"] == 3
+
+
+# ── Reception ─────────────────────────────────────────────────────────────────
+
+
+async def test_reception_silence_and_back(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    receiver: SyslogReceiver = entry.runtime_data.syslog
+    assert state(hass, RECEPTION).state == "unknown"
+    await send(hass, LOGIN.format(name="ha"))
+    assert state(hass, RECEPTION).state == "on"
+
+    receiver._async_check_health()  # noqa: SLF001
+    await silence(hass, receiver, HEALTH_CONFIRM - 1)
+    assert state(hass, RECEPTION).state == "on"
+    assert issue(hass, "syslog_silent") is None
+    await silence(hass, receiver, 1)
+    assert state(hass, RECEPTION).state == "off"
+    found = issue(hass, "syslog_silent")
+    assert found is not None
+    assert found.severity is ir.IssueSeverity.WARNING
+    assert found.translation_placeholders is not None
+    assert found.translation_placeholders["port"] == str(PORT)
+    assert found.translation_placeholders["minutes"] == "60"
+
+    await send(hass, LOGIN.format(name="ha"))
+    assert state(hass, RECEPTION).state == "on"
+    assert issue(hass, "syslog_silent") is None
+
+
+async def test_syslog_stays_available_without_the_xml_api(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    await send(hass, LOGIN.format(name="ha"))
+    entry.runtime_data.xml.async_set_update_error(TimeoutError())
+    await hass.async_block_till_done()
+    assert state(hass, RECEPTION).state == "on"
+    assert state(hass, LOGINS).state == "unknown"
+
+
+async def test_home_assistant_stop_closes_the_port(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    assert not port_is_free()
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+    assert port_is_free()
+
+
+async def test_diagnostics_hold_no_address_and_no_name(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    await send(hass, *[FAILED_LOGIN.format(name="somebody")] * 3)
+    syslog = (await async_get_config_entry_diagnostics(hass, entry))["syslog"]
+    assert syslog["receiving"] is True
+    assert syslog["health"]["status"] == "ok"
+    assert syslog["failed_login_events"] == 1
+    for private in (HOST, "192.0.2.7", "somebody"):
+        assert private not in repr(syslog)
+
+
+async def test_a_receiver_that_was_not_started(hass: HomeAssistant) -> None:
+    receiver = SyslogReceiver(hass, make_entry(), port=PORT, source=HOST)
+    receiver._async_check_health()  # noqa: SLF001
+    await receiver.async_close()
+    assert receiver.diagnostics() == {"started": False}
+
+
+# ── Starting ──────────────────────────────────────────────────────────────────
+
+
+async def test_a_taken_port_is_reported_and_the_rest_works(hass: HomeAssistant) -> None:
+    entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+        other.bind((HOST, PORT))
+        await setup_entry(hass, entry)
+    assert entry.runtime_data.syslog is None
+    assert hass.states.get(RECEPTION) is None
+    found = issue(hass, "syslog_port_unavailable")
+    assert found is not None
+    assert found.translation_key == "syslog_port_unavailable"
+
+    await hass.config_entries.async_reload(entry.entry_id)  # the port is free now
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert issue(hass, "syslog_port_unavailable") is None
+    assert hass.states.get(RECEPTION) is not None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_host_name_gets_its_own_text(hass: HomeAssistant) -> None:
+    entry = make_entry(
+        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_source="fw.example"
+    )
+    await setup_entry(hass, entry)
+    found = issue(hass, "syslog_port_unavailable")
+    assert found is not None
+    assert found.translation_key == "syslog_no_address"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ── The options page ──────────────────────────────────────────────────────────
+
+
+async def submit(hass: HomeAssistant, entry: MockConfigEntry, **values: Any) -> dict[str, Any]:
+    """The page with these values; saved if it accepts them."""
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "syslog"})
+    assert result["step_id"] == "syslog"
+    result = await flow.async_configure(result["flow_id"], {"syslog_port": PORT, **values})
+    if result["type"] is FlowResultType.MENU:
+        result = await flow.async_configure(result["flow_id"], {"next_step_id": "save"})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    return dict(result)
+
+
+async def test_off_by_default_then_on_and_off_again(hass: HomeAssistant) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    assert entry.runtime_data.syslog is None
+    assert port_is_free(DEFAULT_SYSLOG_PORT)
+    assert hass.states.get(RECEPTION) is None
+    assert (await async_get_config_entry_diagnostics(hass, entry))["syslog"] is None
+
+    await submit(hass, entry, syslog_enabled=True)
+    assert entry.options["syslog_port"] == PORT
+    assert entry.runtime_data.syslog.source == HOST
+    assert hass.states.get(RECEPTION) is not None
+
+    # Again while the entry listens on that port itself: no error.
+    await submit(hass, entry, syslog_enabled=True, syslog_source=f" {HOST} ")
+    assert entry.options["syslog_source"] == HOST
+
+    await submit(hass, entry, syslog_enabled=False)
+    assert port_is_free()
+    registry = er.async_get(hass)
+    assert registry.async_get(RECEPTION) is None
+    assert registry.async_get(LOGINS) is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_page_refuses_what_would_not_work(hass: HomeAssistant) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+        other.bind((HOST, PORT))
+        result = await submit(hass, entry, syslog_enabled=True)
+    assert result["errors"] == {"syslog_port": "syslog_port_in_use"}
+    result = await submit(hass, entry, syslog_enabled=True, syslog_source="fw.example")
+    assert result["errors"] == {"syslog_source": "syslog_invalid_source"}
+    assert "syslog_enabled" not in entry.options
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (ConfigError("port", "out of range"), {"syslog_port": "syslog_invalid_port"}),
+        (PermissionDeniedError("below 1024", port=514), {"syslog_port": "syslog_port_privileged"}),
+        (AddressNotAvailableError("no", port=PORT), {"syslog_port": "syslog_invalid_port"}),
+        (
+            ListenerConflictError("other settings", owners=("someone.else",)),
+            {"syslog_port": "syslog_port_used_by_other"},
+        ),
+        (ListenerConflictError("own", owners=(f"{DOMAIN}.{ENTRY_ID}",)), {}),
+    ],
+)
+async def test_each_error_of_the_library_has_its_text(
+    monkeypatch: pytest.MonkeyPatch, error: Exception, expected: dict[str, str]
+) -> None:
+    """The errors a socket on the loopback can't produce."""
+
+    class Hub:
+        async def subscribe(self, *_: Any) -> None:
+            raise error
+
+    monkeypatch.setattr(asnf, "get_hub", Hub)
+    assert await async_test_port(make_entry(), PORT, HOST) == expected

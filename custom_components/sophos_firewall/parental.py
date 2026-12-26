@@ -22,7 +22,6 @@ from .const import (
     CONF_PARENTAL_PAUSE_MINUTES,
     CONF_PARENTAL_RULE,
     CONF_PARENTAL_SELECT,
-    CONF_WRITE_ACCESS,
     DEFAULT_PARENTAL_PAUSE_MINUTES,
     DOMAIN,
     EP_FIREWALL_RULES,
@@ -40,6 +39,7 @@ from .issues import (
     async_raise_issue,
 )
 from .models import FirewallRule, MacHost, XmlData
+from .rights import WriteFunction, may_change
 
 #: Rule actions that block (Sophos API docs, firewall rule: Accept, Drop,
 #: Reject; compared case-insensitively).
@@ -52,7 +52,7 @@ def parental_rule(entry: ConfigEntry) -> str | None:
     None without *Allow changes*: then nothing may write the rule, and its
     checks are off too.
     """
-    if not entry.options.get(CONF_WRITE_ACCESS, False):
+    if not may_change(entry, WriteFunction.RULES):
         return None
     rule = entry.options.get(CONF_PARENTAL_RULE)
     return rule or None

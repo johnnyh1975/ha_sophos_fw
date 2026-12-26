@@ -40,11 +40,20 @@
         "state": {
           "off": "mdi:lan-disconnect"
         }
+      },
+      "syslog_reception": {
+        "default": "mdi:text-box-check-outline",
+        "state": {
+          "off": "mdi:text-box-remove-outline"
+        }
       }
     },
     "button": {
       "internet_access_pause": {
         "default": "mdi:timer-pause-outline"
+      },
+      "backup_now": {
+        "default": "mdi:backup-restore"
       }
     },
     "select": {
@@ -202,6 +211,11 @@
         "state": {
           "off": "mdi:web-cancel"
         }
+      }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "default": "mdi:shield-alert-outline"
       }
     }
   },

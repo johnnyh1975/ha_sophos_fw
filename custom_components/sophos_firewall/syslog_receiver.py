@@ -1,0 +1,249 @@
+"""The firewall's own syslog lines, received by Home Assistant (#125).
+
+Off unless switched on in the options (page "Syslog"). Two uses, on purpose
+no more: failed sign-ins of administrators as an event entity (event.py), and
+whether the firewall still sends, as a binary sensor and a repair issue.
+
+The receiver itself is the library aio-syslog-netflow: it opens the port,
+drops senders other than the firewall, bounds what it keeps and parses the
+lines. Its hub shares a port with other integrations that use it.
+
+Sources:
+- The line of a failed sign-in: SFOS 22.0.3, standard syslog format over UDP,
+  captured 26.12.2026 for a login over the API with a name that doesn't exist
+  (tests/test_syslog.py). It matches the library's rule
+  ``admin_login_failed``. Failed sign-ins to the web admin and over SSH were
+  not captured.
+- An administrator's sign-in over the API writes a line too, so with
+  "Admin events" ticked every poll of the XML API keeps the lines coming
+  (same firewall: three such lines during the capture).
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any, Final
+
+import aio_syslog_netflow as asnf
+from aio_syslog_netflow import AioSyslogNetflowError, parsers
+from aio_syslog_netflow.errors import (
+    AddressNotAvailableError,
+    ConfigError,
+    ListenerConflictError,
+    PermissionDeniedError,
+    PortInUseError,
+)
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_interval
+
+from .const import (
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    DEFAULT_SYSLOG_PORT,
+    DOMAIN,
+)
+from .issues import (
+    ISSUE_SYSLOG_PORT,
+    ISSUE_SYSLOG_SILENT,
+    SYSLOG_NO_ADDRESS_TEXT,
+    async_clear_issue,
+    async_raise_issue,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+#: Without a line for this long the firewall counts as silent. An hour: the
+#: rules are polled every 10 minutes by default, and each poll makes a line
+#: (see above). Entries with much longer intervals and few log types ticked
+#: could be quiet for longer; REFERENCE.md names what to tick.
+SILENT_AFTER: Final = 3600.0
+#: How often health is read, and how many reads in a row must show silence.
+HEALTH_INTERVAL: Final = timedelta(seconds=60)
+HEALTH_CONFIRM: Final = 3
+
+_SILENCE = frozenset({asnf.HealthProblem.SILENT, asnf.HealthProblem.SENDER_SILENT})
+RULE_FAILED_LOGIN: Final = "admin_login_failed"
+
+
+def owner(entry: ConfigEntry) -> str:
+    """The subscription's name in the library's statistics and conflicts."""
+    return f"{DOMAIN}.{entry.entry_id}"
+
+
+class SyslogReceiver:
+    """One entry's syslog subscription."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, *, port: int, source: str) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.port = port
+        self.source = source
+        #: Whether lines arrive; None until the first line or the first silence.
+        self.receiving: bool | None = None
+        self.failed_logins = 0
+        self._events = asnf.EventDetector([parsers.SOPHOS_SFOS.rule(RULE_FAILED_LOGIN)])
+        self._handle: asnf.SubscriptionHandle | None = None
+        self._silent_reads = 0
+        self._unsub: list[Callable[[], None]] = []
+        self._reception_listeners: list[Callable[[], None]] = []
+        self._login_listeners: list[Callable[[asnf.Event], None]] = []
+
+    @property
+    def handle(self) -> asnf.SubscriptionHandle | None:
+        return self._handle
+
+    async def async_start(self) -> None:
+        """Open (or share) the port. Raises the library's errors."""
+        self._handle = await asnf.get_hub().subscribe(
+            asnf.ListenerSpec(asnf.Transport.UDP, self.port),
+            asnf.Subscription(
+                owner(self.entry), [self.source], self._on_batch,
+                parser=parsers.SOPHOS_SFOS, silent_after=SILENT_AFTER,
+            ),
+        )
+        self._unsub.append(
+            async_track_time_interval(self.hass, self._async_check_health, HEALTH_INTERVAL)
+        )
+
+        async def _on_stop(_: Event) -> None:
+            # Stopping Home Assistant does not unload config entries.
+            await self.async_close()
+
+        self._unsub.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_stop))
+
+    async def async_close(self) -> None:
+        while self._unsub:
+            self._unsub.pop()()
+        if self._handle is not None:
+            await self._handle.close()
+
+    @callback
+    def async_on_reception(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` when ``receiving`` changes; returns the undo."""
+        self._reception_listeners.append(listener)
+        return lambda: self._reception_listeners.remove(listener)
+
+    @callback
+    def async_on_failed_logins(self, listener: Callable[[asnf.Event], None]) -> Callable[[], None]:
+        """Call ``listener`` for each event of the rule; returns the undo."""
+        self._login_listeners.append(listener)
+        return lambda: self._login_listeners.remove(listener)
+
+    @callback
+    def _on_batch(self, batch: asnf.Batch) -> None:
+        self._silent_reads = 0
+        self._async_set_receiving(True)
+        for event in self._events.feed(batch):
+            self.failed_logins += 1
+            for listener in list(self._login_listeners):
+                listener(event)
+
+    @callback
+    def _async_set_receiving(self, receiving: bool) -> None:
+        if receiving is self.receiving:
+            return
+        self.receiving = receiving
+        if receiving:
+            async_clear_issue(self.hass, self.entry, ISSUE_SYSLOG_SILENT)
+        else:
+            async_raise_issue(
+                self.hass, self.entry, ISSUE_SYSLOG_SILENT,
+                port=str(self.port), minutes=str(round(SILENT_AFTER / 60)),
+            )
+        for listener in list(self._reception_listeners):
+            listener()
+
+    @callback
+    def _async_check_health(self, _now: Any = None) -> None:
+        if self._handle is None:
+            return
+        self._events.prune()
+        if not _SILENCE.intersection(self._handle.health().problems):
+            self._silent_reads = 0
+            return
+        self._silent_reads += 1
+        if self._silent_reads >= HEALTH_CONFIRM:
+            self._async_set_receiving(False)
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Counters and health, without addresses, names or message text."""
+        if self._handle is None:
+            return {"started": False}
+        health = self._handle.health()
+        return {
+            "started": True,
+            "receiving": self.receiving,
+            "health": {
+                "status": health.status.value,
+                "problems": {problem.value: n for problem, n in health.problems.items()},
+            },
+            "stats": self._handle.stats(),
+            "failed_login_events": self.failed_logins,
+            # The detector's counters, as the library's guide asks.
+            "events_ambiguous": self._events.ambiguous,
+            "events_evicted": self._events.evicted,
+            "events_evicted_cooling": self._events.evicted_cooling,
+            "events_limited": self._events.limited,
+            "events_suppressed": self._events.suppressed,
+        }
+
+
+async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogReceiver | None:
+    """Start the receiver if it is switched on; it never breaks the setup."""
+    if not entry.options.get(CONF_SYSLOG_ENABLED, False):
+        async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
+        async_clear_issue(hass, entry, ISSUE_SYSLOG_SILENT)
+        return None
+    port = int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
+    source = entry.options.get(CONF_SYSLOG_SOURCE) or entry.data[CONF_HOST]
+    receiver = SyslogReceiver(hass, entry, port=port, source=source)
+    try:
+        await receiver.async_start()
+    except AioSyslogNetflowError as err:
+        _LOGGER.warning("Syslog on UDP port %s was not started: %s", port, err)
+        # A host name as the firewall's address, after a change under
+        # Reconfigure: another port would not help.
+        no_address = isinstance(err, ConfigError) and err.field == "sources"
+        async_raise_issue(
+            hass, entry, ISSUE_SYSLOG_PORT,
+            text=SYSLOG_NO_ADDRESS_TEXT if no_address else None, port=str(port),
+        )
+        return None
+    async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
+    entry.async_on_unload(receiver.async_close)
+    return receiver
+
+
+async def async_test_port(entry: ConfigEntry, port: int, source: str) -> dict[str, str]:
+    """Form errors for these settings, by field; empty when they work.
+
+    Opens the real port for a moment. While the entry listens there itself,
+    the test shares that listener.
+    """
+    try:
+        handle = await asnf.get_hub().subscribe(
+            asnf.ListenerSpec(asnf.Transport.UDP, port),
+            asnf.Subscription(
+                f"{DOMAIN}.port_test", [source], lambda batch: None, parser=parsers.SOPHOS_SFOS
+            ),
+        )
+    except ConfigError as err:
+        if err.field == "sources":
+            return {CONF_SYSLOG_SOURCE: "syslog_invalid_source"}
+        return {CONF_SYSLOG_PORT: "syslog_invalid_port"}
+    except PortInUseError:
+        return {CONF_SYSLOG_PORT: "syslog_port_in_use"}
+    except PermissionDeniedError:
+        return {CONF_SYSLOG_PORT: "syslog_port_privileged"}
+    except AddressNotAvailableError:
+        return {CONF_SYSLOG_PORT: "syslog_invalid_port"}
+    except ListenerConflictError as err:
+        if err.owners == (owner(entry),):
+            return {}
+        return {CONF_SYSLOG_PORT: "syslog_port_used_by_other"}
+    await handle.close()
+    return {}

@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
-from custom_components.sophos_firewall.certificate import format_fingerprint
+from custom_components.sophos_firewall.certificate import compare_command, format_fingerprint
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.issues import (
     ISSUE_CERTIFICATE_CHANGED,
@@ -24,8 +24,8 @@ from custom_components.sophos_firewall.issues import (
 )
 from custom_components.sophos_firewall.repairs import async_create_fix_flow
 
-from .conftest import CONNECTION, make_entry, setup_entry
-from .fake_sophos import CERTIFICATE_SHA256, HOST, FakeSophosApi
+from .conftest import CONNECTION, make_entry, setup_entry, start_reconfigure
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
 PIN = "certificate_sha256"
 NEW_CERTIFICATE = "7a" * 32
@@ -103,6 +103,7 @@ async def test_repair_pins_the_new_certificate(
         "host": HOST,
         "pinned": format_fingerprint(CERTIFICATE_SHA256),
         "presented": format_fingerprint(NEW_CERTIFICATE),
+        "command": compare_command(HOST, PORT),
     }
     result = await _submit(hass, result, {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -181,7 +182,7 @@ async def test_reconfigure_with_the_new_certificate_clears_the_repair(
     there clears the issue too, once the XML API answers again."""
     entry = await _changed(hass, xml_api)
     assert _issue(hass, entry) is not None
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CONNECTION)
     assert result["step_id"] == "certificate"
     await hass.config_entries.flow.async_configure(result["flow_id"], {})

@@ -822,6 +822,40 @@ async def test_create_mac_host_other_failure(hass: HomeAssistant, xml_api: FakeS
 
 
 @pytest.mark.usefixtures("writable")
+@pytest.mark.parametrize(
+    ("service", "data", "tag", "area"),
+    [
+        ("block_url", {"url_group": "HA Blocked Sites", "url": "new.example"},
+         "WebFilterURLGroup", "Web & content filter"),
+        ("create_mac_host", {"mac": "02:00:5E:10:00:09"}, "MACHost", "Objects"),
+    ],
+)
+async def test_write_without_the_right_names_the_area(
+    hass: HomeAssistant, xml_api: FakeSophosApi,
+    service: str, data: dict[str, str], tag: str, area: str,
+) -> None:
+    """A refused write (599) says which area needs Read-write (#233)."""
+    xml_api.set_codes[tag] = "599"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, service, **data)
+    assert err.value.translation_key == "write_not_allowed"
+    assert err.value.translation_placeholders is not None
+    assert err.value.translation_placeholders["area"] == area
+
+
+@pytest.mark.usefixtures("writable")
+async def test_create_mac_host_without_the_right_to_read(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A refused read is not "no host yet": nothing is created on that basis."""
+    xml_api.fail_tags["MACHost"] = "599"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, "create_mac_host", mac="02:00:5E:10:00:01")
+    assert "Objects" in str(err.value.translation_placeholders)
+    assert ("set", "MACHost") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("writable")
 async def test_create_mac_host_read_failure(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     xml_api.broken_gets.add("MACHost")
     with pytest.raises(HomeAssistantError) as err:

@@ -46,6 +46,8 @@ rules:
       no workflow runs it (checked 2026-12-05). It is the library Home
       Assistant core's own snmp integration requires. The XML API client
       is part of this repository.
+      aio-syslog-netflow==1.5.0 (syslog, #125): MIT, on PyPI through Trusted Publishing, by
+      one of the maintainers of this integration.
   docs-actions:
     status: done
     comment: README "Aktionen", services.yaml and translated field descriptions.
