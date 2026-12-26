@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
-from custom_components.sophos_firewall.certificate import format_fingerprint
+from custom_components.sophos_firewall.certificate import compare_command, format_fingerprint
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.issues import (
     ISSUE_CERTIFICATE_CHANGED,
@@ -25,7 +25,7 @@ from custom_components.sophos_firewall.issues import (
 from custom_components.sophos_firewall.repairs import async_create_fix_flow
 
 from .conftest import CONNECTION, make_entry, setup_entry
-from .fake_sophos import CERTIFICATE_SHA256, HOST, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
 PIN = "certificate_sha256"
 NEW_CERTIFICATE = "7a" * 32
@@ -103,6 +103,7 @@ async def test_repair_pins_the_new_certificate(
         "host": HOST,
         "pinned": format_fingerprint(CERTIFICATE_SHA256),
         "presented": format_fingerprint(NEW_CERTIFICATE),
+        "command": compare_command(HOST, PORT),
     }
     result = await _submit(hass, result, {})
     assert result["type"] is FlowResultType.CREATE_ENTRY

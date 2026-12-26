@@ -39,11 +39,21 @@ def fingerprint_of(der: bytes) -> str:
 def format_fingerprint(fingerprint: str) -> str:
     """Upper-case hex in colon-separated pairs, as SFOS and browsers show it.
 
-    SFOS shows the certificate's SHA-256 this way under Certificates (field
-    check on SFOS 22.0.1 MR-1, #151), so the user can compare the two.
+    SFOS 22.0.1 MR-1 shows the certificate's SHA-256 this way under
+    Certificates (field check, #151). The Certificates page of SFOS 22.0.3
+    showed none (field check), so the texts also name ``compare_command``.
     """
     hex_upper = fingerprint.upper()
     return ":".join(hex_upper[i:i + 2] for i in range(0, len(hex_upper), 2))
+
+
+def compare_command(host: str, port: int) -> str:
+    """The command that prints the same fingerprint from another computer."""
+    address = f"[{host}]" if ":" in host else host
+    return (
+        f"openssl s_client -connect {address}:{port} </dev/null 2>/dev/null"
+        " | openssl x509 -noout -fingerprint -sha256"
+    )
 
 
 async def async_read_fingerprint(host: str, port: int) -> str:

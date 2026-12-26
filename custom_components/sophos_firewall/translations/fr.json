@@ -14,14 +14,14 @@
         "data_description": {
           "host": "Adresse IP ou nom d'hôte du pare-feu. Une adresse collée comme https://firewall:4444 définit aussi le port.",
           "port": "Port de la console d'administration web / XML API, généralement 4444.",
-          "username": "Un administrateur du pare-feu. Un administrateur API dédié avec un profil en lecture seule est recommandé (lecture/écriture uniquement si vous activez l'accès en écriture).",
+          "username": "Un administrateur du pare-feu. Avec un administrateur complet, Home Assistant crée son propre compte restreint et oublie celui-ci. Un compte que vous avez créé pour Home Assistant est utilisé tel quel.",
           "password": "Mot de passe de cet administrateur.",
           "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
         }
       },
       "certificate": {
         "title": "Confirmer le certificat du pare-feu",
-        "description": "« Vérifier le certificat TLS » est désactivé, Home Assistant reconnaît donc le pare-feu à {host} par son certificat. Le pare-feu présente ce certificat :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il correspond, validez. Home Assistant mémorise ce certificat et ne se connecte qu'à un pare-feu qui le présente."
+        "description": "« Vérifier le certificat TLS » est désactivé, Home Assistant reconnaît donc le pare-feu à {host} par son certificat. Le pare-feu présente ce certificat :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : certaines versions l'affichent dans la console web d'administration sous **Certificates**, à ApplianceCertificate. Si la vôtre ne l'affiche pas, exécutez cette commande sur un ordinateur du réseau du pare-feu, pas sur ce Home Assistant :\n\n`{command}`\n\nS'il correspond, validez. Home Assistant mémorise ce certificat et ne se connecte qu'à un pare-feu qui le présente."
       },
       "certificate_trusted": {
         "title": "Home Assistant fait confiance au certificat du pare-feu",
@@ -99,6 +99,84 @@
           "password": "Laisser vide pour conserver le mot de passe enregistré.",
           "verify_ssl": "Laissez désactivé pour le certificat autosigné du pare-feu. Activez-le si le pare-feu utilise un certificat approuvé par Home Assistant."
         }
+      },
+      "api_blocked": {
+        "title": "Le pare-feu n'autorise pas encore l'accès à l'API",
+        "description": "Le pare-feu à {host} répond, mais pas à ce Home Assistant. Dans sa console web d'administration, ouvrez **Backup & firmware > API**, activez l'API et ajoutez cette adresse :\n\n`{address}`\n\nSi Home Assistant fonctionne dans un conteneur ou derrière un autre routeur, le pare-feu peut voir une autre adresse. Validez ensuite : Home Assistant réessaie avec les données saisies."
+      },
+      "scope": {
+        "title": "Que peut faire Home Assistant ?",
+        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
+        "data": {
+          "mode": "Home Assistant peut",
+          "allow_zone": "Autoriser SNMP dans la zone {zone}"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas."
+        },
+        "sections": {
+          "details": {
+            "name": "Détails",
+            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "data": {
+              "rules": "Règles de pare-feu et NAT, contrôle parental",
+              "objects": "Groupes d'hôtes IP et listes MAC",
+              "web_filter": "Filtre web et groupes d'URL",
+              "wireless": "Réseaux Wi-Fi",
+              "vpn": "Connexions VPN",
+              "address": "Adresse IPv4 de ce Home Assistant"
+            },
+            "data_description": {
+              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
+            }
+          },
+          "other_ways": {
+            "name": "Autres possibilités",
+            "data": {
+              "way": "Comment continuer"
+            }
+          }
+        }
+      },
+      "refused": {
+        "title": "Le compte n'a pas pu être créé",
+        "description": "Le pare-feu a répondu :\n\n{error}\n\nHome Assistant a annulé ce qu'il avait créé. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique.",
+        "menu_options": {
+          "look_again": "Réessayer",
+          "own_account": "Utiliser un compte que j'ai créé"
+        }
+      },
+      "refused_login": {
+        "title": "Le nouveau compte ne peut pas se connecter",
+        "description": "Le pare-feu a créé le compte, mais a refusé sa connexion. Cause la plus probable : il voit Home Assistant sous une autre adresse que {address}, par exemple à cause d'un réseau de conteneurs ou d'un autre routeur. Le journal du pare-feu (événements **Admin**) montre l'adresse de la connexion refusée.\n\nHome Assistant a annulé ce qu'il avait créé. Réessayez et saisissez cette adresse sous **Détails**.",
+        "menu_options": {
+          "look_again": "Réessayer",
+          "own_account": "Utiliser un compte que j'ai créé"
+        }
+      },
+      "own_account": {
+        "title": "Votre propre compte",
+        "description": "Saisissez l'administrateur que vous avez créé sur le pare-feu pour Home Assistant. L'identifiant précédent n'est pas enregistré.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "snmp_missing": {
+        "title": "SNMP ne répond pas encore",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nEn général, SNMP n'est pas autorisé dans la zone où se trouve Home Assistant ({address}). Choisissez cette zone pour y autoriser SNMP, ou terminez sans SNMP. L'utilisateur SNMP est conservé : vous pourrez activer SNMP plus tard dans les options de l'intégration.",
+        "data": {
+          "next": "Comment continuer",
+          "zone": "Autoriser SNMP dans cette zone"
+        }
+      },
+      "done": {
+        "title": "Terminé",
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+      },
+      "done_rights": {
+        "title": "Terminé, avec des lacunes",
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
       }
     },
     "error": {
@@ -112,16 +190,26 @@
       "snmp_v3_key_missing": "Saisissez le nom d'utilisateur, le mot de passe d'authentification et, sauf avec le chiffrement Aucun, le mot de passe de chiffrement.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
-      "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port."
+      "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port.",
+      "address_needed": "Saisissez une adresse IPv4 sous Détails, par exemple 192.0.2.10."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
       "reauth_successful": "La réauthentification a réussi.",
-      "reconfigure_successful": "Connexion mise à jour."
+      "reconfigure_successful": "Connexion mise à jour.",
+      "setup_expired": "La configuration est restée ouverte trop longtemps ; Home Assistant a supprimé le compte qu'il avait créé. Recommencez."
     },
     "create_entry": {
       "with_snmp": "Connecté à {name} avec {snmp}.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
-      "without_snmp": "Connecté à {name}, sans SNMP.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
+      "without_snmp": "Connecté à {name}, sans SNMP.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "own_account": "Connecté à {name} avec le compte {account}. L'identifiant d'administrateur n'a pas été enregistré.\n\nPour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
+    },
+    "progress": {
+      "look": "Lecture du pare-feu. Cela peut prendre une minute.",
+      "create_account": "Création du profil et du compte. Le pare-feu peut prendre une minute pour chacun.",
+      "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
+      "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
+      "undo": "Une étape a échoué. Annulation de ce qui a été créé."
     }
   },
   "options": {
@@ -411,6 +499,7 @@
       "parental_cannot_read": "Les règles et hôtes MAC du pare-feu n'ont pas pu être lus. Vérifiez que l'intégration fonctionne et que le pare-feu est joignable, puis rouvrez cette page. Valider ramène au menu.",
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
       "parental_create_failed": "Le pare-feu a refusé : {error}",
+      "parental_create_not_allowed": "Le compte utilisé par Home Assistant n'est pas autorisé à créer cela. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write.",
       "parental_name_taken": "Le pare-feu a déjà une règle nommée {name}. Choisissez un autre nom. S'il s'agit de votre règle de blocage, sélectionnez-la plutôt sous « J'ai déjà une règle de blocage ».",
       "parental_list_name_taken": "Le pare-feu a déjà un objet nommé {name}. Choisissez un autre nom. S'il s'agit de la liste MAC de cet enfant, sélectionnez-la plutôt parmi les hôtes et listes MAC existants.",
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
@@ -676,6 +765,9 @@
     "write_failed": {
       "message": "Impossible de modifier {name} : {error}"
     },
+    "write_not_allowed": {
+      "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
+    },
     "no_data": {
       "message": "Le Sophos Firewall à l'adresse {host} n'a renvoyé aucune donnée exploitable : {error}"
     },
@@ -780,7 +872,7 @@
     },
     "certificate_pinned": {
       "title": "{title} : certificat mémorisé",
-      "description": "« Vérifier le certificat TLS » est désactivé pour le Sophos Firewall à {host}. À partir de cette version, Home Assistant mémorise le certificat présenté par le pare-feu et ne se connecte qu'à un pare-feu qui le présente :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration (par défaut ApplianceCertificate). S'il ne correspond pas, quelque chose entre Home Assistant et le pare-feu présente son propre certificat : vérifiez votre réseau, puis choisissez **Reconfigurer** dans le menu de l'intégration pour confirmer le certificat du pare-feu.\n\nS'il correspond, ignorez ce message."
+      "description": "« Vérifier le certificat TLS » est désactivé pour le Sophos Firewall à {host}. À partir de cette version, Home Assistant mémorise le certificat présenté par le pare-feu et ne se connecte qu'à un pare-feu qui le présente :\n\nSHA-256 `{fingerprint}`\n\nComparez-le avec le pare-feu : certaines versions l'affichent dans la console web d'administration sous **Certificates**, à ApplianceCertificate. Si la vôtre ne l'affiche pas, exécutez cette commande sur un ordinateur du réseau du pare-feu, pas sur ce Home Assistant :\n\n`{command}`\n\nS'il ne correspond pas, quelque chose entre Home Assistant et le pare-feu présente son propre certificat : vérifiez votre réseau, puis choisissez **Reconfigurer** dans le menu de l'intégration pour confirmer le certificat du pare-feu.\n\nS'il correspond, ignorez ce message."
     },
     "certificate_changed": {
       "title": "{title} : certificat modifié",
@@ -788,7 +880,7 @@
         "step": {
           "confirm": {
             "title": "Confirmer le nouveau certificat du pare-feu",
-            "description": "Le Sophos Firewall à {host} présente un autre certificat que celui mémorisé par Home Assistant :\n\nMémorisé : `{pinned}`\nPrésenté maintenant : `{presented}`\n\nC'est normal après le remplacement ou le renouvellement du certificat sur le pare-feu. Comparez-le avec le pare-feu : dans sa console web d'administration, ouvrez **Certificates** et le certificat de la console d'administration. Validez seulement s'il correspond. Si personne n'a changé le certificat, quelque chose entre Home Assistant et le pare-feu présente peut-être le sien.\n\nSi **Vérifier le certificat TLS** est affiché, Home Assistant fait confiance au nouveau certificat. Laissez-le activé : la vérification continue de fonctionner quand le certificat est renouvelé.",
+            "description": "Le Sophos Firewall à {host} présente un autre certificat que celui mémorisé par Home Assistant :\n\nMémorisé : `{pinned}`\nPrésenté maintenant : `{presented}`\n\nC'est normal après le remplacement ou le renouvellement du certificat sur le pare-feu. Comparez-le avec le pare-feu : certaines versions l'affichent dans la console web d'administration sous **Certificates**, à ApplianceCertificate. Si la vôtre ne l'affiche pas, exécutez cette commande sur un ordinateur du réseau du pare-feu, pas sur ce Home Assistant :\n\n`{command}`\n\nValidez seulement s'il correspond. Si personne n'a changé le certificat, quelque chose entre Home Assistant et le pare-feu présente peut-être le sien.\n\nSi **Vérifier le certificat TLS** est affiché, Home Assistant fait confiance au nouveau certificat. Laissez-le activé : la vérification continue de fonctionner quand le certificat est renouvelé.",
             "data": {
               "verify_ssl": "Vérifier le certificat TLS"
             }
@@ -822,6 +914,10 @@
     "parental_foreign_source": {
       "title": "{title} : la règle de contrôle parental contient d'autres objets",
       "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
+    },
+    "setup_leftover": {
+      "title": "Restes de la configuration du Sophos Firewall",
+      "description": "La configuration du Sophos Firewall à {host} n'a pas été terminée. Home Assistant n'a pas pu annuler ces modifications :\n\n{objects}\n\nSupprimez-les ou rétablissez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Ignorez ensuite ce message."
     }
   },
   "services": {
@@ -1017,6 +1113,31 @@
         "aes": "AES",
         "des": "DES",
         "none": "Aucun"
+      }
+    },
+    "setup_mode": {
+      "options": {
+        "view": "Uniquement consulter",
+        "switch": "Consulter et commander (règles, filtre web, Wi-Fi…)"
+      }
+    },
+    "setup_way": {
+      "options": {
+        "create": "Créer le compte (recommandé)",
+        "no_snmp": "Créer le compte, sans SNMP",
+        "own_account": "Utiliser un compte que j'ai créé",
+        "admin": "Continuer avec cet administrateur (son mot de passe est enregistré)"
+      }
+    },
+    "setup_next": {
+      "options": {
+        "retry": "Réessayer SNMP",
+        "finish": "Terminer sans SNMP"
+      }
+    },
+    "setup_zone": {
+      "options": {
+        "none": "Ne modifier aucune zone"
       }
     }
   },

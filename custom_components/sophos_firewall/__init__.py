@@ -48,6 +48,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
+    CONF_FIREWALL_NAME,
     CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
@@ -388,10 +389,13 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     Runs before the update listener is added, so storing the pin does not
     reload the entry.
     """
+    command = certificate.compare_command(
+        entry.data[CONF_HOST], entry.data.get(CONF_PORT, DEFAULT_PORT)
+    )
     if pinned := entry.data.get(CONF_CERTIFICATE_SHA256):
         async_restore_issue(
             hass, entry, ISSUE_CERTIFICATE_PINNED,
-            fingerprint=certificate.format_fingerprint(pinned),
+            fingerprint=certificate.format_fingerprint(pinned), command=command,
         )
         return
     if entry.data.get(CONF_VERIFY_SSL, False):
@@ -410,7 +414,7 @@ async def _async_pin_first_certificate(hass: HomeAssistant, entry: SophosConfigE
     _LOGGER.info("Pinned the certificate of %s", host)
     async_raise_issue(
         hass, entry, ISSUE_CERTIFICATE_PINNED,
-        fingerprint=certificate.format_fingerprint(fingerprint),
+        fingerprint=certificate.format_fingerprint(fingerprint), command=command,
     )
 
 
@@ -479,7 +483,9 @@ def _async_update_device(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
     if name := (admin.hostname if admin else None) or (device.name if device else None):
         details["name"] = name
     elif not dr.async_entries_for_config_entry(registry, entry.entry_id):
-        details["name"] = host  # brand-new device and no hostname known yet
+        # Brand-new device and no hostname known yet: the one the setup read,
+        # or the address.
+        details["name"] = entry.data.get(CONF_FIREWALL_NAME) or host
     if device is not None:
         for key, value in (
             ("model", device.model),

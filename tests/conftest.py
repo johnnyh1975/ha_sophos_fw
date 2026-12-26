@@ -27,6 +27,8 @@ from .fake_sophos import CERTIFICATE_SHA256, HOST, PASSWORD, PORT, USERNAME, Fak
 ENTRY_ID = "sophos_test_entry"
 
 SNMP_MODULE = "custom_components.sophos_firewall.snmp_client"
+CONFIG_FLOW_MODULE = "custom_components.sophos_firewall.config_flow"
+SETUP_FLOW_MODULE = "custom_components.sophos_firewall.setup_flow"
 
 
 @pytest.fixture(autouse=True)
@@ -59,6 +61,16 @@ def snmp_waits_for_answers() -> Generator[None]:
     with (
         patch(f"{SNMP_MODULE}.SNMP_TIMEOUT", 10),
         patch(f"{SNMP_MODULE}.SNMP_OPERATION_BUDGET", 15),
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def own_address() -> Generator[None]:
+    """This machine's address towards the firewall: tests open no sockets."""
+    with (
+        patch(f"{CONFIG_FLOW_MODULE}.own_ipv4", return_value="192.0.2.10"),
+        patch(f"{SETUP_FLOW_MODULE}.own_ipv4", return_value="192.0.2.10"),
     ):
         yield
 
@@ -133,6 +145,13 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
         ),
     ):
         yield api
+
+
+@pytest.fixture
+def restricted_login(xml_api: FakeSophosApi) -> None:
+    """The login may not read the admin accounts, as one made for Home
+    Assistant (599, measured in #233): setup keeps it and asks for SNMP."""
+    xml_api.fail_tags["User"] = "599"
 
 
 @pytest.fixture
