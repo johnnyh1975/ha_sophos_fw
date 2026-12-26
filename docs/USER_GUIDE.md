@@ -42,10 +42,11 @@ The menu paths on the firewall are those of the English SFOS 22 interface.
    Assistant is in. The API runs on the port of the web admin console,
    usually 4444.
 3. **User:** a dedicated administrator for Home Assistant with a read-only
-   profile is recommended. If Home Assistant is to switch things or use the
-   actions, the profile needs write permission for the affected areas:
-   firewall rules, web filter (including URL groups), hosts and services (IP
-   hosts and groups), wireless, VPN.
+   profile is recommended: *Rules and policies*, *Objects*, *Network* and
+   *Web & content filter* on **Read-only**. If Home Assistant is to switch
+   things or use the actions, the affected areas need **Read-write**, also
+   wireless and VPN if you switch those. Which area opens what:
+   [Reference, Firewall APIs used](REFERENCE.md#firewall-apis-used).
 
 ### SNMP (optional, recommended)
 
@@ -707,6 +708,13 @@ actions:
 The API is off, or the Home Assistant IP is missing under *Backup & firmware →
 API → Allowed IP address*. After the fix, the notice disappears by itself on
 the next attempt.
+
+**Repair notice "the account lacks rights"**
+The profile of the account may not read some areas; the notice lists them. The
+entities that need them are unavailable, everything else works. Set these areas
+to **Read-only** under **Profiles > Device access** (**Read-write** to switch
+things), or switch off their polling in the options. The notice disappears once
+every poll has succeeded; reloading the integration checks at once.
 
 **Repair notice "SNMP agent not answering"**
 Appears when the agent has not answered for over 10 minutes since the
