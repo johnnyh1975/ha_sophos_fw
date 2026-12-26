@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Opnieuw configureren",
+        "description": "Entiteiten en hun geschiedenis blijven behouden.",
+        "menu_options": {
+          "reconfigure_connection": "Verbinding wijzigen",
+          "new_account": "Home Assistant een eigen account laten aanmaken",
+          "change_account": "Wijzigen wat Home Assistant mag",
+          "remove_account": "De integratie en haar account verwijderen"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Adres, poort, certificaat of een andere login.",
+          "new_account": "Met alleen de benodigde rechten. Vraagt eenmalig om een beheerder.",
+          "change_account": "Geeft het account ook een nieuw wachtwoord. Vraagt eenmalig om een beheerder.",
+          "remove_account": "Verwijdert deze firewall uit Home Assistant en het account van de firewall."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Verbinding wijzigen",
         "description": "Verbindingsinstellingen voor de firewall, nu op {host}. Entiteiten en hun geschiedenis blijven behouden.",
         "data": {
@@ -177,6 +193,60 @@
       "done_rights": {
         "title": "Klaar, met hiaten",
         "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
+      },
+      "admin_login": {
+        "title": "Beheerderslogin",
+        "description": "Vul een volledige beheerder van de firewall op {host} in. Home Assistant gebruikt deze login alleen nu en slaat hem niet op. Op de volgende pagina kies je wat Home Assistant mag.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "reauth_account": {
+        "title": "Het account moet worden vernieuwd",
+        "description": "De firewall op {host} accepteert het account `{account}` niet meer dat Home Assistant voor zichzelf heeft aangemaakt. Het is daar gewijzigd of verwijderd, of Home Assistant heeft een nieuw adres.\n\nVul een volledige beheerder in. Home Assistant gebruikt deze login alleen nu en slaat hem niet op. Het maakt een nieuw account aan en verwijdert het oude.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "remove_account": {
+        "title": "De integratie en haar account verwijderen",
+        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel en de SNMP-gebruiker van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "scope_existing": {
+        "title": "Wat mag Home Assistant doen?",
+        "data": {
+          "mode": "Home Assistant mag",
+          "allow_zone": "SNMP toestaan in de zone {zone}",
+          "snmp": "Ook een SNMPv3-gebruiker aanmaken"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "De schakelaars tellen alleen als Home Assistant ook mag schakelen. Een weggelaten functie kan later met een beheerderslogin worden toegevoegd.",
+            "data": {
+              "rules": "Firewall- en NAT-regels, ouderlijk toezicht",
+              "objects": "IP-hostgroepen en MAC-lijsten",
+              "web_filter": "Webfilter en URL-groepen",
+              "wireless": "Wifinetwerken",
+              "vpn": "VPN-verbindingen",
+              "address": "IPv4-adres van deze Home Assistant"
+            },
+            "data_description": {
+              "address": "Het account en de SNMP-gebruiker accepteren alleen dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet."
+            }
+          }
+        },
+        "description": "Home Assistant maakt een nieuw account aan met alleen de benodigde rechten, controleert het en gebruikt het daarna in plaats van `{old_account}`:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n\nEen eerder door Home Assistant aangemaakt account wordt daarna verwijderd. Elk ander account blijft op de firewall. Als er iets mislukt, verandert er niets."
       }
     },
     "error": {
@@ -191,13 +261,15 @@
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
-      "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10."
+      "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
+      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
       "reauth_successful": "Herauthenticatie geslaagd.",
       "reconfigure_successful": "Verbinding bijgewerkt.",
-      "setup_expired": "De installatie stond te lang open, daarom heeft Home Assistant het aangemaakte account verwijderd. Begin opnieuw."
+      "setup_expired": "De installatie stond te lang open, daarom heeft Home Assistant het aangemaakte account verwijderd. Begin opnieuw.",
+      "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het."
     },
     "create_entry": {
       "with_snmp": "Verbonden met {name} via {snmp}.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
@@ -209,7 +281,8 @@
       "create_account": "Het profiel en het account worden aangemaakt. De firewall kan voor elk een minuut nodig hebben.",
       "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
-      "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt."
+      "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
+      "remove_account": "Het account wordt van de firewall verwijderd."
     }
   },
   "options": {
@@ -505,7 +578,8 @@
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
-      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug."
+      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
+      "write_needs_rights": "Het account dat Home Assistant heeft aangemaakt mag alleen lezen. Open om dat te wijzigen het menu van de integratie, kies ‘Opnieuw configureren’ en daarna ‘Wijzigen wat Home Assistant mag’."
     }
   },
   "entity": {
@@ -918,6 +992,14 @@
     "setup_leftover": {
       "title": "Overblijfsel van de installatie van de Sophos Firewall",
       "description": "De installatie van de Sophos Firewall op {host} is niet afgerond. Home Assistant kon deze wijzigingen niet ongedaan maken:\n\n{objects}\n\nVerwijder of herstel ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."
+    },
+    "full_admin": {
+      "title": "{title}: Home Assistant gebruikt een volledige beheerder",
+      "description": "De login die voor de Sophos Firewall op {host} is opgeslagen, mag daar alles wijzigen. Home Assistant heeft veel minder nodig.\n\nHet kan een eigen account aanmaken met alleen de benodigde rechten: open het menu van de integratie, kies **Opnieuw configureren** en daarna **Home Assistant een eigen account laten aanmaken**. Dit duurt een paar minuten; entiteiten en hun geschiedenis blijven behouden.\n\nWil je de beheerder houden, negeer dan deze melding."
+    },
+    "account_leftover": {
+      "title": "Op de Sophos Firewall staat nog een account dat Home Assistant niet meer gebruikt",
+      "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Verwijder het account vóór het profiel. Negeer daarna deze melding."
     }
   },
   "services": {

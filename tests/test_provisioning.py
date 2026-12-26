@@ -37,6 +37,9 @@ PLAN = Plan(
 MADE = ("User", "AdministrationProfile", "SNMPv3User")
 
 
+pytestmark = pytest.mark.usefixtures("full_admin")
+
+
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(provisioning, "LOGIN_RETRY_AFTER", 0)

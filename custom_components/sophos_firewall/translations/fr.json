@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Reconfigurer",
+        "description": "Les entités et leur historique sont conservés.",
+        "menu_options": {
+          "reconfigure_connection": "Modifier la connexion",
+          "new_account": "Laisser Home Assistant créer son propre compte",
+          "change_account": "Modifier ce que Home Assistant peut faire",
+          "remove_account": "Supprimer l'intégration et son compte"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Adresse, port, certificat ou un autre identifiant.",
+          "new_account": "Avec les seuls droits nécessaires. Demande une fois un administrateur.",
+          "change_account": "Donne aussi un nouveau mot de passe au compte. Demande une fois un administrateur.",
+          "remove_account": "Supprime ce pare-feu de Home Assistant et le compte du pare-feu."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Modifier la connexion",
         "description": "Paramètres de connexion du pare-feu actuellement à l'adresse {host}. Les entités et leur historique sont conservés.",
         "data": {
@@ -177,6 +193,60 @@
       "done_rights": {
         "title": "Terminé, avec des lacunes",
         "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+      },
+      "admin_login": {
+        "title": "Identifiant administrateur",
+        "description": "Saisissez un administrateur complet du pare-feu à {host}. Home Assistant n'utilise cet identifiant que maintenant et ne l'enregistre pas. À la page suivante, vous choisissez ce que Home Assistant peut faire.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "reauth_account": {
+        "title": "Le compte doit être renouvelé",
+        "description": "Le pare-feu à {host} n'accepte plus le compte `{account}` que Home Assistant a créé pour lui-même. Il y a été modifié ou supprimé, ou Home Assistant a une nouvelle adresse.\n\nSaisissez un administrateur complet. Home Assistant n'utilise cet identifiant que maintenant et ne l'enregistre pas. Il crée un nouveau compte et supprime l'ancien.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "remove_account": {
+        "title": "Supprimer l'intégration et son compte",
+        "description": "La validation supprime le compte `{account}`, son profil d'administrateur et son utilisateur SNMP du pare-feu à {host}, puis ce pare-feu avec toutes ses entités de Home Assistant. Cette action est irréversible.\n\nLe service SNMP et les zones restent inchangés. Saisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "scope_existing": {
+        "title": "Que peut faire Home Assistant ?",
+        "data": {
+          "mode": "Home Assistant peut",
+          "allow_zone": "Autoriser SNMP dans la zone {zone}",
+          "snmp": "Créer aussi un utilisateur SNMPv3"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel."
+        },
+        "sections": {
+          "details": {
+            "name": "Détails",
+            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "data": {
+              "rules": "Règles de pare-feu et NAT, contrôle parental",
+              "objects": "Groupes d'hôtes IP et listes MAC",
+              "web_filter": "Filtre web et groupes d'URL",
+              "wireless": "Réseaux Wi-Fi",
+              "vpn": "Connexions VPN",
+              "address": "Adresse IPv4 de ce Home Assistant"
+            },
+            "data_description": {
+              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
+            }
+          }
+        },
+        "description": "Home Assistant crée un nouveau compte avec les seuls droits nécessaires, le vérifie, puis l'utilise à la place de `{old_account}` :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n\nUn compte créé auparavant par Home Assistant est ensuite supprimé. Tout autre compte reste sur le pare-feu. En cas d'échec, rien ne change."
       }
     },
     "error": {
@@ -191,13 +261,15 @@
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port.",
-      "address_needed": "Saisissez une adresse IPv4 sous Détails, par exemple 192.0.2.10."
+      "address_needed": "Saisissez une adresse IPv4 sous Détails, par exemple 192.0.2.10.",
+      "admin_needed": "Cet identifiant n'est pas un administrateur complet. Il en faut un pour créer ou supprimer des comptes."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
       "reauth_successful": "La réauthentification a réussi.",
       "reconfigure_successful": "Connexion mise à jour.",
-      "setup_expired": "La configuration est restée ouverte trop longtemps ; Home Assistant a supprimé le compte qu'il avait créé. Recommencez."
+      "setup_expired": "La configuration est restée ouverte trop longtemps ; Home Assistant a supprimé le compte qu'il avait créé. Recommencez.",
+      "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique."
     },
     "create_entry": {
       "with_snmp": "Connecté à {name} avec {snmp}.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
@@ -209,7 +281,8 @@
       "create_account": "Création du profil et du compte. Le pare-feu peut prendre une minute pour chacun.",
       "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
-      "undo": "Une étape a échoué. Annulation de ce qui a été créé."
+      "undo": "Une étape a échoué. Annulation de ce qui a été créé.",
+      "remove_account": "Suppression du compte du pare-feu."
     }
   },
   "options": {
@@ -505,7 +578,8 @@
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
       "parental_bad_mac": "Pas une adresse MAC : {mac}",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
-      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais."
+      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
+      "write_needs_rights": "Le compte créé par Home Assistant ne peut que lire. Pour changer cela, ouvrez le menu de l'intégration, choisissez « Reconfigurer », puis « Modifier ce que Home Assistant peut faire »."
     }
   },
   "entity": {
@@ -918,6 +992,14 @@
     "setup_leftover": {
       "title": "Restes de la configuration du Sophos Firewall",
       "description": "La configuration du Sophos Firewall à {host} n'a pas été terminée. Home Assistant n'a pas pu annuler ces modifications :\n\n{objects}\n\nSupprimez-les ou rétablissez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Ignorez ensuite ce message."
+    },
+    "full_admin": {
+      "title": "{title} : Home Assistant utilise un administrateur complet",
+      "description": "L'identifiant enregistré pour le Sophos Firewall à {host} peut tout y modifier. Home Assistant a besoin de bien moins.\n\nIl peut créer son propre compte avec les seuls droits nécessaires : ouvrez le menu de l'intégration, choisissez **Reconfigurer**, puis **Laisser Home Assistant créer son propre compte**. Cela prend quelques minutes ; les entités et leur historique sont conservés.\n\nPour garder l'administrateur, ignorez ce message."
+    },
+    "account_leftover": {
+      "title": "Un compte que Home Assistant n'utilise plus est encore sur le Sophos Firewall",
+      "description": "Home Assistant a créé ces objets sur le Sophos Firewall à {host} et n'en a plus besoin :\n\n{objects}\n\nSupprimez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Supprimez le compte avant son profil. Ignorez ensuite ce message."
     }
   },
   "services": {

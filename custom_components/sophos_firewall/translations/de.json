@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Neu konfigurieren",
+        "description": "Entitäten und ihre Historie bleiben erhalten.",
+        "menu_options": {
+          "reconfigure_connection": "Verbindung ändern",
+          "new_account": "Home Assistant ein eigenes Konto anlegen lassen",
+          "change_account": "Ändern, was Home Assistant darf",
+          "remove_account": "Integration und ihr Konto entfernen"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Adresse, Port, Zertifikat oder ein anderer Login.",
+          "new_account": "Nur mit den nötigen Rechten. Fragt einmal nach einem Administrator.",
+          "change_account": "Gibt dem Konto auch ein neues Passwort. Fragt einmal nach einem Administrator.",
+          "remove_account": "Löscht diese Firewall aus Home Assistant und das Konto von der Firewall."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Verbindung ändern",
         "description": "Verbindungseinstellungen der Firewall, derzeit unter {host}. Entitäten und ihre Historie bleiben erhalten.",
         "data": {
@@ -177,6 +193,60 @@
       "done_rights": {
         "title": "Fertig, mit Lücken",
         "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen, entfernt Home Assistant alles Angelegte wieder."
+      },
+      "admin_login": {
+        "title": "Administrator-Login",
+        "description": "Einen vollen Administrator der Firewall unter {host} eingeben. Home Assistant benutzt diesen Login nur jetzt und speichert ihn nicht. Auf der nächsten Seite wird gewählt, was Home Assistant darf.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "reauth_account": {
+        "title": "Das Konto muss erneuert werden",
+        "description": "Die Firewall unter {host} nimmt das Konto `{account}` nicht mehr an, das Home Assistant für sich angelegt hat. Es wurde dort geändert oder gelöscht, oder Home Assistant hat eine neue Adresse.\n\nEinen vollen Administrator eingeben. Home Assistant benutzt diesen Login nur jetzt und speichert ihn nicht. Es legt ein neues Konto an und entfernt das alte.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "remove_account": {
+        "title": "Integration und ihr Konto entfernen",
+        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil und seinen SNMP-Benutzer von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "scope_existing": {
+        "title": "Was darf Home Assistant?",
+        "data": {
+          "mode": "Home Assistant darf",
+          "allow_zone": "SNMP in der Zone {zone} erlauben",
+          "snmp": "Auch einen SNMPv3-Benutzer anlegen"
+        },
+        "data_description": {
+          "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist."
+        },
+        "sections": {
+          "details": {
+            "name": "Einzelheiten",
+            "description": "Die Schalter zählen nur, wenn Home Assistant auch schalten darf. Eine weggelassene Funktion lässt sich später mit einem Administrator-Login ergänzen.",
+            "data": {
+              "rules": "Firewall- und NAT-Regeln, Jugendschutz",
+              "objects": "IP-Host-Gruppen und MAC-Listen",
+              "web_filter": "Webfilter und URL-Gruppen",
+              "wireless": "WLAN-Netze",
+              "vpn": "VPN-Verbindungen",
+              "address": "IPv4-Adresse dieses Home Assistant"
+            },
+            "data_description": {
+              "address": "Konto und SNMP-Benutzer nehmen nur diese Adresse an. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht."
+            }
+          }
+        },
+        "description": "Home Assistant legt ein neues Konto an, das nur die nötigen Rechte hat, prüft es und benutzt es danach statt `{old_account}`:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n\nEin früher von Home Assistant angelegtes Konto wird danach entfernt. Jedes andere Konto bleibt auf der Firewall. Schlägt etwas fehl, ändert sich nichts."
       }
     },
     "error": {
@@ -191,13 +261,15 @@
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port.",
-      "address_needed": "Unter Einzelheiten eine IPv4-Adresse eingeben, zum Beispiel 192.0.2.10."
+      "address_needed": "Unter Einzelheiten eine IPv4-Adresse eingeben, zum Beispiel 192.0.2.10.",
+      "admin_needed": "Dieser Login ist kein voller Administrator. Zum Anlegen und Entfernen von Konten ist einer nötig."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
       "reconfigure_successful": "Verbindung aktualisiert.",
-      "setup_expired": "Die Einrichtung war zu lange offen, darum hat Home Assistant das angelegte Konto wieder entfernt. Bitte neu beginnen."
+      "setup_expired": "Die Einrichtung war zu lange offen, darum hat Home Assistant das angelegte Konto wieder entfernt. Bitte neu beginnen.",
+      "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen."
     },
     "create_entry": {
       "with_snmp": "Mit {name} über {snmp} verbunden.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
@@ -209,7 +281,8 @@
       "create_account": "Profil und Konto werden angelegt. Die Firewall kann für jedes davon eine Minute brauchen.",
       "check_account": "Anmeldung mit dem neuen Konto und Prüfung seiner Rechte.",
       "set_up_snmp": "SNMP wird eingerichtet, Home Assistant wartet auf die erste Antwort.",
-      "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen."
+      "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen.",
+      "remove_account": "Das Konto wird von der Firewall entfernt."
     }
   },
   "options": {
@@ -505,7 +578,8 @@
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
       "parental_bad_mac": "Keine MAC-Adresse: {mac}",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
-      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück."
+      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
+      "write_needs_rights": "Das Konto, das Home Assistant angelegt hat, darf nur lesen. Um das zu ändern, im Menü der Integration „Neu konfigurieren“ und dann „Ändern, was Home Assistant darf“ wählen."
     }
   },
   "entity": {
@@ -918,6 +992,14 @@
     "setup_leftover": {
       "title": "Rest von der Einrichtung der Sophos Firewall",
       "description": "Die Einrichtung der Sophos Firewall unter {host} wurde nicht abgeschlossen. Diese Änderungen konnte Home Assistant nicht zurücknehmen:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen oder zurückstellen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Danach diese Meldung ignorieren."
+    },
+    "full_admin": {
+      "title": "{title}: Home Assistant benutzt einen vollen Administrator",
+      "description": "Der für die Sophos Firewall unter {host} gespeicherte Login darf dort alles ändern. Home Assistant braucht viel weniger.\n\nEs kann sich ein eigenes Konto anlegen, das nur die nötigen Rechte hat: im Menü der Integration **Neu konfigurieren** und dann **Home Assistant ein eigenes Konto anlegen lassen** wählen. Das dauert ein paar Minuten, Entitäten und ihre Historie bleiben erhalten.\n\nSoll der Administrator bleiben, diese Meldung ignorieren."
+    },
+    "account_leftover": {
+      "title": "Auf der Sophos Firewall ist noch ein Konto, das Home Assistant nicht mehr benutzt",
+      "description": "Home Assistant hat diese Objekte auf der Sophos Firewall unter {host} angelegt und braucht sie nicht mehr:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Das Konto vor seinem Profil entfernen. Danach diese Meldung ignorieren."
     }
   },
   "services": {

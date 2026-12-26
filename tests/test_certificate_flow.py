@@ -23,11 +23,9 @@ from custom_components.sophos_firewall.certificate import compare_command, forma
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.issues import ISSUE_CERTIFICATE_PINNED, issue_id
 
-from .conftest import CONNECTION, make_entry, setup_entry
+from .conftest import CONNECTION, make_entry, setup_entry, start_reconfigure
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
-# The pages after a full administrator's login: test_setup_flow.py.
-pytestmark = pytest.mark.usefixtures("restricted_login")
 
 PIN = "certificate_sha256"
 NEW_CERTIFICATE = "7a" * 32
@@ -161,7 +159,7 @@ async def test_certificate_changed_before_the_login_shows_the_new_one(
 async def _reconfigure(
     hass: HomeAssistant, entry: Any, **changes: Any
 ) -> dict[str, Any]:
-    result = await entry.start_reconfigure_flow(hass)
+    result = await start_reconfigure(hass, entry)
     result = await _configure(hass, result, {**CONNECTION, **changes})
     await hass.async_block_till_done()  # the reload after a successful reconfigure
     return result
@@ -244,7 +242,7 @@ async def test_reconfigure_errors_show_the_form_without_the_password(
     xml_api.certificate_sha256 = NEW_CERTIFICATE
     result = await _reconfigure(hass, entry, password="wrong")
     result = await _configure(hass, result, {})
-    assert result["step_id"] == "reconfigure"
+    assert result["step_id"] == "reconfigure_connection"
     assert result["errors"] == {"base": "invalid_auth"}
     suggested = {
         str(key): key.description["suggested_value"]
@@ -257,7 +255,7 @@ async def test_reconfigure_errors_show_the_form_without_the_password(
 
     xml_api.handshake_fails = True
     result = await _configure(hass, result, CONNECTION)
-    assert result["step_id"] == "reconfigure"
+    assert result["step_id"] == "reconfigure_connection"
     assert result["errors"] == {"base": "cannot_connect"}
 
 

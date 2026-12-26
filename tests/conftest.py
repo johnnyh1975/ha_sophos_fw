@@ -16,6 +16,7 @@ from unittest.mock import PropertyMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 
+from custom_components.sophos_firewall import provisioning, sophos_client
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.sophos_client import SophosConnectionError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -25,6 +26,7 @@ from .fake_snmp import FakeSnmpAgent, sophos_mib
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PASSWORD, PORT, USERNAME, FakeSophosApi
 
 ENTRY_ID = "sophos_test_entry"
+KEYS = "generated-pass1"  # what the setup generates in the tests
 
 SNMP_MODULE = "custom_components.sophos_firewall.snmp_client"
 CONFIG_FLOW_MODULE = "custom_components.sophos_firewall.config_flow"
@@ -109,6 +111,9 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
     Home Assistant's aiohttp test mocker.
     """
     api = FakeSophosApi().register(aioclient_mock)
+    # As an account made for Home Assistant: it may not read the admin accounts
+    # (599, measured in #233). The ``full_admin`` fixture lifts this.
+    api.fail_tags["User"] = "599"
 
     def create_session(verify_ssl: bool, *, fingerprint: str | None = None) -> Any:
         # As session.create_xml_session: a pin applies only without verification.
@@ -148,10 +153,9 @@ def xml_api(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> Generat
 
 
 @pytest.fixture
-def restricted_login(xml_api: FakeSophosApi) -> None:
-    """The login may not read the admin accounts, as one made for Home
-    Assistant (599, measured in #233): setup keeps it and asks for SNMP."""
-    xml_api.fail_tags["User"] = "599"
+def full_admin(xml_api: FakeSophosApi) -> None:
+    """The login may read the admin accounts: setup offers an own account."""
+    xml_api.fail_tags.pop("User", None)
 
 
 @pytest.fixture
@@ -203,6 +207,37 @@ def make_entry(options: dict[str, Any] | None = None, **settings: Any) -> MockCo
             **settings,
             **(options or {}),
         },
+    )
+
+
+@pytest.fixture
+def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The setup of an account without its pauses, with a known password."""
+    monkeypatch.setattr(provisioning, "LOGIN_RETRY_AFTER", 0)
+    monkeypatch.setattr(provisioning, "SNMP_RETRY_EVERY", 0)
+    monkeypatch.setattr(provisioning, "SNMP_ANSWER_WITHIN", 0)
+    monkeypatch.setattr(sophos_client, "WRITE_READBACK_INTERVAL", 0)
+    monkeypatch.setattr(provisioning, "new_password", lambda: KEYS)
+    monkeypatch.setattr(provisioning, "new_snmp_password", lambda: KEYS)
+
+
+@pytest.fixture
+def setup_agent(
+    snmp_agent: FakeSnmpAgent, snmp_waits_for_answers: None, xml_api: FakeSophosApi
+) -> FakeSnmpAgent:
+    """An agent that knows the users the setup creates."""
+    for name in ("homeassistant", "homeassistant-2"):
+        snmp_agent.add_v3_user(name, "sha256", KEYS, "aes", KEYS)
+    return snmp_agent
+
+
+async def start_reconfigure(
+    hass: HomeAssistant, entry: MockConfigEntry, page: str = "reconfigure_connection"
+) -> Any:
+    """Open *Reconfigure* and choose ``page`` in its menu."""
+    result = await entry.start_reconfigure_flow(hass)
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": page}
     )
 
 
