@@ -283,8 +283,11 @@ what it may change; add more under
 
 **Backup now** ⚗️ is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
-request was tested on a real firewall with FTP; with e-mail, success may not
-mean that the mail arrived. Look for the first backup yourself.
+request was tested on a real firewall with FTP. With e-mail, the firewall reports
+success even if the mail does not arrive: send a test mail first, under
+*Administration → Notification settings*, and look for the first backup yourself.
+The built-in mail server delivers directly over port 25, which often fails from a
+home connection; an external mail server avoids that.
 
 **Turning it off undoes nothing.** Every change Home Assistant made stays on
 the firewall: blocked devices stay blocked, and the switches that showed it
