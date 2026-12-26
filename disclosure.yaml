@@ -108,7 +108,9 @@ x-changes:
       Firewall rules on or off and their source networks, web filter, wireless
       networks, IPsec connections, URL and IP host groups, MAC hosts, IP hosts,
       internet access per device (parental control). Parental control can also
-      create its block rule (Drop, switched off) and MAC lists.
+      create its block rule (Drop, switched off) and MAC lists. A button
+      starts a backup of the firewall, which the firewall sends where its own
+      backup settings say.
     "on": device
     setting: Allow changes
     on_by_default: false
