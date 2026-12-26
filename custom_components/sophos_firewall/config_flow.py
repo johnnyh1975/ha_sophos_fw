@@ -1279,7 +1279,7 @@ class SophosOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         client: SophosClient = self.config_entry.runtime_data.xml.client
         errors: dict[str, str] = {}
-        placeholders = {"error": "", "name": "", "names": ""}
+        placeholders = {"error": "", "area": "", "name": "", "names": ""}
         if user_input is not None:
             name = str(user_input[CONF_NAME]).strip()
             saved = self.config_entry.options
@@ -1305,8 +1305,7 @@ class SophosOptionsFlow(OptionsFlow):
                         name, user_input["source_zone"], user_input["destination_zone"]
                     )
             except SophosError as err:
-                errors["base"] = "parental_create_failed"
-                placeholders["error"] = str(err)
+                errors["base"] = _create_error(err, placeholders)
             if not errors:
                 return await self._async_save_created(**{
                     CONF_PARENTAL_RULE: name,
@@ -1347,7 +1346,7 @@ class SophosOptionsFlow(OptionsFlow):
             return await self.async_step_init()
         known = _known_macs(self.hass, self.config_entry)
         errors: dict[str, str] = {}
-        placeholders = {"error": "", "mac": "", "name": "", "names": ""}
+        placeholders = {"error": "", "area": "", "mac": "", "name": "", "names": ""}
         if user_input is not None:
             name = str(user_input[CONF_NAME]).strip()
             macs = [mac for mac in user_input.get("devices", ()) if mac in known]
@@ -1384,8 +1383,7 @@ class SophosOptionsFlow(OptionsFlow):
                         errors["base"] = "parental_list_name_taken"
                         placeholders["name"] = name
                     else:
-                        errors["base"] = "parental_create_failed"
-                        placeholders["error"] = str(err)
+                        errors["base"] = _create_error(err, placeholders)
                 if not errors:
                     devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
                     return await self._async_save_created(**{
@@ -1419,7 +1417,7 @@ class SophosOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id=step_id, data_schema=vol.Schema({}),
             errors={"base": "parental_cannot_read"},
-            description_placeholders={"error": "", "mac": "", "name": "", "names": ""},
+            description_placeholders={"error": "", "area": "", "mac": "", "name": "", "names": ""},
         )
 
     def _allowed_for_a_while(
@@ -1566,6 +1564,15 @@ def _normal_mac(text: str) -> str | None:
     if len(digits) != 12 or any(ch not in "0123456789ABCDEF" for ch in digits):
         return None
     return ":".join(digits[i:i + 2] for i in range(0, 12, 2))
+
+
+def _create_error(err: SophosError, placeholders: dict[str, str]) -> str:
+    """Error key for an object the firewall refused to create; fills its placeholders."""
+    if isinstance(err, SophosWriteError) and err.area is not None:
+        placeholders["area"] = err.area
+        return "parental_create_not_allowed"
+    placeholders["error"] = str(err)
+    return "parental_create_failed"
 
 
 def _split_macs(text: str) -> list[str]:
