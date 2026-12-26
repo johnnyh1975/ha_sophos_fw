@@ -51,6 +51,14 @@ __all__ = [
     "Counter64", "FakeSnmpAgent", "Gauge", "Integer", "IpAddress", "OctetString", "TimeTicks",
 ]
 
+# The agent's own engine ID: pysnmp's enterprise number and format 4, text
+# (RFC 3411, SnmpEngineID). Without it, pysnmp builds one from the host name,
+# the process ID and 16 bits of a memory address. Agent and client share the
+# process here, so now and then both got the same ID; the client then drops
+# every SNMPv3 answer, and an auth error looked like silence (#236 CI).
+ENGINE_ID = bytes.fromhex("80004fb804") + b"fake-sfos-agent"
+
+
 def _value(value: Any) -> Any:
     """Return ``value`` if it is an SNMP value (catches plain ints/strings)."""
     if not hasattr(value, "tagSet"):
@@ -148,7 +156,7 @@ class FakeSnmpAgent:
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
     async def start(self) -> FakeSnmpAgent:
-        snmp_engine = engine.SnmpEngine()
+        snmp_engine = engine.SnmpEngine(snmpEngineID=OctetString(ENGINE_ID))
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind(("127.0.0.1", 0))
         sock.setblocking(False)

@@ -551,6 +551,22 @@ async def test_snmp_v3_combinations(
     assert (await client.get_vpn_tunnels())["1"].name == "Azure-VPN"  # GETBULK too
 
 
+async def test_agent_and_client_never_share_an_engine_id(snmp_agent: FakeSnmpAgent) -> None:
+    """pysnmp's default engine ID differs between two engines of one process
+    only in 16 bits of a memory address. With the same ID the client drops
+    every SNMPv3 answer: a flaky timeout (#236 CI). So all but these 16 bits
+    must differ."""
+    from pysnmp.entity.engine import SnmpEngine
+
+    def engine_id(engine: SnmpEngine) -> bytes:
+        (symbol,) = engine.get_mib_builder().import_symbols(
+            "__SNMP-FRAMEWORK-MIB", "snmpEngineID"
+        )
+        return bytes(symbol.syntax.asOctets())
+
+    assert engine_id(snmp_agent._engine)[:-2] != engine_id(SnmpEngine())[:-2]
+
+
 @pytest.mark.usefixtures("snmp_waits_for_answers")
 async def test_snmp_v3_wrong_user_is_an_auth_error(
     hass: HomeAssistant, snmp_agent: FakeSnmpAgent
