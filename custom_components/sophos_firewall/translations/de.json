@@ -612,17 +612,33 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem UDP-Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nSyslog über UDP ist nicht verschlüsselt. Nur im eigenen Netzwerk verwenden.",
+        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.",
         "data": {
           "syslog_enabled": "Syslog empfangen",
-          "syslog_port": "UDP-Port",
+          "syslog_transport": "Übertragung",
+          "syslog_port": "Port",
           "syslog_source": "Absenderadresse der Firewall"
         },
         "data_description": {
           "syslog_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
+          "syslog_transport": "UDP ist nicht verschlüsselt, also nur im eigenen Netzwerk verwenden. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall, und nach einem Neustart von Home Assistant fehlen die Zeilen von bis zu 45 Minuten.",
           "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
           "syslog_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
         }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "Die Firewall sendet nur an ein Zertifikat mit der Adresse, unter der sie Home Assistant kennt. Home Assistant erstellt es für diese Adresse; die nächste Seite zeigt, was auf der Firewall zu importieren ist.",
+        "data": {
+          "address": "IP-Adresse von Home Assistant"
+        },
+        "data_description": {
+          "address": "Die IPv4-Adresse, unter der die Firewall Home Assistant erreicht. Eine neue Adresse braucht ein neues Zertifikat auf der Firewall."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: auf der Firewall",
+        "description": "1. Diesen Text als Datei speichern, zum Beispiel `homeassistant-syslog.pem`. Es ist eine nur dafür erstellte Zertifizierungsstelle; sie enthält kein Geheimnis.\n\n```\n{certificate}\n```\n\n2. Auf der Firewall unter **Zertifikate > Zertifizierungsstellen > Hinzufügen** importieren.\n3. Hier weitergehen und **Speichern und schließen** wählen. Die Firewall verbindet sich, wenn ihr Syslog-Server gespeichert wird; Home Assistant muss also zuerst lauschen.\n4. Danach unter **Systemdienste > Protokolleinstellungen** den Syslog-Server anlegen: IP-Adresse **{address}**, Port **{port}**, **Sichere Protokollübertragung** an, Format **Standard syslog protocol**. Dafür **Admin-Ereignisse** anhaken."
       }
     },
     "error": {
@@ -653,7 +669,8 @@
       "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
       "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
-      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen."
+      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
+      "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -1120,11 +1137,15 @@
     },
     "syslog_silent": {
       "title": "Kein Syslog von {title}",
-      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an UDP-Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
+      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
+    },
+    "syslog_silent_tls": {
+      "title": "Kein Syslog von {title}",
+      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten.\n\nDie Firewall verbindet sich sofort, wenn der Syslog-Server dort gespeichert wird, sonst nur alle 45 Minuten. Sie muss die Zertifizierungsstelle von Home Assistant kennen (Optionen der Integration, **Syslog**), und die Adresse des Servers muss dort die aus dem Zertifikat sein."
     },
     "syslog_port_unavailable": {
       "title": "Kein Syslog-Empfang von {title}",
-      "description": "Home Assistant konnte UDP-Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **Syslog** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
+      "description": "Home Assistant konnte Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **Syslog** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
     },
     "syslog_no_address": {
       "title": "Kein Syslog-Empfang von {title}",
@@ -1349,6 +1370,12 @@
     "setup_zone": {
       "options": {
         "none": "Keine Zone ändern"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (verschlüsselt)"
       }
     }
   },

@@ -216,6 +216,7 @@ def test_issue_translations_exist() -> None:
         ISSUES,
         SNMP_UNREACHABLE_V3_TEXT,
         SYSLOG_NO_ADDRESS_TEXT,
+        SYSLOG_SILENT_TLS_TEXT,
         deprecated_typed_fields,
     )
 
@@ -223,7 +224,8 @@ def test_issue_translations_exist() -> None:
     per_action = {deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS}
     kinds = [kind for kind in ISSUES if kind not in per_action]
     for kind in (
-        *kinds, SNMP_UNREACHABLE_V3_TEXT, SYSLOG_NO_ADDRESS_TEXT, ISSUE_DEPRECATED_TYPED_FIELDS,
+        *kinds, SNMP_UNREACHABLE_V3_TEXT, SYSLOG_NO_ADDRESS_TEXT, SYSLOG_SILENT_TLS_TEXT,
+        ISSUE_DEPRECATED_TYPED_FIELDS,
     ):
         issue = STRINGS["issues"][kind]
         # A fixable issue has a fix flow instead of a description (hassfest:

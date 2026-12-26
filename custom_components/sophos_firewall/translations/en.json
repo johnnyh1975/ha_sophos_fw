@@ -612,17 +612,33 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant listens for the firewall's log lines on a UDP port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nSyslog over UDP is not encrypted. Use it only in your own network.",
+        "description": "Home Assistant listens for the firewall's log lines on a port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.",
         "data": {
           "syslog_enabled": "Receive syslog",
-          "syslog_port": "UDP port",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port",
           "syslog_source": "Firewall's sender address"
         },
         "data_description": {
           "syslog_enabled": "Listens on the port from the next save on.",
+          "syslog_transport": "UDP is not encrypted, so use it only in your own network. TLS is encrypted, but needs a certificate on the firewall, and after a restart of Home Assistant the lines of up to 45 minutes are lost.",
           "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights.",
           "syslog_source": "The IP address the firewall sends from. Leave empty to use {host}."
         }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "The firewall only sends to a certificate with the address it knows Home Assistant by. Home Assistant creates it for this address; the next page shows what to import on the firewall.",
+        "data": {
+          "address": "Home Assistant's IP address"
+        },
+        "data_description": {
+          "address": "The IPv4 address the firewall reaches Home Assistant at. A new address needs a new certificate on the firewall."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: on the firewall",
+        "description": "1. Save this text as a file, for example `homeassistant-syslog.pem`. It is a certificate authority made only for this; it holds no secret.\n\n```\n{certificate}\n```\n\n2. Import it on the firewall under **Certificates > Certificate authorities > Add**.\n3. Go on here and choose **Save and close**. The firewall connects when its syslog server is saved, so Home Assistant has to listen first.\n4. Then add the syslog server under **System services > Log settings**: IP address **{address}**, port **{port}**, **Secure log transmission** on, format **Standard syslog protocol**. Tick **Admin events** for it."
       }
     },
     "error": {
@@ -653,7 +669,8 @@
       "syslog_port_in_use": "Another program already uses this port.",
       "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
-      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name."
+      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
+      "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -1120,11 +1137,15 @@
     },
     "syslog_silent": {
       "title": "No syslog from {title}",
-      "description": "The firewall has sent no log lines to UDP port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options."
+      "description": "The firewall has sent no log lines to port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options."
+    },
+    "syslog_silent_tls": {
+      "title": "No syslog from {title}",
+      "description": "The firewall has sent no log lines to port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options.\n\nThe firewall connects at once when the syslog server is saved there, otherwise only every 45 minutes. It must know the certificate authority of Home Assistant (options of the integration, **Syslog**), and the server's address there must be the one in the certificate."
     },
     "syslog_port_unavailable": {
       "title": "Syslog is not received from {title}",
-      "description": "Home Assistant could not open UDP port {port}. Usually another program uses it. Choose another port in the options of the integration under **Syslog**, and enter the same port on the firewall."
+      "description": "Home Assistant could not open port {port}. Usually another program uses it. Choose another port in the options of the integration under **Syslog**, and enter the same port on the firewall."
     },
     "syslog_no_address": {
       "title": "Syslog is not received from {title}",
@@ -1349,6 +1370,12 @@
     "setup_zone": {
       "options": {
         "none": "Change no zone"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (encrypted)"
       }
     }
   },

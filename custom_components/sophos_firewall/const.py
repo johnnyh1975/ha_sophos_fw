@@ -160,6 +160,11 @@ CONF_SYSLOG_PORT    = "syslog_port"
 # The address the firewall sends from; empty: the host of the XML API.
 CONF_SYSLOG_SOURCE  = "syslog_source"
 DEFAULT_SYSLOG_PORT = 5140  # 514 needs root
+CONF_SYSLOG_TRANSPORT = "syslog_transport"
+SYSLOG_UDP            = "udp"
+SYSLOG_TLS            = "tls"
+# The certificate Home Assistant shows the firewall, with its key (syslog_tls.py).
+CONF_SYSLOG_TLS       = "syslog_tls"
 
 # Polling tier defaults (seconds)
 DEFAULT_INTERVAL_REALTIME  = 30

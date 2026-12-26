@@ -65,6 +65,24 @@ x-listeners:
       network can forge the sender. The lines are not stored; an event keeps
       the source address, the number of attempts and the service, not the
       user name.
+  - protocol: tls
+    port: 5140
+    port_set_by: user
+    bind: all
+    accepts_from: setup_address
+    authenticated: never
+    receives: [logs]
+    when: setting
+    setting: Syslog > Receive syslog, with TLS as the transport
+    on_by_default: false
+    purpose: >-
+      The same as over UDP, encrypted. Opened instead of the UDP port, never
+      together with it.
+    note: >-
+      Home Assistant shows a certificate it made itself, from a CA used for
+      nothing else; the key of that CA is thrown away. The certificate's own
+      key is stored with the entry's other settings, and as a file in a
+      private temporary folder while the port is open.
 
 links:
   - url: https://github.com/johnnyh1975/ha_sophos_fw

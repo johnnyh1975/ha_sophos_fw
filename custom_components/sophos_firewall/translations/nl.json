@@ -612,17 +612,33 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant ontvangt de logregels van de firewall op een UDP-poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nSyslog via UDP is niet versleuteld. Gebruik dit alleen in je eigen netwerk.",
+        "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.",
         "data": {
           "syslog_enabled": "Syslog ontvangen",
-          "syslog_port": "UDP-poort",
+          "syslog_transport": "Transport",
+          "syslog_port": "Poort",
           "syslog_source": "Afzenderadres van de firewall"
         },
         "data_description": {
           "syslog_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
+          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
           "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten.",
           "syslog_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
         }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "De firewall verzendt alleen naar een certificaat met het adres waaronder hij Home Assistant kent. Home Assistant maakt het voor dit adres; de volgende pagina toont wat je op de firewall moet importeren.",
+        "data": {
+          "address": "IP-adres van Home Assistant"
+        },
+        "data_description": {
+          "address": "Het IPv4-adres waarop de firewall Home Assistant bereikt. Een nieuw adres vraagt om een nieuw certificaat op de firewall."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: op de firewall",
+        "description": "1. Sla deze tekst op als bestand, bijvoorbeeld `homeassistant-syslog.pem`. Het is een certificeringsinstantie die alleen hiervoor is gemaakt; er staat geen geheim in.\n\n```\n{certificate}\n```\n\n2. Importeer het op de firewall onder **Certificates > Certificate authorities > Add**.\n3. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n4. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
       }
     },
     "error": {
@@ -653,7 +669,8 @@
       "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
-      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam."
+      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
+      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -1120,11 +1137,15 @@
     },
     "syslog_silent": {
       "title": "Geen syslog van {title}",
-      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar UDP-poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
+    },
+    "syslog_silent_tls": {
+      "title": "Geen syslog van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie.\n\nDe firewall maakt meteen verbinding wanneer de syslogserver daar wordt opgeslagen, anders pas elke 45 minuten. Hij moet de certificeringsinstantie van Home Assistant kennen (opties van de integratie, **Syslog**), en het adres van de server moet dat uit het certificaat zijn."
     },
     "syslog_port_unavailable": {
       "title": "Geen syslog ontvangen van {title}",
-      "description": "Home Assistant kon UDP-poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **Syslog** en vul dezelfde poort in op de firewall."
+      "description": "Home Assistant kon poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **Syslog** en vul dezelfde poort in op de firewall."
     },
     "syslog_no_address": {
       "title": "Geen syslog ontvangen van {title}",
@@ -1349,6 +1370,12 @@
     "setup_zone": {
       "options": {
         "none": "Geen zone wijzigen"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (versleuteld)"
       }
     }
   },

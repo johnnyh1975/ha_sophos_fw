@@ -612,17 +612,33 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port UDP. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nLe syslog par UDP n'est pas chiffré. Utilisez-le uniquement dans votre propre réseau.",
+        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.",
         "data": {
           "syslog_enabled": "Recevoir le syslog",
-          "syslog_port": "Port UDP",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port",
           "syslog_source": "Adresse d'envoi du pare-feu"
         },
         "data_description": {
           "syslog_enabled": "Écoute sur le port dès le prochain enregistrement.",
+          "syslog_transport": "UDP n'est pas chiffré : utilisez-le uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
           "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
           "syslog_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
         }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "Le pare-feu n'envoie qu'à un certificat portant l'adresse sous laquelle il connaît Home Assistant. Home Assistant le crée pour cette adresse ; la page suivante montre ce qu'il faut importer sur le pare-feu.",
+        "data": {
+          "address": "Adresse IP de Home Assistant"
+        },
+        "data_description": {
+          "address": "L'adresse IPv4 à laquelle le pare-feu joint Home Assistant. Une nouvelle adresse exige un nouveau certificat sur le pare-feu."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog : sur le pare-feu",
+        "description": "1. Enregistrez ce texte dans un fichier, par exemple `homeassistant-syslog.pem`. C'est une autorité de certification créée uniquement pour cela ; elle ne contient aucun secret.\n\n```\n{certificate}\n```\n\n2. Importez-le sur le pare-feu sous **Certificates > Certificate authorities > Add**.\n3. Continuez ici et choisissez **Enregistrer et fermer**. Le pare-feu se connecte quand son serveur syslog est enregistré ; Home Assistant doit donc écouter avant.\n4. Ajoutez ensuite le serveur syslog sous **System services > Log settings** : adresse IP **{address}**, port **{port}**, **Secure log transmission** activé, format **Standard syslog protocol**. Cochez **Admin events** pour ce serveur."
       }
     },
     "error": {
@@ -653,7 +669,8 @@
       "syslog_port_in_use": "Un autre programme utilise déjà ce port.",
       "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
       "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
-      "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte."
+      "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte.",
+      "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -1120,11 +1137,15 @@
     },
     "syslog_silent": {
       "title": "Pas de syslog de {title}",
-      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port UDP {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration."
+      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration."
+    },
+    "syslog_silent_tls": {
+      "title": "Pas de syslog de {title}",
+      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration.\n\nLe pare-feu se connecte aussitôt quand le serveur syslog y est enregistré, sinon seulement toutes les 45 minutes. Il doit connaître l'autorité de certification de Home Assistant (options de l'intégration, **Syslog**), et l'adresse du serveur doit être celle du certificat."
     },
     "syslog_port_unavailable": {
       "title": "Syslog non reçu de {title}",
-      "description": "Home Assistant n'a pas pu ouvrir le port UDP {port}. Le plus souvent, un autre programme l'utilise. Choisissez un autre port dans les options de l'intégration, sous **Syslog**, et saisissez le même port sur le pare-feu."
+      "description": "Home Assistant n'a pas pu ouvrir le port {port}. Le plus souvent, un autre programme l'utilise. Choisissez un autre port dans les options de l'intégration, sous **Syslog**, et saisissez le même port sur le pare-feu."
     },
     "syslog_no_address": {
       "title": "Syslog non reçu de {title}",
@@ -1349,6 +1370,12 @@
     "setup_zone": {
       "options": {
         "none": "Ne modifier aucune zone"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (chiffré)"
       }
     }
   },

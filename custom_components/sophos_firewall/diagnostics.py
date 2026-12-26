@@ -36,6 +36,7 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_USER,
     CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
 )
 from .coordinator import SophosCoordinator
 
@@ -48,6 +49,7 @@ TO_REDACT = {
     CONF_SNMP_V3_PRIV_KEY,
     CONF_HOST,
     CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,  # a private key
     "serial",
     "ssid",
     "ip_address",

@@ -612,17 +612,33 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie UDP. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nSyslog przez UDP nie jest szyfrowany. Używaj go tylko we własnej sieci.",
+        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.",
         "data": {
           "syslog_enabled": "Odbieraj syslog",
-          "syslog_port": "Port UDP",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port",
           "syslog_source": "Adres nadawczy zapory"
         },
         "data_description": {
           "syslog_enabled": "Nasłuchuje na porcie od następnego zapisania.",
+          "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
           "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
           "syslog_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
         }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "Zapora wysyła tylko do certyfikatu z adresem, pod którym zna Home Assistant. Home Assistant tworzy go dla tego adresu; następna strona pokazuje, co zaimportować na zaporze.",
+        "data": {
+          "address": "Adres IP Home Assistant"
+        },
+        "data_description": {
+          "address": "Adres IPv4, pod którym zapora łączy się z Home Assistant. Nowy adres wymaga nowego certyfikatu na zaporze."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: na zaporze",
+        "description": "1. Zapisz ten tekst jako plik, na przykład `homeassistant-syslog.pem`. To urząd certyfikacji utworzony tylko do tego celu; nie zawiera tajnych danych.\n\n```\n{certificate}\n```\n\n2. Zaimportuj go na zaporze w **Certificates > Certificate authorities > Add**.\n3. Przejdź tutaj dalej i wybierz **Zapisz i zamknij**. Zapora łączy się, gdy jej serwer syslog zostanie zapisany, więc Home Assistant musi najpierw nasłuchiwać.\n4. Następnie dodaj serwer syslog w **System services > Log settings**: adres IP **{address}**, port **{port}**, **Secure log transmission** włączone, format **Standard syslog protocol**. Zaznacz dla niego **Admin events**."
       }
     },
     "error": {
@@ -653,7 +669,8 @@
       "syslog_port_in_use": "Inny program używa już tego portu.",
       "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
       "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
-      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta."
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
+      "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -1120,11 +1137,15 @@
     },
     "syslog_silent": {
       "title": "Brak syslog z {title}",
-      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port UDP {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
+    },
+    "syslog_silent_tls": {
+      "title": "Brak syslog z {title}",
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji.\n\nZapora łączy się od razu po zapisaniu na niej serwera syslog, w przeciwnym razie tylko co 45 minut. Musi znać urząd certyfikacji Home Assistant (opcje integracji, **Syslog**), a adres serwera musi być taki jak w certyfikacie."
     },
     "syslog_port_unavailable": {
       "title": "Syslog nie jest odbierany z {title}",
-      "description": "Home Assistant nie mógł otworzyć portu UDP {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **Syslog** i wpisz ten sam port na zaporze."
+      "description": "Home Assistant nie mógł otworzyć portu {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **Syslog** i wpisz ten sam port na zaporze."
     },
     "syslog_no_address": {
       "title": "Syslog nie jest odbierany z {title}",
@@ -1349,6 +1370,12 @@
     "setup_zone": {
       "options": {
         "none": "Nie zmieniaj żadnej strefy"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (szyfrowany)"
       }
     }
   },

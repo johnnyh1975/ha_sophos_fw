@@ -8,6 +8,11 @@ The receiver itself is the library aio-syslog-netflow: it opens the port,
 drops senders other than the firewall, bounds what it keeps and parses the
 lines. Its hub shares a port with other integrations that use it.
 
+Over TLS the firewall connects when its syslog server is saved, and otherwise
+only every 45 minutes (SFOS 22.0.3, measured in December 2026, the library's
+docs/sophos-tls.md): after a restart of Home Assistant the lines of up to 45
+minutes are lost. UDP has no such gap.
+
 Sources:
 - The line of a failed sign-in: SFOS 22.0.3, standard syslog format over UDP,
   captured 26.12.2026 for a login over the API with a name that doesn't exist
@@ -21,7 +26,7 @@ Sources:
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any, Final
 
@@ -43,22 +48,28 @@ from .const import (
     CONF_SYSLOG_ENABLED,
     CONF_SYSLOG_PORT,
     CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
+    CONF_SYSLOG_TRANSPORT,
     DEFAULT_SYSLOG_PORT,
     DOMAIN,
+    SYSLOG_TLS,
 )
 from .issues import (
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
     SYSLOG_NO_ADDRESS_TEXT,
+    SYSLOG_SILENT_TLS_TEXT,
     async_clear_issue,
     async_raise_issue,
 )
+from .syslog_tls import CertificateFiles
 
 _LOGGER = logging.getLogger(__name__)
 
 #: Without a line for this long the firewall counts as silent. An hour: the
 #: rules are polled every 10 minutes by default, and each poll makes a line
-#: (see above). Entries with much longer intervals and few log types ticked
+#: (see above), and longer than the 45 minutes between two connections over
+#: TLS. Entries with much longer intervals and few log types ticked
 #: could be quiet for longer; REFERENCE.md names what to tick.
 SILENT_AFTER: Final = 3600.0
 #: How often health is read, and how many reads in a row must show silence.
@@ -77,9 +88,15 @@ def owner(entry: ConfigEntry) -> str:
 class SyslogReceiver:
     """One entry's syslog subscription."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, *, port: int, source: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry: ConfigEntry, *, port: int, source: str,
+        certificate: Mapping[str, Any] | None = None,
+    ) -> None:
+        """``certificate``: receive over TLS with it (syslog_tls.py), else over UDP."""
         self.hass = hass
         self.entry = entry
+        self._certificate = certificate
+        self._files: CertificateFiles | None = None
         self.port = port
         self.source = source
         #: Whether lines arrive; None until the first line or the first silence.
@@ -98,13 +115,21 @@ class SyslogReceiver:
 
     async def async_start(self) -> None:
         """Open (or share) the port. Raises the library's errors."""
-        self._handle = await asnf.get_hub().subscribe(
-            asnf.ListenerSpec(asnf.Transport.UDP, self.port),
-            asnf.Subscription(
-                owner(self.entry), [self.source], self._on_batch,
-                parser=parsers.SOPHOS_SFOS, silent_after=SILENT_AFTER,
-            ),
-        )
+        if self._certificate is not None:
+            self._files = await self.hass.async_add_executor_job(
+                CertificateFiles, self._certificate
+            )
+        try:
+            self._handle = await asnf.get_hub().subscribe(
+                _listener(self.port, self._files),
+                asnf.Subscription(
+                    owner(self.entry), [self.source], self._on_batch,
+                    parser=parsers.SOPHOS_SFOS, silent_after=SILENT_AFTER,
+                ),
+            )
+        except BaseException:
+            await self._async_remove_files()
+            raise
         self._unsub.append(
             async_track_time_interval(self.hass, self._async_check_health, HEALTH_INTERVAL)
         )
@@ -120,6 +145,12 @@ class SyslogReceiver:
             self._unsub.pop()()
         if self._handle is not None:
             await self._handle.close()
+        await self._async_remove_files()
+
+    async def _async_remove_files(self) -> None:
+        files, self._files = self._files, None
+        if files is not None:
+            await self.hass.async_add_executor_job(files.remove)
 
     @callback
     def async_on_reception(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -152,6 +183,7 @@ class SyslogReceiver:
         else:
             async_raise_issue(
                 self.hass, self.entry, ISSUE_SYSLOG_SILENT,
+                text=None if self._certificate is None else SYSLOG_SILENT_TLS_TEXT,
                 port=str(self.port), minutes=str(round(SILENT_AFTER / 60)),
             )
         for listener in list(self._reception_listeners):
@@ -176,6 +208,7 @@ class SyslogReceiver:
         health = self._handle.health()
         return {
             "started": True,
+            "transport": "udp" if self._certificate is None else "tls",
             "receiving": self.receiving,
             "health": {
                 "status": health.status.value,
@@ -192,6 +225,12 @@ class SyslogReceiver:
         }
 
 
+def _listener(port: int, files: CertificateFiles | None) -> asnf.ListenerSpec:
+    if files is None:
+        return asnf.ListenerSpec(asnf.Transport.UDP, port)
+    return asnf.ListenerSpec(asnf.Transport.TLS, port, tls=files.settings)
+
+
 async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogReceiver | None:
     """Start the receiver if it is switched on; it never breaks the setup."""
     if not entry.options.get(CONF_SYSLOG_ENABLED, False):
@@ -200,11 +239,15 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
         return None
     port = int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
     source = entry.options.get(CONF_SYSLOG_SOURCE) or entry.data[CONF_HOST]
-    receiver = SyslogReceiver(hass, entry, port=port, source=source)
+    tls = entry.options.get(CONF_SYSLOG_TRANSPORT) == SYSLOG_TLS
+    receiver = SyslogReceiver(
+        hass, entry, port=port, source=source,
+        certificate=entry.options[CONF_SYSLOG_TLS] if tls else None,
+    )
     try:
         await receiver.async_start()
     except AioSyslogNetflowError as err:
-        _LOGGER.warning("Syslog on UDP port %s was not started: %s", port, err)
+        _LOGGER.warning("Syslog on %s port %s was not started: %s", "TLS" if tls else "UDP", port, err)
         # A host name as the firewall's address, after a change under
         # Reconfigure: another port would not help.
         no_address = isinstance(err, ConfigError) and err.field == "sources"
@@ -218,15 +261,31 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
     return receiver
 
 
-async def async_test_port(entry: ConfigEntry, port: int, source: str) -> dict[str, str]:
+async def async_test_port(
+    hass: HomeAssistant, entry: ConfigEntry, port: int, source: str,
+    certificate: Mapping[str, Any] | None = None,
+) -> dict[str, str]:
     """Form errors for these settings, by field; empty when they work.
 
     Opens the real port for a moment. While the entry listens there itself,
     the test shares that listener.
     """
+    files = None
+    if certificate is not None:
+        files = await hass.async_add_executor_job(CertificateFiles, certificate)
+    try:
+        return await _async_try_port(entry, _listener(port, files), source)
+    finally:
+        if files is not None:
+            await hass.async_add_executor_job(files.remove)
+
+
+async def _async_try_port(
+    entry: ConfigEntry, listener: asnf.ListenerSpec, source: str
+) -> dict[str, str]:
     try:
         handle = await asnf.get_hub().subscribe(
-            asnf.ListenerSpec(asnf.Transport.UDP, port),
+            listener,
             asnf.Subscription(
                 f"{DOMAIN}.port_test", [source], lambda batch: None, parser=parsers.SOPHOS_SFOS
             ),

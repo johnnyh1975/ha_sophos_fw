@@ -1,6 +1,6 @@
 """Syslog reception (#125): the options page, the two entities, the repairs.
 
-Real UDP sockets on the loopback interface; the sender is 127.0.0.1, the
+Real UDP and TLS sockets on the loopback interface; the sender is 127.0.0.1, the
 fake firewall's API host too. FAILED_LOGIN is the line of a real SFOS 22.0.3
 (standard syslog format, 26.12.2026) for a login over the API with a name
 that doesn't exist; names, serial number and addresses are placeholders.
@@ -10,7 +10,12 @@ from __future__ import annotations
 import asyncio
 import os
 import socket
+import ssl
+import sys
+import tempfile
 from collections.abc import AsyncGenerator
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import aio_syslog_netflow as asnf
@@ -30,6 +35,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.sophos_firewall.const import DEFAULT_SYSLOG_PORT, DOMAIN
+from custom_components.sophos_firewall import config_flow, syslog_tls
 from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
 from custom_components.sophos_firewall.syslog_receiver import (
     HEALTH_CONFIRM,
@@ -37,12 +43,14 @@ from custom_components.sophos_firewall.syslog_receiver import (
     SyslogReceiver,
     async_test_port,
 )
+from custom_components.sophos_firewall.syslog_tls import make_certificate, usable_for
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import HOST, FakeSophosApi
 
-#: One port per pytest-xdist worker, so that two never open the same one.
-PORT = 25140 + int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw") or 0)
+#: One port per pytest-xdist worker and Python version, so that two runs never
+#: open the same one.
+PORT = 25140 + 100 * (sys.version_info.minor % 10) + int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw") or 0)
 RECEPTION = "binary_sensor.myfirewall_syslog_reception"
 LOGINS = "event.myfirewall_failed_admin_logins"
 
@@ -308,7 +316,7 @@ async def test_the_page_refuses_what_would_not_work(hass: HomeAssistant) -> None
     ],
 )
 async def test_each_error_of_the_library_has_its_text(
-    monkeypatch: pytest.MonkeyPatch, error: Exception, expected: dict[str, str]
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, error: Exception, expected: dict[str, str]
 ) -> None:
     """The errors a socket on the loopback can't produce."""
 
@@ -317,4 +325,128 @@ async def test_each_error_of_the_library_has_its_text(
             raise error
 
     monkeypatch.setattr(asnf, "get_hub", Hub)
-    assert await async_test_port(make_entry(), PORT, HOST) == expected
+    assert await async_test_port(hass, make_entry(), PORT, HOST) == expected
+
+
+# ── TLS ───────────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def certificate() -> dict[str, str]:
+    return make_certificate(HOST)
+
+
+def temporary_folders() -> set[Path]:
+    return set(Path(tempfile.gettempdir()).glob("sophos_firewall_syslog_*"))
+
+
+async def send_tls(hass: HomeAssistant, authority: str, name: str, *lines: str) -> None:
+    """Like the firewall: checks the chain and the name, a line feed ends a line."""
+    context = ssl.create_default_context(cadata=authority)
+    _, writer = await asyncio.open_connection(HOST, PORT, ssl=context, server_hostname=name)
+    writer.write("".join(f"{line}\n" for line in lines).encode())
+    await writer.drain()
+    await asyncio.sleep(0.4)
+    writer.close()
+    await hass.async_block_till_done()
+
+
+async def test_tls_from_the_options_page_to_the_event(hass: HomeAssistant) -> None:
+    before = temporary_folders()
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    flow = hass.config_entries.options
+    page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
+    assert page["step_id"] == "syslog_tls"
+    page = dict(await flow.async_configure(page["flow_id"], {"address": "fw.example"}))
+    assert page["errors"] == {"address": "syslog_tls_address"}
+    page = dict(await flow.async_configure(page["flow_id"], {"address": HOST}))
+    assert page["step_id"] == "syslog_ca"
+    authority = page["description_placeholders"]["certificate"]
+    assert "PRIVATE" not in authority
+    assert "syslog_tls" not in entry.options  # nothing is stored before "Save"
+    await flow.async_configure(page["flow_id"], {})
+    await flow.async_configure(page["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    await send_tls(hass, authority, HOST, *[FAILED_LOGIN.format(name="somebody")] * 3)
+    assert state(hass, RECEPTION).state == "on"
+    assert state(hass, LOGINS).attributes["attempts"] == 3
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["syslog"]["transport"] == "tls"
+    assert "PRIVATE KEY" not in repr(diagnostics)
+    assert "BEGIN" not in repr(diagnostics)
+
+    # The page again: the firewall keeps the CA it has.
+    page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
+    page = dict(await flow.async_configure(page["flow_id"], {"address": HOST}))
+    assert page["description_placeholders"]["certificate"] == authority
+    flow.async_abort(page["flow_id"])
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert temporary_folders() == before
+
+
+def test_the_certificate_is_what_the_firewall_checks(certificate: dict[str, str]) -> None:
+    """The address as common name, signed by the CA whose key is gone."""
+    leaf = syslog_tls.x509.load_pem_x509_certificate(certificate["certificate"].encode())
+    assert leaf.subject.rfc4514_string() == f"CN={HOST}"
+    authority = syslog_tls.x509.load_pem_x509_certificate(certificate["authority"].encode())
+    leaf.verify_directly_issued_by(authority)
+    # The key that signed it is not kept anywhere.
+    assert set(certificate) == {"address", "authority", "certificate", "key"}
+    key = syslog_tls.serialization.load_pem_private_key(certificate["key"].encode(), None)
+    assert key.public_key() == leaf.public_key()
+    assert key.public_key() != authority.public_key()
+
+
+def test_a_certificate_is_replaced_when_the_address_changes_or_it_ends(
+    certificate: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert usable_for(certificate, HOST)
+    assert not usable_for(certificate, "192.0.2.10")
+    assert not usable_for(None, HOST)
+    monkeypatch.setattr(syslog_tls, "RENEW_BEFORE", syslog_tls.VALID_FOR + timedelta(days=1))
+    assert not usable_for(certificate, HOST)
+
+
+async def test_tls_silence_names_the_certificate(
+    hass: HomeAssistant, certificate: dict[str, str]
+) -> None:
+    entry = make_entry(
+        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_transport="tls",
+        syslog_tls=certificate,
+    )
+    await setup_entry(hass, entry)
+    await silence(hass, entry.runtime_data.syslog, HEALTH_CONFIRM)
+    found = issue(hass, "syslog_silent")
+    assert found is not None
+    assert found.translation_key == "syslog_silent_tls"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_taken_tls_port(
+    hass: HomeAssistant, certificate: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Named on the page and at the start; no key file is left behind."""
+    before = temporary_folders()
+    entry = make_entry(
+        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_transport="tls",
+        syslog_tls=certificate,
+    )
+    monkeypatch.setattr(config_flow, "own_ipv4", lambda *_: HOST)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as other:
+        other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        other.bind((HOST, PORT))
+        other.listen()
+        await setup_entry(hass, entry)
+        assert entry.runtime_data.syslog is None
+        assert issue(hass, "syslog_port_unavailable") is not None
+        page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
+        page = dict(await hass.config_entries.options.async_configure(
+            page["flow_id"], {"address": HOST}
+        ))
+    assert page["errors"] == {"base": "syslog_port_in_use"}
+    assert temporary_folders() == before
+    await hass.config_entries.async_unload(entry.entry_id)
