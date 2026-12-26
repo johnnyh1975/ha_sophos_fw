@@ -70,7 +70,7 @@ from .parental import (
     parental_items,
     parental_rule,
 )
-from .sophos_client import SophosAPIError, SophosClient, SophosError
+from .sophos_client import SophosAPIError, SophosClient, SophosError, SophosWriteError
 
 # No limit here: SophosClient sends one request at a time anyway (its request
 # slot). With 1, Home Assistant held a second tap back until the first write
@@ -282,10 +282,13 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         try:
             await done
         except SophosError as exc:
+            area = exc.area if isinstance(exc, SophosWriteError) else None
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="write_failed",
-                translation_placeholders={"name": self._object_name, "error": str(exc)},
+                translation_key="write_failed" if area is None else "write_not_allowed",
+                translation_placeholders={
+                    "name": self._object_name, "error": str(exc), "area": area or "",
+                },
             ) from exc
 
     async def _write_queued(self) -> None:

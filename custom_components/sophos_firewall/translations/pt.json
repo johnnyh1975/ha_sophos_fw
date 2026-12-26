@@ -411,6 +411,7 @@
       "parental_cannot_read": "Não foi possível ler as regras e os hosts MAC da firewall. Verifique se a integração está a funcionar e a firewall acessível, e volte a abrir esta página. Submeter volta ao menu.",
       "parental_needs_write": "O controlo parental altera a firewall, por isso requer «Permitir alterações». Ative-a primeiro no menu e volte a abrir esta página. Submeter volta ao menu.",
       "parental_create_failed": "A firewall recusou: {error}",
+      "parental_create_not_allowed": "A conta usada pelo Home Assistant não pode criar isto. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write.",
       "parental_name_taken": "A firewall já tem uma regra chamada {name}. Escolha outro nome. Se for a sua regra de bloqueio, selecione-a em «Já tenho uma regra de bloqueio».",
       "parental_list_name_taken": "A firewall já tem um objeto chamado {name}. Escolha outro nome. Se for a lista MAC desta criança, selecione-a entre os hosts e listas MAC existentes.",
       "parental_list_empty": "Escolha pelo menos um dispositivo ou escreva um endereço MAC.",
@@ -675,6 +676,9 @@
     },
     "write_failed": {
       "message": "Não foi possível alterar {name}: {error}"
+    },
+    "write_not_allowed": {
+      "message": "Não foi possível alterar {name}: a conta usada pelo Home Assistant não tem permissão. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write."
     },
     "no_data": {
       "message": "A Sophos Firewall em {host} não devolveu dados utilizáveis: {error}"

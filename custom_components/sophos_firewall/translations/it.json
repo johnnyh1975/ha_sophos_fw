@@ -411,6 +411,7 @@
       "parental_cannot_read": "Non è stato possibile leggere le regole e gli host MAC del firewall. Verifica che l'integrazione sia in esecuzione e il firewall raggiungibile, poi riapri questa pagina. Invia torna al menu.",
       "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
       "parental_create_failed": "Il firewall ha rifiutato: {error}",
+      "parental_create_not_allowed": "L'account usato da Home Assistant non può crearlo. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write.",
       "parental_name_taken": "Il firewall ha già una regola chiamata {name}. Scegli un altro nome. Se è la tua regola di blocco, selezionala invece in «Ho già una regola di blocco».",
       "parental_list_name_taken": "Il firewall ha già un oggetto chiamato {name}. Scegli un altro nome. Se è la lista MAC di questo bambino, selezionala invece tra gli host e le liste MAC esistenti.",
       "parental_list_empty": "Scegli almeno un dispositivo o digita un indirizzo MAC.",
@@ -675,6 +676,9 @@
     },
     "write_failed": {
       "message": "Impossibile modificare {name}: {error}"
+    },
+    "write_not_allowed": {
+      "message": "Impossibile modificare {name}: l'account usato da Home Assistant non è autorizzato. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write."
     },
     "no_data": {
       "message": "Il Sophos Firewall all'indirizzo {host} non ha restituito dati utilizzabili: {error}"

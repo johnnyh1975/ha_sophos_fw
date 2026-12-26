@@ -411,6 +411,7 @@
       "parental_cannot_read": "The firewall's rules and MAC hosts could not be read. Check that the integration is running and the firewall reachable, then open this page again. Submit returns to the menu.",
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
       "parental_create_failed": "The firewall refused: {error}",
+      "parental_create_not_allowed": "The account Home Assistant uses may not create this. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write.",
       "parental_name_taken": "The firewall already has a rule named {name}. Choose another name. If it is your block rule, pick it under \"I already have a block rule\" instead.",
       "parental_list_name_taken": "The firewall already has an object named {name}. Choose another name. If it is this child's MAC list, pick it from the existing MAC hosts and lists instead.",
       "parental_list_empty": "Choose at least one device or type a MAC address.",
@@ -675,6 +676,9 @@
     },
     "write_failed": {
       "message": "Could not change {name}: {error}"
+    },
+    "write_not_allowed": {
+      "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
     "no_data": {
       "message": "The Sophos Firewall at {host} returned no usable data: {error}"
