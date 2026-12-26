@@ -61,6 +61,7 @@ from .const import (
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
     XML_TAG_NAT_RULE,
+    XML_TAG_USER,
     XML_TAG_ZONE,
     XML_TAG_WEB_FILTER,
 )
@@ -759,6 +760,21 @@ class SophosClient:
         """Verify credentials and connectivity; return the API version."""
         root = await self._post(self._request(), label="login")
         return root.get("APIVersion", "unknown")
+
+    async def may_read_accounts(self) -> bool:
+        """Whether this login sees the admin accounts, as only a full
+        administrator does: with the profile for this integration the
+        answer is 599 (measured, SFOS 22.0.3 and 22.0.1 MR-1)."""
+        try:
+            await self._get_records(XML_TAG_USER)
+        except SophosPermissionError:
+            return False
+        except SophosAPIError as err:
+            # Only this read failed: the login decides, nothing is created.
+            _LOGGER.debug("Admin accounts not readable: %s", err)
+            await self.test_connection()
+            return False
+        return True
 
     async def check_rights(self) -> tuple[dict[str, int], tuple[str, ...]]:
         """(records per readable type, labels of the areas that are closed).

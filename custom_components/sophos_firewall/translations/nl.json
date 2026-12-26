@@ -14,14 +14,14 @@
         "data_description": {
           "host": "IP-adres of hostnaam van de firewall. Een geplakt adres zoals https://firewall:4444 zet ook de poort.",
           "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
-          "username": "Een firewallbeheerder. Een aparte API-beheerder met een alleen-lezenprofiel wordt aanbevolen (lezen/schrijven alleen als je schrijftoegang inschakelt).",
+          "username": "Een firewallbeheerder. Met een volledige beheerder maakt Home Assistant een eigen, beperkt account aan en vergeet het deze. Een account dat je voor Home Assistant hebt gemaakt, gebruikt het zelf.",
           "password": "Wachtwoord van die beheerder.",
           "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
         }
       },
       "certificate": {
         "title": "Certificaat van de firewall bevestigen",
-        "description": "‘TLS-certificaat verifiëren’ staat uit, dus herkent Home Assistant de firewall op {host} aan zijn certificaat. De firewall toont dit certificaat:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het overeen, verstuur dan. Home Assistant onthoudt dit certificaat en maakt alleen verbinding met een firewall die het toont."
+        "description": "‘TLS-certificaat verifiëren’ staat uit, dus herkent Home Assistant de firewall op {host} aan zijn certificaat. De firewall toont dit certificaat:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: sommige versies tonen het in de webbeheerconsole onder **Certificates**, bij ApplianceCertificate. Toont die van jou het niet, voer dan deze opdracht uit op een computer in het netwerk van de firewall, niet op deze Home Assistant:\n\n`{command}`\n\nKomt het overeen, verstuur dan. Home Assistant onthoudt dit certificaat en maakt alleen verbinding met een firewall die het toont."
       },
       "certificate_trusted": {
         "title": "Home Assistant vertrouwt het certificaat van de firewall",
@@ -99,6 +99,80 @@
           "password": "Leeg laten om het opgeslagen wachtwoord te behouden.",
           "verify_ssl": "Laat uit bij het zelfondertekende certificaat van de firewall. Schakel in als de firewall een certificaat gebruikt dat Home Assistant vertrouwt."
         }
+      },
+      "api_blocked": {
+        "title": "De firewall staat API-toegang nog niet toe",
+        "description": "De firewall op {host} antwoordt, maar niet aan deze Home Assistant. Open in de webbeheerconsole **Backup & firmware > API**, schakel de API in en voeg dit adres toe:\n\n`{address}`\n\nDraait Home Assistant in een container of achter een andere router, dan ziet de firewall mogelijk een ander adres. Verstuur daarna: Home Assistant probeert het opnieuw met de ingevoerde gegevens."
+      },
+      "scope": {
+        "title": "Wat mag Home Assistant doen?",
+        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
+        "data": {
+          "mode": "Home Assistant mag",
+          "allow_zone": "SNMP toestaan in de zone {zone}"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "De schakelaars tellen alleen als Home Assistant ook mag schakelen. Een weggelaten functie kan later met een beheerderslogin worden toegevoegd.",
+            "data": {
+              "rules": "Firewall- en NAT-regels, ouderlijk toezicht",
+              "objects": "IP-hostgroepen en MAC-lijsten",
+              "web_filter": "Webfilter en URL-groepen",
+              "wireless": "Wifinetwerken",
+              "vpn": "VPN-verbindingen",
+              "address": "IPv4-adres van deze Home Assistant"
+            },
+            "data_description": {
+              "address": "Het account en de SNMP-gebruiker accepteren alleen dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet."
+            }
+          },
+          "other_ways": {
+            "name": "Andere manieren",
+            "data": {
+              "way": "Hoe verder"
+            }
+          }
+        }
+      },
+      "refused": {
+        "title": "Het account kon niet worden aangemaakt",
+        "description": "De firewall antwoordde:\n\n{error}\n\nHome Assistant heeft ongedaan gemaakt wat het had aangemaakt. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het.",
+        "menu_options": {
+          "look_again": "Opnieuw proberen",
+          "own_account": "Een zelf aangemaakt account gebruiken"
+        }
+      },
+      "refused_login": {
+        "title": "Het nieuwe account kan niet inloggen",
+        "description": "De firewall heeft het account aangemaakt, maar de login geweigerd. Waarschijnlijkste oorzaak: hij ziet Home Assistant onder een ander adres dan {address}, bijvoorbeeld door een containernetwerk of een andere router. De logweergave van de firewall (**Admin**-gebeurtenissen) toont het adres van de geweigerde login.\n\nHome Assistant heeft ongedaan gemaakt wat het had aangemaakt. Probeer het opnieuw en vul dat adres in onder **Details**.",
+        "menu_options": {
+          "look_again": "Opnieuw proberen",
+          "own_account": "Een zelf aangemaakt account gebruiken"
+        }
+      },
+      "own_account": {
+        "title": "Je eigen account",
+        "description": "Vul de beheerder in die je op de firewall voor Home Assistant hebt aangemaakt. De eerdere login wordt niet opgeslagen."
+      },
+      "snmp_missing": {
+        "title": "SNMP antwoordt nog niet",
+        "description": "Het account werkt, SNMP niet:\n\n{error}\n\nMeestal is SNMP niet toegestaan in de zone waarin Home Assistant ({address}) zit. Kies die zone om SNMP daar toe te staan, of rond af zonder SNMP. De SNMP-gebruiker blijft, dus je kunt SNMP later inschakelen in de opties van de integratie.",
+        "data": {
+          "next": "Hoe verder",
+          "zone": "SNMP toestaan in deze zone"
+        }
+      },
+      "done": {
+        "title": "Klaar",
+        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
+      },
+      "done_rights": {
+        "title": "Klaar, met hiaten",
+        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
       }
     },
     "error": {
@@ -112,16 +186,26 @@
       "snmp_v3_key_missing": "Voer de gebruikersnaam, het authenticatiewachtwoord en, behalve bij versleuteling Geen, het versleutelingswachtwoord in.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
-      "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort."
+      "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
+      "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
       "reauth_successful": "Herauthenticatie geslaagd.",
-      "reconfigure_successful": "Verbinding bijgewerkt."
+      "reconfigure_successful": "Verbinding bijgewerkt.",
+      "setup_expired": "De installatie stond te lang open, daarom heeft Home Assistant het aangemaakte account verwijderd. Begin opnieuw."
     },
     "create_entry": {
       "with_snmp": "Verbonden met {name} via {snmp}.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "without_snmp": "Verbonden met {name}, zonder SNMP.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
+      "without_snmp": "Verbonden met {name}, zonder SNMP.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
+    },
+    "progress": {
+      "look": "De firewall wordt bekeken. Dit kan een minuut duren.",
+      "create_account": "Het profiel en het account worden aangemaakt. De firewall kan voor elk een minuut nodig hebben.",
+      "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
+      "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
+      "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt."
     }
   },
   "options": {
@@ -784,7 +868,7 @@
     },
     "certificate_pinned": {
       "title": "{title}: certificaat onthouden",
-      "description": "‘TLS-certificaat verifiëren’ staat uit voor de Sophos Firewall op {host}. Vanaf deze versie onthoudt Home Assistant het certificaat dat de firewall toonde en maakt alleen verbinding met een firewall die het toont:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole (standaard ApplianceCertificate). Komt het niet overeen, dan toont iets tussen Home Assistant en de firewall een eigen certificaat: controleer je netwerk en kies daarna **Opnieuw configureren** in het menu van de integratie om het certificaat van de firewall te bevestigen.\n\nKomt het overeen, negeer dan dit bericht."
+      "description": "‘TLS-certificaat verifiëren’ staat uit voor de Sophos Firewall op {host}. Vanaf deze versie onthoudt Home Assistant het certificaat dat de firewall toonde en maakt alleen verbinding met een firewall die het toont:\n\nSHA-256 `{fingerprint}`\n\nVergelijk het met de firewall: sommige versies tonen het in de webbeheerconsole onder **Certificates**, bij ApplianceCertificate. Toont die van jou het niet, voer dan deze opdracht uit op een computer in het netwerk van de firewall, niet op deze Home Assistant:\n\n`{command}`\n\nKomt het niet overeen, dan toont iets tussen Home Assistant en de firewall een eigen certificaat: controleer je netwerk en kies daarna **Opnieuw configureren** in het menu van de integratie om het certificaat van de firewall te bevestigen.\n\nKomt het overeen, negeer dan dit bericht."
     },
     "certificate_changed": {
       "title": "{title}: certificaat gewijzigd",
@@ -792,7 +876,7 @@
         "step": {
           "confirm": {
             "title": "Nieuw certificaat van de firewall bevestigen",
-            "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft:\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nDit is te verwachten nadat het certificaat op de firewall is vervangen of vernieuwd. Vergelijk het met de firewall: open in de webbeheerconsole **Certificates** en het certificaat van de beheerconsole. Verstuur alleen als het overeenkomt. Heeft niemand het certificaat gewijzigd, dan toont misschien iets tussen Home Assistant en de firewall een eigen certificaat.\n\nWordt **TLS-certificaat verifiëren** getoond, dan vertrouwt Home Assistant het nieuwe certificaat. Laat het aan: de verificatie blijft werken als het certificaat wordt vernieuwd.",
+            "description": "De Sophos Firewall op {host} toont een ander certificaat dan Home Assistant onthouden heeft:\n\nOnthouden: `{pinned}`\nNu getoond: `{presented}`\n\nDit is te verwachten nadat het certificaat op de firewall is vervangen of vernieuwd. Vergelijk het met de firewall: sommige versies tonen het in de webbeheerconsole onder **Certificates**, bij ApplianceCertificate. Toont die van jou het niet, voer dan deze opdracht uit op een computer in het netwerk van de firewall, niet op deze Home Assistant:\n\n`{command}`\n\nVerstuur alleen als het overeenkomt. Heeft niemand het certificaat gewijzigd, dan toont misschien iets tussen Home Assistant en de firewall een eigen certificaat.\n\nWordt **TLS-certificaat verifiëren** getoond, dan vertrouwt Home Assistant het nieuwe certificaat. Laat het aan: de verificatie blijft werken als het certificaat wordt vernieuwd.",
             "data": {
               "verify_ssl": "TLS-certificaat verifiëren"
             }
@@ -826,6 +910,10 @@
     "parental_foreign_source": {
       "title": "{title}: regel voor ouderlijk toezicht bevat andere objecten",
       "description": "De regel voor ouderlijk toezicht **{rule}** heeft bronnetwerken die niet in Home Assistant zijn gekozen: {objects}. Ze zijn geblokkeerd zolang de regel aan staat, en geen schakelaar toont dat.\n\nHaal ze op de firewall uit de regel, of kies ze in de opties van de integratie onder **Ouderlijk toezicht** als ze een schakelaar moeten krijgen."
+    },
+    "setup_leftover": {
+      "title": "Overblijfsel van de installatie van de Sophos Firewall",
+      "description": "De installatie van de Sophos Firewall op {host} is niet afgerond. Home Assistant kon deze wijzigingen niet ongedaan maken:\n\n{objects}\n\nVerwijder of herstel ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."
     }
   },
   "services": {
@@ -1021,6 +1109,31 @@
         "aes": "AES",
         "des": "DES",
         "none": "Geen"
+      }
+    },
+    "setup_mode": {
+      "options": {
+        "view": "Alleen bekijken",
+        "switch": "Bekijken en schakelen (regels, webfilter, wifi …)"
+      }
+    },
+    "setup_way": {
+      "options": {
+        "create": "Het account aanmaken (aanbevolen)",
+        "no_snmp": "Het account aanmaken, zonder SNMP",
+        "own_account": "Een zelf aangemaakt account gebruiken",
+        "admin": "Doorgaan met deze beheerder (het wachtwoord wordt opgeslagen)"
+      }
+    },
+    "setup_next": {
+      "options": {
+        "retry": "SNMP opnieuw proberen",
+        "finish": "Afronden zonder SNMP"
+      }
+    },
+    "setup_zone": {
+      "options": {
+        "none": "Geen zone wijzigen"
       }
     }
   },

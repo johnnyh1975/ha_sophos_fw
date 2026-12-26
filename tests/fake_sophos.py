@@ -239,7 +239,7 @@ ADMIN_RECORDS: dict[str, list[dict[str, Any]]] = {
 }
 _LEVELS = ("None", "Read-Only", "Read-Write")
 #: Type → (area, item): what a restricted account needs (measured, #151, #233).
-#: Types not named here were readable with no right at all.
+#: Types not named here are always readable in the fake.
 _RIGHTS: dict[str, tuple[str, ...]] = {
     "FirewallRule": ("Firewall",), "NATRule": ("Firewall",),
     "IPHost": ("Objects",), "IPHostGroup": ("Objects",), "MACHost": ("Objects",),

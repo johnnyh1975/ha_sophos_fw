@@ -14,14 +14,14 @@
         "data_description": {
           "host": "IP address or hostname of the firewall. A pasted address such as https://firewall:4444 also sets the port.",
           "port": "Port of the web admin console / XML API, usually 4444.",
-          "username": "A firewall administrator. A dedicated API administrator with a read-only profile is recommended (read/write only if you enable write access).",
+          "username": "A firewall administrator. With a full administrator, Home Assistant creates its own restricted account and forgets this one. With an account you made for Home Assistant, it uses that one.",
           "password": "Password of that administrator.",
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
       },
       "certificate": {
         "title": "Confirm the firewall's certificate",
-        "description": "\"Verify TLS certificate\" is off, so Home Assistant recognises the firewall at {host} by its certificate instead. The firewall presents this certificate:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it matches, submit. Home Assistant remembers this certificate and connects only to a firewall that presents it."
+        "description": "\"Verify TLS certificate\" is off, so Home Assistant recognises the firewall at {host} by its certificate instead. The firewall presents this certificate:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: some versions show it in the web admin console under **Certificates**, at ApplianceCertificate. If yours does not, run this command on a computer in the firewall's network, not on this Home Assistant:\n\n`{command}`\n\nIf it matches, submit. Home Assistant remembers this certificate and connects only to a firewall that presents it."
       },
       "certificate_trusted": {
         "title": "Home Assistant trusts the firewall's certificate",
@@ -99,6 +99,80 @@
           "password": "Leave empty to keep the stored password.",
           "verify_ssl": "Leave off for the firewall's self-signed certificate. Turn on if the firewall uses a certificate trusted by Home Assistant."
         }
+      },
+      "api_blocked": {
+        "title": "The firewall does not allow API access yet",
+        "description": "The firewall at {host} answers, but not to this Home Assistant. In its web admin console, open **Backup & firmware > API**, turn on the API and add this address:\n\n`{address}`\n\nIf Home Assistant runs in a container or behind another router, the firewall may see a different address. Then submit: Home Assistant tries again with the data you entered."
+      },
+      "scope": {
+        "title": "What may Home Assistant do?",
+        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
+        "data": {
+          "mode": "Home Assistant may",
+          "allow_zone": "Allow SNMP in the zone {zone}"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "The switches count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "data": {
+              "rules": "Firewall and NAT rules, parental control",
+              "objects": "IP host groups and MAC lists",
+              "web_filter": "Web filter and URL groups",
+              "wireless": "Wi-Fi networks",
+              "vpn": "VPN connections",
+              "address": "This Home Assistant's IPv4 address"
+            },
+            "data_description": {
+              "address": "The account and the SNMP user accept only this address. In a container or behind another router, enter the one the firewall sees."
+            }
+          },
+          "other_ways": {
+            "name": "Other ways",
+            "data": {
+              "way": "How to go on"
+            }
+          }
+        }
+      },
+      "refused": {
+        "title": "The account could not be created",
+        "description": "The firewall answered:\n\n{error}\n\nHome Assistant has taken back what it had created. If something could not be removed, a message under **Settings > Repairs** names it.",
+        "menu_options": {
+          "look_again": "Try again",
+          "own_account": "Use an account I created myself"
+        }
+      },
+      "refused_login": {
+        "title": "The new account cannot log in",
+        "description": "The firewall created the account but refused its login. The most likely cause: it sees Home Assistant under another address than {address}, for example because of a container network or another router. The firewall's log viewer (**Admin** events) shows the address of the refused login.\n\nHome Assistant has taken back what it had created. Try again and enter that address under **Details**.",
+        "menu_options": {
+          "look_again": "Try again",
+          "own_account": "Use an account I created myself"
+        }
+      },
+      "own_account": {
+        "title": "Your own account",
+        "description": "Enter the administrator you created on the firewall for Home Assistant. The login from before is not stored."
+      },
+      "snmp_missing": {
+        "title": "SNMP does not answer yet",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nUsually SNMP is not allowed in the zone Home Assistant ({address}) is in. Choose that zone to allow SNMP there, or finish without SNMP. The SNMP user stays, so you can turn SNMP on later in the integration's options.",
+        "data": {
+          "next": "How to go on",
+          "zone": "Allow SNMP in this zone"
+        }
+      },
+      "done": {
+        "title": "Ready",
+        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nSubmit to finish. If you close the dialog instead, Home Assistant removes everything it created."
+      },
+      "done_rights": {
+        "title": "Ready, with gaps",
+        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}\n\nSubmit to finish. If you close the dialog instead, Home Assistant removes everything it created."
       }
     },
     "error": {
@@ -112,16 +186,26 @@
       "snmp_v3_key_missing": "Enter the user name, the authentication password and, unless the encryption is None, the encryption password.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
-      "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port."
+      "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port.",
+      "address_needed": "Enter an IPv4 address under Details, for example 192.0.2.10."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
       "reauth_successful": "Re-authentication successful.",
-      "reconfigure_successful": "Connection updated."
+      "reconfigure_successful": "Connection updated.",
+      "setup_expired": "The setup was left open too long, so Home Assistant removed the account it had created. Start again."
     },
     "create_entry": {
       "with_snmp": "Connected to {name} with {snmp}.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
-      "without_snmp": "Connected to {name}, without SNMP.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options."
+      "without_snmp": "Connected to {name}, without SNMP.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options.",
+      "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options."
+    },
+    "progress": {
+      "look": "Looking at the firewall. This can take a minute.",
+      "create_account": "Creating the profile and the account. The firewall can take a minute for each.",
+      "check_account": "Logging in with the new account and checking its rights.",
+      "set_up_snmp": "Setting up SNMP and waiting for its first answer.",
+      "undo": "Something failed. Taking back what was created."
     }
   },
   "options": {
@@ -784,7 +868,7 @@
     },
     "certificate_pinned": {
       "title": "{title}: certificate remembered",
-      "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console (by default ApplianceCertificate). If it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
+      "description": "\"Verify TLS certificate\" is off for the Sophos Firewall at {host}. From this version on, Home Assistant remembers the certificate the firewall presented and connects only to a firewall that presents it:\n\nSHA-256 `{fingerprint}`\n\nCompare it with the firewall: some versions show it in the web admin console under **Certificates**, at ApplianceCertificate. If yours does not, run this command on a computer in the firewall's network, not on this Home Assistant:\n\n`{command}`\n\nIf it does not match, something between Home Assistant and the firewall presents its own certificate: check your network, then choose **Reconfigure** in the integration's menu to confirm the firewall's certificate.\n\nIf it matches, ignore this message."
     },
     "certificate_changed": {
       "title": "{title}: certificate changed",
@@ -792,7 +876,7 @@
         "step": {
           "confirm": {
             "title": "Confirm the firewall's new certificate",
-            "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers:\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nThis is expected after the certificate was replaced or renewed on the firewall. Compare it with the firewall: in its web admin console, open **Certificates** and the certificate of the admin console. Submit only if it matches. If nobody changed the certificate, something between Home Assistant and the firewall may present its own.\n\nIf **Verify TLS certificate** is shown, Home Assistant trusts the new certificate. Keep it on: verification keeps working when the certificate is renewed.",
+            "description": "The Sophos Firewall at {host} presents a different certificate than the one Home Assistant remembers:\n\nRemembered: `{pinned}`\nPresented now: `{presented}`\n\nThis is expected after the certificate was replaced or renewed on the firewall. Compare it with the firewall: some versions show it in the web admin console under **Certificates**, at ApplianceCertificate. If yours does not, run this command on a computer in the firewall's network, not on this Home Assistant:\n\n`{command}`\n\nSubmit only if it matches. If nobody changed the certificate, something between Home Assistant and the firewall may present its own.\n\nIf **Verify TLS certificate** is shown, Home Assistant trusts the new certificate. Keep it on: verification keeps working when the certificate is renewed.",
             "data": {
               "verify_ssl": "Verify TLS certificate"
             }
@@ -826,6 +910,10 @@
     "parental_foreign_source": {
       "title": "{title}: parental-control rule holds other objects",
       "description": "The parental-control rule **{rule}** has source networks that were not chosen in Home Assistant: {objects}. They are blocked whenever the rule is on, and no switch shows it.\n\nRemove them from the rule on the firewall, or choose them under **Parental control** in the integration's options if they should get a switch."
+    },
+    "setup_leftover": {
+      "title": "Left over from the setup of the Sophos Firewall",
+      "description": "The setup for the Sophos Firewall at {host} was not finished. Home Assistant could not take back these changes:\n\n{objects}\n\nRemove or reset them in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. Then ignore this message."
     }
   },
   "services": {
@@ -1021,6 +1109,31 @@
         "aes": "AES",
         "des": "DES",
         "none": "None"
+      }
+    },
+    "setup_mode": {
+      "options": {
+        "view": "View only",
+        "switch": "View and switch (rules, web filter, Wi-Fi …)"
+      }
+    },
+    "setup_way": {
+      "options": {
+        "create": "Create the account (recommended)",
+        "no_snmp": "Create the account, without SNMP",
+        "own_account": "Use an account I created myself",
+        "admin": "Go on with this administrator (its password is stored)"
+      }
+    },
+    "setup_next": {
+      "options": {
+        "retry": "Try SNMP again",
+        "finish": "Finish without SNMP"
+      }
+    },
+    "setup_zone": {
+      "options": {
+        "none": "Change no zone"
       }
     }
   },

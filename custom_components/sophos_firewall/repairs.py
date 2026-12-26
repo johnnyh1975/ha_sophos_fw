@@ -65,6 +65,9 @@ class CertificateChangedFlow(RepairsFlow):
                     self._entry.data.get(CONF_CERTIFICATE_SHA256, "")
                 ),
                 "presented": certificate.format_fingerprint(fingerprint),
+                "command": certificate.compare_command(
+                    host, self._entry.data.get(CONF_PORT, DEFAULT_PORT)
+                ),
             },
         )
 
