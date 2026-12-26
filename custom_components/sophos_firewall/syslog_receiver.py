@@ -25,6 +25,8 @@ Sources:
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Mapping
 from datetime import timedelta
@@ -33,7 +35,6 @@ from typing import Any, Final
 import aio_syslog_netflow as asnf
 from aio_syslog_netflow import AioSyslogNetflowError, parsers
 from aio_syslog_netflow.errors import (
-    AddressNotAvailableError,
     ConfigError,
     ListenerConflictError,
     PermissionDeniedError,
@@ -62,7 +63,7 @@ from .issues import (
     async_clear_issue,
     async_raise_issue,
 )
-from .syslog_tls import CertificateFiles
+from .syslog_tls import certificate_files
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ class SyslogReceiver:
         self.hass = hass
         self.entry = entry
         self._certificate = certificate
-        self._files: CertificateFiles | None = None
+        self._open: _OpenPort | None = None
         self.port = port
         self.source = source
         #: Whether lines arrive; None until the first line or the first silence.
@@ -115,21 +116,11 @@ class SyslogReceiver:
 
     async def async_start(self) -> None:
         """Open (or share) the port. Raises the library's errors."""
-        if self._certificate is not None:
-            self._files = await self.hass.async_add_executor_job(
-                CertificateFiles, self._certificate
-            )
-        try:
-            self._handle = await asnf.get_hub().subscribe(
-                _listener(self.port, self._files),
-                asnf.Subscription(
-                    owner(self.entry), [self.source], self._on_batch,
-                    parser=parsers.SOPHOS_SFOS, silent_after=SILENT_AFTER,
-                ),
-            )
-        except BaseException:
-            await self._async_remove_files()
-            raise
+        self._open = await _async_open(self.hass, self.port, self._certificate, asnf.Subscription(
+            owner(self.entry), [self.source], self._on_batch,
+            parser=parsers.SOPHOS_SFOS, silent_after=SILENT_AFTER,
+        ))
+        self._handle = self._open.handle
         self._unsub.append(
             async_track_time_interval(self.hass, self._async_check_health, HEALTH_INTERVAL)
         )
@@ -143,14 +134,9 @@ class SyslogReceiver:
     async def async_close(self) -> None:
         while self._unsub:
             self._unsub.pop()()
-        if self._handle is not None:
-            await self._handle.close()
-        await self._async_remove_files()
-
-    async def _async_remove_files(self) -> None:
-        files, self._files = self._files, None
-        if files is not None:
-            await self.hass.async_add_executor_job(files.remove)
+        open_port, self._open = self._open, None
+        if open_port is not None:
+            await open_port.close()
 
     @callback
     def async_on_reception(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -225,10 +211,31 @@ class SyslogReceiver:
         }
 
 
-def _listener(port: int, files: CertificateFiles | None) -> asnf.ListenerSpec:
-    if files is None:
-        return asnf.ListenerSpec(asnf.Transport.UDP, port)
-    return asnf.ListenerSpec(asnf.Transport.TLS, port, tls=files.settings)
+class _OpenPort:
+    """A subscription, and the certificate files its port needs."""
+
+    def __init__(self, handle: asnf.SubscriptionHandle, files: contextlib.AsyncExitStack[Any]):
+        self.handle = handle
+        self._files = files
+
+    async def close(self) -> None:
+        await self.handle.close()
+        await self._files.aclose()
+
+
+async def _async_open(
+    hass: HomeAssistant, port: int, certificate: Mapping[str, Any] | None,
+    subscription: asnf.Subscription,
+) -> _OpenPort:
+    """Subscribe over TLS with this certificate, or over UDP."""
+    async with contextlib.AsyncExitStack() as files:
+        if certificate is None:
+            listener = asnf.ListenerSpec(asnf.Transport.UDP, port)
+        else:
+            tls = await files.enter_async_context(certificate_files(hass, certificate))
+            listener = asnf.ListenerSpec(asnf.Transport.TLS, port, tls=tls)
+        handle = await asnf.get_hub().subscribe(listener, subscription)
+        return _OpenPort(handle, files.pop_all())
 
 
 async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogReceiver | None:
@@ -270,39 +277,54 @@ async def async_test_port(
     Opens the real port for a moment. While the entry listens there itself,
     the test shares that listener.
     """
-    files = None
-    if certificate is not None:
-        files = await hass.async_add_executor_job(CertificateFiles, certificate)
     try:
-        return await _async_try_port(entry, _listener(port, files), source)
-    finally:
-        if files is not None:
-            await hass.async_add_executor_job(files.remove)
-
-
-async def _async_try_port(
-    entry: ConfigEntry, listener: asnf.ListenerSpec, source: str
-) -> dict[str, str]:
-    try:
-        handle = await asnf.get_hub().subscribe(
-            listener,
-            asnf.Subscription(
-                f"{DOMAIN}.port_test", [source], lambda batch: None, parser=parsers.SOPHOS_SFOS
-            ),
-        )
-    except ConfigError as err:
-        if err.field == "sources":
-            return {CONF_SYSLOG_SOURCE: "syslog_invalid_source"}
-        return {CONF_SYSLOG_PORT: "syslog_invalid_port"}
-    except PortInUseError:
-        return {CONF_SYSLOG_PORT: "syslog_port_in_use"}
-    except PermissionDeniedError:
-        return {CONF_SYSLOG_PORT: "syslog_port_privileged"}
-    except AddressNotAvailableError:
-        return {CONF_SYSLOG_PORT: "syslog_invalid_port"}
+        open_port = await _async_open(hass, port, certificate, asnf.Subscription(
+            f"{DOMAIN}.port_test", [source], lambda batch: None, parser=parsers.SOPHOS_SFOS
+        ))
     except ListenerConflictError as err:
-        if err.owners == (owner(entry),):
-            return {}
-        return {CONF_SYSLOG_PORT: "syslog_port_used_by_other"}
-    await handle.close()
+        return {} if err.owners == (owner(entry),) else port_errors(err)
+    except AioSyslogNetflowError as err:
+        return port_errors(err)
+    await open_port.close()
     return {}
+
+
+def port_errors(err: AioSyslogNetflowError) -> dict[str, str]:
+    """The form error for a port that could not be opened, by field."""
+    if isinstance(err, ConfigError) and err.field == "sources":
+        return {CONF_SYSLOG_SOURCE: "syslog_invalid_source"}
+    if isinstance(err, PortInUseError):
+        return {CONF_SYSLOG_PORT: "syslog_port_in_use"}
+    if isinstance(err, PermissionDeniedError):
+        return {CONF_SYSLOG_PORT: "syslog_port_privileged"}
+    if isinstance(err, ListenerConflictError):
+        return {CONF_SYSLOG_PORT: "syslog_port_used_by_other"}
+    return {CONF_SYSLOG_PORT: "syslog_invalid_port"}
+
+
+class FirstLine:
+    """The port, open during the setup until the firewall's first line."""
+
+    def __init__(self) -> None:
+        self._arrived = asyncio.Event()
+        self._open: _OpenPort | None = None
+
+    async def async_open(
+        self, hass: HomeAssistant, port: int, source: str, certificate: Mapping[str, Any] | None
+    ) -> None:
+        """Listen. Raises the library's errors."""
+        self._open = await _async_open(hass, port, certificate, asnf.Subscription(
+            f"{DOMAIN}.setup", [source], lambda batch: self._arrived.set(),
+            parser=parsers.SOPHOS_SFOS,
+        ))
+
+    async def async_wait(self, seconds: float) -> bool:
+        """Whether a line arrived, now or within this time."""
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(self._arrived.wait(), seconds)
+        return self._arrived.is_set()
+
+    async def async_close(self) -> None:
+        open_port, self._open = self._open, None
+        if open_port is not None:
+            await open_port.close()

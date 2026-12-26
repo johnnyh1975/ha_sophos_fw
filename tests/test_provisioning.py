@@ -16,6 +16,7 @@ from custom_components.sophos_firewall.provisioning import (
     ProfileNotStoredError,
     Provisioner,
     SophosAdminClient,
+    free_name,
     new_password,
     survey,
 )
@@ -155,8 +156,8 @@ async def test_a_read_error_is_not_taken_for_a_free_name(
 async def test_free_name(admin: SophosAdminClient, xml_api: FakeSophosApi) -> None:
     xml_api.records["User"].append({"Username": "HomeAssistant", "Name": "x"})
     seen = await survey(admin, HERE)
-    assert seen.free_name("homeassistant", seen.accounts, "-") == "homeassistant-2"
-    assert seen.free_name("Home Assistant", seen.profiles, " ") == "Home Assistant"
+    assert free_name("homeassistant", seen.accounts, "-") == "homeassistant-2"
+    assert free_name("Home Assistant", seen.profiles, " ") == "Home Assistant"
 
 
 def test_password_has_every_kind() -> None:

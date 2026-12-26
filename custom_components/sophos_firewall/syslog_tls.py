@@ -18,7 +18,8 @@ from __future__ import annotations
 import ipaddress
 import shutil
 import tempfile
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
@@ -28,6 +29,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+from homeassistant.core import HomeAssistant
+from homeassistant.util.hass_dict import HassKey
 
 VALID_FOR: Final = timedelta(days=3650)
 #: A certificate that ends sooner is replaced when the options page is used.
@@ -93,6 +96,16 @@ def make_certificate(address: str) -> dict[str, str]:
     }
 
 
+def authority_name(stored: Mapping[str, Any]) -> str:
+    """A name for the CA on the firewall that nothing else there can have.
+
+    The firewall answers a <Get> for its certificates with an archive, not
+    with XML, so whether a name is free can't be asked.
+    """
+    authority = x509.load_pem_x509_certificate(stored[AUTHORITY].encode())
+    return f"HomeAssistant_syslog_{authority.fingerprint(hashes.SHA256()).hex()[:12]}"
+
+
 def usable_for(stored: Mapping[str, Any] | None, address: str) -> bool:
     """Whether the stored certificate is for ``address`` and still good for a while."""
     if not stored or stored.get(ADDRESS) != address:
@@ -101,11 +114,10 @@ def usable_for(stored: Mapping[str, Any] | None, address: str) -> bool:
     return ends - datetime.now(UTC) > RENEW_BEFORE
 
 
-class CertificateFiles:
+class _CertificateFiles:
     """The stored certificate as files, which the library asks for.
 
-    A folder only this user can read (``mkdtemp``). It has to stay while the
-    port is open: the library looks at the files again to notice a renewal.
+    In a folder only this user can read (``mkdtemp``).
     """
 
     def __init__(self, stored: Mapping[str, Any]) -> None:
@@ -115,7 +127,39 @@ class CertificateFiles:
         chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
         key.write_text(stored[KEY], encoding="ascii")
         self.settings = asnf.TlsSettings(chain, key)
+        self.users = 0
 
     def remove(self) -> None:
         """Delete the folder (blocking)."""
         shutil.rmtree(self._folder, ignore_errors=True)
+
+
+_FILES: HassKey[dict[str, _CertificateFiles]] = HassKey("sophos_firewall_syslog_tls")
+
+
+@asynccontextmanager
+async def certificate_files(
+    hass: HomeAssistant, stored: Mapping[str, Any]
+) -> AsyncIterator[asnf.TlsSettings]:
+    """The certificate as files, for as long as the port is open.
+
+    The library looks at them again and again to notice a renewal. The same
+    certificate gives the same files, also to a second user: only then does
+    the library share the port, and the setup can hand its connection with
+    the firewall over to the new entry.
+    """
+    shared = hass.data.setdefault(_FILES, {})
+    certificate = stored[CERTIFICATE]
+    if certificate not in shared:
+        made = await hass.async_add_executor_job(_CertificateFiles, stored)
+        if shared.setdefault(certificate, made) is not made:  # somebody was faster
+            await hass.async_add_executor_job(made.remove)
+    files = shared[certificate]
+    files.users += 1
+    try:
+        yield files.settings
+    finally:
+        files.users -= 1
+        if not files.users:
+            del shared[certificate]
+            await hass.async_add_executor_job(files.remove)

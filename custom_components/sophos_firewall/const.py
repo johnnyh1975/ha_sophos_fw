@@ -39,6 +39,9 @@ CONF_ACCOUNT_NAME = "account_name"
 CONF_ACCOUNT_PROFILE = "account_profile"
 CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
 CONF_ACCOUNT_FUNCTIONS = "functions"
+# Only there if the setup added a syslog server, and a CA for TLS (#125).
+CONF_ACCOUNT_SYSLOG_SERVER = "syslog_server"
+CONF_ACCOUNT_SYSLOG_CA = "syslog_ca"
 # The firewall's name, read once with the admin login: the account itself may
 # not read it.
 CONF_FIREWALL_NAME = "firewall_name"
@@ -260,6 +263,8 @@ XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
+XML_TAG_SYSLOG_SERVER  = "SyslogServers"
+XML_TAG_CA             = "CertificateAuthority"
 # Used by the setup with the one-time admin login (provisioning.py)
 XML_TAG_USER           = "User"
 XML_TAG_USER_GROUP     = "UserGroup"

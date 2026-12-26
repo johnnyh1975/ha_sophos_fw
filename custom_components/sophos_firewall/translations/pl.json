@@ -125,10 +125,12 @@
         "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
         "data": {
           "mode": "Home Assistant może",
-          "allow_zone": "Zezwól na SNMP w strefie {zone}"
+          "allow_zone": "Zezwól na SNMP w strefie {zone}",
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
         },
         "data_description": {
-          "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa."
+          "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach."
         },
         "sections": {
           "details": {
@@ -141,10 +143,14 @@
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
               "backup": "Uruchamianie kopii zapasowej zapory",
-              "address": "Adres IPv4 tej instancji Home Assistant"
+              "address": "Adres IPv4 tej instancji Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: port"
             },
             "data_description": {
-              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
+              "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
+              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
             }
           },
           "other_ways": {
@@ -187,13 +193,26 @@
           "zone": "Zezwól na SNMP w tej strefie"
         }
       },
+      "syslog_missing": {
+        "title": "Brak syslog z zapory",
+        "description": "Konto działa, syslog nie:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli Home Assistant działa w kontenerze, jego port musi być opublikowany; zapora musi łączyć się z nim pod {address}. Spróbuj ponownie lub zakończ bez syslog. Możesz dodać go później.",
+        "data": {
+          "next": "Jak kontynuować",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port"
+        },
+        "data_description": {
+          "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
+          "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+        }
+      },
       "done": {
         "title": "Gotowe",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
       },
       "done_rights": {
         "title": "Gotowe, z brakami",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno, Home Assistant usunie wszystko, co utworzył."
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -224,11 +243,13 @@
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
-          "snmp": "Utwórz też użytkownika SNMPv3"
+          "snmp": "Utwórz też użytkownika SNMPv3",
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian."
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach."
         },
         "sections": {
           "details": {
@@ -241,10 +262,14 @@
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
               "backup": "Uruchamianie kopii zapasowej zapory",
-              "address": "Adres IPv4 tej instancji Home Assistant"
+              "address": "Adres IPv4 tej instancji Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: port"
             },
             "data_description": {
-              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto i użytkownik SNMP przyjmują tylko ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
+              "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
+              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
             }
           }
         },
@@ -268,7 +293,12 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
-      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont."
+      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont.",
+      "syslog_invalid_port": "Tego portu nie można użyć.",
+      "syslog_port_in_use": "Inny program używa już tego portu.",
+      "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
+      "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -288,7 +318,8 @@
       "check_account": "Logowanie na nowe konto i sprawdzanie jego uprawnień.",
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
-      "remove_account": "Usuwanie konta z zapory."
+      "remove_account": "Usuwanie konta z zapory.",
+      "set_up_syslog": "Konfigurowanie syslog i oczekiwanie na pierwszy wiersz. Może to potrwać dwie minuty."
     }
   },
   "options": {
@@ -612,7 +643,7 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.",
+        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nJeśli Home Assistant dodał serwer syslog podczas konfiguracji, przy zmianach tutaj zmień go także na zaporze.",
         "data": {
           "syslog_enabled": "Odbieraj syslog",
           "syslog_transport": "Transport",
@@ -1376,6 +1407,12 @@
       "options": {
         "udp": "UDP",
         "tls": "TLS (szyfrowany)"
+      }
+    },
+    "setup_next_syslog": {
+      "options": {
+        "retry": "Spróbuj ponownie z syslog",
+        "finish": "Zakończ bez syslog"
       }
     }
   },

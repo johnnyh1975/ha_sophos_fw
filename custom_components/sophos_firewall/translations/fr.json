@@ -125,10 +125,12 @@
         "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
         "data": {
           "mode": "Home Assistant peut",
-          "allow_zone": "Autoriser SNMP dans la zone {zone}"
+          "allow_zone": "Autoriser SNMP dans la zone {zone}",
+          "syslog": "Signaler les échecs de connexion des administrateurs (syslog)"
         },
         "data_description": {
-          "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas."
+          "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails."
         },
         "sections": {
           "details": {
@@ -141,10 +143,14 @@
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
               "backup": "Lancer une sauvegarde du pare-feu",
-              "address": "Adresse IPv4 de ce Home Assistant"
+              "address": "Adresse IPv4 de ce Home Assistant",
+              "syslog_transport": "Syslog : transport",
+              "syslog_port": "Syslog : port"
             },
             "data_description": {
-              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
+              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+              "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
+              "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
             }
           },
           "other_ways": {
@@ -187,13 +193,26 @@
           "zone": "Autoriser SNMP dans cette zone"
         }
       },
+      "syslog_missing": {
+        "title": "Pas de syslog du pare-feu",
+        "description": "Le compte fonctionne, le syslog non :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
+        "data": {
+          "next": "Comment continuer",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port"
+        },
+        "data_description": {
+          "syslog_transport": "UDP n'est pas chiffré : utilisez-le uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
+          "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
+        }
+      },
       "done": {
         "title": "Terminé",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
       },
       "done_rights": {
         "title": "Terminé, avec des lacunes",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
       },
       "admin_login": {
         "title": "Identifiant administrateur",
@@ -224,11 +243,13 @@
         "data": {
           "mode": "Home Assistant peut",
           "allow_zone": "Autoriser SNMP dans la zone {zone}",
-          "snmp": "Créer aussi un utilisateur SNMPv3"
+          "snmp": "Créer aussi un utilisateur SNMPv3",
+          "syslog": "Signaler les échecs de connexion des administrateurs (syslog)"
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel."
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails."
         },
         "sections": {
           "details": {
@@ -241,10 +262,14 @@
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
               "backup": "Lancer une sauvegarde du pare-feu",
-              "address": "Adresse IPv4 de ce Home Assistant"
+              "address": "Adresse IPv4 de ce Home Assistant",
+              "syslog_transport": "Syslog : transport",
+              "syslog_port": "Syslog : port"
             },
             "data_description": {
-              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
+              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+              "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
+              "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
             }
           }
         },
@@ -268,7 +293,12 @@
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port.",
       "address_needed": "Saisissez une adresse IPv4 sous Détails, par exemple 192.0.2.10.",
-      "admin_needed": "Cet identifiant n'est pas un administrateur complet. Il en faut un pour créer ou supprimer des comptes."
+      "admin_needed": "Cet identifiant n'est pas un administrateur complet. Il en faut un pour créer ou supprimer des comptes.",
+      "syslog_invalid_port": "Ce port ne peut pas être utilisé.",
+      "syslog_port_in_use": "Un autre programme utilise déjà ce port.",
+      "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
+      "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
+      "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -288,7 +318,8 @@
       "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
       "undo": "Une étape a échoué. Annulation de ce qui a été créé.",
-      "remove_account": "Suppression du compte du pare-feu."
+      "remove_account": "Suppression du compte du pare-feu.",
+      "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes."
     }
   },
   "options": {
@@ -612,7 +643,7 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.",
+        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nSi Home Assistant a ajouté le serveur syslog pendant la configuration, modifiez-le aussi sur le pare-feu quand vous changez quelque chose ici.",
         "data": {
           "syslog_enabled": "Recevoir le syslog",
           "syslog_transport": "Transport",
@@ -1376,6 +1407,12 @@
       "options": {
         "udp": "UDP",
         "tls": "TLS (chiffré)"
+      }
+    },
+    "setup_next_syslog": {
+      "options": {
+        "retry": "Réessayer le syslog",
+        "finish": "Terminer sans syslog"
       }
     }
   },

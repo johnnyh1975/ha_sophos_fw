@@ -31,16 +31,20 @@ import secrets
 import string
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from typing import Protocol
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
 
 from .const import (
+    SYSLOG_TLS,
+    XML_TAG_CA,
     XML_TAG_ADMIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_INTERFACE,
     XML_TAG_IPSEC_ACTION,
     XML_TAG_SNMP_AGENT,
     XML_TAG_SNMP_USER,
+    XML_TAG_SYSLOG_SERVER,
     XML_TAG_USER,
     XML_TAG_USER_GROUP,
     XML_TAG_VLAN,
@@ -57,18 +61,25 @@ from .sophos_client import (
     SophosTimeoutError,
     SophosWriteError,
 )
+from .syslog_tls import AUTHORITY, authority_name
 
 _LOGGER = logging.getLogger(__name__)
 
 ACCOUNT_NAME = "homeassistant"
 PROFILE_NAME = "Home Assistant"
 SNMP_USER_NAME = "homeassistant"
+SYSLOG_SERVER_NAME = "HomeAssistant"
 
 NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
 
 #: The new agent answers 5 to 10 s after it was switched on.
 SNMP_ANSWER_WITHIN = 60.0
 SNMP_RETRY_EVERY = 3.0
+#: The first syslog line came within a second of the server's creation, over
+#: UDP and TLS (SFOS 22.0.3, 27.12.2026). Each request of the admin login
+#: writes one more line, so between the waits something is read.
+SYSLOG_LINE_WITHIN = 60.0
+SYSLOG_ASK_EVERY = 10.0
 #: Refused logins of the new account before giving up: the firewall can block
 #: this computer after a few (Administration > Admin and user settings).
 LOGIN_ATTEMPTS = 2
@@ -131,6 +142,14 @@ class AccountLoginError(SophosError):
     """
 
 
+def free_name(wanted: str, taken: Collection[str], separator: str) -> str:
+    """``wanted``, or with the first free number behind it."""
+    name, number = wanted, 2
+    while name.casefold() in taken:
+        name, number = f"{wanted}{separator}{number}", number + 1
+    return name
+
+
 @dataclass(frozen=True, slots=True)
 class Survey:
     """What the admin login shows before anything is planned."""
@@ -148,17 +167,35 @@ class Survey:
     has_vpn: bool = False
     hostname: str | None = None
 
-    def free_name(self, wanted: str, taken: Collection[str], separator: str) -> str:
-        """``wanted``, or with the first free number behind it."""
-        name, number = wanted, 2
-        while name.casefold() in taken:
-            name, number = f"{wanted}{separator}{number}", number + 1
-        return name
-
     @property
     def zone_needs_snmp(self) -> bool:
         """SNMP is not allowed in the zone Home Assistant is in."""
         return self.zone is not None and self.zone in self.zones_without_snmp
+
+
+class SyslogPortError(Exception):
+    """Home Assistant can't listen on the port. ``key``: the form's error."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+class SyslogPort(Protocol):
+    """What the setup needs of the port (syslog_receiver.FirstLine)."""
+
+    async def async_wait(self, seconds: float) -> bool: ...
+    async def async_close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class SyslogPlan:
+    """A syslog server on the firewall that sends to Home Assistant (#125)."""
+
+    transport: str
+    port: int
+    #: The server of an earlier setup: it goes once the new one is in use.
+    replaces: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +210,7 @@ class Plan:
     snmp_user: str | None = None
     #: Zone to allow SNMP in, or None to leave the zones alone.
     snmp_zone: str | None = None
+    syslog: SyslogPlan | None = None
 
 
 @dataclass(slots=True)
@@ -189,6 +227,14 @@ class Outcome:
     snmp_works: bool = False
     #: Why SNMP doesn't work, for the log and the dialog.
     snmp_error: str | None = None
+    #: What the syslog step made; the names only while it works.
+    syslog_works: bool = False
+    syslog_server: str | None = None
+    syslog_ca: str | None = None
+    syslog_certificate: dict[str, str] | None = field(default=None, repr=False)
+    #: Why it doesn't work: in words, and the form's error for the port.
+    syslog_error: str | None = None
+    syslog_port_error: str | None = None
 
 
 # ── Passwords ─────────────────────────────────────────────────────────────────
@@ -397,8 +443,38 @@ class SophosAdminClient(SophosClient):
             return
         self._confirm(root, f"Set {tag}", f"{tag}/Status")
 
+    async def add_authority(self, name: str, certificate: str) -> None:
+        """Upload a CA certificate (PEM), so that the firewall trusts it.
+
+        Fields: Sophos' Ansible collection, sfos_certificate_authority.py.
+        Never read back: the firewall answers a <Get> for certificates with
+        an archive instead of XML (measured; community.sophos.com, discussion
+        136921). After a timeout it is therefore unknown whether it is there.
+        """
+        file_name = f"{name}.pem"
+        root = await self._post(
+            self._request(
+                f'<Set operation="add"><{XML_TAG_CA}>{_tag("Name", name)}<Format>PEM</Format>'
+                f"{_tag('CACertFile', file_name)}<Type>Uploaded</Type></{XML_TAG_CA}></Set>"
+            ),
+            label=f"Add {XML_TAG_CA}", write=True,
+            attachment=(XML_TAG_CA, file_name, certificate.encode()),
+        )
+        self._confirm(root, f"Add {XML_TAG_CA}", f"{XML_TAG_CA}/Status")
+
+    async def _remove_authority(self, name: str) -> None:
+        """By name; the answer is all there is to go by (see add_authority)."""
+        root = await self._post(
+            self._request(f"<Remove><{XML_TAG_CA}>{_tag('Name', name)}</{XML_TAG_CA}></Remove>"),
+            label=f"Remove {XML_TAG_CA}", write=True,
+        )
+        self._confirm(root, f"Remove {XML_TAG_CA}", f"{XML_TAG_CA}/Status")
+
     async def remove(self, tag: str, name: str) -> None:
         """Remove one object; only its absence afterwards counts."""
+        if tag == XML_TAG_CA:
+            await self._remove_authority(name)
+            return
         answer = ""
         # SNMPv3 users go by Name on SFOS 22; Username is the older key.
         for key in ("Name", "Username") if tag == XML_TAG_SNMP_USER else ("Name",):
@@ -645,6 +721,24 @@ def _snmp_body(name: str, address: str, outcome: Outcome, major: int) -> str:
     return f"<{XML_TAG_SNMP_USER}>{fields}{secrets_}</{XML_TAG_SNMP_USER}>"
 
 
+def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
+    """A syslog server that gets the admin events and nothing else.
+
+    Fields: API documentation, SFOS 22.0, "SyslogServers". Format 3 is the
+    standard syslog protocol (Sophos' Ansible collection, sfos_syslog.py). The
+    firewall stores every log type that is not named as "Disable" (measured
+    with a longer list, SFOS 22.0.3).
+    """
+    secure = "Enable" if plan.transport == SYSLOG_TLS else "Disable"
+    return (
+        f"<{XML_TAG_SYSLOG_SERVER}>{_tag('Name', name)}{_tag('ServerAddress', address)}"
+        f"<Port>{plan.port}</Port><EnableSecureConnection>{secure}</EnableSecureConnection>"
+        "<Facility>DAEMON</Facility><SeverityLevel>Information</SeverityLevel><Format>3</Format>"
+        "<LogSettings><Events><AdminEvents>Enable</AdminEvents></Events></LogSettings>"
+        f"</{XML_TAG_SYSLOG_SERVER}>"
+    )
+
+
 class Provisioner:
     """Creates what ``plan`` says, in steps a dialog can show one by one.
 
@@ -661,14 +755,23 @@ class Provisioner:
         *,
         login: Callable[[str, str], SophosClient],
         ask_snmp: Callable[[str, str, str], Awaitable[object]],
+        open_syslog: Callable[
+            [SyslogPlan], Awaitable[tuple[SyslogPort, dict[str, str] | None]]
+        ] | None = None,
     ) -> None:
         """``login``: a client for the new account. ``ask_snmp``: one query
         with (user, authentication password, privacy password); it raises
-        when the agent doesn't answer."""
+        when the agent doesn't answer. ``open_syslog``: listens on the port and
+        returns it with the certificate it shows over TLS; it raises
+        SyslogPortError."""
         self._admin = admin
         self.plan = plan
         self._login = login
         self._ask_snmp = ask_snmp
+        self._open_syslog = open_syslog
+        #: Open from the syslog step on, until the entry listens itself: over
+        #: TLS the firewall would come back only after 45 minutes.
+        self.syslog_port: SyslogPort | None = None
         self.outcome = Outcome(new_password(), new_snmp_password(), new_snmp_password())
         #: (type, name) that may exist on the firewall because of us.
         self.created: list[tuple[str, str]] = []
@@ -678,6 +781,10 @@ class Provisioner:
     def allow_zone(self, zone: str | None) -> None:
         """Another zone for the next ``set_up_snmp``, picked by the user."""
         self.plan = replace(self.plan, snmp_zone=zone)
+
+    def change_syslog(self, syslog: SyslogPlan | None) -> None:
+        """Other settings for the next ``set_up_syslog``, or none at all."""
+        self.plan = replace(self.plan, syslog=syslog)
 
     async def create_account(self) -> None:
         """Add the profile, read it back, add the account."""
@@ -758,6 +865,84 @@ class Provisioner:
                 self.outcome.snmp_works = True
                 return
 
+    async def set_up_syslog(self) -> None:
+        """Listen, add the syslog server and wait for its first line.
+
+        No exception for a failure: the account is good without it. Whatever
+        this step made is taken back at once then, because a server that sends
+        to nobody is of no use; the reason is in ``outcome``.
+        """
+        plan, outcome = self.plan.syslog, self.outcome
+        if plan is None or self._open_syslog is None:
+            return
+        outcome.syslog_error = outcome.syslog_port_error = None
+        await self.close_syslog_port()
+        try:
+            self.syslog_port, certificate = await self._open_syslog(plan)
+        except SyslogPortError as err:
+            outcome.syslog_port_error = err.key
+            return
+        try:
+            await self._add_syslog_server(plan, certificate)
+            outcome.syslog_works = await self._wait_for_line(self.syslog_port)
+            if not outcome.syslog_works:
+                outcome.syslog_error = "no line arrived"
+        except SophosError as err:
+            _LOGGER.warning("Syslog could not be set up on the firewall: %s", err)
+            outcome.syslog_error = str(err)
+        if not outcome.syslog_works:
+            await self._remove_created((XML_TAG_SYSLOG_SERVER, XML_TAG_CA))
+            await self.close_syslog_port()
+            outcome.syslog_server = outcome.syslog_ca = outcome.syslog_certificate = None
+
+    async def _add_syslog_server(
+        self, plan: SyslogPlan, certificate: dict[str, str] | None
+    ) -> None:
+        outcome = self.outcome
+        _, records = await self._admin.get_many(XML_TAG_SYSLOG_SERVER)
+        taken = _names(records[XML_TAG_SYSLOG_SERVER])
+        for record in records[XML_TAG_SYSLOG_SERVER]:
+            name = (record.findtext("Name") or "").strip()
+            if name != plan.replaces and (
+                (record.findtext("ServerAddress") or "").strip(),
+                (record.findtext("Port") or "").strip(),
+            ) == (self.plan.address, str(plan.port)):
+                # Two would send every line twice, and its first line would
+                # be taken for one of ours.
+                raise SophosAPIError(
+                    f"the syslog server {name!r} on the firewall already sends to "
+                    f"{self.plan.address}, port {plan.port}"
+                )
+        if certificate is not None:
+            # First, or the firewall would refuse Home Assistant's certificate
+            # and try again only 45 minutes later.
+            outcome.syslog_certificate = certificate
+            outcome.syslog_ca = authority_name(certificate)
+            self.created.append((XML_TAG_CA, outcome.syslog_ca))
+            await self._admin.add_authority(outcome.syslog_ca, certificate[AUTHORITY])
+        outcome.syslog_server = free_name(SYSLOG_SERVER_NAME, taken, "_")
+        await self._add(
+            XML_TAG_SYSLOG_SERVER, outcome.syslog_server,
+            _syslog_body(outcome.syslog_server, self.plan.address, plan),
+        )
+
+    async def _wait_for_line(self, port: SyslogPort) -> bool:
+        deadline = asyncio.get_running_loop().time() + SYSLOG_LINE_WITHIN
+        while not await port.async_wait(SYSLOG_ASK_EVERY):
+            if asyncio.get_running_loop().time() >= deadline:
+                return False
+            try:
+                await self._admin.test_connection()
+            except SophosError as err:
+                _LOGGER.debug("No answer while waiting for a syslog line: %s", err)
+        return True
+
+    async def close_syslog_port(self) -> None:
+        """Stop listening."""
+        port, self.syslog_port = self.syslog_port, None
+        if port is not None:
+            await port.async_close()
+
     async def _add(self, tag: str, name: str, body: str) -> None:
         # Noted before it is sent: if the answer gets lost it may exist.
         self.created.append((tag, name))
@@ -774,14 +959,8 @@ class Provisioner:
 
         The account goes before the profile it uses.
         """
-        left: list[tuple[str, str]] = []
-        for tag, name in reversed(self.created):
-            try:
-                await self._admin.remove(tag, name)
-            except SophosError as err:
-                _LOGGER.warning("Could not remove %s from the firewall: %s", tag, err)
-                left.append((tag, name))
-        self.created = list(reversed(left))
+        left = await self._remove_created()
+        await self.close_syslog_port()
         if self._agent_switched:
             try:
                 await self._admin.switch_snmp_agent(False)
@@ -796,6 +975,24 @@ class Provisioner:
             except SophosError as err:
                 _LOGGER.warning("Could not take SNMP out of the zone again: %s", err)
                 left.append((XML_TAG_ZONE, zone))
+        return left
+
+    async def _remove_created(self, tags: Collection[str] | None = None) -> list[tuple[str, str]]:
+        """Remove what was created, the last one first; returns what stays."""
+        left: list[tuple[str, str]] = []
+        for item in reversed(self.created):
+            tag, name = item
+            if tags is not None and tag not in tags:
+                continue
+            try:
+                await self._admin.remove(tag, name)
+            except SophosError as err:
+                _LOGGER.warning("Could not remove %s from the firewall: %s", tag, err)
+                left.append(item)
+        self.created = [
+            item for item in self.created
+            if item in left or (tags is not None and item[0] not in tags)
+        ]
         return left
 
 

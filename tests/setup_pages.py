@@ -30,10 +30,10 @@ def names(api: FakeSophosApi) -> dict[str, list[str]]:
 
 def scope(**changes: Any) -> dict[str, Any]:
     """What the form sends, with the zone's tick set."""
-    details = {**ALL, "address": HERE}
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "allow_zone": True, "details": details,
             "other_ways": {"way": way}, **changes}
 
 

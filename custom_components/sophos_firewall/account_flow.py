@@ -25,15 +25,26 @@ from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_SYSLOG_CA,
+    CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_SNMP_PROTOCOL,
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
+    CONF_SYSLOG_TRANSPORT,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     DEFAULT_PORT,
+    DEFAULT_SYSLOG_PORT,
     SNMP_V3,
     SNMP_V3_KEYS,
+    SYSLOG_UDP,
+    XML_TAG_CA,
     XML_TAG_SNMP_USER,
+    XML_TAG_SYSLOG_SERVER,
 )
 from .provisioning import Survey
 from .rights import WriteFunction
@@ -179,6 +190,20 @@ class ExistingAccountFlow(AccountSetupFlow):
             or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3,
         )
 
+    def _preselected_syslog(self) -> tuple[bool, str, int]:
+        """The settings of today. Ticked only if our own server has to be made
+        anew, because the refused account may mean another address."""
+        if (entry := self._existing_entry()) is None:
+            return super()._preselected_syslog()
+        options = entry.options
+        ours = (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SYSLOG_SERVER)
+        return (
+            self._login_step == "reauth_account" and ours is not None
+            and options.get(CONF_SYSLOG_ENABLED, False),
+            options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP),
+            int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
+        )
+
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
@@ -203,6 +228,22 @@ class ExistingAccountFlow(AccountSetupFlow):
             retired = [item for item in retired if item[0] != XML_TAG_SNMP_USER]
             if new_snmp is not None:
                 retired.append((XML_TAG_SNMP_USER, new_snmp))
+        if CONF_ACCOUNT_SYSLOG_SERVER in account:
+            changed.update({
+                k: options[k] for k in (
+                    CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT,
+                    CONF_SYSLOG_SOURCE, CONF_SYSLOG_TLS,
+                ) if k in options
+            })
+        else:
+            # Syslog stays as it is, and with it what the firewall sends with.
+            retired = [
+                item for item in retired if item[0] not in (XML_TAG_SYSLOG_SERVER, XML_TAG_CA)
+            ]
+            account.update({
+                k: old[k] for k in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA)
+                if old is not None and k in old
+            })
         # An old name that was free again, because someone deleted the object on
         # the firewall, now belongs to the new account.
         retired = [item for item in retired if item not in account_objects(account)]
