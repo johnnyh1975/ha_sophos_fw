@@ -398,7 +398,7 @@
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
-          "save": "Nog niets gewijzigd: sluit alleen."
+          "save": "Nog geen wijzigingen: dit sluit alleen het dialoogvenster."
         }
       },
       "unsaved": {

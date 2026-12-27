@@ -398,7 +398,7 @@
           "data": "O que é lido da firewall, e com que frequência.",
           "snmp": "Versão e credenciais, ou sem SNMP.",
           "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
-          "save": "Ainda nada foi alterado: apenas fecha."
+          "save": "Ainda sem alterações: isto apenas fecha a caixa de diálogo."
         }
       },
       "unsaved": {

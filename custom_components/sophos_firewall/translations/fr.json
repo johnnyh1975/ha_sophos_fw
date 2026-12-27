@@ -398,7 +398,7 @@
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "snmp": "Version et identifiants, ou sans SNMP.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
-          "save": "Rien n'est encore modifié : ferme simplement."
+          "save": "Aucune modification pour l'instant : ferme simplement la boîte de dialogue."
         }
       },
       "unsaved": {

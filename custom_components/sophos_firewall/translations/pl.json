@@ -398,7 +398,7 @@
           "data": "Co jest odczytywane z zapory i jak często.",
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
-          "save": "Jeszcze nic nie zmieniono: tylko zamyka."
+          "save": "Brak zmian: to tylko zamyka okno dialogowe."
         }
       },
       "unsaved": {
