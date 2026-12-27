@@ -508,6 +508,21 @@ async def test_pending_stays_out_of_the_recorder(
     assert "pending" in entity._unrecorded_attributes  # noqa: SLF001
 
 
+async def test_a_write_without_the_right_names_the_area(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A refused write (599) says which area needs Read-write (#233)."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.set_codes["FirewallRule"] = "599"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, SERVICE_TURN_ON, entity_id)
+    assert err.value.translation_key == "write_not_allowed"
+    assert err.value.translation_placeholders is not None
+    assert err.value.translation_placeholders["area"] == "Rules and policies"
+    assert _state(hass, entity_id) == STATE_OFF
+
+
 async def test_failed_write_flips_back_and_still_raises(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
