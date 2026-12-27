@@ -15,14 +15,15 @@ reconfigure flow (or the reauth flow for the password). Everything else is an
 option and changed with the options flow:
 
 Options (#71)
-    init            a menu: SNMP / Allow changes / Data and intervals
+    init            a menu of the pages below and "Save and close"; with
+                    unsaved changes it names their pages (step "unsaved")
     snmp            a menu: SNMPv3 / SNMPv2c / without SNMP, as in setup
     write_access    one switch
     data            the data sources by topic, the intervals collapsed
     syslog          receive the firewall's syslog, and on which port (#125)
     syslog_tls      … over TLS: Home Assistant's address, then its certificate
 
-Each page saves on its own and keeps every other option. The option keys
+Each page keeps every other option. The option keys
 are the ones from before the menu, so entries need no migration.
 """
 from __future__ import annotations
@@ -49,6 +50,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import AbortFlow, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -1020,8 +1022,38 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         return SophosOptionsFlow()
 
 
+# The options menu, and the start of the option keys each page changes. First
+# what Home Assistant does with the firewall, then how it reads it; parental
+# control comes after Allow changes, which it needs.
+OPTION_PAGES: dict[str, tuple[str, ...]] = {
+    "write_access": (CONF_WRITE_ACCESS, CONF_ALLOWED_USERS),
+    "parental_control": ("parental_",),
+    "data": ("poll_", "interval_"),
+    "snmp": ("snmp_",),
+    "syslog": ("syslog_",),
+}
+
+
+def _option_defaults() -> dict[str, Any]:
+    """What the pages show for options the entry doesn't have."""
+    defaults: dict[str, Any] = {
+        CONF_WRITE_ACCESS: False,
+        CONF_ALLOWED_USERS: [],
+        CONF_PARENTAL_RULE: "",
+        CONF_PARENTAL_DEVICES: [],
+        CONF_PARENTAL_PAUSE_MINUTES: DEFAULT_PARENTAL_PAUSE_MINUTES,
+        CONF_PARENTAL_SELECT: False,
+        CONF_SYSLOG_ENABLED: False,
+        CONF_SYSLOG_PORT: DEFAULT_SYSLOG_PORT,
+        CONF_SYSLOG_SOURCE: "",
+        CONF_SYSLOG_TRANSPORT: SYSLOG_UDP,
+    }
+    _data_sections(True, defaults.setdefault, intervals_open=False)
+    return defaults
+
+
 class SophosOptionsFlow(OptionsFlow):
-    """Configure as a menu: SNMP, Allow changes, Data and intervals (#71).
+    """Configure as a menu: one entry per page of OPTION_PAGES, and the check (#71).
 
     Each page's Submit keeps its changes in the flow and returns to the
     menu; "Save and close" saves them all at once, so the entry reloads once
@@ -1057,12 +1089,48 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The menu; with unsaved changes it says so (step "unsaved")."""
-        unsaved = self._options != self._before
+        """The menu; with unsaved changes it names their pages (step "unsaved")."""
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
-        menu = ["snmp", "write_access", "parental_control", "data", "syslog", "check", "save"]
-        return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
+        menu = [*OPTION_PAGES, "check", "save"]
+        if self._options == self._before:
+            return self.async_show_menu(step_id="init", menu_options=menu)
+        return self.async_show_menu(
+            step_id="unsaved", menu_options=menu,
+            description_placeholders={"pages": await self._async_changed_pages()},
+        )
+
+    def _changed(self) -> list[str]:
+        """The options with unsaved changes.
+
+        A page submits every field: an option the entry didn't have, with the
+        value the page shows for it, is no change.
+        """
+        now, defaults = self._options, _option_defaults()
+        before = {**defaults, **self._before}
+        return [
+            key for key in {**self._before, **now}
+            if now.get(key, defaults.get(key)) != before.get(key)
+        ]
+
+    async def _async_changed_pages(self) -> str:
+        """The titles of the pages with unsaved changes, as the menu shows them.
+
+        By the options that differ, not by the pages submitted: a page changed
+        back is not listed, and one whose options another page changed is
+        (a block rule turns data sources on). Home Assistant translates only
+        whole texts for the reader, not what is filled in, so the titles come
+        in the language of the installation.
+        """
+        changed = self._changed()
+        texts = await async_get_translations(
+            self.hass, self.hass.config.language, "options", {DOMAIN}
+        )
+        return ", ".join(
+            texts.get(f"component.{DOMAIN}.options.step.init.menu_options.{page}", page)
+            for page, prefixes in OPTION_PAGES.items()
+            if any(key.startswith(prefixes) for key in changed)
+        )
 
     async def async_step_unsaved(
         self, user_input: dict[str, Any] | None = None
@@ -1780,8 +1848,13 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
-        """Keep the changes in the flow, with all other options, and return to the menu."""
+        """Keep the changes in the flow, with all other options, and return to the menu.
+
+        A page submitted as it was shown leaves nothing to save.
+        """
         self._working = {**self._options, **changes}
+        if not self._changed():
+            self._working = dict(self._before)
         return await self.async_step_init()
 
     async def async_step_snmp_v2c(

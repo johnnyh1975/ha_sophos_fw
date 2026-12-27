@@ -385,41 +385,41 @@
       "init": {
         "title": "Options",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Check the connection",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
-          "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "snmp": "Version and credentials, or without SNMP.",
           "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
-          "save": "Applies every change made here; if anything changed, the integration reloads once."
+          "save": "Nothing is changed yet: just closes."
         }
       },
       "unsaved": {
         "title": "Options: unsaved changes",
-        "description": "Your changes are kept here until you choose **Save and close**. Closing this dialog discards them.",
+        "description": "Not saved yet: **{pages}**. Your changes are kept here until you choose **Save and close**. Closing this dialog discards them.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Allow changes",
           "parental_control": "Parental control",
           "data": "Data and intervals",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Check the connection",
           "save": "Save and close"
         },
         "menu_option_descriptions": {
-          "snmp": "Version and credentials, or without SNMP.",
           "write_access": "Switches and actions that change the firewall.",
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
+          "snmp": "Version and credentials, or without SNMP.",
           "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
           "save": "Applies every change made here; the integration reloads once."
