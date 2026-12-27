@@ -356,6 +356,7 @@
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
@@ -365,6 +366,7 @@
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
+          "netflow": "Recevoir le NetFlow du pare-feu : indique s'il arrive.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
         }
@@ -378,6 +380,7 @@
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
@@ -387,6 +390,7 @@
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
+          "netflow": "Recevoir le NetFlow du pare-feu : indique s'il arrive.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
@@ -694,6 +698,20 @@
       "syslog_ca": {
         "title": "Syslog : sur le pare-feu",
         "description": "1. Enregistrez ce texte dans un fichier, par exemple `homeassistant-syslog.pem`. C'est une autorité de certification créée uniquement pour cela ; elle ne contient aucun secret.\n\n```\n{certificate}\n```\n\n2. Importez-le sur le pare-feu sous **Certificates > Certificate authorities > Add**.\n3. Continuez ici et choisissez **Enregistrer et fermer**. Le pare-feu se connecte quand son serveur syslog est enregistré ; Home Assistant doit donc écouter avant.\n4. Ajoutez ensuite le serveur syslog sous **System services > Log settings** : adresse IP **{address}**, port **{port}**, **Secure log transmission** activé, format **Standard syslog protocol**. Cochez **Admin events** pour ce serveur."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow configuration** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.",
+        "data": {
+          "netflow_enabled": "Recevoir le NetFlow",
+          "netflow_port": "Port",
+          "netflow_source": "Adresse d'envoi du pare-feu"
+        },
+        "data_description": {
+          "netflow_enabled": "Écoute sur le port dès le prochain enregistrement.",
+          "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog.",
+          "netflow_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
+        }
       }
     },
     "error": {
@@ -725,7 +743,8 @@
       "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
       "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
       "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte.",
-      "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10."
+      "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
+      "port_used_twice": "Syslog et NetFlow ont besoin de ports différents."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -759,6 +778,9 @@
       },
       "syslog_reception": {
         "name": "Réception du syslog"
+      },
+      "netflow_reception": {
+        "name": "Réception du NetFlow"
       }
     },
     "button": {
@@ -1205,6 +1227,18 @@
     "syslog_no_address": {
       "title": "Syslog non reçu de {title}",
       "description": "Le pare-feu est configuré avec un nom d'hôte. Pour accepter son syslog, Home Assistant a besoin de l'adresse IP depuis laquelle il envoie. Saisissez-la dans les options de l'intégration, sous **Syslog**."
+    },
+    "netflow_silent": {
+      "title": "Pas de NetFlow de {title}",
+      "description": "Le pare-feu n'a envoyé aucun NetFlow au port {port} depuis plus de {minutes} minutes.\n\nSur le pare-feu, vérifiez le serveur sous **Administration > NetFlow configuration** : il lui faut l'adresse IP de Home Assistant et le port {port}. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow. Si vous ne voulez plus du NetFlow, désactivez-le dans les options de l'intégration."
+    },
+    "netflow_port_unavailable": {
+      "title": "NetFlow non reçu de {title}",
+      "description": "Home Assistant n'a pas pu ouvrir le port {port}. Le plus souvent, un autre programme l'utilise. Choisissez un autre port dans les options de l'intégration, sous **NetFlow**, et saisissez le même port sur le pare-feu."
+    },
+    "netflow_no_address": {
+      "title": "NetFlow non reçu de {title}",
+      "description": "Le pare-feu est configuré avec un nom d'hôte. Pour accepter son NetFlow, Home Assistant a besoin de l'adresse IP depuis laquelle il envoie. Saisissez-la dans les options de l'intégration, sous **NetFlow**."
     }
   },
   "services": {

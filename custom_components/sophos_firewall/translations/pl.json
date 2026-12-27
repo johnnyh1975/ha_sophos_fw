@@ -356,6 +356,7 @@
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -365,6 +366,7 @@
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
+          "netflow": "Odbieranie NetFlow zapory: pokazuje, czy dociera.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
         }
@@ -378,6 +380,7 @@
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -387,6 +390,7 @@
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
+          "netflow": "Odbieranie NetFlow zapory: pokazuje, czy dociera.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -694,6 +698,20 @@
       "syslog_ca": {
         "title": "Syslog: na zaporze",
         "description": "1. Zapisz ten tekst jako plik, na przykład `homeassistant-syslog.pem`. To urząd certyfikacji utworzony tylko do tego celu; nie zawiera tajnych danych.\n\n```\n{certificate}\n```\n\n2. Zaimportuj go na zaporze w **Certificates > Certificate authorities > Add**.\n3. Przejdź tutaj dalej i wybierz **Zapisz i zamknij**. Zapora łączy się, gdy jej serwer syslog zostanie zapisany, więc Home Assistant musi najpierw nasłuchiwać.\n4. Następnie dodaj serwer syslog w **System services > Log settings**: adres IP **{address}**, port **{port}**, **Secure log transmission** włączone, format **Standard syslog protocol**. Zaznacz dla niego **Admin events**."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow configuration** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.",
+        "data": {
+          "netflow_enabled": "Odbieraj NetFlow",
+          "netflow_port": "Port",
+          "netflow_source": "Adres nadawczy zapory"
+        },
+        "data_description": {
+          "netflow_enabled": "Nasłuchuje na porcie od następnego zapisania.",
+          "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog.",
+          "netflow_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
+        }
       }
     },
     "error": {
@@ -725,7 +743,8 @@
       "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
       "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
       "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
-      "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10."
+      "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10.",
+      "port_used_twice": "Syslog i NetFlow wymagają różnych portów."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -759,6 +778,9 @@
       },
       "syslog_reception": {
         "name": "Odbiór syslog"
+      },
+      "netflow_reception": {
+        "name": "Odbiór NetFlow"
       }
     },
     "button": {
@@ -1205,6 +1227,18 @@
     "syslog_no_address": {
       "title": "Syslog nie jest odbierany z {title}",
       "description": "Zapora jest skonfigurowana z nazwą hosta. Aby przyjmować jej syslog, Home Assistant potrzebuje adresu IP, z którego wysyła zapora. Wpisz go w opcjach integracji w **Syslog**."
+    },
+    "netflow_silent": {
+      "title": "Brak NetFlow z {title}",
+      "description": "Zapora od ponad {minutes} minut nie wysłała NetFlow na port {port}.\n\nNa zaporze sprawdź serwer w **Administration > NetFlow configuration**: potrzebuje adresu IP Home Assistant i portu {port}. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**. Jeśli NetFlow nie jest już potrzebny, wyłącz go w opcjach integracji."
+    },
+    "netflow_port_unavailable": {
+      "title": "NetFlow nie jest odbierany z {title}",
+      "description": "Home Assistant nie mógł otworzyć portu {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **NetFlow** i wpisz ten sam port na zaporze."
+    },
+    "netflow_no_address": {
+      "title": "NetFlow nie jest odbierany z {title}",
+      "description": "Zapora jest skonfigurowana z nazwą hosta. Aby przyjmować jej NetFlow, Home Assistant potrzebuje adresu IP, z którego wysyła zapora. Wpisz go w opcjach integracji w **NetFlow**."
     }
   },
   "services": {

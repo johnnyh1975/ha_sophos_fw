@@ -90,6 +90,7 @@ from .setup_journal import (
     async_report_left,
 )
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
+from .netflow_receiver import NetflowReceiver, async_start_netflow
 from .syslog_receiver import SyslogReceiver, async_start_syslog
 
 if TYPE_CHECKING:
@@ -117,6 +118,8 @@ class SophosRuntimeData:
     internet_access: dict[str, SophosInternetAccessSwitch] = field(default_factory=dict)
     #: receives the firewall's syslog, if switched on and the port is free (#125)
     syslog: SyslogReceiver | None = None
+    #: the same for its NetFlow
+    netflow: NetflowReceiver | None = None
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
@@ -196,6 +199,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         async_check_licenses(hass, entry, None)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
     entry.runtime_data.syslog = await async_start_syslog(hass, entry)
+    entry.runtime_data.netflow = await async_start_netflow(hass, entry)
 
     # Before the first refreshes: they tell the version.
     await async_watch_version(hass, entry)

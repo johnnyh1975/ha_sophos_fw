@@ -171,6 +171,11 @@ SYSLOG_UDP            = "udp"
 SYSLOG_TLS            = "tls"
 # The certificate Home Assistant shows the firewall, with its key (syslog_tls.py).
 CONF_SYSLOG_TLS       = "syslog_tls"
+# Receiving the firewall's NetFlow (#125)
+CONF_NETFLOW_ENABLED = "netflow_enabled"
+CONF_NETFLOW_PORT    = "netflow_port"
+CONF_NETFLOW_SOURCE  = "netflow_source"
+DEFAULT_NETFLOW_PORT = 2055  # usual for NetFlow, and the firewall's own suggestion
 
 # Polling tier defaults (seconds)
 DEFAULT_INTERVAL_REALTIME  = 30

@@ -356,6 +356,7 @@
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
@@ -365,6 +366,7 @@
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
+          "netflow": "NetFlow der Firewall empfangen: zeigt, ob er ankommt.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
         }
@@ -378,6 +380,7 @@
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
@@ -387,6 +390,7 @@
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
+          "netflow": "NetFlow der Firewall empfangen: zeigt, ob er ankommt.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
           "save": "Übernimmt alle hier gemachten Änderungen; die Integration lädt einmal neu."
         }
@@ -694,6 +698,20 @@
       "syslog_ca": {
         "title": "Syslog: auf der Firewall",
         "description": "1. Diesen Text als Datei speichern, zum Beispiel `homeassistant-syslog.pem`. Es ist eine nur dafür erstellte Zertifizierungsstelle; sie enthält kein Geheimnis.\n\n```\n{certificate}\n```\n\n2. Auf der Firewall unter **Zertifikate > Zertifizierungsstellen > Hinzufügen** importieren.\n3. Hier weitergehen und **Speichern und schließen** wählen. Die Firewall verbindet sich, wenn ihr Syslog-Server gespeichert wird; Home Assistant muss also zuerst lauschen.\n4. Danach unter **Systemdienste > Protokolleinstellungen** den Syslog-Server anlegen: IP-Adresse **{address}**, Port **{port}**, **Sichere Protokollübertragung** an, Format **Standard syslog protocol**. Dafür **Admin-Ereignisse** anhaken."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow configuration** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.",
+        "data": {
+          "netflow_enabled": "NetFlow empfangen",
+          "netflow_port": "Port",
+          "netflow_source": "Absenderadresse der Firewall"
+        },
+        "data_description": {
+          "netflow_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
+          "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden.",
+          "netflow_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
+        }
       }
     },
     "error": {
@@ -725,7 +743,8 @@
       "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
       "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
-      "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10."
+      "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
+      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -759,6 +778,9 @@
       },
       "syslog_reception": {
         "name": "Syslog-Empfang"
+      },
+      "netflow_reception": {
+        "name": "NetFlow-Empfang"
       }
     },
     "button": {
@@ -1205,6 +1227,18 @@
     "syslog_no_address": {
       "title": "Kein Syslog-Empfang von {title}",
       "description": "Die Firewall ist mit einem Hostnamen eingerichtet. Um ihren Syslog anzunehmen, braucht Home Assistant die IP-Adresse, von der die Firewall sendet. Sie wird in den Optionen der Integration unter **Syslog** eingetragen."
+    },
+    "netflow_silent": {
+      "title": "Kein NetFlow von {title}",
+      "description": "Die Firewall hat seit über {minutes} Minuten keinen NetFlow an Port {port} gesendet.\n\nAuf der Firewall unter **Administration > NetFlow configuration** den Server prüfen: Er braucht die IP-Adresse von Home Assistant und Port {port}. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Wird NetFlow nicht mehr gebraucht, lässt er sich in den Optionen der Integration ausschalten."
+    },
+    "netflow_port_unavailable": {
+      "title": "Kein NetFlow-Empfang von {title}",
+      "description": "Home Assistant konnte Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **NetFlow** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
+    },
+    "netflow_no_address": {
+      "title": "Kein NetFlow-Empfang von {title}",
+      "description": "Die Firewall ist mit einem Hostnamen eingerichtet. Um ihren NetFlow anzunehmen, braucht Home Assistant die IP-Adresse, von der die Firewall sendet. Sie wird in den Optionen der Integration unter **NetFlow** eingetragen."
     }
   },
   "services": {

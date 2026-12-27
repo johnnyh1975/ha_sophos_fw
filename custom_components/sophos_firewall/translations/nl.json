@@ -356,6 +356,7 @@
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -365,6 +366,7 @@
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
+          "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
         }
@@ -378,6 +380,7 @@
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -387,6 +390,7 @@
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
+          "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -694,6 +698,20 @@
       "syslog_ca": {
         "title": "Syslog: op de firewall",
         "description": "1. Sla deze tekst op als bestand, bijvoorbeeld `homeassistant-syslog.pem`. Het is een certificeringsinstantie die alleen hiervoor is gemaakt; er staat geen geheim in.\n\n```\n{certificate}\n```\n\n2. Importeer het op de firewall onder **Certificates > Certificate authorities > Add**.\n3. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n4. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow configuration** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.",
+        "data": {
+          "netflow_enabled": "NetFlow ontvangen",
+          "netflow_port": "Poort",
+          "netflow_source": "Afzenderadres van de firewall"
+        },
+        "data_description": {
+          "netflow_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort.",
+          "netflow_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+        }
       }
     },
     "error": {
@@ -725,7 +743,8 @@
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
       "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
-      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10."
+      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
+      "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -759,6 +778,9 @@
       },
       "syslog_reception": {
         "name": "Syslog-ontvangst"
+      },
+      "netflow_reception": {
+        "name": "NetFlow-ontvangst"
       }
     },
     "button": {
@@ -1205,6 +1227,18 @@
     "syslog_no_address": {
       "title": "Geen syslog ontvangen van {title}",
       "description": "De firewall is ingesteld met een hostnaam. Om de syslog te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **Syslog**."
+    },
+    "netflow_silent": {
+      "title": "Geen NetFlow van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen NetFlow naar poort {port} gestuurd.\n\nControleer op de firewall de server onder **Administration > NetFlow configuration**: die heeft het IP-adres van Home Assistant en poort {port} nodig. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow. Wil je geen NetFlow meer, zet het dan uit in de opties van de integratie."
+    },
+    "netflow_port_unavailable": {
+      "title": "Geen NetFlow ontvangen van {title}",
+      "description": "Home Assistant kon poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **NetFlow** en vul dezelfde poort in op de firewall."
+    },
+    "netflow_no_address": {
+      "title": "Geen NetFlow ontvangen van {title}",
+      "description": "De firewall is ingesteld met een hostnaam. Om de NetFlow te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **NetFlow**."
     }
   },
   "services": {

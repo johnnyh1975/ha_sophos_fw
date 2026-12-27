@@ -356,6 +356,7 @@
           "parental_control": "Control parental",
           "data": "Datos e intervalos",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Comprobar la conexión",
           "save": "Guardar y cerrar"
         },
@@ -365,6 +366,7 @@
           "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "syslog": "Recibir el syslog del firewall: avisa de inicios de sesión fallidos de administradores.",
+          "netflow": "Recibir el NetFlow del firewall: muestra si llega.",
           "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; si algo ha cambiado, la integración se recarga una vez."
         }
@@ -378,6 +380,7 @@
           "parental_control": "Control parental",
           "data": "Datos e intervalos",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Comprobar la conexión",
           "save": "Guardar y cerrar"
         },
@@ -387,6 +390,7 @@
           "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "syslog": "Recibir el syslog del firewall: avisa de inicios de sesión fallidos de administradores.",
+          "netflow": "Recibir el NetFlow del firewall: muestra si llega.",
           "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
@@ -694,6 +698,20 @@
       "syslog_ca": {
         "title": "Syslog: en el firewall",
         "description": "1. Guarda este texto como archivo, por ejemplo `homeassistant-syslog.pem`. Es una autoridad de certificación creada solo para esto; no contiene ningún secreto.\n\n```\n{certificate}\n```\n\n2. Impórtalo en el firewall en **Certificates > Certificate authorities > Add**.\n3. Continúa aquí y elige **Guardar y cerrar**. El firewall se conecta cuando se guarda su servidor syslog, así que Home Assistant tiene que estar escuchando antes.\n4. Después añade el servidor syslog en **System services > Log settings**: dirección IP **{address}**, puerto **{port}**, **Secure log transmission** activado, formato **Standard syslog protocol**. Marca **Admin events** para él."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "description": "Home Assistant recibe el NetFlow del firewall en un puerto UDP. Por ahora solo muestra si llega NetFlow, con el sensor **Recepción de NetFlow**; no analiza ni guarda las conexiones.\n\nEn el firewall, añade un servidor en **Administration > NetFlow configuration** con la dirección IP de Home Assistant y este puerto. Solo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado.",
+        "data": {
+          "netflow_enabled": "Recibir NetFlow",
+          "netflow_port": "Puerto",
+          "netflow_source": "Dirección de origen del firewall"
+        },
+        "data_description": {
+          "netflow_enabled": "Escucha en el puerto a partir del próximo guardado.",
+          "netflow_port": "2055 es el puerto habitual de NetFlow. Debe ser distinto del puerto de syslog.",
+          "netflow_source": "La dirección IP desde la que envía el firewall. Déjalo vacío para usar {host}."
+        }
       }
     },
     "error": {
@@ -725,7 +743,8 @@
       "syslog_port_privileged": "Home Assistant no puede abrir este puerto. Elige uno superior a 1023.",
       "syslog_port_used_by_other": "Otra integración ya escucha en este puerto con otros ajustes.",
       "syslog_invalid_source": "Introduce aquí la dirección IP del firewall, no un nombre de host.",
-      "syslog_tls_address": "Introduce una dirección IPv4, por ejemplo 192.0.2.10."
+      "syslog_tls_address": "Introduce una dirección IPv4, por ejemplo 192.0.2.10.",
+      "port_used_twice": "Syslog y NetFlow necesitan puertos distintos."
     },
     "progress": {
       "check": "Comprobando la conexión. Puede tardar un minuto, porque el firewall responde a las solicitudes una tras otra."
@@ -759,6 +778,9 @@
       },
       "syslog_reception": {
         "name": "Recepción de syslog"
+      },
+      "netflow_reception": {
+        "name": "Recepción de NetFlow"
       }
     },
     "button": {
@@ -1205,6 +1227,18 @@
     "syslog_no_address": {
       "title": "No se recibe syslog de {title}",
       "description": "El firewall está configurado con un nombre de host. Para aceptar su syslog, Home Assistant necesita la dirección IP desde la que envía el firewall. Introdúcela en las opciones de la integración, en **Syslog**."
+    },
+    "netflow_silent": {
+      "title": "Sin NetFlow de {title}",
+      "description": "El firewall no ha enviado NetFlow al puerto {port} desde hace más de {minutes} minutos.\n\nEn el firewall, revisa el servidor en **Administration > NetFlow configuration**: necesita la dirección IP de Home Assistant y el puerto {port}. Solo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado. Si ya no quieres NetFlow, desactívalo en las opciones de la integración."
+    },
+    "netflow_port_unavailable": {
+      "title": "No se recibe NetFlow de {title}",
+      "description": "Home Assistant no pudo abrir el puerto {port}. Normalmente lo usa otro programa. Elige otro puerto en las opciones de la integración, en **NetFlow**, e introduce el mismo puerto en el firewall."
+    },
+    "netflow_no_address": {
+      "title": "No se recibe NetFlow de {title}",
+      "description": "El firewall está configurado con un nombre de host. Para aceptar su NetFlow, Home Assistant necesita la dirección IP desde la que envía el firewall. Introdúcela en las opciones de la integración, en **NetFlow**."
     }
   },
   "services": {
