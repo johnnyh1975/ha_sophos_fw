@@ -112,7 +112,7 @@ class CertificateFiles:
     def __init__(self, stored: Mapping[str, Any]) -> None:
         """Write the files (blocking)."""
         password = secrets.token_urlsafe(32)
-        secret = serialization.load_pem_private_key(
+        encrypted = serialization.load_pem_private_key(
             stored[KEY].encode(), password=None
         ).private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -121,7 +121,7 @@ class CertificateFiles:
         self._folder = Path(tempfile.mkdtemp(prefix="sophos_firewall_syslog_"))
         chain, key = self._folder / "chain.pem", self._folder / "key.pem"
         chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
-        key.write_bytes(secret)
+        key.write_bytes(encrypted)
         self.settings = asnf.TlsSettings(chain, key, key_password=password)
 
     def remove(self) -> None:
