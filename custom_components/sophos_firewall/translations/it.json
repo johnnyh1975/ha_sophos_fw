@@ -186,7 +186,10 @@
         "menu_options": {
           "view_only": "Solo visualizzare",
           "view_and_switch": "Visualizzare e comandare",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)"
+          "admin_login": "Crea un account automaticamente"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "login_scope_partial": {
@@ -195,7 +198,10 @@
         "menu_options": {
           "view_only": "Solo visualizzare",
           "view_and_switch": "Visualizzare e comandare",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)"
+          "admin_login": "Crea un account automaticamente"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "login_scope_unknown": {
@@ -204,7 +210,10 @@
         "menu_options": {
           "view_only": "Solo visualizzare",
           "view_and_switch": "Visualizzare e comandare",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)"
+          "admin_login": "Crea un account automaticamente"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "login_scope_admin": {
@@ -221,8 +230,11 @@
         "menu_options": {
           "check_again": "Verifica di nuovo",
           "go_without": "Prosegui senza le aree contrassegnate con ❌",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)",
+          "admin_login": "Crea un account automaticamente",
           "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "login_blind": {
@@ -230,18 +242,24 @@
         "description": "L'accesso con `{account}` funziona, ma l'account non può leggere nulla di ciò che Home Assistant mostra. Senza almeno una di queste aree, Home Assistant resterebbe vuoto:\n\n- {firewall} **Rules and policies**: regole del firewall; inoltri di porte (facoltativo)\n- {network} **Network**: interfacce, server DHCP\n- {webfilter} **Web & content filter**: policy del filtro web\n- {objects} **Objects**: dispositivi dagli host MAC (facoltativo); serve anche al controllo parentale\n\nPer aprire un'area:\n\n1. Sul firewall apri **Profiles > Device access** e modifica il profilo di questo account.\n2. Imposta l'area su **Read-only**, o su **Read-write** se Home Assistant deve anche apportarvi modifiche.\n3. Salva il profilo, poi scegli qui **Verifica di nuovo**. Questa finestra può restare aperta.",
         "menu_options": {
           "check_again": "Verifica di nuovo",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)",
+          "admin_login": "Crea un account automaticamente",
           "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "login_still_closed": {
-        "title": "Alcune aree sono ancora chiuse",
+        "title": "Aree ancora chiuse",
         "description": "Verificato di nuovo: il firewall rifiuta ancora le aree contrassegnate con ❌. Controlla di aver modificato il profilo assegnato a `{account}` e di averlo salvato.\n\n- {firewall} **Rules and policies**: regole del firewall; inoltri di porte (facoltativo)\n- {network} **Network**: interfacce, server DHCP\n- {webfilter} **Web & content filter**: policy del filtro web\n- {objects} **Objects**: dispositivi dagli host MAC (facoltativo); serve anche al controllo parentale\n\nPer aprire un'area:\n\n1. Sul firewall apri **Profiles > Device access** e modifica il profilo di questo account.\n2. Imposta l'area su **Read-only**, o su **Read-write** se Home Assistant deve anche apportarvi modifiche.\n3. Salva il profilo, poi scegli qui **Verifica di nuovo**. Questa finestra può restare aperta.",
         "menu_options": {
           "check_again": "Verifica di nuovo",
           "go_without": "Prosegui senza le aree contrassegnate con ❌",
-          "admin_login": "Fai creare a Home Assistant un proprio account (richiede un amministratore completo)",
+          "admin_login": "Crea un account automaticamente",
           "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
         }
       },
       "snmp_missing": {

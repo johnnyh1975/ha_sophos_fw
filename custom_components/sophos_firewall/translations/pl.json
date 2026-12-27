@@ -186,7 +186,10 @@
         "menu_options": {
           "view_only": "Tylko podgląd",
           "view_and_switch": "Podgląd i przełączanie",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
+          "admin_login": "Utwórz konto automatycznie"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "login_scope_partial": {
@@ -195,7 +198,10 @@
         "menu_options": {
           "view_only": "Tylko podgląd",
           "view_and_switch": "Podgląd i przełączanie",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
+          "admin_login": "Utwórz konto automatycznie"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "login_scope_unknown": {
@@ -204,7 +210,10 @@
         "menu_options": {
           "view_only": "Tylko podgląd",
           "view_and_switch": "Podgląd i przełączanie",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
+          "admin_login": "Utwórz konto automatycznie"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "login_scope_admin": {
@@ -221,8 +230,11 @@
         "menu_options": {
           "check_again": "Sprawdź ponownie",
           "go_without": "Kontynuuj bez obszarów oznaczonych ❌",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "admin_login": "Utwórz konto automatycznie",
           "other_login": "Zaloguj się na inne konto"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "login_blind": {
@@ -230,18 +242,24 @@
         "description": "Logowanie jako `{account}` działa, ale konto nie może odczytać niczego, co pokazuje Home Assistant. Bez co najmniej jednego z tych obszarów Home Assistant pozostałby pusty:\n\n- {firewall} **Rules and policies**: reguły zapory; przekierowania portów (opcjonalnie)\n- {network} **Network**: interfejsy, serwery DHCP\n- {webfilter} **Web & content filter**: zasady filtra sieciowego\n- {objects} **Objects**: urządzenia z hostów MAC (opcjonalnie); wymaga go też kontrola rodzicielska\n\nAby otworzyć obszar:\n\n1. Na zaporze otwórz **Profiles > Device access** i edytuj profil tego konta.\n2. Ustaw obszar na **Read-only** albo na **Read-write**, jeśli Home Assistant ma tam też przełączać.\n3. Zapisz profil i wybierz tutaj **Sprawdź ponownie**. To okno może pozostać otwarte.",
         "menu_options": {
           "check_again": "Sprawdź ponownie",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "admin_login": "Utwórz konto automatycznie",
           "other_login": "Zaloguj się na inne konto"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "login_still_closed": {
-        "title": "Niektóre obszary są nadal zamknięte",
+        "title": "Obszary nadal zamknięte",
         "description": "Sprawdzono ponownie: zapora nadal odmawia dostępu do obszarów oznaczonych ❌. Sprawdź, czy zmieniony i zapisany został profil przypisany do konta `{account}`.\n\n- {firewall} **Rules and policies**: reguły zapory; przekierowania portów (opcjonalnie)\n- {network} **Network**: interfejsy, serwery DHCP\n- {webfilter} **Web & content filter**: zasady filtra sieciowego\n- {objects} **Objects**: urządzenia z hostów MAC (opcjonalnie); wymaga go też kontrola rodzicielska\n\nAby otworzyć obszar:\n\n1. Na zaporze otwórz **Profiles > Device access** i edytuj profil tego konta.\n2. Ustaw obszar na **Read-only** albo na **Read-write**, jeśli Home Assistant ma tam też przełączać.\n3. Zapisz profil i wybierz tutaj **Sprawdź ponownie**. To okno może pozostać otwarte.",
         "menu_options": {
           "check_again": "Sprawdź ponownie",
           "go_without": "Kontynuuj bez obszarów oznaczonych ❌",
-          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "admin_login": "Utwórz konto automatycznie",
           "other_login": "Zaloguj się na inne konto"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant utworzy je tylko z potrzebnymi uprawnieniami. Wymaga to jednorazowo pełnego administratora, a jego login nie zostanie zapisany."
         }
       },
       "snmp_missing": {

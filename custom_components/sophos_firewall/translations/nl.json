@@ -186,7 +186,10 @@
         "menu_options": {
           "view_only": "Alleen bekijken",
           "view_and_switch": "Bekijken en schakelen",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
+          "admin_login": "Account automatisch aanmaken"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "login_scope_partial": {
@@ -195,7 +198,10 @@
         "menu_options": {
           "view_only": "Alleen bekijken",
           "view_and_switch": "Bekijken en schakelen",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
+          "admin_login": "Account automatisch aanmaken"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "login_scope_unknown": {
@@ -204,7 +210,10 @@
         "menu_options": {
           "view_only": "Alleen bekijken",
           "view_and_switch": "Bekijken en schakelen",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
+          "admin_login": "Account automatisch aanmaken"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "login_scope_admin": {
@@ -221,8 +230,11 @@
         "menu_options": {
           "check_again": "Opnieuw controleren",
           "go_without": "Doorgaan zonder de onderdelen met ❌",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "admin_login": "Account automatisch aanmaken",
           "other_login": "Inloggen met een ander account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "login_blind": {
@@ -230,18 +242,24 @@
         "description": "Inloggen met `{account}` lukt, maar het account mag niets lezen van wat Home Assistant toont. Zonder minstens één van deze onderdelen zou Home Assistant leeg blijven:\n\n- {firewall} **Rules and policies**: firewallregels; port forwards (optioneel)\n- {network} **Network**: interfaces, DHCP-servers\n- {webfilter} **Web & content filter**: webfilterbeleid\n- {objects} **Objects**: apparaten uit MAC-hosts (optioneel); ook ouderlijk toezicht heeft dit nodig\n\nZo open je een onderdeel:\n\n1. Open op de firewall **Profiles > Device access** en bewerk het profiel van dit account.\n2. Zet het onderdeel op **Read-only**, of op **Read-write** als Home Assistant daar ook moet schakelen.\n3. Sla het profiel op en kies hier **Opnieuw controleren**. Dit venster kan open blijven.",
         "menu_options": {
           "check_again": "Opnieuw controleren",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "admin_login": "Account automatisch aanmaken",
           "other_login": "Inloggen met een ander account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "login_still_closed": {
-        "title": "Sommige onderdelen zijn nog gesloten",
+        "title": "Onderdelen nog gesloten",
         "description": "Opnieuw gecontroleerd: de firewall weigert de onderdelen met ❌ nog steeds. Controleer of je het profiel hebt bewerkt dat aan `{account}` is toegewezen, en of je het hebt opgeslagen.\n\n- {firewall} **Rules and policies**: firewallregels; port forwards (optioneel)\n- {network} **Network**: interfaces, DHCP-servers\n- {webfilter} **Web & content filter**: webfilterbeleid\n- {objects} **Objects**: apparaten uit MAC-hosts (optioneel); ook ouderlijk toezicht heeft dit nodig\n\nZo open je een onderdeel:\n\n1. Open op de firewall **Profiles > Device access** en bewerk het profiel van dit account.\n2. Zet het onderdeel op **Read-only**, of op **Read-write** als Home Assistant daar ook moet schakelen.\n3. Sla het profiel op en kies hier **Opnieuw controleren**. Dit venster kan open blijven.",
         "menu_options": {
           "check_again": "Opnieuw controleren",
           "go_without": "Doorgaan zonder de onderdelen met ❌",
-          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "admin_login": "Account automatisch aanmaken",
           "other_login": "Inloggen met een ander account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant maakt het aan met alleen de benodigde rechten. Hiervoor is één keer een volledige beheerder nodig; die login wordt niet opgeslagen."
         }
       },
       "snmp_missing": {
