@@ -150,7 +150,7 @@
             "data_description": {
               "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees.",
               "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-              "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights."
+              "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights."
             }
           },
           "other_ways": {
@@ -308,7 +308,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP is not encrypted, so use it only in your own network. TLS is encrypted, but needs a certificate on the firewall, and after a restart of Home Assistant the lines of up to 45 minutes are lost.",
-          "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights."
+          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights."
         }
       },
       "done": {
@@ -374,7 +374,7 @@
             "data_description": {
               "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees.",
               "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-              "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights."
+              "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights."
             }
           }
         },

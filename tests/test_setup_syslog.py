@@ -19,6 +19,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+import voluptuous as vol
 from aiohttp import FormData
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -28,7 +29,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from yarl import URL
 
-from custom_components.sophos_firewall import provisioning, syslog_receiver
+from custom_components.sophos_firewall import provisioning, setup_flow, syslog_receiver
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
 from custom_components.sophos_firewall.syslog_receiver import (
@@ -929,3 +930,49 @@ async def test_a_certificate_stored_despite_the_error_is_removed(
     assert not made(xml_api)
     await close(hass, result)
     assert not leftovers(hass)
+
+
+# ── The suggested port ───────────────────────────────────────────────────────
+
+
+def _shown_port(result: Any) -> Any:
+    """What the form has in the field, None if it is empty."""
+    details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
+    key = next(k for k in details.schema.schema if k == "syslog_port")
+    assert key.default is vol.UNDEFINED
+    return (key.description or {}).get("suggested_value")
+
+
+@pytest.mark.parametrize(
+    ("transport", "entered", "port"),
+    [("udp", None, "5140"), ("tls", None, "6514"), ("tls", 5140, "5140"), ("udp", 6514, "6514")],
+)
+async def test_the_port_follows_the_transport_unless_entered(
+    hass: HomeAssistant, xml_api: FakeSophosApi, transport: str, entered: int | None, port: str
+) -> None:
+    """RFC 5425 has 6514 for TLS; one that was typed in stays."""
+    result = await login(hass)
+    assert _shown_port(result) is None
+    wanted = syslog_scope(transport)
+    del wanted["details"]["syslog_port"]
+    if entered is not None:
+        wanted["details"]["syslog_port"] = entered
+    result = await next_page(hass, result, wanted, confirm=False)
+    assert result["step_id"].startswith("preview_syslog")
+    assert result["description_placeholders"]["port"] == port
+    result = await next_page(hass, result, {"next_step_id": "scope"})
+    assert _shown_port(result) == entered
+
+
+@pytest.mark.parametrize(
+    ("transport", "stored", "shown", "after"),
+    [("udp", 5140, None, 5140), ("tls", 6514, None, 6514),
+     ("tls", 5140, 5140, 5140), ("udp", 6000, 6000, 6000)],
+)
+def test_an_existing_setup_keeps_its_port(
+    transport: str, stored: int, shown: int | None, after: int
+) -> None:
+    """Sent as shown, it is the port of today."""
+    assert setup_flow.own_port(transport, stored) == shown
+    entered = {"syslog_transport": transport} | ({} if shown is None else {"syslog_port": shown})
+    assert setup_flow._syslog_port(entered) == after  # noqa: SLF001

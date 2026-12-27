@@ -150,7 +150,7 @@
             "data_description": {
               "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
               "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-              "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten."
+              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
             }
           },
           "other_ways": {
@@ -308,7 +308,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
-          "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten."
+          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
         }
       },
       "done": {
@@ -374,7 +374,7 @@
             "data_description": {
               "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
               "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-              "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten."
+              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
             }
           }
         },

@@ -150,7 +150,7 @@
             "data_description": {
               "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall.",
               "syslog_transport": "UDP non è cifrato. TLS è cifrato; Home Assistant crea un certificato e ne importa l'autorità sul firewall. Dopo un riavvio di Home Assistant, con TLS si perdono le righe di un massimo di 45 minuti.",
-              "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi. Le porte sotto la 1024 possono richiedere diritti particolari."
+              "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
             }
           },
           "other_ways": {
@@ -308,7 +308,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP non è cifrato, quindi usalo solo nella tua rete. TLS è cifrato, ma richiede un certificato sul firewall, e dopo un riavvio di Home Assistant si perdono le righe di un massimo di 45 minuti.",
-          "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi. Le porte sotto la 1024 possono richiedere diritti particolari."
+          "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
         }
       },
       "done": {
@@ -374,7 +374,7 @@
             "data_description": {
               "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall.",
               "syslog_transport": "UDP non è cifrato. TLS è cifrato; Home Assistant crea un certificato e ne importa l'autorità sul firewall. Dopo un riavvio di Home Assistant, con TLS si perdono le righe di un massimo di 45 minuti.",
-              "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi. Le porte sotto la 1024 possono richiedere diritti particolari."
+              "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
             }
           }
         },

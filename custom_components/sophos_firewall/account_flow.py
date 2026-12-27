@@ -59,6 +59,7 @@ from .setup_flow import (
     AccountSetupFlow,
     SetupWork,
     async_clean_up,
+    own_port,
 )
 from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
 
@@ -230,18 +231,19 @@ class ExistingAccountFlow(AccountSetupFlow):
             or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3,
         )
 
-    def _preselected_syslog(self) -> tuple[bool, str, int]:
+    def _preselected_syslog(self) -> tuple[bool, str, int | None]:
         """The settings of today. Ticked only if our own server has to be made
         anew, because the refused account may mean another address."""
         if (entry := self._existing_entry()) is None:
             return super()._preselected_syslog()
         options = entry.options
         ours = (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SYSLOG_SERVER)
+        transport = options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP)
         return (
             self._login_step == "reauth_account" and ours is not None
             and options.get(CONF_SYSLOG_ENABLED, False),
-            options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP),
-            int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
+            transport,
+            own_port(transport, int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))),
         )
 
     async def _async_switch_account(

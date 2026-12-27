@@ -69,9 +69,9 @@ from .const import (
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     DEFAULT_SNMP_PROTOCOL_NEW,
-    DEFAULT_SYSLOG_PORT,
     DOMAIN,
     SNMP_V3,
+    SUGGESTED_SYSLOG_PORT,
     SYSLOG_TLS,
     SYSLOG_UDP,
     TESTED_API_VERSIONS,
@@ -692,9 +692,10 @@ class AccountSetupFlow(ConfigFlow):
         }
         return MODE_VIEW, {f: there.get(f, True) for f in WriteFunction}, True
 
-    def _preselected_syslog(self) -> tuple[bool, str, int]:
-        """Whether to set up syslog, over what and on which port."""
-        return False, SYSLOG_UDP, DEFAULT_SYSLOG_PORT
+    def _preselected_syslog(self) -> tuple[bool, str, int | None]:
+        """Whether to set up syslog, over what and on which port, None for the
+        suggested one of the transport."""
+        return False, SYSLOG_UDP, None
 
     def _scope_step(self) -> str:
         return "scope" if self._existing_entry() is None else "scope_existing"
@@ -718,7 +719,7 @@ class AccountSetupFlow(ConfigFlow):
         if (entry := self._existing_entry()) is not None:
             account = entry.data.get(CONF_ACCOUNT) or {}
         plan = SyslogPlan(
-            entered[CONF_SYSLOG_TRANSPORT], int(entered[CONF_SYSLOG_PORT]),
+            entered[CONF_SYSLOG_TRANSPORT], _syslog_port(entered),
             syslog_server_name(servers),
             replaces=account.get(CONF_ACCOUNT_SYSLOG_SERVER),
         )
@@ -982,7 +983,12 @@ class AccountSetupFlow(ConfigFlow):
                 vol.Required("next", default=NEXT_RETRY): choice(
                     (NEXT_RETRY, NEXT_FINISH), "setup_next_syslog"
                 ),
-                **_syslog_fields(plan.transport, plan.port),
+                # A port with an error is shown, so it's clear which one is meant.
+                **_syslog_fields(
+                    plan.transport,
+                    plan.port if outcome.syslog_port_error
+                    else own_port(plan.transport, plan.port),
+                ),
             }),
             errors={CONF_SYSLOG_PORT: outcome.syslog_port_error} if outcome.syslog_port_error else {},
             description_placeholders={
@@ -1121,12 +1127,27 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
     return options
 
 
-def _syslog_fields(transport: str, port: int) -> dict[vol.Marker, Any]:
+def own_port(transport: str, port: int) -> int | None:
+    """The syslog port, or None if it is just the suggested one: the field stays
+    empty then, and follows the transport."""
+    return None if port == SUGGESTED_SYSLOG_PORT[transport] else port
+
+
+def _syslog_port(entered: Mapping[str, Any]) -> int:
+    """The port that was entered, or the suggested one of the transport."""
+    return int(entered.get(CONF_SYSLOG_PORT) or SUGGESTED_SYSLOG_PORT[entered[CONF_SYSLOG_TRANSPORT]])
+
+
+def _syslog_fields(transport: str, port: int | None) -> dict[vol.Marker, Any]:
     return {
         vol.Required(CONF_SYSLOG_TRANSPORT, default=transport): choice(
             (SYSLOG_UDP, SYSLOG_TLS), "syslog_transport"
         ),
-        vol.Required(CONF_SYSLOG_PORT, default=port): NumberSelector(NumberSelectorConfig(
+        # Empty rather than a number that would be wrong for the other transport:
+        # a form can't change one field when another one changes.
+        vol.Optional(
+            CONF_SYSLOG_PORT, description={"suggested_value": port}
+        ): NumberSelector(NumberSelectorConfig(
             min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
         )),
     }

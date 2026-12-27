@@ -150,7 +150,7 @@
             "data_description": {
               "address": "La cuenta solo puede iniciar sesión desde esta dirección. En un contenedor o detrás de otro router, introduce la que ve el firewall.",
               "syslog_transport": "UDP no va cifrado. TLS va cifrado; Home Assistant crea un certificado e importa su autoridad en el firewall. Tras reiniciar Home Assistant, con TLS se pierden las líneas de hasta 45 minutos.",
-              "syslog_port": "El 5140 está libre en la mayoría de los sistemas. Los puertos por debajo de 1024 pueden requerir permisos especiales."
+              "syslog_port": "Vacío: 5140 para UDP, 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales."
             }
           },
           "other_ways": {
@@ -308,7 +308,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP no va cifrado, así que úsalo solo en tu propia red. TLS va cifrado, pero necesita un certificado en el firewall, y tras reiniciar Home Assistant se pierden las líneas de hasta 45 minutos.",
-          "syslog_port": "El 5140 está libre en la mayoría de los sistemas. Los puertos por debajo de 1024 pueden requerir permisos especiales."
+          "syslog_port": "Vacío: 5140 para UDP, 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales."
         }
       },
       "done": {
@@ -374,7 +374,7 @@
             "data_description": {
               "address": "La cuenta solo puede iniciar sesión desde esta dirección. En un contenedor o detrás de otro router, introduce la que ve el firewall.",
               "syslog_transport": "UDP no va cifrado. TLS va cifrado; Home Assistant crea un certificado e importa su autoridad en el firewall. Tras reiniciar Home Assistant, con TLS se pierden las líneas de hasta 45 minutos.",
-              "syslog_port": "El 5140 está libre en la mayoría de los sistemas. Los puertos por debajo de 1024 pueden requerir permisos especiales."
+              "syslog_port": "Vacío: 5140 para UDP, 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales."
             }
           }
         },

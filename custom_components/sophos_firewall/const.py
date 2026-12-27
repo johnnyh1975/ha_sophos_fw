@@ -171,6 +171,9 @@ DEFAULT_SYSLOG_PORT = 5140  # 514 needs root
 CONF_SYSLOG_TRANSPORT = "syslog_transport"
 SYSLOG_UDP            = "udp"
 SYSLOG_TLS            = "tls"
+#: What the setup suggests for each transport; 6514 is the registered port of
+#: syslog over TLS (RFC 5425, section 4.1).
+SUGGESTED_SYSLOG_PORT = {SYSLOG_UDP: DEFAULT_SYSLOG_PORT, SYSLOG_TLS: 6514}
 # The certificate Home Assistant shows the firewall, with its key (syslog_tls.py).
 CONF_SYSLOG_TLS       = "syslog_tls"
 
