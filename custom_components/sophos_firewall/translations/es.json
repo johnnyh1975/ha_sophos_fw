@@ -190,7 +190,7 @@
       },
       "preview_netflow": {
         "title": "¿Añadir este servidor NetFlow?",
-        "description": "Home Assistant añade esto en el firewall:\n\n- Servidor NetFlow `{name}` en **Administration > NetFlow configuration**\n- Envía a `{address}`, puerto {port}, por UDP (sin cifrar)\n\nServidores que ya hay y se quedan: {others}\n\nEl firewall los guarda todos en una lista, así que Home Assistant escribe la lista entera, con los demás sin cambios. Compáralos con la consola web del firewall. Si cambias una cuenta existente, se sustituye su servidor anterior. Si eliminas la integración junto con su cuenta, Home Assistant también elimina esto.\n\nSolo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado; Home Assistant no cambia ninguna regla. El sensor **Recepción de NetFlow** muestra si llega.",
+        "description": "Home Assistant añade esto en el firewall:\n\n- Servidor NetFlow `{name}` en **Administration > NetFlow configuration**\n- Envía a `{address}`, puerto {port}, por UDP (sin cifrar)\n\nServidores que ya hay y se quedan: {others}\n\nEl firewall los guarda todos en una lista, así que Home Assistant escribe la lista entera, con los demás sin cambios. Compáralos con la consola web del firewall. Si cambias una cuenta existente, se sustituye su servidor anterior. Si eliminas la integración junto con su cuenta, Home Assistant también elimina esto. No cambies la lista de servidores NetFlow en la consola web del firewall hasta que termine.\n\nSolo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado; Home Assistant no cambia ninguna regla. El sensor **Recepción de NetFlow** muestra si llega.",
         "menu_options": {
           "write": "Escribir esto en el firewall",
           "scope": "Volver a las opciones",
@@ -232,7 +232,7 @@
       },
       "syslog_missing": {
         "title": "Sin syslog del firewall",
-        "description": "La cuenta funciona, syslog no:\n\n{error}\n\nHome Assistant ha retirado lo que había añadido para ello. Si Home Assistant se ejecuta en un contenedor, su puerto debe estar publicado; el firewall debe alcanzarlo en {address}. Inténtalo de nuevo o termina sin syslog. Puedes añadirlo más adelante.",
+        "description": "La cuenta funciona, syslog no:\n\n{error}\n\nHome Assistant ha retirado lo que había añadido para ello. Si algo no se pudo eliminar, lo indica un mensaje en **Ajustes > Reparaciones**. Si Home Assistant se ejecuta en un contenedor, su puerto debe estar publicado; el firewall debe alcanzarlo en {address}. Inténtalo de nuevo o termina sin syslog. Puedes añadirlo más adelante.",
         "data": {
           "next": "Cómo continuar",
           "syslog_transport": "Transporte",
@@ -245,7 +245,7 @@
       },
       "netflow_missing": {
         "title": "Sin servidor NetFlow en el firewall",
-        "description": "La cuenta funciona, NetFlow no se configuró:\n\n{error}\n\nHome Assistant ha retirado lo que había añadido para ello. Inténtalo de nuevo o termina sin NetFlow. Puedes añadirlo más adelante.",
+        "description": "La cuenta funciona, NetFlow no se configuró:\n\n{error}\n\nHome Assistant ha retirado lo que había añadido para ello. Si algo no se pudo eliminar, lo indica un mensaje en **Ajustes > Reparaciones**. Inténtalo de nuevo o termina sin NetFlow. Puedes añadirlo más adelante.",
         "data": {
           "next": "Cómo continuar",
           "netflow_port": "Puerto"
@@ -280,7 +280,7 @@
       },
       "remove_account": {
         "title": "Eliminar la integración y su cuenta",
-        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador, su usuario SNMP, y el servidor syslog, el servidor NetFlow y la autoridad de certificación que añadió la configuración, del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer.\n\nEl servicio SNMP y las zonas quedan como están. Introduce un administrador completo; el acceso no se guarda.",
+        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador, su usuario SNMP, y el servidor syslog, el servidor NetFlow y la autoridad de certificación que añadió la configuración, del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer. No cambies la lista de servidores NetFlow en la consola web del firewall hasta que termine.\n\nEl servicio SNMP y las zonas quedan como están. Introduce un administrador completo; el acceso no se guarda.",
         "data": {
           "username": "Nombre de usuario",
           "password": "Contraseña"
@@ -298,8 +298,8 @@
         "data_description": {
           "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
           "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está.",
-          "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant, que escucha en el puerto indicado en los detalles.",
-          "netflow": "Añade en el firewall un servidor NetFlow que envía a Home Assistant. Por ahora un sensor solo muestra si llega NetFlow."
+          "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant, que escucha en el puerto indicado en los detalles. Sin esto, syslog queda como está.",
+          "netflow": "Añade en el firewall un servidor NetFlow que envía a Home Assistant. Por ahora un sensor solo muestra si llega NetFlow. Sin esto, NetFlow queda como está."
         },
         "sections": {
           "details": {
@@ -351,10 +351,10 @@
       "syslog_port_privileged": "Home Assistant no puede abrir este puerto. Elige uno superior a 1023.",
       "syslog_port_used_by_other": "Otra integración ya escucha en este puerto con otros ajustes.",
       "syslog_invalid_source": "Introduce aquí la dirección IP del firewall, no un nombre de host.",
-      "port_used_twice": "Syslog y NetFlow necesitan puertos distintos.",
+      "port_used_twice": "Syslog y NetFlow necesitan puertos distintos. También cuentan los puertos en uso ahora.",
       "servers_unreadable": "El firewall responde, pero su lista de servidores syslog o NetFlow no se pudo leer sin dudas, así que no se escribió nada. Inténtalo de nuevo o continúa sin ellos. Los detalles están en el registro de Home Assistant.",
       "netflow_server_exists": "Un servidor NetFlow del firewall ya envía a este puerto de Home Assistant. Elige otro puerto, o configura sin NetFlow y actívalo después en las opciones de la integración.",
-      "netflow_servers_full": "El firewall ya tiene cinco servidores NetFlow, su límite. Elimina uno allí en Administration > NetFlow configuration o continúa sin NetFlow."
+      "netflow_servers_full": "El firewall ya tiene cinco servidores NetFlow, su límite. Elimina uno allí en Administration > NetFlow configuration o continúa sin NetFlow. Si uno de ellos es el que Home Assistant añadió antes, elimina ese."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -737,7 +737,7 @@
       },
       "netflow": {
         "title": "NetFlow",
-        "description": "Home Assistant recibe el NetFlow del firewall en un puerto UDP. Por ahora solo muestra si llega NetFlow, con el sensor **Recepción de NetFlow**; no analiza ni guarda las conexiones.\n\nEn el firewall, añade un servidor en **Administration > NetFlow configuration** con la dirección IP de Home Assistant y este puerto. Solo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado.",
+        "description": "Home Assistant recibe el NetFlow del firewall en un puerto UDP. Por ahora solo muestra si llega NetFlow, con el sensor **Recepción de NetFlow**; no analiza ni guarda las conexiones.\n\nEn el firewall, añade un servidor en **Administration > NetFlow configuration** con la dirección IP de Home Assistant y este puerto. Solo envían NetFlow las reglas de firewall con **Log firewall traffic** marcado.\n\nSi Home Assistant añadió el servidor NetFlow durante la configuración, cambia ese en el firewall en lugar de añadir otro.",
         "data": {
           "netflow_enabled": "Recibir NetFlow",
           "netflow_port": "Puerto",
@@ -1244,13 +1244,17 @@
       "title": "En el Sophos Firewall queda una cuenta que Home Assistant ya no usa",
       "description": "Home Assistant creó estos objetos en el Sophos Firewall en {host} y ya no los necesita:\n\n{objects}\n\nElimínalos en la consola web del firewall: `User` y `AdministrationProfile` son la cuenta y su perfil de administrador, `SNMPv3User` está en **Administration > SNMP**. Elimina la cuenta antes que su perfil. Después ignora este mensaje."
     },
+    "netflow_servers_lost": {
+      "title": "Faltan servidores NetFlow en el Sophos Firewall",
+      "description": "Después de que Home Assistant cambiara la lista de servidores NetFlow del Sophos Firewall en {host}, faltaban estos:\n\n{objects}\n\nComprueba la lista en la consola web del firewall y vuelve a añadirlos si los necesitas: el nombre y, entre paréntesis, la dirección IP y el puerto. Después ignora este mensaje."
+    },
     "after_update": {
       "title": "{title}: algo ya no funciona tras la actualización",
       "description": "El firewall ejecuta ahora {version}. Una comprobación de la conexión encontró algo que no funciona.\n\nAbre las opciones de la integración y elige **Comprobar la conexión**: indica qué falla y qué hacer. Este mensaje desaparece cuando la comprobación no encuentra nada."
     },
     "syslog_silent": {
       "title": "Sin syslog de {title}",
-      "description": "El firewall no ha enviado líneas de registro al puerto {port} desde hace más de {minutes} minutos, así que no se avisa de los inicios de sesión fallidos.\n\nEn el firewall, revisa el servidor syslog en **System services > Log settings**: necesita la dirección IP de Home Assistant, el puerto {port} y **Admin events** marcado. Si ya no quieres syslog, desactívalo en las opciones de la integración."
+      "description": "El firewall no ha enviado líneas de registro al puerto {port} desde hace más de {minutes} minutos, así que no se avisa de los inicios de sesión fallidos.\n\nEn el firewall, revisa el servidor syslog en **System services > Log settings**: necesita la dirección IP de Home Assistant, el puerto {port} y **Admin events** marcado. Si Home Assistant se ejecuta en un contenedor, el puerto {port} debe estar publicado. Si el firewall envía desde otra dirección que la configurada, introdúcela en las opciones de la integración, en **Syslog**. Si ya no quieres syslog, desactívalo en las opciones de la integración."
     },
     "syslog_silent_tls": {
       "title": "Sin syslog de {title}",

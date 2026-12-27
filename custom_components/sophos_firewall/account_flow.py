@@ -285,9 +285,11 @@ class ExistingAccountFlow(AccountSetupFlow):
             changed.update({
                 k: options[k] for k in (
                     CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT,
-                    CONF_SYSLOG_SOURCE, CONF_SYSLOG_TLS,
+                    CONF_SYSLOG_TLS,
                 ) if k in options
             })
+            # The firewall may send from another address than its host's.
+            changed[CONF_SYSLOG_SOURCE] = entry.options.get(CONF_SYSLOG_SOURCE, "")
             if CONF_SYSLOG_TLS not in options:  # UDP now: nobody trusts the old key
                 changed.pop(CONF_SYSLOG_TLS, None)
         else:
@@ -302,7 +304,6 @@ class ExistingAccountFlow(AccountSetupFlow):
         if CONF_ACCOUNT_NETFLOW_SERVER in account:
             changed.update({
                 CONF_NETFLOW_ENABLED: True, CONF_NETFLOW_PORT: options[CONF_NETFLOW_PORT],
-                # The firewall may send from another address than its host's.
                 CONF_NETFLOW_SOURCE: entry.options.get(CONF_NETFLOW_SOURCE, ""),
             })
         else:

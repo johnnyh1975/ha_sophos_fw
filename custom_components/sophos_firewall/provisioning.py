@@ -60,8 +60,10 @@ from .const import (
 from .netflow_servers import (
     NetflowServer,
     NetflowServers,
+    NetflowLostError,
     body as netflow_body,
     is_applied,
+    resembles,
     parse as parse_netflow,
     with_server,
     without_server,
@@ -108,6 +110,9 @@ NAME_ATTEMPTS = 3
 _OK_READ_CODES = frozenset({"", "526"})  # 526: record does not exist
 #: Seconds until an empty list of NetFlow servers is asked for again.
 NETFLOW_ASK_AGAIN = 5.0
+#: Seconds the list has to stay the same before ours is taken out of one that
+#: nobody has seen. An update takes 13 to 15 s (measured on SFOS 22.0.3).
+NETFLOW_STEADY_FOR = 20.0
 #: Types whose names decide what is created and removed: an answer without
 #: them is an error, not "none there". Other types may be unknown to a model.
 _MUST_ANSWER = frozenset({XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER})
@@ -471,6 +476,10 @@ def _tag(tag: str, text: str) -> str:
 class SophosAdminClient(SophosClient):
     """The one-time admin login: what only the setup may do."""
 
+    _netflow_expected: NetflowServers | None = None
+    #: Called with the NetFlow servers a change has cost the user.
+    on_netflow_lost: Callable[[list[str]], Awaitable[None]] | None = None
+
     async def get_many(
         self, *tags: str, slot_held: bool = False
     ) -> tuple[str, dict[str, list[ET.Element]]]:
@@ -567,7 +576,7 @@ class SophosAdminClient(SophosClient):
             await self._remove_authority(name)
             return
         if tag == XML_TAG_NETFLOW:
-            await self.change_netflow(lambda servers: without_server(servers, name))
+            await self._remove_netflow(name)
             return
         answer = ""
         # SNMPv3 users go by Name on SFOS 22; Username is the older key.
@@ -626,7 +635,10 @@ class SophosAdminClient(SophosClient):
 
             if before is not None:
                 await before()
-            refused: SophosWriteError | None = None
+            self._netflow_expected = wanted
+            failed: SophosError = SophosWriteError(
+                "the firewall did not change its NetFlow servers", code="not_applied"
+            )
             try:
                 root = await self._post(
                     self._request(f'<Set operation="update">{netflow_body(wanted)}</Set>'),
@@ -636,25 +648,67 @@ class SophosAdminClient(SophosClient):
             except SophosCertificateError:
                 raise  # nothing was sent
             except SophosConnectionError as err:
-                await self._read_back_after_timeout(what, applied, err)
-                return
+                failed = err
             except SophosWriteError as err:  # believed only after looking, see add()
-                refused = err
-            now = await self.netflow_servers(slot_held=True)
-            if is_applied(now, today, wanted):
-                return
-            if lost := [server.label for server in wanted if server in today and server not in now]:
-                # Never seen. Not written once more: the firewall just showed
-                # that it does something else with the list.
+                if await self.netflow_servers(slot_held=True) == today:
+                    raise
+                failed = err
+            else:
+                if await applied():
+                    return
+            # A list read while it is being changed may not be whole, so it is
+            # looked at for a while. Never written once more.
+            try:
+                await self._read_back_after_timeout(what, applied, failed)
+            except SophosError:
+                now = await self.netflow_servers(slot_held=True)
+                lost = [s.label for s in wanted if s in today and s not in now]
+                if not lost:
+                    raise
                 _LOGGER.error("NetFlow servers missing on the firewall now: %s", ", ".join(lost))
-                raise SophosWriteError(
-                    "these NetFlow servers are missing on the firewall now, please add them again "
-                    f"under Administration > NetFlow configuration: {', '.join(lost)}",
-                    code="not_applied",
+                if self.on_netflow_lost is not None:
+                    await self.on_netflow_lost(lost)
+                raise NetflowLostError(lost, now) from failed
+
+    def expect_netflow(self, servers: NetflowServers) -> None:
+        """The list as the user saw it; nothing is removed from one that lacks
+        a server of it."""
+        self._netflow_expected = servers
+
+    async def _remove_netflow(self, label: str) -> None:
+        """Take our server out of the list, which must be whole for that.
+
+        What a <Get> answers while the list is being changed was never
+        measured, and an update takes 13 to 15 s. So where nobody has seen the
+        list before, it is read twice, further apart than that.
+        """
+        expected, seen = self._netflow_expected, None
+        if expected is None or label not in {
+            server.label for server in await self.netflow_servers()
+        }:
+            seen = await self.netflow_servers()
+            await asyncio.sleep(NETFLOW_STEADY_FOR)
+
+        def change(servers: NetflowServers) -> NetflowServers:
+            if seen is not None and set(seen) != set(servers):
+                raise SophosAPIError("the list of NetFlow servers is being changed")
+            others = without_server(servers, label)
+            if gone := [
+                server.label for server in expected or ()
+                if server.label != label and server not in others
+            ]:
+                raise SophosAPIError(
+                    f"the list on the firewall has changed, it lacks {', '.join(gone)}"
                 )
-            raise refused or SophosWriteError(
-                "the firewall did not change its NetFlow servers", code="not_applied"
-            )
+            if others == servers and any(resembles(server, label) for server in servers):
+                raise SophosAPIError("our NetFlow server was changed by hand")
+            return others
+
+        try:
+            await self.change_netflow(change)
+        except NetflowLostError as err:  # reported; ours may be gone all the same
+            if label in {server.label for server in err.now}:
+                raise
 
     async def shows_up(self, tag: str, name: str) -> bool:
         """Whether an object is there or appears, after a lost answer (#46)."""
@@ -1273,6 +1327,7 @@ class Provisioner:
             return
         outcome.netflow_works = False
         outcome.netflow_server = outcome.netflow_error = outcome.netflow_port_error = None
+        self._admin.expect_netflow(plan.seen)
         await self._remove_created((XML_TAG_NETFLOW,))
         if (key := await self._test_netflow(int(plan.server.port))) is not None:
             outcome.netflow_port_error = key

@@ -190,7 +190,7 @@
       },
       "preview_netflow": {
         "title": "Dodać ten serwer NetFlow?",
-        "description": "Home Assistant doda na zaporze:\n\n- Serwer NetFlow `{name}` w **Administration > NetFlow configuration**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n\nIstniejące serwery, które pozostaną: {others}\n\nZapora trzyma je wszystkie na jednej liście, dlatego Home Assistant zapisuje całą listę, a pozostałe serwery bez zmian. Porównaj je z konsolą WWW zapory. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.\n\nNetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**; Home Assistant nie zmienia żadnej reguły. Czujnik **Odbiór NetFlow** pokazuje, czy dociera.",
+        "description": "Home Assistant doda na zaporze:\n\n- Serwer NetFlow `{name}` w **Administration > NetFlow configuration**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n\nIstniejące serwery, które pozostaną: {others}\n\nZapora trzyma je wszystkie na jednej liście, dlatego Home Assistant zapisuje całą listę, a pozostałe serwery bez zmian. Porównaj je z konsolą WWW zapory. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to. Do zakończenia nie zmieniaj listy serwerów NetFlow w konsoli internetowej zapory.\n\nNetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**; Home Assistant nie zmienia żadnej reguły. Czujnik **Odbiór NetFlow** pokazuje, czy dociera.",
         "menu_options": {
           "write": "Zapisz to na zaporze",
           "scope": "Wróć do wyboru",
@@ -232,7 +232,7 @@
       },
       "syslog_missing": {
         "title": "Brak syslog z zapory",
-        "description": "Konto działa, syslog nie:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli Home Assistant działa w kontenerze, jego port musi być opublikowany; zapora musi łączyć się z nim pod {address}. Spróbuj ponownie lub zakończ bez syslog. Możesz dodać go później.",
+        "description": "Konto działa, syslog nie:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli czegoś nie dało się usunąć, wskazuje to komunikat w **Ustawienia > Naprawy**. Jeśli Home Assistant działa w kontenerze, jego port musi być opublikowany; zapora musi łączyć się z nim pod {address}. Spróbuj ponownie lub zakończ bez syslog. Możesz dodać go później.",
         "data": {
           "next": "Jak kontynuować",
           "syslog_transport": "Transport",
@@ -245,7 +245,7 @@
       },
       "netflow_missing": {
         "title": "Brak serwera NetFlow na zaporze",
-        "description": "Konto działa, NetFlow nie został skonfigurowany:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Spróbuj ponownie lub zakończ bez NetFlow. Możesz dodać go później.",
+        "description": "Konto działa, NetFlow nie został skonfigurowany:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli czegoś nie dało się usunąć, wskazuje to komunikat w **Ustawienia > Naprawy**. Spróbuj ponownie lub zakończ bez NetFlow. Możesz dodać go później.",
         "data": {
           "next": "Jak kontynuować",
           "netflow_port": "Port"
@@ -280,7 +280,7 @@
       },
       "remove_account": {
         "title": "Usuń integrację i jej konto",
-        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog, serwer NetFlow i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
+        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog, serwer NetFlow i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć. Do zakończenia nie zmieniaj listy serwerów NetFlow w konsoli internetowej zapory.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"
@@ -298,8 +298,8 @@
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
           "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
-          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach.",
-          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera."
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach. Bez tego syslog pozostaje bez zmian.",
+          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera. Bez tego NetFlow pozostaje bez zmian."
         },
         "sections": {
           "details": {
@@ -351,10 +351,10 @@
       "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
       "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
       "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
-      "port_used_twice": "Syslog i NetFlow wymagają różnych portów.",
+      "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Liczą się też porty używane teraz.",
       "servers_unreadable": "Zapora odpowiada, ale jej listy serwerów syslog lub NetFlow nie dało się jednoznacznie odczytać, więc nic nie zapisano. Spróbuj ponownie lub kontynuuj bez nich. Szczegóły są w dzienniku Home Assistant.",
       "netflow_server_exists": "Serwer NetFlow na zaporze wysyła już na ten port Home Assistant. Wybierz inny port albo skonfiguruj bez NetFlow i włącz go potem w opcjach integracji.",
-      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow configuration lub kontynuuj bez NetFlow."
+      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow configuration lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -737,7 +737,7 @@
       },
       "netflow": {
         "title": "NetFlow",
-        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow configuration** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.",
+        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow configuration** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.\n\nJeśli Home Assistant dodał serwer NetFlow podczas konfiguracji, zmień go na zaporze zamiast dodawać kolejny.",
         "data": {
           "netflow_enabled": "Odbieraj NetFlow",
           "netflow_port": "Port",
@@ -1244,13 +1244,17 @@
       "title": "Na Sophos Firewall nadal jest konto, którego Home Assistant już nie używa",
       "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Usuń konto przed jego profilem. Następnie zignoruj ten komunikat."
     },
+    "netflow_servers_lost": {
+      "title": "Na Sophos Firewall brakuje serwerów NetFlow",
+      "description": "Po zmianie listy serwerów NetFlow przez Home Assistant na Sophos Firewall pod {host} brakowało tych:\n\n{objects}\n\nSprawdź listę w konsoli internetowej zapory i w razie potrzeby dodaj je ponownie: najpierw nazwa, w nawiasie adres IP i port. Potem zignoruj ten komunikat."
+    },
     "after_update": {
       "title": "{title}: po aktualizacji coś przestało działać",
       "description": "Na zaporze działa teraz {version}. Sprawdzenie połączenia wykryło coś, co nie działa.\n\nOtwórz opcje integracji i wybierz **Sprawdź połączenie**: zobaczysz, co jest nie tak i co zrobić. Ten komunikat zniknie, gdy sprawdzenie niczego nie wykryje."
     },
     "syslog_silent": {
       "title": "Brak syslog z {title}",
-      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli Home Assistant działa w kontenerze, port {port} musi być opublikowany. Jeśli zapora wysyła z innego adresu niż skonfigurowany, wpisz go w opcjach integracji w **Syslog**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
     },
     "syslog_silent_tls": {
       "title": "Brak syslog z {title}",

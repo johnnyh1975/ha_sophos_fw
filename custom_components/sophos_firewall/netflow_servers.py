@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from dataclasses import astuple, dataclass
 
 from .const import XML_TAG_NETFLOW
-from .sophos_client import SophosAPIError
+from .sophos_client import SophosAPIError, SophosWriteError
 
 #: Sophos documentation, "NetFlow configuration": at most five servers.
 MAX_SERVERS = 5
@@ -48,14 +48,15 @@ NetflowServers = tuple[NetflowServer, ...]
 
 def parse(record: ET.Element) -> NetflowServers:
     """The servers in a record, whichever way they are laid out."""
-    columns = [[(e.text or "").strip() for e in record.iter(field)] for field in _FIELDS]
+    columns = [[e.text or "" for e in record.iter(field)] for field in _FIELDS]
     known = {XML_TAG_NETFLOW, "Server", *_FIELDS}
     rows = list(zip(*columns, strict=False))
     # An empty list has no record at all, so one without servers is unclear too.
     if (
         not rows or len({len(column) for column in columns}) != 1
         or any(elem.tag not in known for elem in record.iter())
-        or not all(all(row) for row in rows)
+        # Spaces around a value might not survive being written back.
+        or not all(value and value == value.strip() for row in rows for value in row)
     ):
         raise SophosAPIError("The NetFlow servers on the firewall can't be read without doubt")
     return tuple(NetflowServer(*row) for row in rows)
@@ -101,6 +102,26 @@ def with_server(servers: NetflowServers, new: NetflowServer) -> NetflowServers:
 def without_server(servers: NetflowServers, label: str) -> NetflowServers:
     """The list without this very server (see ``NetflowServer.label``)."""
     return tuple(server for server in servers if server.label != label)
+
+
+def resembles(server: NetflowServer, label: str) -> bool:
+    """Whether this may be ours, changed by hand: it still sends to the same
+    place, or has our name and still sends to Home Assistant."""
+    return label.startswith(f"{server.name} ({server.address}:") or label.endswith(
+        f" ({server.address}:{server.port})"
+    )
+
+
+class NetflowLostError(SophosWriteError):
+    """Servers that were to stay are missing after a change."""
+
+    def __init__(self, lost: list[str], now: NetflowServers) -> None:
+        super().__init__(
+            "these NetFlow servers are missing on the firewall now, please check them under "
+            f"Administration > NetFlow configuration: {', '.join(lost)}",
+            code="not_applied",
+        )
+        self.lost, self.now = lost, now
 
 
 def is_applied(now: NetflowServers, before: NetflowServers, wanted: NetflowServers) -> bool:

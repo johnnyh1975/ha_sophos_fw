@@ -42,6 +42,8 @@ from .const import (
 #: Texts of the notices: from a setup that was given up, or from an account
 #: that is no longer used.
 LEFT_SETUP, LEFT_OLD = "setup_leftover", "account_leftover"
+#: Not left but missing: NetFlow servers of the user's.
+LOST_NETFLOW = "netflow_servers_lost"
 
 #: (type, name) on the firewall.
 Objects = list[tuple[str, str]]

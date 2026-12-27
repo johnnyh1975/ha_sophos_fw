@@ -15,6 +15,7 @@ import pytest
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.sophos_firewall import netflow_servers, provisioning
@@ -39,15 +40,50 @@ pytestmark = pytest.mark.usefixtures("socket_enabled", "full_admin", "no_waiting
 
 
 @pytest.fixture(autouse=True)
-def _others(xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch) -> None:
+def _others(xml_api: FakeSophosApi) -> None:
     """Two servers of somebody else are on the firewall."""
-    monkeypatch.setattr(provisioning, "NETFLOW_ASK_AGAIN", 0)
     xml_api.netflow = list(OTHERS)
 
 
 def netflow_scope(port: int = PORT, **changes: Any) -> dict[str, Any]:
     details = {"netflow_port": port, **changes.pop("details", {})}
     return scope(netflow=True, details=details, **{"way": "no_snmp", **changes})
+
+
+def answer(*servers: tuple[str, ...]) -> str:
+    """What the firewall sends for this list."""
+    fake = FakeSophosApi()
+    fake.netflow = list(servers)
+    return fake._netflow()  # noqa: SLF001
+
+
+def lost(hass: HomeAssistant) -> list[str]:
+    """The user's servers that notices name as missing."""
+    return [
+        (issue.translation_placeholders or {})["objects"]
+        for issue in ir.async_get(hass).issues.values()
+        if issue.translation_key == "netflow_servers_lost"
+    ]
+
+
+@pytest.fixture
+def losing(xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch) -> FakeSophosApi:
+    """A firewall that loses a server with every change."""
+    store = xml_api._set_netflow  # noqa: SLF001
+
+    def losing_one(elem: ET.Element) -> str:
+        reply = store(elem)
+        xml_api.netflow = [server for server in xml_api.netflow if server[0] != "Collector"]
+        return reply
+
+    monkeypatch.setattr(xml_api, "_set_netflow", losing_one)
+    return xml_api
+
+
+async def remove_account(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    result = await start_reconfigure(hass, entry, "remove_account")
+    await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 async def own_entry(hass: HomeAssistant) -> ConfigEntry:
@@ -220,6 +256,9 @@ async def test_a_name_taken_after_the_preview(hass: HomeAssistant, xml_api: Fake
         "</NetFlowConfiguration>",
         "<NetFlowConfiguration><Server><ServerName>a</ServerName><NetflowServer/>"
         "<NetflowServerPort>1</NetflowServerPort></Server></NetFlowConfiguration>",
+        # Written back, the spaces might be lost.
+        "<NetFlowConfiguration><Server><ServerName> a </ServerName><NetflowServer>192.0.2.1"
+        "</NetflowServer><NetflowServerPort>1</NetflowServerPort></Server></NetFlowConfiguration>",
         # None at all is no record at all.
         "<NetFlowConfiguration/>",
         "<NetFlowConfiguration><Server/></NetFlowConfiguration>",
@@ -276,21 +315,76 @@ async def test_a_list_that_lost_a_server_is_not_written(
     assert xml_api.netflow == [OTHERS[1], OURS]
 
 
+@pytest.mark.parametrize("how", ["200", "500", "timeout"])
 async def test_the_firewall_loses_a_server(
-    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+    hass: HomeAssistant, losing: FakeSophosApi, how: str
 ) -> None:
+    """Named in the dialog and in a notice. Nothing more is written to a list
+    that is not whole, so ours stays and is named too."""
     result = await login(hass)
-    store = xml_api._set_netflow  # noqa: SLF001
-
-    def losing(elem: ET.Element) -> str:
-        answer = store(elem)
-        xml_api.netflow = [server for server in xml_api.netflow if server[0] != "Collector"]
-        return answer
-
-    monkeypatch.setattr(xml_api, "_set_netflow", losing)
+    if how == "500":
+        losing.lying_sets = {TAG}
+    elif how == "timeout":
+        losing.timeout_sets = {TAG}
     result = await next_page(hass, result, netflow_scope())
     assert result["step_id"] == "netflow_missing"
     assert "Collector (192.0.2.50:2055)" in result["description_placeholders"]["error"]
+    [notice] = lost(hass)
+    assert "Collector (192.0.2.50:2055)" in notice
+    assert "HomeAssistant" not in notice
+    await close(hass, result)
+    assert losing.count("set", TAG) == 1
+    assert losing.netflow == [OTHERS[1], OURS]
+    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+
+
+async def test_a_list_that_is_whole_only_later(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read while the change is still being applied."""
+    result = await login(hass)
+    store = xml_api._set_netflow  # noqa: SLF001
+
+    def slowly(elem: ET.Element) -> str:
+        reply = store(elem)
+        xml_api.netflow_answers = [answer(OTHERS[1], OURS)] * 3
+        return reply
+
+    monkeypatch.setattr(xml_api, "_set_netflow", slowly)
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "done"
+    assert xml_api.count("set", TAG) == 1
+    assert xml_api.netflow == [*OTHERS, OURS]
+    assert not lost(hass)
+
+
+async def test_closing_does_not_write_half_a_list(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), netflow_scope())
+    xml_api.netflow_answers = [answer(OURS)] * 2
+    await close(hass, result)
+    assert xml_api.netflow == [*OTHERS, OURS]
+    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+
+
+@pytest.mark.parametrize("port", [PORT, PORT + 1000], ids=["same", "other"])
+async def test_a_write_that_arrives_late(
+    hass: HomeAssistant, xml_api: FakeSophosApi, port: int
+) -> None:
+    """After the dialog gave it up: the next try takes it out first."""
+    result = await login(hass)
+    xml_api.timeout_sets = xml_api.ignore_sets = {TAG}
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    xml_api.timeout_sets, xml_api.ignore_sets = set(), set()
+    xml_api.netflow.append(OURS)
+    result = await next_page(hass, result, {"next": "retry", "netflow_port": port})
+    assert result["step_id"] == "done"
+    assert xml_api.netflow == [*OTHERS, ("HomeAssistant", HERE, str(port))]
+    await close(hass, result)
+    assert xml_api.netflow == OTHERS
+    assert not leftovers(hass)
 
 
 async def test_a_server_of_the_same_name_is_not_ours(
@@ -386,6 +480,13 @@ async def test_a_taken_port(hass: HomeAssistant, xml_api: FakeSophosApi) -> None
     assert result["step_id"] == "netflow_missing"
     assert result["errors"] == {"netflow_port": "syslog_port_in_use"}
     assert xml_api.count("set", TAG) == 0
+    # The next reason replaces that one, in the words of the dialog.
+    xml_api.netflow.append(("by hand", HERE, str(PORT + 1)))
+    result = await next_page(hass, result, {"next": "retry", "netflow_port": PORT + 1})
+    assert result["errors"] == {"netflow_port": "netflow_server_exists"}
+    xml_api.netflow_answers = ["<NetFlowConfiguration/>"]
+    result = await next_page(hass, result, {"next": "retry", "netflow_port": PORT})
+    assert result["errors"] == {}
 
 
 async def test_what_can_not_be_removed_is_named(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -456,14 +557,54 @@ async def test_our_server_is_gone_before_it_is_kept(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_a_changed_server_is_not_removed(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    """The user points ours at another collector: it is theirs from then on."""
+@pytest.mark.parametrize(
+    ("changed", "named"),
+    [
+        # At another collector it is the user's from then on.
+        (("HomeAssistant", "192.0.2.99", "2055"), False),
+        # But this one still sends to Home Assistant.
+        (("HomeAssistant", HERE, "9999"), True),
+        (("HA", HERE, str(PORT)), True),
+    ],
+    ids=["elsewhere", "port", "name"],
+)
+async def test_a_changed_server_is_not_removed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, changed: tuple[str, ...], named: bool
+) -> None:
     entry = await own_entry(hass)
-    xml_api.netflow[-1] = theirs = ("HomeAssistant", "192.0.2.99", "2055")
-    result = await start_reconfigure(hass, entry, "remove_account")
-    await next_page(hass, result, {"username": "admin", "password": PASSWORD})
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert xml_api.netflow == [*OTHERS, theirs]
+    xml_api.netflow[-1] = changed
+    await remove_account(hass, entry)
+    assert xml_api.netflow == [*OTHERS, changed]
+    assert bool(leftovers(hass)) is named
+
+
+@pytest.mark.parametrize("answers", [
+    [answer(OURS)], [answer(*OTHERS, OURS), answer(OTHERS[0], OURS)], ["", ""],
+], ids=["only ours at first", "one is missing then", "empty at first"])
+async def test_removing_the_account_during_a_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, answers: list[str]
+) -> None:
+    """Somebody saves the list just then, and a read shows a part of it: with
+    ours taken out of that, the others would be gone."""
+    entry = await own_entry(hass)
+    sets = xml_api.count("set", TAG)
+    xml_api.netflow_answers = answers
+    await remove_account(hass, entry)
+    assert xml_api.count("set", TAG) == sets
+    assert xml_api.netflow == [*OTHERS, OURS]
+    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+
+
+async def test_removing_the_account_loses_a_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi, request: pytest.FixtureRequest
+) -> None:
+    entry = await own_entry(hass)
+    request.getfixturevalue("losing")
+    await remove_account(hass, entry)
+    assert xml_api.netflow == [OTHERS[1]]
+    [notice] = lost(hass)
+    assert "Collector" in notice
+    assert not leftovers(hass)  # ours is gone
 
 
 async def test_the_sender_address_stays(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -490,6 +631,36 @@ async def test_the_port_syslog_has_in_the_entry(hass: HomeAssistant, xml_api: Fa
     await hass.async_block_till_done(wait_background_tasks=True)
     result = await change(hass, entry, PORT + 2000)
     assert (result["step_id"], result["errors"]) == ("scope_existing", {"base": "port_used_twice"})
+    await close(hass, result)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("loaded", [True, False])
+async def test_the_ports_of_the_entry_count_as_well(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch, loaded: bool
+) -> None:
+    """Syslog moves away and NetFlow would get its port: if syslog fails, the
+    entry keeps the old one."""
+    monkeypatch.setattr(provisioning, "SYSLOG_LINE_WITHIN", 0.1)
+    monkeypatch.setattr(provisioning, "SYSLOG_ASK_EVERY", 0.05)
+    entry = await own_entry(hass)
+    hass.config_entries.async_update_entry(entry, options={
+        **entry.options, "syslog_enabled": True, "syslog_transport": "udp",
+        "syslog_port": PORT + 2000,
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    if not loaded:
+        await hass.config_entries.async_unload(entry.entry_id)
+    moved = {"syslog_port": PORT + 3000}
+    result = await change(hass, entry, PORT + 2000, syslog=True, details=moved)
+    assert (result["step_id"], result["errors"]) == ("scope_existing", {"base": "port_used_twice"})
+    # No line arrives here; the next try may not take the port of NetFlow.
+    result = await change(hass, entry, syslog=True, netflow=False, details=moved)
+    assert result["step_id"] == "syslog_missing"
+    result = await next_page(
+        hass, result, {"next": "retry", "syslog_transport": "udp", "syslog_port": PORT}
+    )
+    assert result["errors"] == {"syslog_port": "port_used_twice"}
     await close(hass, result)
     await hass.config_entries.async_unload(entry.entry_id)
 

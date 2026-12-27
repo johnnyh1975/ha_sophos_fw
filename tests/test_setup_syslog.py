@@ -743,6 +743,31 @@ async def test_our_server_is_gone_before_it_is_kept(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_the_stored_sender_address_is_used(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """The firewall sends from another address than its host's."""
+    entry = await own_entry(hass, "udp")
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "syslog_source": "127.0.0.2"}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    def other(server: dict[str, Any], _trusted: str) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind(("127.0.0.2", 0))
+            sock.sendto(LOGIN.format(name="ha").encode(), (HOST, int(server["Port"])))
+
+    xml_api.send_syslog = other
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": PORT}
+    result = await change(hass, entry, syslog=True, details=details)
+    assert result["step_id"] == "done"
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["syslog_source"] == "127.0.0.2"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_closing_with_the_same_udp_port_leaves_the_old_server(
     hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
 ) -> None:

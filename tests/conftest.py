@@ -227,6 +227,8 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(provisioning, "LOGIN_RETRY_AFTER", 0)
     monkeypatch.setattr(provisioning, "SNMP_RETRY_EVERY", 0)
     monkeypatch.setattr(provisioning, "SNMP_ANSWER_WITHIN", 0)
+    monkeypatch.setattr(provisioning, "NETFLOW_ASK_AGAIN", 0)
+    monkeypatch.setattr(provisioning, "NETFLOW_STEADY_FOR", 0)
     monkeypatch.setattr(sophos_client, "WRITE_READBACK_INTERVAL", 0)
     monkeypatch.setattr(provisioning, "new_password", lambda: KEYS)
     monkeypatch.setattr(provisioning, "new_snmp_password", lambda: KEYS)
