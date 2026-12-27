@@ -16,6 +16,7 @@ RSA 2048 because that is what was measured.
 from __future__ import annotations
 
 import ipaddress
+import secrets
 import shutil
 import tempfile
 from collections.abc import Mapping
@@ -110,11 +111,18 @@ class CertificateFiles:
 
     def __init__(self, stored: Mapping[str, Any]) -> None:
         """Write the files (blocking)."""
+        password = secrets.token_urlsafe(32)
+        secret = serialization.load_pem_private_key(
+            stored[KEY].encode(), password=None
+        ).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.BestAvailableEncryption(password.encode()),
+        )
         self._folder = Path(tempfile.mkdtemp(prefix="sophos_firewall_syslog_"))
         chain, key = self._folder / "chain.pem", self._folder / "key.pem"
         chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
-        key.write_text(stored[KEY], encoding="ascii")
-        self.settings = asnf.TlsSettings(chain, key)
+        key.write_bytes(secret)
+        self.settings = asnf.TlsSettings(chain, key, key_password=password)
 
     def remove(self) -> None:
         """Delete the folder (blocking)."""
