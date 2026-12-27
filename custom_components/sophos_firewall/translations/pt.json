@@ -489,7 +489,7 @@
           "syslog": "Receber o syslog da firewall: comunica inícios de sessão falhados de administradores.",
           "netflow": "Receber o NetFlow da firewall: mostra se chega.",
           "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
-          "save": "Ainda nada foi alterado: apenas fecha."
+          "save": "Ainda sem alterações: isto apenas fecha a caixa de diálogo."
         }
       },
       "unsaved": {

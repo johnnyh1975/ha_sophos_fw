@@ -489,7 +489,7 @@
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
-          "save": "Nog niets gewijzigd: sluit alleen."
+          "save": "Nog geen wijzigingen: dit sluit alleen het dialoogvenster."
         }
       },
       "unsaved": {
