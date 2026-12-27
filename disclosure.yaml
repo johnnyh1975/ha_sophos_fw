@@ -66,7 +66,7 @@ x-listeners:
       the source address, the number of attempts and the service, not the
       user name.
   - protocol: tls
-    port: 5140
+    port: 6514
     port_set_by: user
     bind: all
     accepts_from: setup_address
@@ -77,7 +77,8 @@ x-listeners:
     on_by_default: false
     purpose: >-
       The same as over UDP, encrypted. Opened instead of the UDP port, never
-      together with it.
+      together with it. 6514 is what the setup suggests; turned on in the
+      options, the port is 5140 unless it is changed.
     note: >-
       Home Assistant shows a certificate it made itself, from a CA used for
       nothing else; the key of that CA is thrown away. The certificate's own
