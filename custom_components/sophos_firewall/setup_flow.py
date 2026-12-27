@@ -1130,7 +1130,7 @@ class AccountSetupFlow(ConfigFlow):
         return self.async_show_form(
             step_id="netflow_missing",
             data_schema=vol.Schema({
-                vol.Required("next", default=NEXT_RETRY): _choice(
+                vol.Required("next", default=NEXT_RETRY): choice(
                     (NEXT_RETRY, NEXT_FINISH), "setup_next_netflow"
                 ),
                 **_netflow_fields(int(plan.server.port)),
