@@ -572,6 +572,18 @@
           "allowed_users": "Osoby bez uprawnień administratora, które również mogą używać tych przełączników i akcji. Uprawnienie należy do konta, nie do urządzenia: każdy zalogowany na tym koncie może przełączać."
         }
       },
+      "write_needs_rights": {
+        "title": "Konto może tylko odczytywać",
+        "description": "Konto Home Assistant na zaporze może tylko odczytywać, więc niczego nie dałoby się przełączyć.",
+        "menu_options": {
+          "write_access_firewall": "Zezwól kontu na przełączanie",
+          "back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Jednorazowo pyta o administratora. Tam wybierzesz, co można przełączać.",
+          "back": "Do menu opcji; nic się nie zmienia."
+        }
+      },
       "data": {
         "title": "Dane i interwały",
         "description": "Wyłącz to, czego nie potrzebujesz: zapora dostaje mniej zapytań, a encje wyłączonego źródła zostaną usunięte. Źródła SNMP pojawiają się tylko przy włączonym SNMP.",
@@ -792,6 +804,19 @@
       },
       "syslog": {
         "title": "Syslog",
+        "menu_options": {
+          "syslog_firewall": "Na zaporze i w Home Assistant",
+          "syslog_here": "Tylko w Home Assistant",
+          "back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "syslog_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo.",
+          "syslog_here": "Włącz, wyłącz lub zmień port tutaj. Zaporę zmieniasz samodzielnie.",
+          "back": "Do menu opcji; nic się nie zmienia."
+        }
+      },
+      "syslog_here": {
+        "title": "Syslog",
         "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nJeśli Home Assistant dodał serwer syslog podczas konfiguracji, przy zmianach tutaj zmień go także na zaporze.",
         "data": {
           "syslog_enabled": "Odbieraj syslog",
@@ -822,6 +847,19 @@
       },
       "netflow": {
         "title": "NetFlow",
+        "menu_options": {
+          "netflow_firewall": "Na zaporze i w Home Assistant",
+          "netflow_here": "Tylko w Home Assistant",
+          "back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "netflow_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo.",
+          "netflow_here": "Włącz, wyłącz lub zmień port tutaj. Zaporę zmieniasz samodzielnie.",
+          "back": "Do menu opcji; nic się nie zmienia."
+        }
+      },
+      "netflow_here": {
+        "title": "NetFlow",
         "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow configuration** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.\n\nJeśli Home Assistant dodał serwer NetFlow podczas konfiguracji, zmień go na zaporze zamiast dodawać kolejny.",
         "data": {
           "netflow_enabled": "Odbieraj NetFlow",
@@ -833,6 +871,10 @@
           "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog.",
           "netflow_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
         }
+      },
+      "use_reconfigure": {
+        "title": "Na zaporze i w Home Assistant",
+        "description": "Zamknij to okno. Następnie w menu ⋮ integracji wybierz **Skonfiguruj ponownie**, a tam pozycję dotyczącą konta."
       }
     },
     "error": {
@@ -853,7 +895,6 @@
       "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
       "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
-      "write_needs_rights": "Konto utworzone przez Home Assistant może tylko odczytywać. Aby to zmienić, otwórz menu integracji, wybierz „Skonfiguruj ponownie”, a potem „Zmień, co może robić Home Assistant”.",
       "invalid_auth": "Zapora odrzuciła nazwę użytkownika lub hasło.",
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",

@@ -572,6 +572,18 @@
           "allowed_users": "Pessoas sem direitos de administrador que também podem usar estes interruptores e ações. A permissão pertence à conta, não ao dispositivo: quem tiver sessão iniciada com essa conta pode usá-los."
         }
       },
+      "write_needs_rights": {
+        "title": "A conta só pode ler",
+        "description": "A conta do Home Assistant na firewall só pode ler, por isso nada poderia ser alterado.",
+        "menu_options": {
+          "write_access_firewall": "Permitir que a conta altere",
+          "back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Pede uma vez um administrador. Aí escolhe-se o que pode ser alterado.",
+          "back": "Ao menu de opções; nada é alterado."
+        }
+      },
       "data": {
         "title": "Dados e intervalos",
         "description": "Desligue o que não precisa: a firewall recebe menos pedidos e as entidades de uma fonte desligada são removidas. As fontes SNMP só aparecem com o SNMP ligado.",
@@ -792,6 +804,19 @@
       },
       "syslog": {
         "title": "Syslog",
+        "menu_options": {
+          "syslog_firewall": "Na firewall e no Home Assistant",
+          "syslog_here": "Só no Home Assistant",
+          "back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "syslog_firewall": "Adiciona ou substitui o servidor na firewall, após uma pré-visualização. Pede uma vez um administrador, e a conta do Home Assistant é criada de novo.",
+          "syslog_here": "Ligar, desligar ou alterar a porta aqui. A firewall tem de ser alterada à parte.",
+          "back": "Ao menu de opções; nada é alterado."
+        }
+      },
+      "syslog_here": {
+        "title": "Syslog",
         "description": "O Home Assistant recebe as linhas de registo da firewall numa porta. Na firewall, adicione um servidor syslog em **System services > Log settings** com o endereço IP do Home Assistant, esta porta e o formato **Standard syslog protocol**, e assinale **Admin events** para ele.\n\nSe o Home Assistant adicionou o servidor syslog durante a configuração, altere-o também na firewall quando mudar algo aqui.",
         "data": {
           "syslog_enabled": "Receber syslog",
@@ -822,6 +847,19 @@
       },
       "netflow": {
         "title": "NetFlow",
+        "menu_options": {
+          "netflow_firewall": "Na firewall e no Home Assistant",
+          "netflow_here": "Só no Home Assistant",
+          "back": "Voltar"
+        },
+        "menu_option_descriptions": {
+          "netflow_firewall": "Adiciona ou substitui o servidor na firewall, após uma pré-visualização. Pede uma vez um administrador, e a conta do Home Assistant é criada de novo.",
+          "netflow_here": "Ligar, desligar ou alterar a porta aqui. A firewall tem de ser alterada à parte.",
+          "back": "Ao menu de opções; nada é alterado."
+        }
+      },
+      "netflow_here": {
+        "title": "NetFlow",
         "description": "O Home Assistant recebe o NetFlow da firewall numa porta UDP. Por enquanto só mostra se o NetFlow chega, com o sensor **Receção de NetFlow**; não analisa nem guarda as ligações.\n\nNa firewall, adicione um servidor em **Administration > NetFlow configuration** com o endereço IP do Home Assistant e esta porta. Só enviam NetFlow as regras de firewall com **Log firewall traffic** assinalado.\n\nSe o Home Assistant adicionou o servidor NetFlow durante a configuração, altere esse na firewall em vez de adicionar outro.",
         "data": {
           "netflow_enabled": "Receber NetFlow",
@@ -833,6 +871,10 @@
           "netflow_port": "2055 é a porta habitual do NetFlow. Tem de ser diferente da porta do syslog.",
           "netflow_source": "O endereço IP a partir do qual a firewall envia. Deixe vazio para usar {host}."
         }
+      },
+      "use_reconfigure": {
+        "title": "Na firewall e no Home Assistant",
+        "description": "Feche esta janela. Depois, no menu ⋮ da integração, escolha **Reconfigurar** e aí a entrada sobre a conta."
       }
     },
     "error": {
@@ -853,7 +895,6 @@
       "parental_bad_mac": "Não é um endereço MAC: {mac}",
       "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
       "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria.",
-      "write_needs_rights": "A conta que o Home Assistant criou só pode ler. Para alterar isso, abra o menu da integração, escolha «Reconfigurar» e depois «Alterar o que o Home Assistant pode fazer».",
       "invalid_auth": "A firewall rejeitou o nome de utilizador ou a palavra-passe.",
       "api_access_denied": "A firewall nega o acesso à API. Ative a XML API e permita o endereço IP deste Home Assistant na configuração da API da firewall.",
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",

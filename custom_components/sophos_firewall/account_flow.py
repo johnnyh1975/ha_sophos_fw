@@ -74,6 +74,10 @@ _LOGGER = logging.getLogger(__name__)
 #: The pages that ask for an administrator.
 ADMIN_LOGIN_STEPS = ("admin_login", "reauth_account", "remove_account")
 
+#: What the options ask *Reconfigure* to choose beforehand.
+CONF_TICK = "tick"
+TICK_SWITCH, TICK_SYSLOG, TICK_NETFLOW = "switch", "syslog", "netflow"
+
 LOGIN_FIELDS = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
 
 
@@ -84,6 +88,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         super().__init__()
         self._login_step = "admin_login"
         self._remove_entry = False
+        self._tick: str | None = None
 
     def _existing_entry(self) -> ConfigEntry | None:
         raise NotImplementedError
@@ -228,7 +233,8 @@ class ExistingAccountFlow(AccountSetupFlow):
             functions = {f: f in account[CONF_ACCOUNT_FUNCTIONS] for f in WriteFunction}
         options = entry.options
         return (
-            MODE_SWITCH if options.get(CONF_WRITE_ACCESS, False) else MODE_VIEW,
+            MODE_SWITCH if self._tick == TICK_SWITCH or options.get(CONF_WRITE_ACCESS, False)
+            else MODE_VIEW,
             functions,
             # Working SNMPv3 stays as it is, unless the account is refused:
             # then the address may have changed, which the SNMP user has too.
@@ -238,15 +244,17 @@ class ExistingAccountFlow(AccountSetupFlow):
         )
 
     def _preselected_syslog(self) -> tuple[bool, str, int | None]:
-        """The settings of today. Ticked only if our own server has to be made
-        anew, because the refused account may mean another address."""
+        """The settings of today. Ticked if the options sent the user here for
+        it, or our own server has to be made anew, because the refused account
+        may mean another address."""
         if (entry := self._existing_entry()) is None:
             return super()._preselected_syslog()
         options = entry.options
         ours = (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SYSLOG_SERVER)
         transport = options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP)
         return (
-            self._login_step == "reauth_account" and ours is not None
+            self._tick == TICK_SYSLOG
+            or self._login_step == "reauth_account" and ours is not None
             and options.get(CONF_SYSLOG_ENABLED, False),
             transport,
             own_port(transport, int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))),
@@ -258,11 +266,16 @@ class ExistingAccountFlow(AccountSetupFlow):
             return super()._preselected_netflow()
         options = entry.options
         return (
-            self._login_step == "reauth_account"
+            self._tick == TICK_NETFLOW
+            or self._login_step == "reauth_account"
             and self._own_account_data().get(CONF_ACCOUNT_NETFLOW_SERVER) is not None
             and options.get(CONF_NETFLOW_ENABLED, False),
             int(options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
         )
+
+    def _details_open(self) -> bool:
+        """The port and the transport are what the user came for."""
+        return self._tick in (TICK_SYSLOG, TICK_NETFLOW) or super()._details_open()
 
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork

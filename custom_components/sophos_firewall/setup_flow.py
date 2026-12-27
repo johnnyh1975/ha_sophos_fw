@@ -832,6 +832,10 @@ class AccountSetupFlow(ConfigFlow):
         """Whether to set up NetFlow, and on which port."""
         return False, DEFAULT_NETFLOW_PORT
 
+    def _details_open(self) -> bool:
+        """Open if something in it has to be filled in."""
+        return self._address is None
+
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
         existing = self._existing_entry() is not None
@@ -853,7 +857,7 @@ class AccountSetupFlow(ConfigFlow):
         details[vol.Required("address", default=self._address or "")] = str
         fields[vol.Required("details")] = section(vol.Schema({
             **details, **_syslog_fields(transport, port), **_netflow_fields(netflow_port),
-        }), {"collapsed": self._address is not None})
+        }), {"collapsed": not self._details_open()})
         if existing:
             return vol.Schema(fields)
         fields[vol.Required("other_ways")] = section(vol.Schema({

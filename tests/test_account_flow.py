@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant import config_entries
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState, OperationNotAllowed
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
@@ -452,10 +453,34 @@ async def test_allow_changes_needs_the_rights(hass: HomeAssistant, xml_api: Fake
     result = await flow.async_init(entry.entry_id)
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "write_access"})
     result = await flow.async_configure(result["flow_id"], {"write_access": True})
-    assert result["errors"] == {"base": "write_needs_rights"}
-    assert "write_needs_rights" in STRINGS["options"]["error"]
-    result = await flow.async_configure(result["flow_id"], {"write_access": False})
-    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "write_needs_rights"
+    assert result["menu_options"] == ["write_access_firewall", "back"]
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "back"})
+    assert result["step_id"] == "init"  # nothing was changed
+
+
+async def test_allow_changes_goes_on_where_the_rights_are(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Up to the switches, in one dialog."""
+    monkeypatch.setattr(config_entries, "FlowType", object(), raising=False)
+    entry = await _own_account(hass, xml_api)
+    options, flow = hass.config_entries.options, hass.config_entries.flow
+    result = await options.async_init(entry.entry_id)
+    for page in ({"next_step_id": "write_access"}, {"write_access": True},
+                 {"next_step_id": "write_access_firewall"}):
+        result = await options.async_configure(result["flow_id"], page)
+    assert not entry.options["write_access"]
+    result = await flow.async_configure(result["next_flow"][1])
+    assert result["step_id"] == "admin_login"
+    result = await next_page(hass, result, ADMIN)
+    chosen = result["data_schema"].schema
+    assert next(k for k in chosen if k == "mode").default() == "switch"
+    result = await next_page(hass, result, _scope(mode="switch"))
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.options["write_access"]
+    assert entry.data["account"]["functions"]
 
 
 @pytest.mark.usefixtures("suggested")
