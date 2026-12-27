@@ -262,8 +262,8 @@ class SetupWork:
         await record.note(objects)
         return record
 
-    async def retire(self, objects: Objects, record: JournalRecord | None = None) -> None:
-        """Remove an account that is no longer used; name what stays.
+    async def retire(self, objects: Objects, record: JournalRecord | None = None) -> Objects:
+        """Remove an account that is no longer used; name and return what stays.
 
         The SNMP agent and the zones stay as they are: other tools may use
         SNMP by now.
@@ -279,6 +279,7 @@ class SetupWork:
                 objects = [other for other in objects if other != item]
                 await record.note(objects)
         await record.finish(objects)
+        return objects
 
     def _new_account(self, username: str, password: str) -> SophosClient:
         # The same request slot: one request at a time, whoever asks.
@@ -450,6 +451,7 @@ class AccountSetupFlow(ConfigFlow):
         self._others = ""  # the NetFlow servers that stay
         self._after_undo = "refused"
         self._error = ""
+        self._tick: str | None = None  # what the options asked for
         self._forgotten: CALLBACK_TYPE | None = None
         self._said_untested = False
 
@@ -549,6 +551,7 @@ class AccountSetupFlow(ConfigFlow):
         self._stop_waiting()
         if self._gone or self._keeps_login or not (
             self._work or self._connection or self._entered or self._pending
+            or self._tick  # started by the options: maybe nobody goes on with it
         ):
             return
 
@@ -1264,6 +1267,10 @@ class AccountSetupFlow(ConfigFlow):
         """None for a new setup; account_flow.py knows the user of today."""
         return None
 
+    def _kept_server(self, kind: str) -> str | None:
+        """As for SNMP: the server of today that stays."""
+        return None
+
     async def async_step_done(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -1314,9 +1321,10 @@ class AccountSetupFlow(ConfigFlow):
             description_placeholders={
                 "account": plan.account, "profile": plan.profile,
                 "snmp_user": plan.snmp_user or self._kept_snmp_user() or "–",
-                "syslog_server": outcome.syslog_server or "–",
+                "syslog_server": outcome.syslog_server or self._kept_server("syslog") or "–",
                 "netflow_server": (
-                    "–" if outcome.netflow_server is None else outcome.netflow_server.name
+                    self._kept_server("netflow") or "–" if outcome.netflow_server is None
+                    else outcome.netflow_server.name
                 ),
                 "rules": str(outcome.found.get(XML_TAG_FIREWALL_RULE, "–")),
                 "interfaces": str(outcome.found.get(XML_TAG_INTERFACE, "–")),

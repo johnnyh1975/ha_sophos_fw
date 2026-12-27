@@ -89,12 +89,16 @@
           "reconfigure_connection": "Modifier la connexion",
           "new_account": "Laisser Home Assistant créer son propre compte",
           "change_account": "Modifier ce que Home Assistant peut faire",
+          "syslog_off": "Désactiver syslog, aussi sur le pare-feu",
+          "netflow_off": "Désactiver NetFlow, aussi sur le pare-feu",
           "remove_account": "Supprimer l'intégration et son compte"
         },
         "menu_option_descriptions": {
           "reconfigure_connection": "Adresse, port, certificat ou un autre identifiant.",
-          "new_account": "Avec les seuls droits nécessaires. Demande une fois un administrateur.",
-          "change_account": "Donne aussi un nouveau mot de passe au compte. Demande une fois un administrateur.",
+          "new_account": "Avec les seuls droits nécessaires ; configure aussi syslog et NetFlow si vous le souhaitez. Demande une fois un administrateur.",
+          "change_account": "Droits, SNMP, syslog et NetFlow sur le pare-feu. Le compte est recréé. Demande une fois un administrateur.",
+          "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
+          "netflow_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "remove_account": "Supprime ce pare-feu de Home Assistant et le compte du pare-feu."
         }
       },
@@ -368,6 +372,22 @@
           "password": "Mot de passe"
         }
       },
+      "syslog_off": {
+        "title": "Désactiver syslog, aussi sur le pare-feu",
+        "description": "Valider supprime du pare-feu à {host} le serveur syslog `{server}` ajouté par Home Assistant, avec son autorité de certification s'il en a une. Home Assistant cesse ensuite de recevoir syslog ; tout le reste demeure tel quel.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "netflow_off": {
+        "title": "Désactiver NetFlow, aussi sur le pare-feu",
+        "description": "Valider supprime du pare-feu à {host} le serveur NetFlow `{server}` ajouté par Home Assistant. Home Assistant cesse ensuite de recevoir NetFlow ; tout le reste demeure tel quel. Ne modifiez pas la liste des serveurs NetFlow dans la console web avant la fin.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
       "scope_existing": {
         "title": "Que peut faire Home Assistant ?",
         "data": {
@@ -445,14 +465,17 @@
       "account_changed": "Terminé. Home Assistant utilise maintenant son nouveau compte, et les réglages sont enregistrés.",
       "setup_expired": "Cette boîte de dialogue n'est plus active. Si elle avait créé quelque chose sur le pare-feu, Home Assistant l'annule. Recommencez.",
       "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique.",
+      "syslog_off_done": "Syslog est désactivé et son serveur est supprimé du pare-feu.",
+      "netflow_off_done": "NetFlow est désactivé et son serveur est supprimé du pare-feu.",
+      "server_left": "Home Assistant ne le reçoit plus, mais un élément n'a pas pu être supprimé du pare-feu. Un message sous Paramètres > Réparations le nomme.",
       "already_in_progress": "La configuration de ce pare-feu est déjà ouverte dans une autre boîte de dialogue. Terminez-la ou fermez-la d'abord.",
       "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
     },
     "create_entry": {
-      "kept_login": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; vous ajoutez leurs serveurs vous-même sur le pare-feu.",
-      "kept_login_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; vous ajoutez leurs serveurs vous-même sur le pare-feu.",
-      "kept_login_partial": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; vous ajoutez leurs serveurs vous-même sur le pare-feu.",
-      "kept_login_partial_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; vous ajoutez leurs serveurs vous-même sur le pare-feu.",
+      "kept_login": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; avec un identifiant administrateur, Home Assistant configure leurs serveurs sur le pare-feu.",
+      "kept_login_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; avec un identifiant administrateur, Home Assistant configure leurs serveurs sur le pare-feu.",
+      "kept_login_partial": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; avec un identifiant administrateur, Home Assistant configure leurs serveurs sur le pare-feu.",
+      "kept_login_partial_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; avec un identifiant administrateur, Home Assistant configure leurs serveurs sur le pare-feu.",
       "own_account": "Connecté à {name} avec le compte {account}. L'identifiant d'administrateur n'a pas été enregistré.\n\nPour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
     },
     "progress": {
@@ -465,7 +488,8 @@
       "remove_account": "Suppression du compte du pare-feu. Cela peut prendre une à deux minutes.",
       "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes.",
       "set_up_netflow": "Ajout du serveur NetFlow. Cela peut prendre quelques minutes.",
-      "take_back_snmp": "Annulation de l'utilisateur SNMP et des modifications pour SNMP."
+      "take_back_snmp": "Annulation de l'utilisateur SNMP et des modifications pour SNMP.",
+      "switch_off": "Suppression du serveur du pare-feu. Cela peut prendre une à deux minutes."
     }
   },
   "options": {
@@ -806,19 +830,21 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Sur le pare-feu et dans Home Assistant",
+          "syslog_firewall": "Configurer sur le pare-feu et dans Home Assistant",
+          "syslog_off": "Désactiver, aussi sur le pare-feu",
           "syslog_here": "Seulement dans Home Assistant",
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé. Les mêmes pages se trouvent sous « Reconfigurer » dans le menu ⋮ de l'intégration.",
-          "syslog_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
+          "syslog_firewall": "Ajoute le serveur ou modifie le nôtre, après un aperçu. Home Assistant reçoit un nouveau compte à lui à la place de l'identifiant actuel. Demande une fois un administrateur. Aussi sous Reconfigurer dans le menu ⋮.",
+          "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
+          "syslog_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
         }
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nSi Home Assistant a ajouté le serveur syslog pendant la configuration, modifiez-le aussi sur le pare-feu quand vous changez quelque chose ici.",
+        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu. Si Home Assistant y a ajouté le serveur, modifiez-le ou supprimez-le avec les autres entrées de la page précédente.",
         "data": {
           "syslog_enabled": "Recevoir le syslog",
           "syslog_transport": "Transport",
@@ -849,19 +875,21 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Sur le pare-feu et dans Home Assistant",
+          "netflow_firewall": "Configurer sur le pare-feu et dans Home Assistant",
+          "netflow_off": "Désactiver, aussi sur le pare-feu",
           "netflow_here": "Seulement dans Home Assistant",
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé. Les mêmes pages se trouvent sous « Reconfigurer » dans le menu ⋮ de l'intégration.",
-          "netflow_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
+          "netflow_firewall": "Ajoute le serveur ou modifie le nôtre, après un aperçu. Home Assistant reçoit un nouveau compte à lui à la place de l'identifiant actuel. Demande une fois un administrateur. Aussi sous Reconfigurer dans le menu ⋮.",
+          "netflow_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
+          "netflow_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
         }
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow configuration** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nSi Home Assistant a ajouté le serveur NetFlow pendant la configuration, modifiez celui-ci sur le pare-feu au lieu d'en ajouter un autre.",
+        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow configuration** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu. Si Home Assistant y a ajouté le serveur, modifiez-le ou supprimez-le avec les autres entrées de la page précédente.",
         "data": {
           "netflow_enabled": "Recevoir le NetFlow",
           "netflow_port": "Port",
@@ -874,8 +902,20 @@
         }
       },
       "use_reconfigure": {
-        "title": "Sur le pare-feu et dans Home Assistant",
-        "description": "Fermez cette fenêtre. Puis, dans le menu ⋮ de l'intégration, choisissez **Reconfigurer** et l'entrée sur le compte."
+        "title": "Continuer sous Reconfigurer",
+        "description": "Ce Home Assistant ne peut pas ouvrir ces pages d'ici. Valider revient au menu ; choisissez-y **Enregistrer et fermer**. Ouvrez ensuite le menu ⋮ à côté de l'engrenage de ce pare-feu, choisissez **Reconfigurer**, puis **{entry}**."
+      },
+      "save_first": {
+        "title": "Enregistrer d'abord vos modifications ?",
+        "description": "Les pages suivantes appartiennent à un autre dialogue. Vos modifications dans **{pages}** sont enregistrées maintenant et restent, même si vous annulez là-bas.",
+        "menu_options": {
+          "save_and_go_on": "Enregistrer et continuer",
+          "back": "Retour"
+        },
+        "menu_option_descriptions": {
+          "save_and_go_on": "Enregistre, puis ouvre les pages suivantes.",
+          "back": "Au menu des options ; rien n'est encore enregistré."
+        }
       }
     },
     "abort": {

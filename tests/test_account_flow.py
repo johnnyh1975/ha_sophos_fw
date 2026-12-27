@@ -129,7 +129,7 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
     other = await entry.start_reconfigure_flow(hass)
     assert other["menu_options"] == ["reconfigure_connection", "change_account", "remove_account"]
     assert set(texts["menu_options"]) == set(texts["menu_option_descriptions"]) == {
-        *result["menu_options"], *other["menu_options"],
+        *result["menu_options"], *other["menu_options"], "syslog_off", "netflow_off",
     }
     await close(hass, other)
 
