@@ -385,38 +385,38 @@
       "init": {
         "title": "Opções",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "snmp": "SNMP",
           "check": "Verificar a ligação",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
-          "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "snmp": "Versão e credenciais, ou sem SNMP.",
           "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
-          "save": "Aplica todas as alterações feitas aqui; se algo mudou, a integração recarrega uma vez."
+          "save": "Ainda nada foi alterado: apenas fecha."
         }
       },
       "unsaved": {
         "title": "Opções: alterações não guardadas",
-        "description": "As alterações ficam guardadas aqui até escolher **Guardar e fechar**. Fechar esta janela descarta-as.",
+        "description": "Ainda não guardado: **{pages}**. As alterações ficam guardadas aqui até escolher **Guardar e fechar**. Fechar esta janela descarta-as.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Permitir alterações",
           "parental_control": "Controlo parental",
           "data": "Dados e intervalos",
+          "snmp": "SNMP",
           "check": "Verificar a ligação",
           "save": "Guardar e fechar"
         },
         "menu_option_descriptions": {
-          "snmp": "Versão e credenciais, ou sem SNMP.",
           "write_access": "Interruptores e ações que alteram a firewall.",
           "parental_control": "A regra de bloqueio, e as crianças e dispositivos que recebem um interruptor «Acesso à internet». Requer «Permitir alterações».",
           "data": "O que é lido da firewall, e com que frequência.",
+          "snmp": "Versão e credenciais, ou sem SNMP.",
           "check": "Indica o que funciona e o que falta na firewall. Não altera nada.",
           "save": "Aplica todas as alterações feitas aqui; a integração recarrega uma vez."
         }

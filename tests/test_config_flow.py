@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.sophos_firewall import config_flow, const
 from custom_components.sophos_firewall.config_flow import _split_host
 from custom_components.sophos_firewall.const import (
     DEFAULT_INTERVAL_OPERATIVE,
@@ -701,7 +702,9 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     result = await _options(hass, entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "check", "save"]
+    assert result["menu_options"] == [
+        "write_access", "parental_control", "data", "snmp", "check", "save",
+    ]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == ["snmp_v3", "snmp_v2c", "no_snmp", "back"]
@@ -724,15 +727,19 @@ async def test_options_change_several_pages_and_save_once(
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "unsaved"
     # Allow changes brings the parental-control page (R12).
-    assert result["menu_options"] == ["snmp", "write_access", "parental_control", "data", "check", "save"]
+    assert result["menu_options"] == [
+        "write_access", "parental_control", "data", "snmp", "check", "save",
+    ]
+    assert result["description_placeholders"] == {"pages": "Allow changes"}
     assert dict(entry.options) == before  # nothing written yet
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "data"}
     )
     assert result["step_id"] == "data"
-    data = {**DATA, "intervals": {**INTERVALS, "interval_fast": 120}}
+    data = {**DATA, "intervals": {**INTERVALS, "interval_fast": 90}}
     result = await hass.config_entries.options.async_configure(result["flow_id"], data)
     assert result["step_id"] == "unsaved"
+    assert result["description_placeholders"] == {"pages": "Allow changes, Data and intervals"}
     with patch.object(
         hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
     ) as reload:
@@ -740,9 +747,65 @@ async def test_options_change_several_pages_and_save_once(
         await hass.async_block_till_done(wait_background_tasks=True)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["write_access"] is True
-    assert entry.options["interval_fast"] == 120
+    assert entry.options["interval_fast"] == 90
     assert reload.call_count == 1
     assert entry.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize("page", ["write_access", "data"])
+async def test_a_page_submitted_as_it_is_changes_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi, page: str
+) -> None:
+    """OK leads back to the menu; an entry without the options stays as it is."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    before = dict(entry.options)
+    result = await _options(hass, entry.entry_id, page)
+    as_shown = {"write_access": False} if page == "write_access" else DATA
+    result = await hass.config_entries.options.async_configure(result["flow_id"], as_shown)
+    assert result["step_id"] == "init"
+    await _save_and_close(hass, result)
+    assert dict(entry.options) == before
+
+
+async def test_a_page_changed_back_is_not_unsaved(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id)
+    for wanted, step in ((True, "unsaved"), (False, "init")):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "write_access"}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"write_access": wanted}
+        )
+        assert result["step_id"] == step
+
+
+async def test_the_menu_names_changed_pages_in_the_language_of_home_assistant(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    hass.config.language = "de"
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True}
+    )
+    assert result["description_placeholders"] == {"pages": "Änderungen erlauben"}
+
+
+def test_every_option_belongs_to_a_page() -> None:
+    """An option without a page would leave a gap in the list of changes."""
+    options = [
+        value for name, value in vars(const).items()
+        if name.startswith(("CONF_POLL_", "CONF_INTERVAL_", "CONF_SNMP_", "CONF_PARENTAL_"))
+    ] + [const.CONF_WRITE_ACCESS, const.CONF_ALLOWED_USERS]
+    for key in options:
+        pages = [p for p, start in config_flow.OPTION_PAGES.items() if key.startswith(start)]
+        assert len(pages) == 1, key
 
 
 async def test_options_page_shows_what_was_changed_in_this_visit(
