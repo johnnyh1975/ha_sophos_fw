@@ -30,6 +30,17 @@ CONF_VERIFY_SSL     = "verify_ssl"
 # colons, pinned while "Verify TLS certificate" is off (#151). Absent: not
 # pinned yet, or verification on.
 CONF_CERTIFICATE_SHA256 = "certificate_sha256"
+# The account the setup created (#233): its names on the firewall, so it can
+# be changed or removed later, and what its profile lets it change. Not there
+# for an account the user made.
+CONF_ACCOUNT = "account"
+CONF_ACCOUNT_NAME = "account_name"
+CONF_ACCOUNT_PROFILE = "account_profile"
+CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
+CONF_ACCOUNT_FUNCTIONS = "functions"
+# The firewall's name, read once with the admin login: the account itself may
+# not read it.
+CONF_FIREWALL_NAME = "firewall_name"
 CONF_SNMP_ENABLED   = "snmp_enabled"
 CONF_SNMP_COMMUNITY = "snmp_community"
 CONF_SNMP_VERSION   = "snmp_version"  # 1.0.x only, see OBSOLETE_KEYS

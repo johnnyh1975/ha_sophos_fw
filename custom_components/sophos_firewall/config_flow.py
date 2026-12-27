@@ -35,7 +35,6 @@ from homeassistant.config_entries import (
     SOURCE_REAUTH,
     ConfigEntry,
     ConfigEntryState,
-    ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
 )
@@ -58,8 +57,10 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_ACCOUNT,
     CONF_ALLOWED_USERS,
     CONF_CERTIFICATE_SHA256,
+    CONF_FIREWALL_NAME,
     CONF_INTERVAL_FAST,
     CONF_INTERVAL_OPERATIVE,
     CONF_INTERVAL_REALTIME,
@@ -140,6 +141,8 @@ from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue
 from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .parental import overlaps, stranded
+from .rights import WRITE_AREA, WriteFunction, lacks_right
+from .setup_flow import AccountSetupFlow, own_ipv4
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
     SophosAccessError,
@@ -526,13 +529,16 @@ async def async_test_snmp_connection(
 # ── Config flow ───────────────────────────────────────────────────────────────
 
 
-class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Set up a Sophos Firewall."""
+class SophosFirewallConfigFlow(AccountSetupFlow, domain=DOMAIN):
+    """Set up a Sophos Firewall.
+
+    The pages that create an account of our own are in setup_flow.py.
+    """
 
     VERSION = CONFIG_ENTRY_VERSION
 
     def __init__(self) -> None:
-        self._connection: dict[str, Any] = {}
+        super().__init__()
         self._options: dict[str, Any] = {}
         self._title = ""
         # The certificate step (#151): the form the user came from, what
@@ -586,15 +592,65 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_setup_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
-        """The login test of setup; on success the SNMP menu."""
-        errors, hostname = await async_connect_and_read_hostname(self.hass, connection)
+        """The login test of setup. A full administrator goes on to the page
+        that creates an account of our own (#233), others to the SNMP menu."""
+        errors, full_admin = await _async_try_xml(
+            connection, lambda client: client.may_read_accounts()
+        )
         if errors == {"base": "certificate_changed"}:
             return await self._async_certificate_changed("user", connection)
+        if errors == {"base": "api_access_denied"}:
+            return await self._async_show_blocked(connection)
         if errors:
             return self._async_show_user(self._entered or connection, errors)
+        if full_admin:
+            return await self._async_look(connection)
         self._connection = connection
-        self._title = hostname or connection[CONF_HOST]
+        return await self._async_keep_login()
+
+    async def _async_show_blocked(self, connection: dict[str, Any]) -> ConfigFlowResult:
+        """The firewall doesn't let this address use its API: say which one,
+        keep everything entered and check again on Submit."""
+        self._pending = connection
+        address = await self.hass.async_add_executor_job(
+            own_ipv4, connection[CONF_HOST], connection[CONF_PORT]
+        )
+        return self.async_show_form(
+            step_id="api_blocked", data_schema=vol.Schema({}),
+            description_placeholders={"host": connection[CONF_HOST], "address": address or "–"},
+        )
+
+    async def async_step_api_blocked(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Check again."""
+        return await self._async_setup_login(self._pending)
+
+    # ── What setup_flow.py leaves to this flow ───────────────────────────────
+
+    async def _async_account_ready(
+        self, data: dict[str, Any], options: dict[str, Any]
+    ) -> ConfigFlowResult:
+        self._connection = data
+        self._title = data.get(CONF_FIREWALL_NAME) or data[CONF_HOST]
+        self._options = options
+        return self._async_finish()
+
+    async def _async_keep_login(self) -> ConfigFlowResult:
+        """The entered account stays: its name for the title, then SNMP."""
+        errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
+        if errors:
+            return self._async_show_user(self._entered or self._connection, errors)
+        self._title = hostname or self._connection[CONF_HOST]
         return await self.async_step_snmp()
+
+    async def _async_look_failed(self) -> ConfigFlowResult:
+        return self._async_show_user(
+            self._entered or self._connection, {"base": "cannot_connect"}
+        )
+
+    async def _async_test_login(self, connection: Mapping[str, Any]) -> dict[str, str]:
+        return await async_test_xml_connection(self.hass, connection)
 
     # ── The certificate step (#151) ──────────────────────────────────────────
 
@@ -640,6 +696,9 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
         placeholders = {
             "host": self._pending[CONF_HOST],
             "fingerprint": certificate.format_fingerprint(self._fingerprint),
+            "command": certificate.compare_command(
+                self._pending[CONF_HOST], self._pending[CONF_PORT]
+            ),
         }
         if self._verifies:
             return self.async_show_form(
@@ -759,13 +818,18 @@ class SophosFirewallConfigFlow(ConfigFlow, domain=DOMAIN):
             **self._options,
         }
         placeholders = {"name": self._title}
+        if CONF_ACCOUNT in self._connection:
+            placeholders["account"] = self._connection[CONF_USERNAME]
         if snmp_enabled:
             placeholders["snmp"] = "SNMPv3" if options[CONF_SNMP_PROTOCOL] == SNMP_V3 else "SNMPv2c"
         return self.async_create_entry(
             title=self._title,
             data=self._connection,
             options=options,
-            description="with_snmp" if snmp_enabled else "without_snmp",
+            description=(
+                "own_account" if CONF_ACCOUNT in self._connection
+                else "with_snmp" if snmp_enabled else "without_snmp"
+            ),
             description_placeholders=placeholders,
         )
 
@@ -1311,6 +1375,10 @@ class SophosOptionsFlow(OptionsFlow):
                     CONF_PARENTAL_RULE: name,
                     CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True,
                 })
+        elif lacks_right(self.config_entry, WriteFunction.RULES):
+            # Said before anything is filled in, not after.
+            errors["base"] = "parental_create_not_allowed"
+            placeholders["area"] = WRITE_AREA[WriteFunction.RULES].label
         try:
             zones = await client.get_zone_names()
         except SophosError as err:
@@ -1390,6 +1458,10 @@ class SophosOptionsFlow(OptionsFlow):
                         CONF_PARENTAL_DEVICES: [*devices, name],
                         CONF_POLL_XML_MAC_HOSTS: True,
                     })
+        elif lacks_right(self.config_entry, WriteFunction.OBJECTS):
+            # Said before anything is filled in, not after.
+            errors["base"] = "parental_create_not_allowed"
+            placeholders["area"] = WRITE_AREA[WriteFunction.OBJECTS].label
         defaults = user_input or {}
         schema = {
             vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): TextSelector(),
