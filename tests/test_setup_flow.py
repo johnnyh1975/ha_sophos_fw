@@ -129,6 +129,16 @@ async def test_only_the_chosen_functions(
     assert result["description_placeholders"]["area"] == "Objects"
 
 
+async def test_starting_a_backup_takes_a_tick_of_its_own(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Nobody needs it to watch or switch the firewall (review of #251)."""
+    result = await login(hass)
+    details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
+    ticked = {str(k) for k in details.schema.schema if k.default() is True}
+    assert ticked == {"rules", "objects", "web_filter"}
+
+
 async def test_view_only_ignores_the_functions(
     hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
 ) -> None:
