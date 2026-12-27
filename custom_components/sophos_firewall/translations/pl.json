@@ -153,7 +153,7 @@
             "data_description": {
               "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
               "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+              "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
               "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
             }
           },
@@ -322,7 +322,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
-          "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
         }
       },
       "netflow_missing": {
@@ -402,7 +402,7 @@
             "data_description": {
               "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
               "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+              "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
               "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
             }
           }

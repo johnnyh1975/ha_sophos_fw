@@ -153,7 +153,7 @@
             "data_description": {
               "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
               "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-              "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+              "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
               "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
             }
           },
@@ -322,7 +322,7 @@
         },
         "data_description": {
           "syslog_transport": "UDP n'est pas chiffré : utilisez-le uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
-          "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
+          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
         }
       },
       "netflow_missing": {
@@ -402,7 +402,7 @@
             "data_description": {
               "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
               "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-              "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+              "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
               "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
             }
           }

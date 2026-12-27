@@ -25,7 +25,18 @@ from custom_components.sophos_firewall.setup_flow import own_ipv4
 from .conftest import CONNECTION, KEYS
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, USERNAME, FakeSophosApi
-from .setup_pages import ALL, HERE, close, close_during, login, names, next_page, scope, to_snmp
+from .setup_pages import (
+    ALL,
+    HERE,
+    close,
+    close_during,
+    default,
+    login,
+    names,
+    next_page,
+    scope,
+    to_snmp,
+)
 
 def leftovers(hass: HomeAssistant) -> list[ir.IssueEntry]:
     return [
@@ -135,7 +146,7 @@ async def test_starting_a_backup_takes_a_tick_of_its_own(
     """Nobody needs it to watch or switch the firewall (review of #251)."""
     result = await login(hass)
     details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
-    ticked = {str(k) for k in details.schema.schema if k.default() is True}
+    ticked = {str(k) for k in details.schema.schema if default(k) is True}
     assert ticked == {"rules", "objects", "web_filter"}
 
 
