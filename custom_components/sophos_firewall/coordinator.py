@@ -267,6 +267,7 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         # Tasks running _async_update_data now, waiting for the lock or not
         # (async_stop_updates).
         self._updating: set[asyncio.Task[Any]] = set()
+        self._stopped = False
         super().__init__(
             hass,
             _LOGGER,
@@ -378,6 +379,7 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
         flight, "Session is closed" logged as an unexpected error for the
         next (field log, HA 2026.12.2).
         """
+        self._stopped = True
         await self.async_shutdown()
         current = asyncio.current_task()
         running = [task for task in self._updating if task is not current and not task.done()]
@@ -385,6 +387,24 @@ class SophosCoordinator[ClientT, DataT](DataUpdateCoordinator[DataT]):
             task.cancel()
         if running:
             await asyncio.wait(running)
+
+    async def async_ask[ResultT](self, question: Awaitable[ResultT]) -> ResultT:
+        """Await a read outside the endpoints that an unload stops like a poll.
+
+        Only for a task of its own: the unload cancels the calling task.
+        """
+        task = asyncio.current_task()
+        assert task is not None
+        self._updating.add(task)
+        try:
+            return await question
+        finally:
+            self._updating.discard(task)
+
+    @property
+    def stopped(self) -> bool:
+        """Whether the entry was unloaded: its session is closed or will be."""
+        return self._stopped
 
     async def _update(self) -> DataT:
         now = time.monotonic()
