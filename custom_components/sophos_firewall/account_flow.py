@@ -43,6 +43,7 @@ from .rights import WriteFunction, own_account
 from .setup_flow import (
     MODE_SWITCH,
     MODE_VIEW,
+    REMOVED_AFTER,
     AccountSetupFlow,
     SetupWork,
     async_clean_up,
@@ -245,7 +246,7 @@ class ExistingAccountFlow(AccountSetupFlow):
             stored.pop(CONF_CERTIFICATE_SHA256, None)
 
         async def replaced() -> None:
-            await work.settle()
+            await work.settle(account)
             await work.retire(retired)
 
         async_clean_up(self.hass, work, replaced())
@@ -345,6 +346,10 @@ class ExistingAccountFlow(AccountSetupFlow):
         await async_report_left(self.hass, entry.data[CONF_HOST], left, LEFT_OLD)
         rest = {k: v for k, v in data.items() if k != CONF_ACCOUNT}
         return {**rest, CONF_ACCOUNT: kept} if account_objects(kept) else rest
+
+    def _forgotten_after(self) -> float:
+        # With the account gone, the entry has to go soon.
+        return REMOVED_AFTER if self._remove_entry else super()._forgotten_after()
 
     @callback
     def _async_give_up(self) -> None:

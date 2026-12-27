@@ -72,6 +72,8 @@ repair-flow platform.
 """
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
@@ -232,7 +234,10 @@ def async_clear_issue(hass: HomeAssistant, entry: ConfigEntry, kind: str) -> Non
 
 
 @callback
-def async_clear_all_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def async_clear_all_issues(
+    hass: HomeAssistant, entry: ConfigEntry, *, keep: Collection[str] = ()
+) -> None:
     """Delete every issue of the entry (when it is disabled or removed)."""
     for kind in (*ISSUES, *LICENSE_ISSUES):
-        async_clear_issue(hass, entry, kind)
+        if kind not in keep:
+            async_clear_issue(hass, entry, kind)

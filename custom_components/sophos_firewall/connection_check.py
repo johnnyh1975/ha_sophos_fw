@@ -25,13 +25,29 @@ from . import session as xml_session
 from . import setup_flow
 from .const import (
     CONF_CERTIFICATE_SHA256,
+    CONF_POLL_XML_DHCP,
+    CONF_POLL_XML_FW_RULES,
+    CONF_POLL_XML_INTERFACES,
+    CONF_POLL_XML_MAC_HOSTS,
+    CONF_POLL_XML_NAT,
+    CONF_POLL_XML_WEBFILTER,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
+    DEFAULT_POLL_XML_DHCP,
+    DEFAULT_POLL_XML_FW_RULES,
+    DEFAULT_POLL_XML_INTERFACES,
+    DEFAULT_POLL_XML_MAC_HOSTS,
+    DEFAULT_POLL_XML_NAT,
+    DEFAULT_POLL_XML_WEBFILTER,
     DEFAULT_PORT,
     DOMAIN,
     TESTED_API_VERSIONS,
+    XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
+    XML_TAG_MAC_HOST,
+    XML_TAG_NAT_RULE,
+    XML_TAG_WEB_FILTER,
 )
 from .issues import ISSUE_AFTER_UPDATE, async_clear_issue, async_raise_issue
 from .provisioning import SophosAdminClient, zone_without_snmp
@@ -190,6 +206,24 @@ def last_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionCheck | Non
     return hass.data.get(_LAST, {}).get(entry.entry_id)
 
 
+#: Types that are read only while this option is on; the others also belong to
+#: switches and actions.
+_POLLED_WITH = {
+    XML_TAG_INTERFACE:     (CONF_POLL_XML_INTERFACES, DEFAULT_POLL_XML_INTERFACES),
+    XML_TAG_FIREWALL_RULE: (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES),
+    XML_TAG_DHCP_SERVER:   (CONF_POLL_XML_DHCP, DEFAULT_POLL_XML_DHCP),
+    XML_TAG_WEB_FILTER:    (CONF_POLL_XML_WEBFILTER, DEFAULT_POLL_XML_WEBFILTER),
+    XML_TAG_MAC_HOST:      (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS),
+    XML_TAG_NAT_RULE:      (CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT),
+}
+
+
+def _is_polled(entry: ConfigEntry, tag: str) -> bool:
+    if (option := _POLLED_WITH.get(tag)) is None:
+        return True
+    return bool(entry.options.get(*option))
+
+
 async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionCheck:
     """Check the connection of an entry with its saved settings."""
 
@@ -197,9 +231,13 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
         types = await client.read_types()  # its answers tell the version
         return client.api_version, types
 
+    async def needed(client: SophosAdminClient) -> tuple[str | None, dict[str, TypeAnswer]]:
+        version, types = await read(client)
+        return version, {tag: answer for tag, answer in types.items() if _is_polled(entry, tag)}
+
     now = dt_util.utcnow().isoformat(timespec="seconds")
     slot = request_slot(hass, entry)
-    error, answer = await async_try_xml(entry.data, read, SophosAdminClient, slot=slot)
+    error, answer = await async_try_xml(entry.data, needed, SophosAdminClient, slot=slot)
     if answer is None:
         check = ConnectionCheck(now, error=error)
     else:
@@ -295,8 +333,12 @@ async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> 
                 check = await async_check(hass, entry)
                 # A firewall that is not there yet, or refuses the login, is
                 # reported by the polls.
-                if check.error is None and check.problems:
-                    async_raise_issue(hass, entry, ISSUE_AFTER_UPDATE, version=version)
+                if check.error is None:
+                    found = ", ".join((*check.areas, *check.unread, f"SNMP {check.snmp}"))
+                    # The same as after the update before it is nothing new.
+                    if check.problems and found != seen.get("found"):
+                        async_raise_issue(hass, entry, ISSUE_AFTER_UPDATE, version=version)
+                    seen["found"] = found
             seen.update(versions)
             stored = await _store(hass).async_load() or {}
             await _store(hass).async_save({**stored, entry.entry_id: dict(seen)})
