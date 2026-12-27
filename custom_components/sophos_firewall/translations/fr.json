@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Détails",
-            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "description": "Ces cases ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
             "data": {
               "rules": "Règles de pare-feu et NAT, contrôle parental",
               "objects": "Groupes d'hôtes IP et listes MAC",
@@ -271,12 +271,12 @@
         }
       },
       "done": {
-        "title": "Terminé",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
+        "title": "Confirmer pour terminer",
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Terminé, avec des lacunes",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
+        "title": "Confirmer pour terminer, avec des lacunes",
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}"
       },
       "admin_login": {
         "title": "Identifiant administrateur",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Détails",
-            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "description": "Ces cases ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
             "data": {
               "rules": "Règles de pare-feu et NAT, contrôle parental",
               "objects": "Groupes d'hôtes IP et listes MAC",
@@ -418,7 +418,7 @@
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "snmp": "Version et identifiants, ou sans SNMP.",
-          "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
+          "check": "Vérifie les réglages enregistrés, sans les modifications faites ici. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
