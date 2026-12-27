@@ -571,12 +571,20 @@ the firewall's device:
 <img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later *Configure → Syslog → On the firewall and in Home Assistant*. It asks once
+later *Configure → Syslog → Set up on the firewall and in Home Assistant*. It asks once
 for an administrator, shows what it will write and changes both sides together:
 a new server replaces the one Home Assistant made before. With it, Home
 Assistant's account is made anew, as under *⋮ → Reconfigure*. Log types you
-ticked yourself on the replaced server are gone then. Changes from other option
-pages are saved first.
+ticked yourself on the replaced server are gone then.
+
+**Turning it off:** *Configure → Syslog → Turn off, also on the firewall* asks
+once for an administrator, removes the server Home Assistant added and its
+certificate authority, and stops receiving. The account stays as it is. The
+entry is there only if Home Assistant added the server.
+
+If you changed other option pages before, Home Assistant asks whether to save
+them first. All of this is also under *⋮ → Reconfigure*; on a Home Assistant
+that can't open those pages from the options, a page names the entry there.
 
 **By hand:**
 
@@ -606,13 +614,14 @@ as the sender: lines from any other address are ignored. If the firewall sends
 from another address than the one you set up, enter it under *Firewall's sender
 address*.
 
-Home Assistant does not store the lines. If you change the port under *Only in
-Home Assistant*, change it on the firewall as well. Turning syslog off is there
-too, and leaves the server on the firewall.
+Home Assistant does not store the lines. What you change under *Only in Home
+Assistant* does not reach the firewall: a new port has to be changed there as
+well, and turning syslog off there leaves the server on the firewall.
 
 ⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
 script. The setup itself has added it over TLS on one firewall (22.0.3); over
-UDP, and the change from the options, only on the simulated one. Of the
+UDP, and changing it or turning it off from the options, only on the simulated
+one. Of the
 failed sign-ins only one over the API has been seen as a real line.
 
 ### NetFlow
@@ -622,8 +631,8 @@ far, Home Assistant only shows whether it arrives**, in the sensor *NetFlow
 reception*. It does not evaluate or store the connections. Off by default.
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later *Configure → NetFlow → On the firewall and in Home Assistant*, which works
-as for [syslog](#syslog).
+later *Configure → NetFlow → Set up on the firewall and in Home Assistant*. That
+and *Turn off, also on the firewall* work as for [syslog](#syslog).
 
 The firewall keeps all its NetFlow servers in one list, five at most. Home
 Assistant writes the whole list, with your other servers unchanged, and only if
@@ -647,7 +656,8 @@ firewall sends from another address than the one you set up, enter it under
 
 ⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
 script, and NetFlow v5 arrived afterwards. The setup itself has added it on one
-firewall (22.0.3); the change from the options only on the simulated one.
+firewall (22.0.3); changing it or turning it off from the options only on the
+simulated one.
 
 ### Change the connection or the account
 
@@ -664,10 +674,12 @@ firewall (22.0.3); the change from the options only on the simulated one.
   used so far stays on the firewall; remove it there if nothing else needs it.
 - **Change what Home Assistant may do:** with an account Home Assistant
   created. It makes a new account with the new choice and removes the old one.
+- **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
+  Home Assistant added that server, see [Syslog](#syslog).
 - **Remove the integration and its account:** also with an account Home Assistant
   created, see [Remove the integration](#8-remove-the-integration).
 
-The last three ask once for a full administrator, which is not stored. If the
+All but the first ask once for a full administrator, which is not stored. If the
 firewall's certificate was never confirmed (installs from before 1.5.0 with
 verification off), it is shown first, before the password is sent.
 
