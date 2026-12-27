@@ -220,8 +220,8 @@ async def test_setup_waits_only_for_the_admin_settings(
     assert hass.states.get("binary_sensor.myfirewall_iface_porta").state == "on"
     assert sorted(xml_api.requests[1:]) == [
         ("get", tag)
-        for tag in ("DHCPServer", "FirewallRule", "Interface", "WebFilterPolicy")
-    ]  # each once — the background refresh does not fetch the admin settings again
+        for tag in ("DHCPServer", "FirewallRule", "Interface", "User", "WebFilterPolicy")
+    ]  # each once: no second read of the admin settings; "User" is the look at the login (#233)
 
 
 async def test_setup_fetches_everything_if_admin_settings_are_refused(
