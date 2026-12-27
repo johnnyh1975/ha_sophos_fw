@@ -110,11 +110,11 @@ folder, and restart Home Assistant.
 ## Setup
 
 1. **[Prepare the firewall](docs/USER_GUIDE.md#1-before-you-start):** API
-   access for Home Assistant's address, an administrator for Home Assistant,
-   and SNMP if you want it.
+   access for Home Assistant's address, and an administrator at hand.
 2. **[Add the firewall](docs/USER_GUIDE.md#2-add-the-firewall):** Settings →
    Devices & services → *Add integration* → **Sophos Firewall**. Enter its
-   address and the administrator, then choose SNMPv3, SNMPv2c or no SNMP.
+   address and the administrator. Home Assistant creates its own account with
+   only the rights it needs, sets up SNMPv3 and forgets the administrator.
 3. **[Find your way around](docs/USER_GUIDE.md#3-find-your-way-around):** the
    device, its sensors and the entities that start disabled.
 4. **[Tailor it](docs/USER_GUIDE.md#4-tailor-it-in-the-options):** under

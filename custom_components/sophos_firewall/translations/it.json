@@ -439,41 +439,41 @@
       "init": {
         "title": "Opzioni",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
-          "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "snmp": "Versione e credenziali, oppure senza SNMP.",
           "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
-          "save": "Applica tutte le modifiche fatte qui; se qualcosa è cambiato, l'integrazione si ricarica una sola volta."
+          "save": "Ancora nessuna modifica: chiude soltanto."
         }
       },
       "unsaved": {
         "title": "Opzioni: modifiche non salvate",
-        "description": "Le modifiche restano qui finché non si sceglie **Salva e chiudi**. Chiudendo questa finestra vengono scartate.",
+        "description": "Non ancora salvato: **{pages}**. Le modifiche restano qui finché non si sceglie **Salva e chiudi**. Chiudendo questa finestra vengono scartate.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Consenti modifiche",
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
         "menu_option_descriptions": {
-          "snmp": "Versione e credenziali, oppure senza SNMP.",
           "write_access": "Interruttori e azioni che modificano il firewall.",
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
+          "snmp": "Versione e credenziali, oppure senza SNMP.",
           "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."

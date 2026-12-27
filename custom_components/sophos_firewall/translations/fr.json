@@ -439,41 +439,41 @@
       "init": {
         "title": "Options",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
-          "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "snmp": "Version et identifiants, ou sans SNMP.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
-          "save": "Applique toutes les modifications faites ici ; si quelque chose a changé, l'intégration se recharge une seule fois."
+          "save": "Rien n'est encore modifié : ferme simplement."
         }
       },
       "unsaved": {
         "title": "Options : modifications non enregistrées",
-        "description": "Vos modifications sont conservées ici jusqu'à ce que vous choisissiez **Enregistrer et fermer**. Fermer cette fenêtre les annule.",
+        "description": "Pas encore enregistré : **{pages}**. Vos modifications sont conservées ici jusqu'à ce que vous choisissiez **Enregistrer et fermer**. Fermer cette fenêtre les annule.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Autoriser les modifications",
           "parental_control": "Contrôle parental",
           "data": "Données et intervalles",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "check": "Vérifier la connexion",
           "save": "Enregistrer et fermer"
         },
         "menu_option_descriptions": {
-          "snmp": "Version et identifiants, ou sans SNMP.",
           "write_access": "Interrupteurs et actions qui modifient le pare-feu.",
           "parental_control": "La règle de blocage, et les enfants et appareils qui reçoivent un interrupteur « Accès à Internet ». Nécessite « Autoriser les modifications ».",
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
+          "snmp": "Version et identifiants, ou sans SNMP.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."

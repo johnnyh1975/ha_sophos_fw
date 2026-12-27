@@ -34,8 +34,8 @@ firewall and Home Assistant listen on `127.0.0.1` only.
 
 | File | Plays |
 |---|---|
-| `firewall.py` | The firewall: the XML API of `tests/fake_sophos.py` over HTTPS on port 4444, and the SNMP agent of `tests/fake_snmp.py` on UDP 161 with one SNMPv3 user. |
-| `demo.py` | The steps: onboarding, then in the browser the setup with SNMPv3, *Allow changes* turned on, the options pages and the device, with a screenshot of each; then cropping and shrinking them. |
+| `firewall.py` | The firewall: the XML API of `tests/fake_sophos.py` over HTTPS on port 4444, and the SNMP agent of `tests/fake_snmp.py` on UDP 161, which knows the SNMPv3 users created over the XML API. |
+| `demo.py` | The steps: onboarding, then in the browser the setup with an account of its own that may also switch, the options pages and the device, with a screenshot of each; then cropping and shrinking them. |
 | `run.sh` | All of it in order. |
 
 The firewall is the one the tests talk to: a virtual appliance named
