@@ -489,7 +489,7 @@
           "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "netflow": "Ricevere il NetFlow del firewall: mostra se arriva.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
-          "save": "Ancora nessuna modifica: chiude soltanto."
+          "save": "Ancora nessuna modifica: chiude soltanto la finestra di dialogo."
         }
       },
       "unsaved": {

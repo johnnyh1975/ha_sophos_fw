@@ -489,7 +489,7 @@
           "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
           "netflow": "NetFlow der Firewall empfangen: zeigt, ob er ankommt.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
-          "save": "Noch nichts geändert: schließt nur."
+          "save": "Noch keine Änderungen: Das schließt nur den Dialog."
         }
       },
       "unsaved": {
