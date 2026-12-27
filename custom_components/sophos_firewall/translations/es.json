@@ -182,11 +182,11 @@
       },
       "login_scope": {
         "title": "¿Qué puede hacer Home Assistant?",
-        "description": "La cuenta `{account}` puede leer todo lo que Home Assistant necesita. Home Assistant la usa tal como está y no crea nada en el firewall.\n\nPara hacer cambios, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
+        "description": "La cuenta `{account}` puede leer todo lo que Home Assistant necesita. Home Assistant la usa tal como está y no crea nada en el firewall.\n\nPara conmutar, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
         "menu_options": {
           "view_only": "Solo ver",
           "view_and_switch": "Ver y conmutar",
-          "admin_login": "Crear una cuenta automáticamente"
+          "admin_login": "Crear una cuenta (requiere admin.)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant la crea solo con los permisos necesarios. Pide una vez un administrador completo y no guarda ese acceso."
@@ -194,11 +194,11 @@
       },
       "login_scope_partial": {
         "title": "¿Qué puede hacer Home Assistant?",
-        "description": "Home Assistant usa la cuenta `{account}` tal como está y no crea nada en el firewall. Las áreas que no puede leer se omiten. Para añadir una más tarde, ábrela primero en el firewall y después activa sus datos en las opciones de la integración, en **Datos e intervalos**.\n\nPara hacer cambios, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
+        "description": "Home Assistant usa la cuenta `{account}` tal como está y no crea nada en el firewall. Las áreas que no puede leer se omiten. Para añadir una más tarde, ábrela primero en el firewall y después activa sus datos en las opciones de la integración, en **Datos e intervalos**.\n\nPara conmutar, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
         "menu_options": {
           "view_only": "Solo ver",
           "view_and_switch": "Ver y conmutar",
-          "admin_login": "Crear una cuenta automáticamente"
+          "admin_login": "Crear una cuenta (requiere admin.)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant la crea solo con los permisos necesarios. Pide una vez un administrador completo y no guarda ese acceso."
@@ -206,11 +206,11 @@
       },
       "login_scope_unknown": {
         "title": "¿Qué puede hacer Home Assistant?",
-        "description": "Home Assistant no ha podido comprobar del todo qué puede leer la cuenta `{account}`. Puedes continuar: si falta un permiso, un mensaje en **Ajustes > Reparaciones** indica el área. Home Assistant usa la cuenta tal como está y no crea nada en el firewall.\n\nPara hacer cambios, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
+        "description": "Home Assistant no ha podido comprobar del todo qué puede leer la cuenta `{account}`. Puedes continuar: si falta un permiso al leer los datos, un mensaje en **Ajustes > Reparaciones** indica el área. Home Assistant usa la cuenta tal como está y no crea nada en el firewall.\n\nPara conmutar, la cuenta necesita **Read-write** en el área. Home Assistant no puede comprobarlo sin cambiar algo: si falta el permiso, el primer intento falla y el mensaje indica el área. Puedes cambiar esta elección más tarde en las opciones.",
         "menu_options": {
           "view_only": "Solo ver",
           "view_and_switch": "Ver y conmutar",
-          "admin_login": "Crear una cuenta automáticamente"
+          "admin_login": "Crear una cuenta (requiere admin.)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant la crea solo con los permisos necesarios. Pide una vez un administrador completo y no guarda ese acceso."
@@ -218,7 +218,7 @@
       },
       "login_scope_admin": {
         "title": "¿Qué puede hacer Home Assistant?",
-        "description": "Home Assistant usa el administrador `{account}` y guarda su contraseña. Este acceso puede cambiarlo todo en el firewall.\n\nPuedes cambiar esta elección más tarde en las opciones.",
+        "description": "Home Assistant usa el administrador `{account}` y guarda su contraseña. Este acceso puede cambiarlo todo en el firewall.\n\nMás tarde puedes cambiar en las opciones si Home Assistant puede hacer cambios.",
         "menu_options": {
           "view_only": "Solo ver",
           "view_and_switch": "Ver y conmutar"
@@ -226,11 +226,11 @@
       },
       "login_rights": {
         "title": "Esta cuenta no puede leerlo todo",
-        "description": "El acceso con `{account}` funciona. ✅ marca lo que la cuenta puede leer y ❌ lo que no:\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); el control parental también la necesita\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
+        "description": "El acceso con `{account}` funciona. ✅ la cuenta puede leerlo, ❌ no puede, ❓ no se pudo comprobar:\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); también para el control parental y para bloquear dispositivos\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
         "menu_options": {
           "check_again": "Comprobar de nuevo",
-          "go_without": "Continuar sin las áreas marcadas con ❌",
-          "admin_login": "Crear una cuenta automáticamente",
+          "go_without": "Continuar sin las áreas ❌",
+          "admin_login": "Crear una cuenta (requiere admin.)",
           "other_login": "Iniciar sesión con otra cuenta"
         },
         "menu_option_descriptions": {
@@ -239,10 +239,10 @@
       },
       "login_blind": {
         "title": "Esta cuenta no puede leer nada",
-        "description": "El acceso con `{account}` funciona, pero la cuenta no puede leer nada de lo que muestra Home Assistant. Sin al menos una de estas áreas, Home Assistant quedaría vacío:\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); el control parental también la necesita\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
+        "description": "El acceso con `{account}` funciona, pero la cuenta no puede leer nada de lo que muestra Home Assistant. Necesita al menos una de las tres primeras áreas:\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); también para el control parental y para bloquear dispositivos\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
         "menu_options": {
           "check_again": "Comprobar de nuevo",
-          "admin_login": "Crear una cuenta automáticamente",
+          "admin_login": "Crear una cuenta (requiere admin.)",
           "other_login": "Iniciar sesión con otra cuenta"
         },
         "menu_option_descriptions": {
@@ -251,11 +251,11 @@
       },
       "login_still_closed": {
         "title": "Áreas aún cerradas",
-        "description": "Comprobado de nuevo: el firewall sigue rechazando las áreas marcadas con ❌. Comprueba que has editado el perfil asignado a `{account}` y que lo has guardado.\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); el control parental también la necesita\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
+        "description": "Comprobado de nuevo: el firewall sigue rechazando las áreas marcadas con ❌. Comprueba que has editado el perfil asignado a `{account}` y que lo has guardado. ❓ no se pudo comprobar.\n\n- {firewall} **Rules and policies**: reglas del firewall; redirecciones de puertos (opcional)\n- {network} **Network**: interfaces, servidores DHCP\n- {webfilter} **Web & content filter**: políticas del filtro web\n- {objects} **Objects**: dispositivos de hosts MAC (opcional); también para el control parental y para bloquear dispositivos\n\nPara abrir un área:\n\n1. En el firewall, abre **Profiles > Device access** y edita el perfil de esta cuenta.\n2. Pon el área en **Read-only**, o en **Read-write** si Home Assistant también debe hacer cambios ahí.\n3. Guarda el perfil y elige aquí **Comprobar de nuevo**. Este diálogo puede quedar abierto.",
         "menu_options": {
           "check_again": "Comprobar de nuevo",
-          "go_without": "Continuar sin las áreas marcadas con ❌",
-          "admin_login": "Crear una cuenta automáticamente",
+          "go_without": "Continuar sin las áreas ❌",
+          "admin_login": "Crear una cuenta (requiere admin.)",
           "other_login": "Iniciar sesión con otra cuenta"
         },
         "menu_option_descriptions": {
@@ -280,7 +280,7 @@
       },
       "admin_login": {
         "title": "Acceso de administrador",
-        "description": "Introduce un administrador completo del firewall en {host}. Home Assistant usa este acceso solo ahora y no lo guarda. En la página siguiente eliges qué puede hacer Home Assistant.",
+        "description": "Home Assistant crea su propia cuenta en el firewall, solo con los permisos necesarios. Para ello, introduce un administrador completo del firewall en {host}. Este acceso se usa solo ahora y no se guarda. En la página siguiente eliges qué puede hacer Home Assistant.",
         "data": {
           "username": "Nombre de usuario",
           "password": "Contraseña"
@@ -363,10 +363,10 @@
       "entry_removed": "Este firewall se eliminó de Home Assistant mientras el diálogo estaba abierto. Home Assistant deshace lo que el diálogo había creado en el firewall."
     },
     "create_entry": {
-      "kept_login": "Home Assistant está conectado a {name} con la cuenta {account}. No se ha creado nada en el firewall.\n\nSolo muestra datos. Para que pueda hacer cambios, elige **Permitir cambios** en las opciones de la integración; la cuenta necesita entonces también **Read-write** en el firewall.",
-      "kept_login_switching": "Home Assistant está conectado a {name} con la cuenta {account}. No se ha creado nada en el firewall.\n\nPuede hacer cambios donde la cuenta tiene **Read-write**.",
-      "kept_login_partial": "Home Assistant está conectado a {name} con la cuenta {account}. No se ha creado nada en el firewall.\n\nSolo muestra datos. Para que pueda hacer cambios, elige **Permitir cambios** en las opciones de la integración; la cuenta necesita entonces también **Read-write** en el firewall.\n\nLas áreas que la cuenta no puede leer se omiten. Para añadir una, ábrela en el firewall y después activa sus datos en las opciones.",
-      "kept_login_partial_switching": "Home Assistant está conectado a {name} con la cuenta {account}. No se ha creado nada en el firewall.\n\nPuede hacer cambios donde la cuenta tiene **Read-write**.\n\nLas áreas que la cuenta no puede leer se omiten. Para añadir una, ábrela en el firewall y después activa sus datos en las opciones.",
+      "kept_login": "Home Assistant está conectado a {name} con la cuenta `{account}`. No se ha creado nada en el firewall.\n\nSolo muestra datos. Para que pueda hacer cambios, elige **Permitir cambios** en las opciones de la integración; la cuenta necesita entonces también **Read-write** en el firewall.",
+      "kept_login_switching": "Home Assistant está conectado a {name} con la cuenta `{account}`. No se ha creado nada en el firewall.\n\nPuede hacer cambios donde la cuenta tiene **Read-write**.",
+      "kept_login_partial": "Home Assistant está conectado a {name} con la cuenta `{account}`. No se ha creado nada en el firewall.\n\nSolo muestra datos. Para que pueda hacer cambios, elige **Permitir cambios** en las opciones de la integración; la cuenta necesita entonces también **Read-write** en el firewall.\n\nLo que la cuenta no puede leer se omite. Para añadirlo más tarde, ponlo en **Read-only** en el perfil de la cuenta en el firewall y después activa sus datos en las opciones, en **Datos e intervalos**.",
+      "kept_login_partial_switching": "Home Assistant está conectado a {name} con la cuenta `{account}`. No se ha creado nada en el firewall.\n\nPuede hacer cambios donde la cuenta tiene **Read-write**.\n\nLo que la cuenta no puede leer se omite. Para añadirlo más tarde, ponlo en **Read-only** en el perfil de la cuenta en el firewall y después activa sus datos en las opciones, en **Datos e intervalos**.",
       "own_account": "Conectado a {name} con la cuenta {account}. El acceso de administrador no se ha guardado.\n\nPara elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración."
     },
     "progress": {

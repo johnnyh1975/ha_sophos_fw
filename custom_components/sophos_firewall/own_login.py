@@ -25,8 +25,8 @@ from .sophos_client import NO_PRIVILEGE_CODE, SophosAPIError, SophosClient, Type
 
 _LOGGER = logging.getLogger(__name__)
 
-#: In the list of areas. The text next to it says what they mean.
-MARK_READS, MARK_CLOSED, MARK_UNKNOWN = "\N{WHITE HEAVY CHECK MARK}", "\N{CROSS MARK}", "\N{WHITE QUESTION MARK ORNAMENT}"
+#: In the list of areas. The text above it says what they mean.
+MARK_READS, MARK_CLOSED, MARK_UNKNOWN = "\N{WHITE HEAVY CHECK MARK}", "\N{CROSS MARK}", "\N{BLACK QUESTION MARK ORNAMENT}"
 
 
 def closed_areas(answers: Mapping[str, TypeAnswer]) -> tuple[Area, ...]:
@@ -92,6 +92,8 @@ class OwnLoginFlow(ExistingAccountFlow):
         self._unknown: frozenset[Area] = frozenset()
         self._asked_again = False
         self._error_key = ""
+        # The kept login, while an administrator is asked for instead of it.
+        self._first_login: dict[str, Any] | None = None
 
     # ── What the flow has to add ──────────────────────────────────────────────
 
@@ -110,8 +112,22 @@ class OwnLoginFlow(ExistingAccountFlow):
     async def _async_keep_login(self) -> ConfigFlowResult:
         if self._existing_entry() is not None:
             return await super()._async_keep_login()
+        if self._first_login is not None and self._survey is not None and self._survey.restricted:
+            # Entered to create an account, and it may not: it is not kept, as
+            # the page says.
+            refused, self._connection, self._first_login = (
+                self._connection, self._first_login, None
+            )
+            return self._show_login("admin_login", {"base": "admin_needed"}, refused)
         self._options, self._asked_again = {}, False
         return await self.async_step_check_login()
+
+    async def async_step_look_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Back to the first page: what is entered there is a first login."""
+        self._first_login = None
+        return await super().async_step_look_failed(user_input)
 
     async def async_step_check_login(
         self, user_input: dict[str, Any] | None = None
@@ -134,6 +150,7 @@ class OwnLoginFlow(ExistingAccountFlow):
         hostname, answers = found
         self._title = hostname or self._connection[CONF_HOST]
         self._keeps_login = True
+        self._first_login = None
         # Another administrator's login may have come before this one.
         self._entered, self._pending = {}, {}
         self._closed = closed_areas(answers or {})
@@ -153,7 +170,7 @@ class OwnLoginFlow(ExistingAccountFlow):
         """The firewall stopped answering, or refuses the login by now."""
         if self._error_key == "certificate_changed":
             # The error's text points to Reconfigure, and there is no entry yet.
-            self._keeps_login = False
+            self._keeps_login = self._keeps_admin = False
             connection = self._connection
             self._entered = {k: v for k, v in connection.items() if k != CONF_PASSWORD}
             return await self._async_certificate_changed("user", connection)
@@ -169,7 +186,11 @@ class OwnLoginFlow(ExistingAccountFlow):
 
     def _show_closed(self, step_id: str) -> ConfigFlowResult:
         """What the login may read, and how to open the rest."""
-        some = len(self._closed) < len(READ_AREAS)  # else Home Assistant would stay empty
+        # Else Home Assistant would stay empty.
+        some = any(
+            default and READ_AREA_OF_TAG[tag] not in self._closed
+            for tag, (_option, default) in POLLED_WITH.items()
+        )
         return self.async_show_menu(
             step_id=step_id,
             menu_options=[
@@ -278,6 +299,7 @@ class OwnLoginFlow(ExistingAccountFlow):
         self._keeps_login = False
         # The certificate was verified or confirmed for the first login.
         connection = {**self._connection, **user_input}
+        self._first_login = dict(self._connection)
         self._entered = {k: v for k, v in connection.items() if k != CONF_PASSWORD}
         return await self._async_admin_login("admin_login", connection)
 

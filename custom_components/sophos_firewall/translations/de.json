@@ -186,7 +186,7 @@
         "menu_options": {
           "view_only": "Nur anzeigen",
           "view_and_switch": "Anzeigen und schalten",
-          "admin_login": "Konto automatisch anlegen lassen"
+          "admin_login": "Konto anlegen lassen (Admin nötig)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant legt es mit nur den nötigen Rechten an. Dafür ist einmal ein voller Administrator nötig, dessen Login nicht gespeichert wird."
@@ -198,7 +198,7 @@
         "menu_options": {
           "view_only": "Nur anzeigen",
           "view_and_switch": "Anzeigen und schalten",
-          "admin_login": "Konto automatisch anlegen lassen"
+          "admin_login": "Konto anlegen lassen (Admin nötig)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant legt es mit nur den nötigen Rechten an. Dafür ist einmal ein voller Administrator nötig, dessen Login nicht gespeichert wird."
@@ -206,11 +206,11 @@
       },
       "login_scope_unknown": {
         "title": "Was darf Home Assistant?",
-        "description": "Home Assistant konnte nicht vollständig prüfen, was das Konto `{account}` lesen darf. Du kannst trotzdem weitermachen: Fehlt ein Recht, nennt eine Meldung unter **Einstellungen > Reparaturen** den Bereich. Home Assistant benutzt das Konto, wie es ist, und legt auf der Firewall nichts an.\n\nZum Schalten braucht das Konto **Lesen + Schreiben** für den Bereich. Prüfen lässt sich das nur, indem etwas geändert wird: Fehlt das Recht, schlägt der erste Versuch fehl, und die Meldung nennt den Bereich. Du kannst diese Wahl später in den Optionen ändern.",
+        "description": "Home Assistant konnte nicht vollständig prüfen, was das Konto `{account}` lesen darf. Du kannst trotzdem weitermachen: Fehlt beim Lesen der Daten ein Recht, nennt eine Meldung unter **Einstellungen > Reparaturen** den Bereich. Home Assistant benutzt das Konto, wie es ist, und legt auf der Firewall nichts an.\n\nZum Schalten braucht das Konto **Lesen + Schreiben** für den Bereich. Prüfen lässt sich das nur, indem etwas geändert wird: Fehlt das Recht, schlägt der erste Versuch fehl, und die Meldung nennt den Bereich. Du kannst diese Wahl später in den Optionen ändern.",
         "menu_options": {
           "view_only": "Nur anzeigen",
           "view_and_switch": "Anzeigen und schalten",
-          "admin_login": "Konto automatisch anlegen lassen"
+          "admin_login": "Konto anlegen lassen (Admin nötig)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant legt es mit nur den nötigen Rechten an. Dafür ist einmal ein voller Administrator nötig, dessen Login nicht gespeichert wird."
@@ -218,7 +218,7 @@
       },
       "login_scope_admin": {
         "title": "Was darf Home Assistant?",
-        "description": "Home Assistant benutzt den Administrator `{account}` und speichert sein Passwort. Dieser Login darf auf der Firewall alles ändern.\n\nDu kannst diese Wahl später in den Optionen ändern.",
+        "description": "Home Assistant benutzt den Administrator `{account}` und speichert sein Passwort. Dieser Login darf auf der Firewall alles ändern.\n\nOb Home Assistant schalten darf, kannst du später in den Optionen ändern.",
         "menu_options": {
           "view_only": "Nur anzeigen",
           "view_and_switch": "Anzeigen und schalten"
@@ -226,11 +226,11 @@
       },
       "login_rights": {
         "title": "Dieses Konto darf nicht alles lesen",
-        "description": "Die Anmeldung mit `{account}` klappt. ✅ heißt: Das Konto darf es lesen. ❌ heißt: Es darf es nicht.\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch der Jugendschutz braucht ihn\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only), oder auf **Lesen + Schreiben** (Read-write), wenn Home Assistant dort auch schalten soll.\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
+        "description": "Die Anmeldung mit `{account}` klappt. ✅ darf das Konto lesen, ❌ darf es nicht lesen, ❓ ließ sich nicht prüfen:\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch für den Jugendschutz und das Sperren von Geräten nötig\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only) oder, wenn Home Assistant dort auch schalten soll, auf **Lesen + Schreiben** (Read-write).\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
         "menu_options": {
           "check_again": "Erneut prüfen",
-          "go_without": "Ohne die Bereiche mit ❌ weiter",
-          "admin_login": "Konto automatisch anlegen lassen",
+          "go_without": "Ohne ❌-Bereiche weiter",
+          "admin_login": "Konto anlegen lassen (Admin nötig)",
           "other_login": "Mit einem anderen Konto anmelden"
         },
         "menu_option_descriptions": {
@@ -239,10 +239,10 @@
       },
       "login_blind": {
         "title": "Dieses Konto darf nichts lesen",
-        "description": "Die Anmeldung mit `{account}` klappt, aber das Konto darf nichts lesen, was Home Assistant anzeigt. Ohne mindestens einen dieser Bereiche bliebe Home Assistant leer:\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch der Jugendschutz braucht ihn\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only), oder auf **Lesen + Schreiben** (Read-write), wenn Home Assistant dort auch schalten soll.\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
+        "description": "Die Anmeldung mit `{account}` klappt, aber das Konto darf nichts lesen, was Home Assistant anzeigt. Es braucht mindestens einen der ersten drei Bereiche:\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch für den Jugendschutz und das Sperren von Geräten nötig\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only) oder, wenn Home Assistant dort auch schalten soll, auf **Lesen + Schreiben** (Read-write).\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
         "menu_options": {
           "check_again": "Erneut prüfen",
-          "admin_login": "Konto automatisch anlegen lassen",
+          "admin_login": "Konto anlegen lassen (Admin nötig)",
           "other_login": "Mit einem anderen Konto anmelden"
         },
         "menu_option_descriptions": {
@@ -251,11 +251,11 @@
       },
       "login_still_closed": {
         "title": "Bereiche noch gesperrt",
-        "description": "Erneut geprüft: Die Firewall verweigert weiterhin die Bereiche mit ❌. Prüfe, ob du das Profil bearbeitet hast, das `{account}` zugewiesen ist, und ob es gespeichert ist.\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch der Jugendschutz braucht ihn\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only), oder auf **Lesen + Schreiben** (Read-write), wenn Home Assistant dort auch schalten soll.\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
+        "description": "Erneut geprüft: Die Firewall verweigert weiterhin die Bereiche mit ❌. Prüfe, ob du das Profil bearbeitet hast, das `{account}` zugewiesen ist, und ob es gespeichert ist. ❓ ließ sich nicht prüfen.\n\n- {firewall} **Regeln und Richtlinien (Rules and policies)**: Firewall-Regeln; Portweiterleitungen (optional)\n- {network} **Netzwerk (Network)**: Interfaces, DHCP-Server\n- {webfilter} **Web- & Inhaltsfilter (Web & content filter)**: Web-Filter-Richtlinien\n- {objects} **Objekte (Objects)**: Geräte aus MAC-Hosts (optional); auch für den Jugendschutz und das Sperren von Geräten nötig\n\nSo gibst du einen Bereich frei:\n\n1. Öffne auf der Firewall **Profile > Appliance-Zugriff** (Profiles > Device access) und bearbeite das Profil dieses Kontos.\n2. Stelle den Bereich auf **Nur Lesen** (Read-only) oder, wenn Home Assistant dort auch schalten soll, auf **Lesen + Schreiben** (Read-write).\n3. Speichere das Profil und wähle hier **Erneut prüfen**. Dieser Dialog kann offen bleiben.",
         "menu_options": {
           "check_again": "Erneut prüfen",
-          "go_without": "Ohne die Bereiche mit ❌ weiter",
-          "admin_login": "Konto automatisch anlegen lassen",
+          "go_without": "Ohne ❌-Bereiche weiter",
+          "admin_login": "Konto anlegen lassen (Admin nötig)",
           "other_login": "Mit einem anderen Konto anmelden"
         },
         "menu_option_descriptions": {
@@ -280,7 +280,7 @@
       },
       "admin_login": {
         "title": "Administrator-Login",
-        "description": "Einen vollen Administrator der Firewall unter {host} eingeben. Home Assistant benutzt diesen Login nur jetzt und speichert ihn nicht. Auf der nächsten Seite wird gewählt, was Home Assistant darf.",
+        "description": "Home Assistant legt auf der Firewall ein eigenes Konto an, das nur die nötigen Rechte hat. Gib dafür einen vollen Administrator der Firewall unter {host} ein. Dieser Login wird nur jetzt benutzt und nicht gespeichert. Auf der nächsten Seite wählst du, was Home Assistant darf.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -363,10 +363,10 @@
       "entry_removed": "Diese Firewall wurde aus Home Assistant entfernt, während der Dialog offen war. Home Assistant nimmt zurück, was der Dialog auf der Firewall angelegt hatte."
     },
     "create_entry": {
-      "kept_login": "Home Assistant ist mit {name} verbunden und benutzt das Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.",
-      "kept_login_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.",
-      "kept_login_partial": "Home Assistant ist mit {name} verbunden und benutzt das Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nBereiche, die das Konto nicht lesen darf, bleiben weg. Um einen zu ergänzen, gib ihn auf der Firewall frei und schalte dann seine Daten in den Optionen ein.",
-      "kept_login_partial_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nBereiche, die das Konto nicht lesen darf, bleiben weg. Um einen zu ergänzen, gib ihn auf der Firewall frei und schalte dann seine Daten in den Optionen ein.",
+      "kept_login": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.",
+      "kept_login_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.",
+      "kept_login_partial": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.",
+      "kept_login_partial_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.",
       "own_account": "Mit {name} über das Konto {account} verbunden. Der Administrator-Login wurde nicht gespeichert.\n\nUm festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
     },
     "progress": {

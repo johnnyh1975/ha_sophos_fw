@@ -182,11 +182,11 @@
       },
       "login_scope": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Le compte `{account}` peut lire tout ce dont Home Assistant a besoin. Home Assistant l'utilise tel quel et ne crée rien sur le pare-feu.\n\nPour effectuer des modifications, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
+        "description": "Le compte `{account}` peut lire tout ce dont Home Assistant a besoin. Home Assistant l'utilise tel quel et ne crée rien sur le pare-feu.\n\nPour commander, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
         "menu_options": {
           "view_only": "Uniquement consulter",
           "view_and_switch": "Consulter et commander",
-          "admin_login": "Créer un compte automatiquement"
+          "admin_login": "Créer un compte (admin requis)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant le crée avec les seuls droits nécessaires. Un administrateur complet est demandé une fois, et cet identifiant n'est pas enregistré."
@@ -194,11 +194,11 @@
       },
       "login_scope_partial": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Home Assistant utilise le compte `{account}` tel quel et ne crée rien sur le pare-feu. Les zones qu'il ne peut pas lire sont laissées de côté. Pour en ajouter une plus tard, ouvrez-la d'abord sur le pare-feu, puis activez ses données dans les options de l'intégration, sous **Données et intervalles**.\n\nPour effectuer des modifications, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
+        "description": "Home Assistant utilise le compte `{account}` tel quel et ne crée rien sur le pare-feu. Les zones qu'il ne peut pas lire sont laissées de côté. Pour en ajouter une plus tard, ouvrez-la d'abord sur le pare-feu, puis activez ses données dans les options de l'intégration, sous **Données et intervalles**.\n\nPour commander, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
         "menu_options": {
           "view_only": "Uniquement consulter",
           "view_and_switch": "Consulter et commander",
-          "admin_login": "Créer un compte automatiquement"
+          "admin_login": "Créer un compte (admin requis)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant le crée avec les seuls droits nécessaires. Un administrateur complet est demandé une fois, et cet identifiant n'est pas enregistré."
@@ -206,11 +206,11 @@
       },
       "login_scope_unknown": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Home Assistant n'a pas pu vérifier entièrement ce que le compte `{account}` peut lire. Vous pouvez continuer : s'il manque un droit, un message sous **Paramètres > Réparations** indique la zone. Home Assistant utilise le compte tel quel et ne crée rien sur le pare-feu.\n\nPour effectuer des modifications, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
+        "description": "Home Assistant n'a pas pu vérifier entièrement ce que le compte `{account}` peut lire. Vous pouvez continuer : s'il manque un droit lors de la lecture des données, un message sous **Paramètres > Réparations** indique la zone. Home Assistant utilise le compte tel quel et ne crée rien sur le pare-feu.\n\nPour commander, le compte a besoin de **Read-write** pour la zone. Home Assistant ne peut pas le vérifier sans modifier quelque chose : s'il manque le droit, la première tentative échoue et le message indique la zone. Vous pourrez changer ce choix plus tard dans les options.",
         "menu_options": {
           "view_only": "Uniquement consulter",
           "view_and_switch": "Consulter et commander",
-          "admin_login": "Créer un compte automatiquement"
+          "admin_login": "Créer un compte (admin requis)"
         },
         "menu_option_descriptions": {
           "admin_login": "Home Assistant le crée avec les seuls droits nécessaires. Un administrateur complet est demandé une fois, et cet identifiant n'est pas enregistré."
@@ -218,7 +218,7 @@
       },
       "login_scope_admin": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Home Assistant utilise l'administrateur `{account}` et enregistre son mot de passe. Cet identifiant peut tout modifier sur le pare-feu.\n\nVous pourrez changer ce choix plus tard dans les options.",
+        "description": "Home Assistant utilise l'administrateur `{account}` et enregistre son mot de passe. Cet identifiant peut tout modifier sur le pare-feu.\n\nVous pourrez changer plus tard dans les options si Home Assistant peut effectuer des modifications.",
         "menu_options": {
           "view_only": "Uniquement consulter",
           "view_and_switch": "Consulter et commander"
@@ -226,11 +226,11 @@
       },
       "login_rights": {
         "title": "Ce compte ne peut pas tout lire",
-        "description": "La connexion avec `{account}` fonctionne. ✅ indique ce que le compte peut lire, ❌ ce qu'il ne peut pas lire :\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; le contrôle parental en a aussi besoin\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
+        "description": "La connexion avec `{account}` fonctionne. ✅ le compte peut le lire, ❌ il ne peut pas, ❓ n'a pas pu être vérifié :\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; aussi pour le contrôle parental et le blocage d'appareils\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
         "menu_options": {
           "check_again": "Vérifier de nouveau",
-          "go_without": "Continuer sans les zones marquées ❌",
-          "admin_login": "Créer un compte automatiquement",
+          "go_without": "Continuer sans les zones ❌",
+          "admin_login": "Créer un compte (admin requis)",
           "other_login": "Se connecter avec un autre compte"
         },
         "menu_option_descriptions": {
@@ -239,10 +239,10 @@
       },
       "login_blind": {
         "title": "Ce compte ne peut rien lire",
-        "description": "La connexion avec `{account}` fonctionne, mais le compte ne peut rien lire de ce que Home Assistant affiche. Sans au moins une de ces zones, Home Assistant resterait vide :\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; le contrôle parental en a aussi besoin\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
+        "description": "La connexion avec `{account}` fonctionne, mais le compte ne peut rien lire de ce que Home Assistant affiche. Il lui faut au moins une des trois premières zones :\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; aussi pour le contrôle parental et le blocage d'appareils\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
         "menu_options": {
           "check_again": "Vérifier de nouveau",
-          "admin_login": "Créer un compte automatiquement",
+          "admin_login": "Créer un compte (admin requis)",
           "other_login": "Se connecter avec un autre compte"
         },
         "menu_option_descriptions": {
@@ -251,11 +251,11 @@
       },
       "login_still_closed": {
         "title": "Zones encore fermées",
-        "description": "Vérifié de nouveau : le pare-feu refuse toujours les zones marquées ❌. Vérifiez que vous avez modifié le profil attribué à `{account}` et que vous l'avez enregistré.\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; le contrôle parental en a aussi besoin\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
+        "description": "Vérifié de nouveau : le pare-feu refuse toujours les zones marquées ❌. Vérifiez que vous avez modifié le profil attribué à `{account}` et que vous l'avez enregistré. ❓ n'a pas pu être vérifié.\n\n- {firewall} **Rules and policies** : règles de pare-feu ; redirections de ports (facultatif)\n- {network} **Network** : interfaces, serveurs DHCP\n- {webfilter} **Web & content filter** : politiques de filtrage web\n- {objects} **Objects** : appareils issus des hôtes MAC (facultatif) ; aussi pour le contrôle parental et le blocage d'appareils\n\nPour ouvrir une zone :\n\n1. Sur le pare-feu, ouvrez **Profiles > Device access** et modifiez le profil de ce compte.\n2. Réglez la zone sur **Read-only**, ou sur **Read-write** si Home Assistant doit aussi y effectuer des modifications.\n3. Enregistrez le profil, puis choisissez ici **Vérifier de nouveau**. Cette fenêtre peut rester ouverte.",
         "menu_options": {
           "check_again": "Vérifier de nouveau",
-          "go_without": "Continuer sans les zones marquées ❌",
-          "admin_login": "Créer un compte automatiquement",
+          "go_without": "Continuer sans les zones ❌",
+          "admin_login": "Créer un compte (admin requis)",
           "other_login": "Se connecter avec un autre compte"
         },
         "menu_option_descriptions": {
@@ -280,7 +280,7 @@
       },
       "admin_login": {
         "title": "Identifiant administrateur",
-        "description": "Saisissez un administrateur complet du pare-feu à {host}. Home Assistant n'utilise cet identifiant que maintenant et ne l'enregistre pas. À la page suivante, vous choisissez ce que Home Assistant peut faire.",
+        "description": "Home Assistant crée son propre compte sur le pare-feu, avec les seuls droits nécessaires. Pour cela, saisissez un administrateur complet du pare-feu à {host}. Cet identifiant n'est utilisé que maintenant et n'est pas enregistré. À la page suivante, vous choisissez ce que Home Assistant peut faire.",
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe"
@@ -363,10 +363,10 @@
       "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
     },
     "create_entry": {
-      "kept_login": "Home Assistant est connecté à {name} avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.",
-      "kept_login_switching": "Home Assistant est connecté à {name} avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.",
-      "kept_login_partial": "Home Assistant est connecté à {name} avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nLes zones que le compte ne peut pas lire sont laissées de côté. Pour en ajouter une, ouvrez-la sur le pare-feu, puis activez ses données dans les options.",
-      "kept_login_partial_switching": "Home Assistant est connecté à {name} avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nLes zones que le compte ne peut pas lire sont laissées de côté. Pour en ajouter une, ouvrez-la sur le pare-feu, puis activez ses données dans les options.",
+      "kept_login": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.",
+      "kept_login_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.",
+      "kept_login_partial": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.",
+      "kept_login_partial_switching": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl peut commander là où le compte a **Read-write**.\n\nCe que le compte ne peut pas lire est laissé de côté. Pour l'ajouter plus tard, réglez-le sur **Read-only** dans le profil du compte sur le pare-feu, puis activez ses données dans les options, sous **Données et intervalles**.",
       "own_account": "Connecté à {name} avec le compte {account}. L'identifiant d'administrateur n'a pas été enregistré.\n\nPour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
     },
     "progress": {

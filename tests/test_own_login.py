@@ -32,7 +32,7 @@ AREAS = {"Firewall": "firewall", "Objects": "objects", "Network": "network", "We
 MINE = {CONF_USERNAME: "mine", CONF_PASSWORD: "own-pass1"}
 ADMIN = {CONF_USERNAME: USERNAME, CONF_PASSWORD: PASSWORD}
 OTHER_CERTIFICATE = "7a" * 32
-READS, CLOSED, UNKNOWN = "✅", "❌", "❔"
+READS, CLOSED, UNKNOWN = "✅", "❌", "❓"
 
 pytestmark = pytest.mark.usefixtures("no_waiting")
 
@@ -407,4 +407,64 @@ async def test_the_page_with_the_list_can_stay_open(
     await _later(hass)
     result = await pick(hass, result, "check_again")
     assert result["step_id"] == "login_still_closed"
+    await close(hass, result)
+
+
+# ── Second review ────────────────────────────────────────────────────────────
+
+
+async def test_an_almost_administrator_is_not_kept(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """It may read the accounts, but not what creating one takes. The page said
+    that this login is not stored, so it goes back to it."""
+    _account(xml_api)
+    xml_api.records["AdministrationProfile"].append({
+        "Name": "Nearly", **dict.fromkeys(AREAS, "Read-Only"),
+        "Identity": {"AdministratorUsers": "Read-Only"},
+    })
+    xml_api.records["User"].append(
+        {"Name": "nearly", "Username": "nearly", "Password": "nearly-pass1", "Profile": "Nearly"}
+    )
+    result = await pick(hass, await login(hass, **MINE), "admin_login")
+    xml_api.fail_tags["AdministrationProfile"] = "599"
+    result = await next_page(hass, result, {"username": "nearly", "password": "nearly-pass1"})
+    assert result["step_id"] == "admin_login"
+    assert result["errors"] == {"base": "admin_needed"}
+    flow = _held(hass, result)
+    assert flow._connection["username"] == "mine"  # noqa: SLF001
+    assert "nearly-pass1" not in str(vars(flow))
+    xml_api.fail_tags.pop("AdministrationProfile")
+    result = await next_page(hass, result, ADMIN)
+    assert result["step_id"] == "scope"
+    await close(hass, result)
+
+
+@pytest.mark.usefixtures("full_admin")
+async def test_the_page_for_an_administrator_ends_with_its_login(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await login(hass)
+    _account(xml_api)
+    xml_api.certificate_sha256 = OTHER_CERTIFICATE
+    with patch(
+        "custom_components.sophos_firewall.certificate.async_read_fingerprint",
+        side_effect=SophosConnectionError("gone"),
+    ):
+        result = await next_page(hass, result, scope(way="admin"))
+    assert result["step_id"] == "user"
+    result = await next_page(hass, result, {**CONNECTION, **MINE})
+    result = await next_page(hass, result, {})
+    assert result["step_id"] == "login_scope"
+    await close(hass, result)
+
+
+async def test_not_without_everything_that_is_read_by_default(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """MAC hosts are off by default: with them alone, nothing would appear."""
+    _account(xml_api, "Firewall", "Network", "WebFilter")
+    result = await login(hass, **MINE)
+    assert _marked(result, READS) == {"objects"}
+    assert "go_without" not in result["menu_options"]
     await close(hass, result)
