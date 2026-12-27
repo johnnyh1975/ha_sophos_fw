@@ -923,11 +923,12 @@ class AccountSetupFlow(ConfigFlow):
         if provisioner is None:
             return self.async_abort(reason="setup_expired")
         version = None if self._work is None else self._work.admin.api_version
-        if not self._said_untested and version not in TESTED_API_VERSIONS:
+        # Without a version there is nothing to say, as in connection_check.py.
+        if not self._said_untested and version is not None and version not in TESTED_API_VERSIONS:
             self._said_untested = True
             return self.async_show_form(
                 step_id="untested", data_schema=vol.Schema({}),
-                description_placeholders={"version": version or "–"},
+                description_placeholders={"version": version},
             )
         if provisioner.plan.snmp_user is not None and not provisioner.outcome.snmp_works:
             return await self.async_step_snmp_missing()
