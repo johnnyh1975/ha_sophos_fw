@@ -157,9 +157,16 @@ what it will create:
   the firewall that sends its admin events to Home Assistant. Off by default.
   UDP or TLS and the port are under *Details*. What it brings:
   [syslog](#syslog).
+- **Receive NetFlow** adds a NetFlow server on the firewall that sends to Home
+  Assistant. Off by default. What it brings: [NetFlow](#netflow).
 - **Other ways:** without SNMP, with an account you made yourself, or with the
   administrator you entered. The last one stores its password and is not
   recommended.
+
+With syslog or NetFlow ticked, a page for each shows exactly what Home
+Assistant will add on the firewall. Nothing is written before you confirm it.
+
+<img src="images/setup-preview.png" alt="Preview: the NetFlow server to add, its address and port, and the servers that stay" width="450">
 
 Home Assistant then creates, checks and uses:
 
@@ -178,7 +185,8 @@ restart of Home Assistant in the middle of the setup left behind.
 
 If SNMP does not answer, you can finish without it. Home Assistant then takes
 back the SNMP user and its other changes for SNMP, and keeps the account. The
-same goes for syslog, if no line arrives.
+same goes for syslog, if no line arrives, and for NetFlow, if its server could
+not be added.
 
 The account can log in only from Home Assistant's IPv4 address. If Home
 Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
@@ -575,6 +583,39 @@ on the firewall as well.
 script. The setup itself has only run against the simulated firewall, and of the
 failed sign-ins only one over the API has been seen as a real line.
 
+### NetFlow
+
+⚗️ The firewall can report its connections to Home Assistant as NetFlow. **So
+far, Home Assistant only shows whether it arrives**, in the sensor *NetFlow
+reception*. It does not evaluate or store the connections. Off by default.
+
+**The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
+later the same page under *⋮ → Reconfigure*.
+
+The firewall keeps all its NetFlow servers in one list, five at most. Home
+Assistant writes the whole list, with your other servers unchanged, and only if
+it is still what the preview showed. Don't change the list in the web admin
+console meanwhile: a change saved in between would be overwritten.
+
+**By hand:**
+
+1. *Configure → NetFlow*: turn on *Receive NetFlow* and choose the port, 2055 by
+   default. It must differ from the syslog port. Then *Save and close*.
+2. On the firewall, under **Administration → NetFlow configuration**, add a
+   server with Home Assistant's IP address and that port.
+
+**Only firewall rules with *Log firewall traffic* ticked send NetFlow.** Home
+Assistant does not change any rule. After an hour without NetFlow the sensor
+turns off, and a repair notice says what to check.
+
+NetFlow is UDP and not encrypted. In a container, publish the port. If the
+firewall sends from another address than the one you set up, enter it under
+*Firewall's sender address*.
+
+⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
+script, and NetFlow v5 arrived afterwards. The setup itself has only run against
+the simulated firewall.
+
 ### Change the connection or the account
 
 *⋮ → Reconfigure* opens a menu. Entities and their history are kept.
@@ -897,6 +938,16 @@ events*. Over TLS, save it there once more: the firewall then connects at once.
 Home Assistant could not open the port, usually because another program uses it,
 or it has no IP address to accept lines from. The notice says which.
 
+**Repair notice "No NetFlow from …" or "NetFlow is not received from …"**
+As for syslog. On the firewall, check the server under *Administration → NetFlow
+configuration*, and that at least one rule that is used has *Log firewall
+traffic* ticked.
+
+**Repair notice "NetFlow servers are missing on the Sophos Firewall"**
+After a change by Home Assistant, the firewall no longer listed servers that were
+to stay. The notice names each with address and port. Check the list and add them
+again if you need them, then ignore the notice.
+
 **Repair notice "something no longer works after the update"**
 The firewall runs a new firmware and the check of the connection found something.
 Open *Configure → Check the connection*.
@@ -1032,8 +1083,9 @@ pause.
 
 1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
    integration and its account*. It asks for a full administrator and removes
-   the account, its profile, its SNMP user and its syslog server from the firewall, then this
-   firewall from Home Assistant. The SNMP agent and the zones stay as they are.
+   the account, its profile, its SNMP user and the syslog and NetFlow servers it
+   added from the firewall, then this firewall from Home Assistant. This can
+   take a minute or two. The SNMP agent and the zones stay as they are.
    Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
    integration's repair notices.
 2. Remove the integration in the Marketplace or HACS, or delete the

@@ -93,6 +93,7 @@ async def main(cert: Path, key: Path) -> None:
 
     api = FakeSophosApi()
     api.send_syslog = _Syslog()
+    api.netflow = [("Collector", "192.0.2.50", "2055")]  # somebody else's
     # Home Assistant runs on this machine, so it is in the zone of this port.
     api.client_address = "127.0.0.1"
     port = next(i for i in api.records["Interface"] if i["NetworkZone"] == "LAN")

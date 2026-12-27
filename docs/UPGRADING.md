@@ -49,6 +49,9 @@ firewall's device. It starts a backup with the settings stored on the firewall.
 **Failed sign-ins of administrators.** Nothing to do; off until you turn it on
 ([syslog](USER_GUIDE.md#syslog)).
 
+**NetFlow.** Nothing to do; off until you turn it on. So far it only shows whether
+it arrives ([NetFlow](USER_GUIDE.md#netflow)).
+
 ---
 
 ## To 1.5.0 (from 1.4.0)
