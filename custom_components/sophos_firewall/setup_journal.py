@@ -122,8 +122,15 @@ async def async_report_left(
         await JournalRecord(hass, host, text).finish(left)
 
 
-async def async_raise_leftovers(hass: HomeAssistant) -> None:
-    """Notices for what an earlier run left, unless the user ignored them."""
+async def async_raise_leftovers(
+    hass: HomeAssistant, stored: tuple[str, Objects] | None = None
+) -> None:
+    """Notices for what is left, unless the user ignored them.
+
+    What an account uses is left out, also in notices that are shown already:
+    they would tell the user to remove the account that works. ``stored`` is
+    (host, objects) of an account that is being stored just now.
+    """
     journal = _journal(hass)
     await journal.load()
     registry = ir.async_get(hass)
@@ -138,17 +145,26 @@ async def async_raise_leftovers(hass: HomeAssistant) -> None:
             if CONF_ACCOUNT in entry.data and entry.data[CONF_HOST] == record["host"]
             for item in account_objects(entry.data[CONF_ACCOUNT])
         ]
-        snmp_used = any(tag == XML_TAG_SNMP_USER for tag, _ in used)
+        if stored is not None and stored[0] == record["host"]:
+            used.extend(stored[1])
+        objects = [(tag, name) for tag, name in record["objects"]]
+        # The agent and the zone are needed if the SNMP user they were
+        # switched for is.
+        snmp_used = any(tag == XML_TAG_SNMP_USER and (tag, name) in used for tag, name in objects)
         left = [
-            (tag, name) for tag, name in record["objects"]
+            (tag, name) for tag, name in objects
             if (tag, name) not in used
             and not (snmp_used and tag in (XML_TAG_SNMP_AGENT, XML_TAG_ZONE))
         ]
         issue = registry.async_get_issue(DOMAIN, key)
         if not left or (issue is not None and issue.dismissed_version is not None):
             del journal.records[key]
+            ir.async_delete_issue(hass, DOMAIN, key)
             changed = True
         else:
+            if left != objects:
+                record["objects"] = [list(item) for item in left]
+                changed = True
             _raise(hass, key, record["host"], record["text"], left)
     if changed:
         await journal.save()

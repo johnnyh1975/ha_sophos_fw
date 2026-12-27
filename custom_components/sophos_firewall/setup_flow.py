@@ -74,7 +74,14 @@ from .provisioning import (
 )
 from .request_slot import request_slot, setup_slot
 from .rights import WriteFunction
-from .setup_journal import LEFT_OLD, LEFT_SETUP, JournalRecord, Objects
+from .setup_journal import (
+    LEFT_OLD,
+    LEFT_SETUP,
+    JournalRecord,
+    Objects,
+    account_objects,
+    async_raise_leftovers,
+)
 from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient, SophosError
 
@@ -84,6 +91,11 @@ _LOGGER = logging.getLogger(__name__)
 #: closed for good, and an administrator's password is still in memory. What
 #: was created is taken back.
 FORGOTTEN_AFTER = 15 * 60
+#: The same once the account is removed: the entry goes with the dialog.
+REMOVED_AFTER = 60
+
+#: Seconds until an entry is surely on the disk (Home Assistant waits one).
+ENTRY_SAVED_AFTER = 5
 
 #: Clean-ups under way, by host:port. A new look waits for them, or it would
 #: take names for used that are about to go.
@@ -156,11 +168,18 @@ class SetupWork:
             await self._record.finish(await self.provisioner.undo())
             self.provisioner = None
 
-    async def settle(self) -> None:
+    async def settle(self, account: Mapping[str, Any]) -> None:
         """The account is stored; a notice names what it doesn't need."""
+        # Home Assistant writes its entries a second later. Until then the
+        # record is all that would tell of the account after a power cut.
+        await asyncio.sleep(ENTRY_SAVED_AFTER)
         if self.provisioner is not None and self._record is not None:
             await self._record.finish(self.provisioner.leftovers)
             self.provisioner = None
+        # An earlier try may have left a notice with a name used now.
+        await async_raise_leftovers(
+            self._hass, (self.connection[CONF_HOST], account_objects(account))
+        )
 
     async def retire(self, objects: Objects) -> None:
         """Remove an account that is no longer used; name what stays.
@@ -258,6 +277,9 @@ class AccountSetupFlow(ConfigFlow):
         self._entered: dict[str, Any] = {}
         self._pending: dict[str, Any] = {}
         self._gone = False
+        # The entered login is the one Home Assistant will use: no hurry then,
+        # the user may be setting up SNMP on the firewall.
+        self._keeps_login = False
         self._work: SetupWork | None = None
         self._survey: Survey | None = None
         self._address: str | None = None
@@ -279,6 +301,11 @@ class AccountSetupFlow(ConfigFlow):
 
     def _existing_entry(self) -> ConfigEntry | None:
         """The entry that gets a new account, or None during the setup."""
+        raise NotImplementedError
+
+    def _outdated(self) -> str | None:
+        """Why the account can't be stored any more: the entries changed while
+        the dialog was open. A reason under ``abort``, or None."""
         raise NotImplementedError
 
     async def _async_switch_account(
@@ -343,6 +370,13 @@ class AccountSetupFlow(ConfigFlow):
         self._limit_waiting()
         return super().async_show_form(*args, **kwargs)
 
+    @callback
+    def async_show_progress_done(self, *, next_step_id: str) -> ConfigFlowResult:
+        """See ``async_show_form``: the next page comes only when the browser
+        asks for it, and that may be gone by now."""
+        self._limit_waiting()
+        return super().async_show_progress_done(next_step_id=next_step_id)
+
     def async_show_menu(self, *args: Any, **kwargs: Any) -> ConfigFlowResult:
         """See ``async_show_form``."""
         self._limit_waiting()
@@ -357,7 +391,7 @@ class AccountSetupFlow(ConfigFlow):
     @callback
     def _limit_waiting(self) -> None:
         self._stop_waiting()
-        if self._gone or not (
+        if self._gone or self._keeps_login or not (
             self._work or self._connection or self._entered or self._pending
         ):
             return
@@ -368,8 +402,11 @@ class AccountSetupFlow(ConfigFlow):
             self._async_give_up()
 
         self._forgotten = async_call_later(
-            self.hass, FORGOTTEN_AFTER, HassJob(forgotten, cancel_on_shutdown=True)
+            self.hass, self._forgotten_after(), HassJob(forgotten, cancel_on_shutdown=True)
         )
+
+    def _forgotten_after(self) -> float:
+        return FORGOTTEN_AFTER
 
     @callback
     def _async_give_up(self) -> None:
@@ -391,6 +428,9 @@ class AccountSetupFlow(ConfigFlow):
 
     async def _async_look(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """Start with a login that turned out to be a full administrator."""
+        if self._waiter is not None:  # sent twice
+            return await self.async_step_look()
+        self._keeps_login = False
         self._async_discard_work()
         if self._address is None:  # else it is the one the user entered
             self._address = await self.hass.async_add_executor_job(
@@ -441,6 +481,7 @@ class AccountSetupFlow(ConfigFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Use the entered login itself."""
+        self._keeps_login = True
         self._async_discard_work()
         return await self._async_keep_login()
 
@@ -718,6 +759,8 @@ class AccountSetupFlow(ConfigFlow):
         plan, outcome = provisioner.plan, provisioner.outcome
         if user_input is not None:
             existing = self._existing_entry()  # may end the dialog: before the rest
+            if (reason := self._outdated()) is not None:
+                return self.async_abort(reason=reason)
             data = {
                 **self._connection,
                 CONF_USERNAME: plan.account,
@@ -737,7 +780,7 @@ class AccountSetupFlow(ConfigFlow):
             assert work is not None
             if existing is not None:
                 return await self._async_switch_account(data, options, work)
-            async_clean_up(self.hass, work, work.settle())
+            async_clean_up(self.hass, work, work.settle(data[CONF_ACCOUNT]))
             return await self._async_account_ready(data, options)
         return self.async_show_form(
             step_id="done_rights" if outcome.missing else "done", data_schema=vol.Schema({}),

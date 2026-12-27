@@ -80,9 +80,11 @@ def _address(value: object) -> str | None:
     network can send lines in the firewall's name, and automations may put the
     attributes into messages and commands."""
     try:
-        return str(ipaddress.ip_address(str(value)))
+        address = ipaddress.ip_address(str(value))
     except ValueError:
         return None
+    # The scope of an IPv6 address ("fe80::1%…") may be any text.
+    return str(ipaddress.ip_address(address.packed))
 
 
 def _service(value: object) -> str | None:

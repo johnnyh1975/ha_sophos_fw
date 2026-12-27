@@ -480,7 +480,9 @@ def _async_clear_issues_when_disabled(hass: HomeAssistant, entry: SophosConfigEn
     @callback
     def _state_changed() -> None:
         if entry.disabled_by is not None:
-            async_clear_all_issues(hass, entry)
+            # Whether the user saw the certificate stays open: without this
+            # notice it counts as confirmed (config_flow.py).
+            async_clear_all_issues(hass, entry, keep=(ISSUE_CERTIFICATE_PINNED,))
 
     entry.async_on_state_change(_state_changed)
 

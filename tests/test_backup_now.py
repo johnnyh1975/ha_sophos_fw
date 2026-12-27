@@ -40,7 +40,7 @@ async def test_only_with_the_right(hass: HomeAssistant, xml_api: FakeSophosApi) 
     entry = make_entry(snmp_enabled=False, write_access=True)
     entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(entry, data={**entry.data, "account": {
-        "account_name": "homeassistant", "account_profile": "Home Assistant",
+        "account_name": entry.data["username"], "account_profile": "Home Assistant",
         "account_snmp_user": None, "functions": ["rules"],
     }})
     assert await hass.config_entries.async_setup(entry.entry_id)
