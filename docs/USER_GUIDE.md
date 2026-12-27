@@ -138,7 +138,7 @@ certificate has to be confirmed again after every renewal.
 ### Step 2: what Home Assistant may do
 
 **Applies to:** a login that is a full administrator. With an account you made
-yourself, the setup goes on with [SNMP](#step-3-snmp).
+yourself, go on with [the next section](#with-an-account-you-made-yourself).
 
 Home Assistant looks at the firewall, which can take a minute, and then shows
 what it will create:
@@ -182,6 +182,31 @@ SNMPv3 user ([#108](https://github.com/johnnyh1975/ha_sophos_fw/issues/108)).
 
 ⚗️ Each request of this step was measured on SFOS 22.0.1 MR-1 and 22.0.3; the
 dialog as a whole has only run against the simulated firewall.
+
+#### With an account you made yourself
+
+Home Assistant uses the account as it is and creates nothing on the firewall. It
+first checks what the account can read, which takes 10 to 30 seconds:
+
+- **It can read everything needed:** choose **View only** or **View and switch**.
+- **Some areas are closed:** a list marks each area with ✅ or ❌ (❓ if it could
+  not be checked) and says how to open one. Change the profile on the firewall,
+  then choose **Check again**; the dialog can stay open meanwhile. Or continue
+  without these areas.
+- **Nothing Home Assistant shows can be read:** open at least one of the first
+  three areas in the list, or log in with another account.
+
+From each of these pages you can also let Home Assistant create its own account,
+with a full administrator's login that is not stored.
+
+Areas you continue without are not read, and *Check the connection* doesn't
+count them as missing. To add one later, open it on the firewall first, then turn
+on its data under [Data and intervals](#data-and-intervals).
+
+What the account may change can't be checked without changing something. If the
+right is missing, the first attempt fails and the message names the area.
+
+⚗️ These pages have only run against the simulated firewall.
 
 ### Step 3: SNMP
 
