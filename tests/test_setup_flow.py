@@ -563,3 +563,11 @@ async def test_only_599_means_no_administrator(
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": "cannot_connect"}
     await close(hass, result)
+
+
+async def test_no_version_is_no_news(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """The check of the connection has nothing to say then either (#250)."""
+    xml_api.api_version = ""
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    assert result["step_id"] == "done"
+    await close(hass, result)

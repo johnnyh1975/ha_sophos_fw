@@ -1064,8 +1064,8 @@
       "description": "During a setup, Home Assistant made changes to the Sophos Firewall at {host} that it does not need. It could not take these back, for example because it was stopped or the firewall did not answer:\n\n{objects}\n\nSome of them may not be there. Remove or reset the others in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. Then ignore this message."
     },
     "full_admin": {
-      "title": "{title}: Home Assistant uses a full administrator",
-      "description": "The login stored for the Sophos Firewall at {host} may change everything on it. Home Assistant needs far less.\n\nIt can create its own account with only the needed rights: open the integration's menu, choose **Reconfigure**, then **Let Home Assistant create its own account**. It takes a few minutes, and entities and their history are kept.\n\nTo keep the administrator, ignore this message."
+      "title": "{title}: Home Assistant uses an account with far more rights than it needs",
+      "description": "The login stored for the Sophos Firewall at {host} has far more rights on it than Home Assistant needs, usually those of a full administrator.\n\nIt can create its own account with only the needed rights: open the integration's menu, choose **Reconfigure**, then **Let Home Assistant create its own account**. It takes a few minutes, and entities and their history are kept.\n\nTo keep this account, ignore this message."
     },
     "account_leftover": {
       "title": "An account Home Assistant no longer uses is still on the Sophos Firewall",
