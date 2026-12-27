@@ -30,7 +30,7 @@ import re
 import secrets
 import string
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -663,6 +663,10 @@ class Provisioner:
         self.created: list[tuple[str, str]] = []
         self._agent_switched = False
         self._opened_zone: str | None = None
+
+    def allow_zone(self, zone: str | None) -> None:
+        """Another zone for the next ``set_up_snmp``, picked by the user."""
+        self.plan = replace(self.plan, snmp_zone=zone)
 
     async def create_account(self) -> None:
         """Add the profile, read it back, add the account."""

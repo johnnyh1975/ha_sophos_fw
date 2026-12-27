@@ -27,6 +27,9 @@ from .conftest import CONNECTION, make_entry, setup_entry
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
 
+# The pages after a full administrator's login: test_setup_flow.py.
+pytestmark = pytest.mark.usefixtures("restricted_login")
+
 INTERVALS: dict[str, Any] = {
     "interval_realtime": 30, "interval_fast": 120, "interval_operative": 600,
     "interval_static": 1800,
@@ -185,11 +188,14 @@ async def test_setup_stores_every_polling_option(
     assert bool(snmp_keys) is (snmp == "snmp_v3")
 
 
-async def test_setup_logs_in_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    """Step 1 is one request: the hostname read is the connection test."""
+async def test_setup_with_a_restricted_login_reads_twice(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Whether it is a full administrator, which is also the connection test,
+    then the name of the firewall."""
     result = await _user_step(hass)
     assert result["type"] is FlowResultType.MENU
-    assert xml_api.requests == [("get", "AdminSettings")]
+    assert xml_api.requests == [("get", "User"), ("get", "AdminSettings")]
 
 
 async def test_snmp_menu_offers_v3_first(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
@@ -317,7 +323,6 @@ async def test_snmp_step_error_and_recovery(
     ("setup_fake", "error"),
     [
         (lambda api: setattr(api, "password", "other"), "invalid_auth"),
-        (lambda api: setattr(api, "access_code", "534"), "api_access_denied"),
         (lambda api: setattr(api, "exc", TimeoutError()), "cannot_connect"),
         (lambda api: setattr(api, "exc", _certificate_error()), "certificate_not_trusted"),
         (lambda api: setattr(api, "exc", RuntimeError("bug")), "unknown"),
@@ -335,6 +340,21 @@ async def test_user_step_errors_and_recovery(
     fresh = FakeSophosApi()
     xml_api.password, xml_api.access_code, xml_api.exc = fresh.password, None, None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CONNECTION)
+    assert result["step_id"] == "snmp"
+
+
+async def test_api_not_allowed_names_the_address_and_checks_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The most common first problem gets a page of its own; Submit tries again."""
+    xml_api.access_code = "534"
+    result = await _user_step(hass)
+    assert result["step_id"] == "api_blocked"
+    assert result["description_placeholders"] == {"host": HOST, "address": "192.0.2.10"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "api_blocked"
+    xml_api.access_code = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "snmp"
 
 

@@ -55,9 +55,19 @@ firewall's own certificate.
 
 - **Compare one fingerprint.** At the first start, the integration remembers
   the certificate the firewall presents and shows its SHA-256 fingerprint in
-  a repair notice, "certificate remembered". Compare it with the firewall
-  (web admin console, **Certificates**, the certificate of the admin
-  console), then ignore the notice. If it does not match, see
+  a repair notice, "certificate remembered". Compare it with the firewall,
+  then ignore the notice. Some versions show the fingerprint in the web admin
+  console under **Certificates**, at the certificate of the admin console:
+  22.0.1 does, 22.0.3 does not. If yours does not, open the web admin console
+  in a browser and look at the SHA-256 fingerprint in the certificate details
+  there, or run this on a computer in the firewall's network, not on this Home
+  Assistant:
+
+  ```bash
+  openssl s_client -connect <firewall>:4444 </dev/null | openssl x509 -noout -fingerprint -sha256
+  ```
+
+  If it does not match, see
   "certificate changed" in [Troubleshooting](USER_GUIDE.md#7-troubleshooting)
   ([#151](https://github.com/johnnyh1975/ha_sophos_fw/issues/151)).
 - **After renewing or replacing the firewall's certificate**, confirm the new

@@ -70,6 +70,7 @@ from .parental import (
     parental_items,
     parental_rule,
 )
+from .rights import WriteFunction, may_change
 from .sophos_client import SophosAPIError, SophosClient, SophosError, SophosWriteError
 
 # No limit here: SophosClient sends one request at a time anyway (its request
@@ -81,42 +82,47 @@ PARALLEL_UPDATES = 0
 _LOGGER = logging.getLogger(__name__)
 
 
+#: Switches by the prefix of their unique_id, and what they need to change.
+_FUNCTION_OF_FAMILY = {
+    "switch_fwrule_":    WriteFunction.RULES,
+    "switch_webfilter_": WriteFunction.WEB_FILTER,
+    "switch_wlan_":      WriteFunction.WIRELESS,
+    "switch_ipsec_":     WriteFunction.VPN,
+    "internet_access_":  WriteFunction.RULES,
+}
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SophosConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up switches — only when write access is enabled."""
-    if not entry.options.get(CONF_WRITE_ACCESS, False):
-        # Switches from a period with write access would otherwise linger as
-        # unavailable entities. Configuration-driven, so remove_all is safe.
-        for family in (
-            "switch_fwrule_", "switch_webfilter_", "switch_wlan_", "switch_ipsec_",
-            "internet_access_",
-        ):
+    # Switches from a period with write access would otherwise linger as
+    # unavailable entities. Configuration-driven, so remove_all is safe.
+    for family, function in _FUNCTION_OF_FAMILY.items():
+        if not may_change(entry, function):
             async_remove_stale_entities(hass, entry, "switch", family, (), remove_all=True)
+    if not entry.options.get(CONF_WRITE_ACCESS, False):
         async_check_rule(hass, entry, entry.runtime_data.xml)  # clears its issues
         return
 
     runtime = entry.runtime_data
     _setup_parental_control(hass, entry, async_add_entities)
+    families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
+        DynamicFamily("switch_fwrule_", EP_FIREWALL_RULES, _rule_items, SophosFirewallRuleSwitch),
+        DynamicFamily("switch_webfilter_", EP_WEB_FILTER, _policy_items, SophosWebFilterSwitch),
+        DynamicFamily("switch_wlan_", EP_WIRELESS, _wlan_items, SophosWirelessNetworkSwitch),
+    ]
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "switch", async_add_entities,
-        [
-            DynamicFamily(
-                "switch_fwrule_", EP_FIREWALL_RULES, _rule_items, SophosFirewallRuleSwitch
-            ),
-            DynamicFamily(
-                "switch_webfilter_", EP_WEB_FILTER, _policy_items, SophosWebFilterSwitch
-            ),
-            DynamicFamily(
-                "switch_wlan_", EP_WIRELESS, _wlan_items, SophosWirelessNetworkSwitch
-            ),
-        ],
+        [f for f in families if may_change(entry, _FUNCTION_OF_FAMILY[f.prefix])],
     )
     if (snmp := runtime.snmp) is None:
         # SNMP switched off: the IPsec switches have no state source left.
         async_remove_stale_entities(hass, entry, "switch", "switch_ipsec_", (), remove_all=True)
+        return
+    if not may_change(entry, WriteFunction.VPN):
         return
     client = runtime.xml.client
     # IPsec connections: state from the SNMP tunnel table, written through

@@ -13,8 +13,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from .const import (
+    CONF_ACCOUNT,
+    CONF_ACCOUNT_FUNCTIONS,
+    CONF_WRITE_ACCESS,
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
@@ -28,6 +32,9 @@ from .const import (
     XML_TAG_WIRELESS_STATUS,
     XML_TAG_ZONE,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +62,7 @@ WIRELESS = Area(
 VPN = Area(("VPN", "ConnectTunnel"), "VPN > Connect tunnel")
 
 #: Areas that have to be at least "Read-only" for everything the integration
-#: reads. WirelessNetworks and BackupRestore need no right of their own.
+#: reads.
 READ_AREAS = (RULES, OBJECTS, NETWORK, WEB_FILTER)
 
 #: Object type → area that opens it with "Read-only".
@@ -103,6 +110,22 @@ FUNCTION_OF_TAG = {
     XML_TAG_WIRELESS_STATUS: WriteFunction.WIRELESS,
     XML_TAG_IPSEC_ACTION:    WriteFunction.VPN,
 }
+
+
+def may_change(entry: ConfigEntry, function: WriteFunction) -> bool:
+    """Whether Home Assistant may change this kind of thing on the firewall.
+
+    *Allow changes*, and for an account the setup created also the right the
+    user gave it. Of an account made by hand the rights are not known; it is
+    asked, and a refused change names the area.
+    """
+    return entry.options.get(CONF_WRITE_ACCESS, False) and not lacks_right(entry, function)
+
+
+def lacks_right(entry: ConfigEntry, function: WriteFunction) -> bool:
+    """Whether the account the setup created was made without this right."""
+    account = entry.data.get(CONF_ACCOUNT)
+    return account is not None and function not in account[CONF_ACCOUNT_FUNCTIONS]
 
 
 def read_label(tag: str) -> str:

@@ -19,16 +19,20 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.sophos_firewall.certificate import format_fingerprint
+from custom_components.sophos_firewall.certificate import compare_command, format_fingerprint
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.issues import ISSUE_CERTIFICATE_PINNED, issue_id
 
 from .conftest import CONNECTION, make_entry, setup_entry
-from .fake_sophos import CERTIFICATE_SHA256, HOST, FakeSophosApi
+from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
+
+# The pages after a full administrator's login: test_setup_flow.py.
+pytestmark = pytest.mark.usefixtures("restricted_login")
 
 PIN = "certificate_sha256"
 NEW_CERTIFICATE = "7a" * 32
 SHOWN = format_fingerprint(CERTIFICATE_SHA256)
+COMMAND = compare_command(HOST, PORT)
 
 
 async def _submit_user(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[str, Any]:
@@ -50,6 +54,17 @@ def test_fingerprint_is_shown_as_sfos_shows_it() -> None:
     assert format_fingerprint("ab01" + "cd" * 30) == "AB:01:" + ":".join(["CD"] * 30)
 
 
+@pytest.mark.parametrize(
+    ("host", "address"), [("fw.example", "fw.example:4444"), ("fd00::1", "[fd00::1]:4444")]
+)
+def test_command_to_compare_the_certificate(host: str, address: str) -> None:
+    """For firewalls that don't show the fingerprint (SFOS 22.0.3)."""
+    assert compare_command(host, 4444) == (
+        f"openssl s_client -connect {address} </dev/null 2>/dev/null"
+        " | openssl x509 -noout -fingerprint -sha256"
+    )
+
+
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
 
@@ -59,7 +74,7 @@ async def test_setup_shows_the_certificate_before_any_login(
     result = await _submit_user(hass, CONNECTION)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "certificate"
-    assert result["description_placeholders"] == {"host": HOST, "fingerprint": SHOWN}
+    assert result["description_placeholders"] == {"host": HOST, "fingerprint": SHOWN, "command": COMMAND}
     assert xml_api.requests == []  # no credentials sent yet
     result = await _no_snmp(hass, await _configure(hass, result, {}))
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -281,7 +296,7 @@ async def test_old_entry_is_pinned_once_with_a_notice(
     issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id(ISSUE_CERTIFICATE_PINNED, entry))
     assert issue is not None
     assert issue.severity is ir.IssueSeverity.WARNING
-    assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN}
+    assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN, "command": COMMAND}
 
     ir.async_get(hass).async_delete(DOMAIN, issue.issue_id)
     await hass.config_entries.async_reload(entry.entry_id)
@@ -343,7 +358,7 @@ async def test_update_from_a_beta_hides_the_address_of_the_stored_notice(
     ir.async_create_issue(
         hass, DOMAIN, notice, is_fixable=False, is_persistent=True,
         severity=ir.IssueSeverity.WARNING, translation_key=ISSUE_CERTIFICATE_PINNED,
-        translation_placeholders={"title": HOST, "host": HOST, "fingerprint": SHOWN},
+        translation_placeholders={"title": HOST, "host": HOST, "fingerprint": SHOWN, "command": COMMAND},
     )
     ir.async_ignore_issue(hass, DOMAIN, notice, True)
     await setup_entry(hass, entry)
@@ -370,7 +385,7 @@ async def test_notice_survives_a_restart(
     assert issue is not None
     assert issue.active
     assert (issue.dismissed_version is not None) is ignored
-    assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN}
+    assert issue.translation_placeholders == {"title": HOST, "host": HOST, "fingerprint": SHOWN, "command": COMMAND}
     assert xml_api.certificate_reads == 1
 
 
