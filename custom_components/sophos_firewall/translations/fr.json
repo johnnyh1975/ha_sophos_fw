@@ -374,7 +374,7 @@
       },
       "syslog_off": {
         "title": "Désactiver syslog, aussi sur le pare-feu",
-        "description": "Valider supprime du pare-feu à {host} le serveur syslog `{server}` ajouté par Home Assistant, avec son autorité de certification s'il en a une. Home Assistant cesse ensuite de recevoir syslog ; tout le reste demeure tel quel.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "description": "**Valider** supprime du pare-feu à {host} le serveur syslog `{server}` ajouté par Home Assistant, avec son autorité de certification s'il en a une. Home Assistant cesse ensuite de recevoir syslog ; tout le reste demeure tel quel.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe"
@@ -382,7 +382,7 @@
       },
       "netflow_off": {
         "title": "Désactiver NetFlow, aussi sur le pare-feu",
-        "description": "Valider supprime du pare-feu à {host} le serveur NetFlow `{server}` ajouté par Home Assistant. Home Assistant cesse ensuite de recevoir NetFlow ; tout le reste demeure tel quel. Ne modifiez pas la liste des serveurs NetFlow dans la console web avant la fin.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "description": "**Valider** supprime du pare-feu à {host} le serveur NetFlow `{server}` ajouté par Home Assistant. Home Assistant cesse ensuite de recevoir NetFlow ; tout le reste demeure tel quel. Ne modifiez pas la liste des serveurs NetFlow dans la console web avant la fin.\n\nSaisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe"
@@ -468,6 +468,7 @@
       "syslog_off_done": "Syslog est désactivé et son serveur est supprimé du pare-feu.",
       "netflow_off_done": "NetFlow est désactivé et son serveur est supprimé du pare-feu.",
       "server_left": "Home Assistant ne le reçoit plus, mais un élément n'a pas pu être supprimé du pare-feu. Un message sous Paramètres > Réparations le nomme.",
+      "nothing_switched_off": "Rien n'a été désactivé : les réglages ont changé pendant que cette boîte de dialogue était ouverte. Vérifiez-les de nouveau.",
       "already_in_progress": "La configuration de ce pare-feu est déjà ouverte dans une autre boîte de dialogue. Terminez-la ou fermez-la d'abord.",
       "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
     },
@@ -489,7 +490,7 @@
       "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes.",
       "set_up_netflow": "Ajout du serveur NetFlow. Cela peut prendre quelques minutes.",
       "take_back_snmp": "Annulation de l'utilisateur SNMP et des modifications pour SNMP.",
-      "switch_off": "Suppression du serveur du pare-feu. Cela peut prendre une à deux minutes."
+      "switch_off": "Suppression du serveur du pare-feu. Cela peut prendre une à deux minutes. Vous pouvez fermer cette boîte de dialogue ; la suppression continue."
     }
   },
   "options": {
@@ -830,13 +831,13 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Configurer sur le pare-feu et dans Home Assistant",
+          "syslog_firewall": "Configurer, aussi sur le pare-feu",
           "syslog_off": "Désactiver, aussi sur le pare-feu",
           "syslog_here": "Seulement dans Home Assistant",
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Ajoute le serveur ou modifie le nôtre, après un aperçu. Home Assistant reçoit un nouveau compte à lui à la place de l'identifiant actuel. Demande une fois un administrateur. Aussi sous Reconfigurer dans le menu ⋮.",
+          "syslog_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Home Assistant reçoit aussi un nouveau compte. Demande une fois un administrateur.",
           "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "syslog_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
@@ -875,13 +876,13 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Configurer sur le pare-feu et dans Home Assistant",
+          "netflow_firewall": "Configurer, aussi sur le pare-feu",
           "netflow_off": "Désactiver, aussi sur le pare-feu",
           "netflow_here": "Seulement dans Home Assistant",
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Ajoute le serveur ou modifie le nôtre, après un aperçu. Home Assistant reçoit un nouveau compte à lui à la place de l'identifiant actuel. Demande une fois un administrateur. Aussi sous Reconfigurer dans le menu ⋮.",
+          "netflow_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Home Assistant reçoit aussi un nouveau compte. Demande une fois un administrateur.",
           "netflow_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "netflow_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
@@ -903,11 +904,11 @@
       },
       "use_reconfigure": {
         "title": "Continuer sous Reconfigurer",
-        "description": "Ce Home Assistant ne peut pas ouvrir ces pages d'ici. Valider revient au menu ; choisissez-y **Enregistrer et fermer**. Ouvrez ensuite le menu ⋮ à côté de l'engrenage de ce pare-feu, choisissez **Reconfigurer**, puis **{entry}**."
+        "description": "Ces pages ne peuvent pas être ouvertes d'ici. **Valider** revient au menu ; choisissez-y **Enregistrer et fermer**. Ouvrez ensuite le menu ⋮ à côté de l'engrenage de ce pare-feu, choisissez **Reconfigurer**, puis **{entry}**."
       },
       "save_first": {
         "title": "Enregistrer d'abord vos modifications ?",
-        "description": "Les pages suivantes appartiennent à un autre dialogue. Vos modifications dans **{pages}** sont enregistrées maintenant et restent, même si vous annulez là-bas.",
+        "description": "Pour continuer, vos modifications dans **{pages}** doivent être enregistrées. Elles restent enregistrées même si vous annulez aux pages suivantes.",
         "menu_options": {
           "save_and_go_on": "Enregistrer et continuer",
           "back": "Retour"
@@ -1411,8 +1412,8 @@
       "description": "L'identifiant enregistré pour le Sophos Firewall à {host} y a bien plus de droits que nécessaire pour Home Assistant, en général ceux d'un administrateur complet.\n\nIl peut créer son propre compte avec les seuls droits nécessaires : ouvrez le menu de l'intégration, choisissez **Reconfigurer**, puis **Laisser Home Assistant créer son propre compte**. Cela prend quelques minutes ; les entités et leur historique sont conservés.\n\nPour garder ce compte, ignorez ce message."
     },
     "account_leftover": {
-      "title": "Un compte que Home Assistant n'utilise plus est encore sur le Sophos Firewall",
-      "description": "Home Assistant a créé ces objets sur le Sophos Firewall à {host} et n'en a plus besoin :\n\n{objects}\n\nSupprimez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Supprimez le compte avant son profil. Ignorez ensuite ce message."
+      "title": "Le Sophos Firewall contient encore un élément que Home Assistant n'utilise plus",
+      "description": "Home Assistant a créé ces objets sur le Sophos Firewall à {host} et n'en a plus besoin :\n\n{objects}\n\nSupprimez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Si un compte figure dans la liste, supprimez-le avant son profil. Ignorez ensuite ce message."
     },
     "netflow_servers_lost": {
       "title": "Des serveurs NetFlow manquent sur le Sophos Firewall",

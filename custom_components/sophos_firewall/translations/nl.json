@@ -374,7 +374,7 @@
       },
       "syslog_off": {
         "title": "Syslog uitschakelen, ook op de firewall",
-        "description": "Verzend verwijdert de syslogserver `{server}` die Home Assistant heeft toegevoegd, met zijn certificeringsinstantie als hij die heeft, van de firewall op {host}. Daarna ontvangt Home Assistant geen syslog meer; al het andere blijft zoals het is.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "description": "**Verzend** verwijdert de syslogserver `{server}` die Home Assistant heeft toegevoegd, met zijn certificeringsinstantie als hij die heeft, van de firewall op {host}. Daarna ontvangt Home Assistant geen syslog meer; al het andere blijft zoals het is.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
@@ -382,7 +382,7 @@
       },
       "netflow_off": {
         "title": "NetFlow uitschakelen, ook op de firewall",
-        "description": "Verzend verwijdert de NetFlow-server `{server}` die Home Assistant heeft toegevoegd van de firewall op {host}. Daarna ontvangt Home Assistant geen NetFlow meer; al het andere blijft zoals het is. Wijzig de lijst met NetFlow-servers tot die tijd niet in de webconsole.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "description": "**Verzend** verwijdert de NetFlow-server `{server}` die Home Assistant heeft toegevoegd van de firewall op {host}. Daarna ontvangt Home Assistant geen NetFlow meer; al het andere blijft zoals het is. Wijzig de lijst met NetFlow-servers tot die tijd niet in de webconsole.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
@@ -468,6 +468,7 @@
       "syslog_off_done": "Syslog staat uit en de server ervoor is van de firewall verwijderd.",
       "netflow_off_done": "NetFlow staat uit en de server ervoor is van de firewall verwijderd.",
       "server_left": "Home Assistant ontvangt het niet meer, maar iets kon niet van de firewall worden verwijderd. Een melding onder Instellingen > Reparaties noemt het.",
+      "nothing_switched_off": "Er is niets uitgeschakeld: de instellingen zijn gewijzigd terwijl dit venster open was. Bekijk ze opnieuw.",
       "already_in_progress": "De installatie van deze firewall is al geopend in een ander venster. Rond dat eerst af of sluit het.",
       "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt."
     },
@@ -489,7 +490,7 @@
       "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren.",
       "set_up_netflow": "De NetFlow-server wordt toegevoegd. Dat kan een paar minuten duren.",
       "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt.",
-      "switch_off": "De server wordt van de firewall verwijderd. Dat kan een of twee minuten duren."
+      "switch_off": "De server wordt van de firewall verwijderd. Dat kan een of twee minuten duren. Je kunt dit venster sluiten; het verwijderen gaat door."
     }
   },
   "options": {
@@ -830,13 +831,13 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Instellen op de firewall en in Home Assistant",
+          "syslog_firewall": "Instellen, ook op de firewall",
           "syslog_off": "Uitschakelen, ook op de firewall",
           "syslog_here": "Alleen in Home Assistant",
           "back": "Terug"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Voegt de server toe of wijzigt de onze, na een voorbeeld. Home Assistant krijgt een nieuw eigen account in plaats van de huidige login. Vraagt eenmalig om een beheerder. Ook onder Herconfigureer in het menu ⋮.",
+          "syslog_firewall": "Voegt de server toe, of wijzigt de server die Home Assistant heeft toegevoegd, na een voorbeeld. Home Assistant krijgt ook een nieuw account. Vraagt eenmalig om een beheerder.",
           "syslog_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "syslog_here": "In- of uitschakelen of de poort wijzigen. De server op de firewall blijft zoals hij is.",
           "back": "Naar het optiemenu; er verandert niets."
@@ -875,13 +876,13 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Instellen op de firewall en in Home Assistant",
+          "netflow_firewall": "Instellen, ook op de firewall",
           "netflow_off": "Uitschakelen, ook op de firewall",
           "netflow_here": "Alleen in Home Assistant",
           "back": "Terug"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Voegt de server toe of wijzigt de onze, na een voorbeeld. Home Assistant krijgt een nieuw eigen account in plaats van de huidige login. Vraagt eenmalig om een beheerder. Ook onder Herconfigureer in het menu ⋮.",
+          "netflow_firewall": "Voegt de server toe, of wijzigt de server die Home Assistant heeft toegevoegd, na een voorbeeld. Home Assistant krijgt ook een nieuw account. Vraagt eenmalig om een beheerder.",
           "netflow_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "netflow_here": "In- of uitschakelen of de poort wijzigen. De server op de firewall blijft zoals hij is.",
           "back": "Naar het optiemenu; er verandert niets."
@@ -903,11 +904,11 @@
       },
       "use_reconfigure": {
         "title": "Verder onder Herconfigureer",
-        "description": "Deze Home Assistant kan deze pagina's niet vanaf hier openen. Verzend gaat terug naar het menu; kies daar **Opslaan en sluiten**. Open daarna het menu ⋮ naast het tandwiel van deze firewall, kies **Herconfigureer** en daar **{entry}**."
+        "description": "Deze pagina's kunnen niet vanaf hier worden geopend. **Verzend** gaat terug naar het menu; kies daar **Opslaan en sluiten**. Open daarna het menu ⋮ naast het tandwiel van deze firewall, kies **Herconfigureer** en daar **{entry}**."
       },
       "save_first": {
         "title": "Eerst je wijzigingen opslaan?",
-        "description": "De volgende pagina's horen bij een ander dialoogvenster. Je wijzigingen bij **{pages}** worden nu opgeslagen en blijven, ook als je daar annuleert.",
+        "description": "Om door te gaan moeten je wijzigingen bij **{pages}** worden opgeslagen. Ze blijven opgeslagen, ook als je op de volgende pagina's annuleert.",
         "menu_options": {
           "save_and_go_on": "Opslaan en doorgaan",
           "back": "Terug"
@@ -1411,8 +1412,8 @@
       "description": "De login die voor de Sophos Firewall op {host} is opgeslagen, heeft daar veel meer rechten dan Home Assistant nodig heeft, meestal die van een volledige beheerder.\n\nHet kan een eigen account aanmaken met alleen de benodigde rechten: open het menu van de integratie, kies **Herconfigureer** en daarna **Home Assistant een eigen account laten aanmaken**. Dit duurt een paar minuten; entiteiten en hun geschiedenis blijven behouden.\n\nWil je dit account houden, negeer dan deze melding."
     },
     "account_leftover": {
-      "title": "Op de Sophos Firewall staat nog een account dat Home Assistant niet meer gebruikt",
-      "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Verwijder het account vóór het profiel. Negeer daarna deze melding."
+      "title": "Op de Sophos Firewall staat nog iets dat Home Assistant niet meer gebruikt",
+      "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Staat er een account in de lijst, verwijder dat dan vóór het profiel. Negeer daarna deze melding."
     },
     "netflow_servers_lost": {
       "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",

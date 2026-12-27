@@ -538,7 +538,7 @@ def next_flow(monkeypatch: pytest.MonkeyPatch) -> None:
 async def from_the_options(
     hass: HomeAssistant, entry: ConfigEntry, page: str, way: str = "firewall"
 ) -> Any:
-    """Options > page > "Set up on the firewall and in Home Assistant"."""
+    """Options > page > "Set up, also on the firewall"."""
     options = hass.config_entries.options
     result = await options.async_init(entry.entry_id)
     for step in ("write_access", page, f"{page}_{way}"):
@@ -746,34 +746,64 @@ async def test_a_wrong_login_switches_nothing_off(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("deleted", [False, True])
-async def test_the_entry_changes_while_the_server_goes(
-    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender,
-    monkeypatch: pytest.MonkeyPatch, deleted: bool,
+async def test_deleting_the_entry_while_the_server_goes(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Another dialog stored a new server, or the entry is gone."""
+    """The notice names the account, not the server that is just going."""
     entry = await own_entry(hass)
     retire = setup_flow.SetupWork.retire
 
     async def meanwhile(self: Any, *args: Any) -> Any:
-        left = await retire(self, *args)
-        if deleted:
-            await hass.config_entries.async_remove(entry.entry_id)
-        else:
-            hass.config_entries.async_update_entry(entry, data={
-                **entry.data, "account": {**entry.data["account"], "syslog_server": "Newer"}
-            })
-        return left
+        await hass.config_entries.async_remove(entry.entry_id)
+        return await retire(self, *args)
 
     monkeypatch.setattr(setup_flow.SetupWork, "retire", meanwhile)
     result = await start_reconfigure(hass, entry, "syslog_off")
     await next_page(hass, result, {"username": "admin", "password": PASSWORD})
     await hass.async_block_till_done(wait_background_tasks=True)
-    if deleted:
-        assert not hass.config_entries.async_entries(DOMAIN)
-        return
-    assert entry.options["syslog_enabled"] is True
-    assert entry.data["account"]["syslog_server"] == "Newer"
+    assert not made(xml_api)
+    [objects] = leftovers(hass)
+    assert "homeassistant" in objects
+    assert "Log settings" not in objects
+    assert "Certificate" not in objects
+
+
+async def test_nothing_is_said_to_be_off_when_it_is_not(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """Another dialog let go of the server since this page was opened."""
+    entry = await own_entry(hass, "udp")
+    server = made(xml_api)
+    result = await start_reconfigure(hass, entry, "syslog_off")
+    hass.config_entries.async_update_entry(
+        entry, data={k: v for k, v in entry.data.items() if k != "account"}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "nothing_switched_off"
+    assert made(xml_api) == server
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_older_last_page_does_not_bring_syslog_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """It built on the server that another dialog removed meanwhile."""
+    entry = await own_entry(hass, "udp")
+    older = await change(hass, entry, syslog=True, details={
+        **ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": PORT
+    })
+    assert older["step_id"] == "done"
+    result = await start_reconfigure(hass, entry, "syslog_off")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "syslog_off_done"
+    result = await next_page(hass, older, {})
+    assert result["reason"] == "setup_expired"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["syslog_enabled"] is False
+    assert "syslog_server" not in entry.data["account"]
+    assert not made(xml_api)
+    assert not leftovers(hass)
     await hass.config_entries.async_unload(entry.entry_id)
 
 

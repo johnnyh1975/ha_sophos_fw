@@ -412,8 +412,14 @@ async def async_abandon(work: SetupWork, running: asyncio.Task[Any] | None) -> N
     await work.undo()
 
 
+@callback
+def running_clean_ups(hass: HomeAssistant, work: SetupWork) -> set[asyncio.Task[None]]:
+    """What still changes this firewall apart from any dialog."""
+    return set(hass.data.get(_CLEANUPS, {}).get(work.firewall, ()))
+
+
 async def _survey_when_clean(hass: HomeAssistant, work: SetupWork, address: str | None) -> Survey:
-    if cleanups := set(hass.data.get(_CLEANUPS, {}).get(work.firewall, ())):
+    if cleanups := running_clean_ups(hass, work):
         await asyncio.wait(cleanups)
     return await survey(work.admin, address)
 
@@ -1267,6 +1273,19 @@ class AccountSetupFlow(ConfigFlow):
         """None for a new setup; account_flow.py knows the user of today."""
         return None
 
+    def _reuses_a_removed_server(self, plan: Plan, outcome: Outcome) -> bool:
+        """Another dialog removed a server of ours that this one built on."""
+        account = self._own_account_data()
+        syslog = plan.syslog is not None and outcome.syslog_works and (
+            outcome.syslog_server == plan.syslog.replaces
+            and account.get(CONF_ACCOUNT_SYSLOG_SERVER) != outcome.syslog_server
+        )
+        netflow = plan.netflow is not None and outcome.netflow_server is not None and (
+            plan.netflow.keeps
+            and account.get(CONF_ACCOUNT_NETFLOW_SERVER) != outcome.netflow_server.label
+        )
+        return syslog or netflow
+
     def _kept_server(self, kind: str) -> str | None:
         """As for SNMP: the server of today that stays."""
         return None
@@ -1284,6 +1303,8 @@ class AccountSetupFlow(ConfigFlow):
             existing = self._existing_entry()  # may end the dialog: before the rest
             if (reason := self._outdated()) is not None:
                 return self.async_abort(reason=reason)
+            if self._reuses_a_removed_server(plan, outcome):
+                return self.async_abort(reason="setup_expired")
             data = {
                 **self._connection,
                 CONF_USERNAME: plan.account,

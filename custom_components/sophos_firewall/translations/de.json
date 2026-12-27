@@ -374,7 +374,7 @@
       },
       "syslog_off": {
         "title": "Syslog ausschalten, auch auf der Firewall",
-        "description": "OK entfernt den Syslog-Server `{server}`, den Home Assistant angelegt hat, und seine Zertifizierungsstelle, falls er eine hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein Syslog mehr; alles andere bleibt, wie es ist.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
+        "description": "**OK** entfernt den Syslog-Server `{server}`, den Home Assistant angelegt hat, und seine Zertifizierungsstelle, falls er eine hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein Syslog mehr; alles andere bleibt, wie es ist.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -382,7 +382,7 @@
       },
       "netflow_off": {
         "title": "NetFlow ausschalten, auch auf der Firewall",
-        "description": "OK entfernt den NetFlow-Server `{server}`, den Home Assistant angelegt hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein NetFlow mehr; alles andere bleibt, wie es ist. Ändere bis dahin die Liste der NetFlow-Server nicht in der Web-Oberfläche der Firewall.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
+        "description": "**OK** entfernt den NetFlow-Server `{server}`, den Home Assistant angelegt hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein NetFlow mehr; alles andere bleibt, wie es ist. Ändere bis dahin die Liste der NetFlow-Server nicht in der Weboberfläche der Firewall.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -468,6 +468,7 @@
       "syslog_off_done": "Syslog ist aus, und der Server dafür ist von der Firewall entfernt.",
       "netflow_off_done": "NetFlow ist aus, und der Server dafür ist von der Firewall entfernt.",
       "server_left": "Home Assistant empfängt nichts mehr davon, aber etwas ließ sich nicht von der Firewall entfernen. Eine Meldung unter Einstellungen > Reparaturen nennt es.",
+      "nothing_switched_off": "Es wurde nichts ausgeschaltet: Die Einstellungen haben sich geändert, während dieser Dialog offen war. Sieh sie dir noch einmal an.",
       "already_in_progress": "Die Einrichtung dieser Firewall ist schon in einem anderen Dialog offen. Zuerst diesen abschließen oder schließen.",
       "entry_removed": "Diese Firewall wurde aus Home Assistant entfernt, während der Dialog offen war. Home Assistant nimmt zurück, was der Dialog auf der Firewall angelegt hatte."
     },
@@ -489,7 +490,7 @@
       "set_up_syslog": "Syslog wird eingerichtet, Home Assistant wartet auf die erste Zeile. Das kann zwei Minuten dauern.",
       "set_up_netflow": "Der NetFlow-Server wird angelegt. Das kann einige Minuten dauern.",
       "take_back_snmp": "SNMP-Benutzer und Änderungen für SNMP werden zurückgenommen.",
-      "switch_off": "Der Server wird von der Firewall entfernt. Das kann ein bis zwei Minuten dauern."
+      "switch_off": "Der Server wird von der Firewall entfernt. Das kann ein bis zwei Minuten dauern. Du kannst diesen Dialog schließen; das Entfernen läuft weiter."
     }
   },
   "options": {
@@ -830,13 +831,13 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Auf der Firewall und in Home Assistant einrichten",
+          "syslog_firewall": "Einrichten, auch auf der Firewall",
           "syslog_off": "Ausschalten, auch auf der Firewall",
           "syslog_here": "Nur in Home Assistant",
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Legt den Server an oder ändert unseren, nach einer Vorschau. Home Assistant bekommt dabei ein neues eigenes Konto statt des bisherigen Logins. Fragt einmal nach einem Administrator. Auch unter „Neu konfigurieren“ im Menü ⋮.",
+          "syslog_firewall": "Legt den Server an oder ändert den, den Home Assistant angelegt hat, nach einer Vorschau. Home Assistant bekommt dabei auch ein neues Konto. Fragt einmal nach einem Administrator.",
           "syslog_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "syslog_here": "Ein- und ausschalten oder den Port ändern. Der Server auf der Firewall bleibt, wie er ist.",
           "back": "Zum Optionsmenü; nichts wird geändert."
@@ -875,13 +876,13 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Auf der Firewall und in Home Assistant einrichten",
+          "netflow_firewall": "Einrichten, auch auf der Firewall",
           "netflow_off": "Ausschalten, auch auf der Firewall",
           "netflow_here": "Nur in Home Assistant",
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Legt den Server an oder ändert unseren, nach einer Vorschau. Home Assistant bekommt dabei ein neues eigenes Konto statt des bisherigen Logins. Fragt einmal nach einem Administrator. Auch unter „Neu konfigurieren“ im Menü ⋮.",
+          "netflow_firewall": "Legt den Server an oder ändert den, den Home Assistant angelegt hat, nach einer Vorschau. Home Assistant bekommt dabei auch ein neues Konto. Fragt einmal nach einem Administrator.",
           "netflow_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "netflow_here": "Ein- und ausschalten oder den Port ändern. Der Server auf der Firewall bleibt, wie er ist.",
           "back": "Zum Optionsmenü; nichts wird geändert."
@@ -903,11 +904,11 @@
       },
       "use_reconfigure": {
         "title": "Weiter unter „Neu konfigurieren“",
-        "description": "Dieses Home Assistant kann diese Seiten nicht von hier aus öffnen. OK führt zurück zum Menü; wähle dort **Speichern und schließen**. Öffne dann das Menü ⋮ neben dem Zahnrad dieser Firewall, wähle **Neu konfigurieren** und dort **{entry}**."
+        "description": "Diese Seiten lassen sich nicht von hier aus öffnen. **OK** führt zurück zum Menü; wähle dort **Speichern und schließen**. Öffne dann das Menü ⋮ neben dem Zahnrad dieser Firewall, wähle **Neu konfigurieren** und dort **{entry}**."
       },
       "save_first": {
         "title": "Zuerst deine Änderungen speichern?",
-        "description": "Die nächsten Seiten gehören zu einem anderen Dialog. Deine Änderungen bei **{pages}** werden jetzt gespeichert und bleiben, auch wenn du dort abbrichst.",
+        "description": "Um fortzufahren, müssen deine Änderungen bei **{pages}** gespeichert werden. Sie bleiben gespeichert, auch wenn du auf den nächsten Seiten abbrichst.",
         "menu_options": {
           "save_and_go_on": "Speichern und weiter",
           "back": "Zurück"
@@ -1411,8 +1412,8 @@
       "description": "Der für die Sophos Firewall unter {host} gespeicherte Login hat dort viel mehr Rechte, als Home Assistant braucht, meist die eines vollen Administrators.\n\nEs kann sich ein eigenes Konto anlegen, das nur die nötigen Rechte hat: im Menü der Integration **Neu konfigurieren** und dann **Home Assistant ein eigenes Konto anlegen lassen** wählen. Das dauert ein paar Minuten, Entitäten und ihre Historie bleiben erhalten.\n\nSoll das Konto bleiben, diese Meldung ignorieren."
     },
     "account_leftover": {
-      "title": "Auf der Sophos Firewall ist noch ein Konto, das Home Assistant nicht mehr benutzt",
-      "description": "Home Assistant hat diese Objekte auf der Sophos Firewall unter {host} angelegt und braucht sie nicht mehr:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Das Konto vor seinem Profil entfernen. Danach diese Meldung ignorieren."
+      "title": "Auf der Sophos Firewall ist noch etwas, das Home Assistant nicht mehr benutzt",
+      "description": "Home Assistant hat diese Objekte auf der Sophos Firewall unter {host} angelegt und braucht sie nicht mehr:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Steht ein Konto in der Liste, dieses vor seinem Profil entfernen. Danach diese Meldung ignorieren."
     },
     "netflow_servers_lost": {
       "title": "Auf der Sophos Firewall fehlen NetFlow-Server",
