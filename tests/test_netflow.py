@@ -228,7 +228,7 @@ async def test_the_port_of_another_receiver(hass: HomeAssistant, entry: MockConf
     receiver = await async_start_syslog(hass, other)
     assert receiver is not None
     assert await async_test_port(entry, SYSLOG_PORT, HOST) == {
-        "netflow_port": "syslog_port_used_by_other"
+        "netflow_port": "port_used_twice"
     }
     await receiver.async_close()
     assert DOMAIN

@@ -262,7 +262,7 @@ async def test_the_syslog_servers_cannot_be_read(
     result = await login(hass)
     xml_api.broken_gets = {"SyslogServers"}
     result = await next_page(hass, result, syslog_scope())
-    assert (result["step_id"], result["errors"]) == ("scope", {"base": "cannot_connect"})
+    assert (result["step_id"], result["errors"]) == ("scope", {"base": "servers_unreadable"})
     assert not [op for op, _ in xml_api.requests if op != "get"]
     xml_api.broken_gets = set()
     xml_api.send_syslog = None

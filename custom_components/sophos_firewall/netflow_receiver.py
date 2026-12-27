@@ -41,6 +41,7 @@ from .issues import (
     async_raise_issue,
 )
 from .syslog_receiver import OpenPort, Receiver, async_source, port_errors
+from .syslog_receiver import owner as syslog_owner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ SILENT_AFTER: Final = 3600.0
 
 def owner(entry: ConfigEntry) -> str:
     """The subscription's name in the library's statistics and conflicts."""
-    return f"{DOMAIN}.{entry.entry_id}.netflow"
+    return f"{syslog_owner(entry)}.netflow"
 
 
 async def _async_open(port: int, subscription: asnf.Subscription) -> OpenPort:
@@ -123,6 +124,8 @@ async def async_test_port(entry: ConfigEntry | None, port: int, source: str) -> 
     except ListenerConflictError as err:
         if entry is not None and err.owners == (owner(entry),):
             return {}
+        if entry is not None and err.owners == (syslog_owner(entry),):
+            return {CONF_NETFLOW_PORT: "port_used_twice"}
         return {fields[field]: key for field, key in port_errors(err).items()}
     except AioSyslogNetflowError as err:
         return {fields[field]: key for field, key in port_errors(err).items()}

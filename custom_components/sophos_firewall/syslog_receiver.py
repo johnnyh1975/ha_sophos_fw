@@ -350,6 +350,8 @@ async def async_test_port(
             f"{DOMAIN}.port_test", [source], lambda batch: None, parser=parsers.SOPHOS_SFOS
         ))
     except ListenerConflictError as err:
+        if err.owners == (f"{owner(entry)}.netflow",):
+            return {CONF_SYSLOG_PORT: "port_used_twice"}
         return {} if err.owners == (owner(entry),) else port_errors(err)
     except AioSyslogNetflowError as err:
         return port_errors(err)

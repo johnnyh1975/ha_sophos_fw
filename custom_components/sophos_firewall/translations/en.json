@@ -168,7 +168,7 @@
       },
       "preview_syslog": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
         "menu_options": {
           "write": "Write this to the firewall",
           "preview_netflow": "Continue to NetFlow",
@@ -179,7 +179,7 @@
       },
       "preview_syslog_tls": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
         "menu_options": {
           "write": "Write this to the firewall",
           "preview_netflow": "Continue to NetFlow",
@@ -190,7 +190,7 @@
       },
       "preview_netflow": {
         "title": "Add this NetFlow server?",
-        "description": "Home Assistant adds this to the firewall:\n\n- NetFlow server `{name}` under **Administration > NetFlow configuration**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n\nServers there today that stay: {others}\n\nThe firewall keeps all of them in one list, so Home Assistant writes the whole list, with the others unchanged. Compare them with the web admin console. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.\n\nOnly firewall rules with **Log firewall traffic** ticked send NetFlow; Home Assistant does not change any rule.",
+        "description": "Home Assistant adds this to the firewall:\n\n- NetFlow server `{name}` under **Administration > NetFlow configuration**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n\nServers there today that stay: {others}\n\nThe firewall keeps all of them in one list, so Home Assistant writes the whole list, with the others unchanged. Compare them with the web admin console. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.\n\nOnly firewall rules with **Log firewall traffic** ticked send NetFlow; Home Assistant does not change any rule. The sensor **NetFlow reception** shows whether it arrives.",
         "menu_options": {
           "write": "Write this to the firewall",
           "scope": "Back to the choices",
@@ -351,7 +351,10 @@
       "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
       "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
-      "port_used_twice": "Syslog and NetFlow need different ports."
+      "port_used_twice": "Syslog and NetFlow need different ports.",
+      "servers_unreadable": "The firewall answers, but its list of syslog or NetFlow servers could not be read without doubt, so nothing was written. Try again, or go on without them. The Home Assistant log has the details.",
+      "netflow_server_exists": "A NetFlow server on the firewall already sends to Home Assistant at this port. Choose another port, or set up without NetFlow and turn it on in the integration's options afterwards.",
+      "netflow_servers_full": "The firewall already has five NetFlow servers, its limit. Remove one there under Administration > NetFlow configuration, or go on without NetFlow."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -777,7 +780,7 @@
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
       "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
-      "port_used_twice": "Syslog and NetFlow need different ports."
+      "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -1263,7 +1266,7 @@
     },
     "netflow_silent": {
       "title": "No NetFlow from {title}",
-      "description": "The firewall has sent no NetFlow to port {port} for more than {minutes} minutes.\n\nOn the firewall, check the server under **Administration > NetFlow configuration**: it needs Home Assistant's IP address and port {port}. Only firewall rules with **Log firewall traffic** ticked send NetFlow. If you no longer want NetFlow, turn it off in the integration's options."
+      "description": "The firewall has sent no NetFlow to port {port} for more than {minutes} minutes.\n\nOn the firewall, check the server under **Administration > NetFlow configuration**: it needs Home Assistant's IP address and port {port}. Only firewall rules with **Log firewall traffic** ticked send NetFlow. If Home Assistant runs in a container, UDP port {port} must be published. If the firewall sends from another address than the one set up, enter that in the integration's options under **NetFlow**. If you no longer want NetFlow, turn it off in the integration's options."
     },
     "netflow_port_unavailable": {
       "title": "NetFlow is not received from {title}",

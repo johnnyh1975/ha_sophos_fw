@@ -61,8 +61,8 @@ from .netflow_servers import (
     NetflowServer,
     NetflowServers,
     body as netflow_body,
+    is_applied,
     parse as parse_netflow,
-    same as same_netflow,
     with_server,
     without_server,
 )
@@ -106,6 +106,8 @@ LOGIN_RETRY_AFTER = 5.0
 NAME_ATTEMPTS = 3
 
 _OK_READ_CODES = frozenset({"", "526"})  # 526: record does not exist
+#: Seconds until an empty list of NetFlow servers is asked for again.
+NETFLOW_ASK_AGAIN = 5.0
 #: Types whose names decide what is created and removed: an answer without
 #: them is an error, not "none there". Other types may be unknown to a model.
 _MUST_ANSWER = frozenset({XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER})
@@ -225,6 +227,8 @@ class SyslogPlan:
     name: str
     #: The server of an earlier setup: it goes once the new one is in use.
     replaces: str | None = None
+    #: Or it stays, because it is just what is wanted; then nothing is written.
+    keeps: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,18 +260,23 @@ def kept_server(
 class NetflowPlan:
     """A NetFlow server on the firewall that sends to Home Assistant (#125)."""
 
-    port: int
-    #: Its name on the firewall, as the preview showed it.
-    name: str
-    #: The server of an earlier setup: it goes once the new one is there.
-    replaces: str | None = None
+    #: As the preview showed it, or the one of an earlier setup that stays.
+    server: NetflowServer
+    #: It stays: nothing is written.
+    keeps: bool = False
+    #: The list as the preview showed it.
+    seen: NetflowServers = ()
 
 
-def kept_netflow(plan: NetflowPlan, address: str, servers: NetflowServers) -> bool:
-    """Whether our own server of an earlier setup is just what is wanted."""
-    return plan.replaces is not None and (
-        NetflowServer(plan.replaces, address, str(plan.port)) in servers
-    )
+def plan_netflow(
+    address: str, port: int, servers: NetflowServers, ours: str | None
+) -> NetflowPlan:
+    """``ours``: the label of the server of an earlier setup."""
+    for server in servers:
+        if server.label == ours and (server.address, server.port) == (address, str(port)):
+            return NetflowPlan(server, keeps=True, seen=servers)
+    name = free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
+    return NetflowPlan(NetflowServer(name, address, str(port)), seen=servers)
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +321,7 @@ class Outcome:
     #: The same for NetFlow. "Works": the firewall has the server; whether
     #: NetFlow arrives depends on its rules, and a sensor tells.
     netflow_works: bool = False
-    netflow_server: str | None = None
+    netflow_server: NetflowServer | None = None
     netflow_error: str | None = None
     netflow_port_error: str | None = None
 
@@ -497,8 +506,7 @@ class SophosAdminClient(SophosClient):
     async def exists(self, tag: str, name: str) -> bool:
         """Whether the firewall has an object of this type with this name."""
         if tag == XML_TAG_NETFLOW:
-            servers = await self.netflow_servers()
-            return name.casefold() in {server.name.casefold() for server in servers}
+            return name in {server.label for server in await self.netflow_servers()}
         _, records = await self.get_many(tag)
         return name.casefold() in _names(records[tag])
 
@@ -585,7 +593,7 @@ class SophosAdminClient(SophosClient):
 
     async def netflow_servers(self, *, slot_held: bool = False) -> NetflowServers:
         """The NetFlow servers; an error unless the answer is beyond doubt."""
-        for _ in range(2):
+        for pause in (NETFLOW_ASK_AGAIN, 0):
             _, records = await self.get_many(XML_TAG_NETFLOW, slot_held=slot_held)
             found = records[XML_TAG_NETFLOW]
             if len(found) > 1:
@@ -593,7 +601,9 @@ class SophosAdminClient(SophosClient):
             if found:
                 return parse_netflow(found[0])
             # An empty list is an answer without the record (netflow_servers.py).
-            # All others would be lost if that were a mistake: ask again.
+            # All others would be lost if that were a mistake: ask again, a
+            # little later.
+            await asyncio.sleep(pause)
         return ()
 
     async def change_netflow(
@@ -608,11 +618,11 @@ class SophosAdminClient(SophosClient):
         async with self._semaphore:
             today = await self.netflow_servers(slot_held=True)
             wanted = change(today)
-            if same_netflow(today, wanted):
+            if wanted == today:
                 return
 
             async def applied() -> bool:
-                return same_netflow(await self.netflow_servers(slot_held=True), wanted)
+                return is_applied(await self.netflow_servers(slot_held=True), today, wanted)
 
             if before is not None:
                 await before()
@@ -630,11 +640,20 @@ class SophosAdminClient(SophosClient):
                 return
             except SophosWriteError as err:  # believed only after looking, see add()
                 refused = err
-            if await applied():
+            now = await self.netflow_servers(slot_held=True)
+            if is_applied(now, today, wanted):
                 return
+            if lost := [server.label for server in wanted if server in today and server not in now]:
+                # Never seen. Not written once more: the firewall just showed
+                # that it does something else with the list.
+                _LOGGER.error("NetFlow servers missing on the firewall now: %s", ", ".join(lost))
+                raise SophosWriteError(
+                    "these NetFlow servers are missing on the firewall now, please add them again "
+                    f"under Administration > NetFlow configuration: {', '.join(lost)}",
+                    code="not_applied",
+                )
             raise refused or SophosWriteError(
-                "The NetFlow servers on the firewall are not what was sent; please check them "
-                "under Administration > NetFlow configuration", code="not_applied",
+                "the firewall did not change its NetFlow servers", code="not_applied"
             )
 
     async def shows_up(self, tag: str, name: str) -> bool:
@@ -794,11 +813,6 @@ async def syslog_servers(client: SophosAdminClient) -> tuple[SyslogServer, ...]:
 
 
 def syslog_server_name(servers: Collection[SyslogServer]) -> str:
-    """A name none of them has."""
-    return free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
-
-
-def netflow_server_name(servers: NetflowServers) -> str:
     """A name none of them has."""
     return free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
 
@@ -1185,6 +1199,10 @@ class Provisioner:
             # The line that has to come is this one's.
             outcome.syslog_server = kept.name
             return
+        if plan.keeps:
+            raise SophosAPIError(
+                f"the syslog server {plan.replaces!r} on the firewall is not as it was"
+            )
         for server in servers:
             if server.name != plan.replaces and (server.address, server.port) == (
                 self.plan.address, str(plan.port)
@@ -1256,27 +1274,28 @@ class Provisioner:
         outcome.netflow_works = False
         outcome.netflow_server = outcome.netflow_error = outcome.netflow_port_error = None
         await self._remove_created((XML_TAG_NETFLOW,))
-        if (key := await self._test_netflow(plan.port)) is not None:
+        if (key := await self._test_netflow(int(plan.server.port))) is not None:
             outcome.netflow_port_error = key
             return
         try:
-            outcome.netflow_server = await self._add_netflow_server(plan)
-            outcome.netflow_works = True
+            await self._add_netflow_server(plan)
+            outcome.netflow_server, outcome.netflow_works = plan.server, True
         except SophosError as err:
             _LOGGER.warning("NetFlow could not be set up on the firewall: %s", err)
             outcome.netflow_error = str(err)
             await self._remove_created((XML_TAG_NETFLOW,))
 
-    async def _add_netflow_server(self, plan: NetflowPlan) -> str:
-        """Returns the name of the server in use."""
-        address, kept = self.plan.address, False
-        item = (XML_TAG_NETFLOW, plan.name)
+    async def _add_netflow_server(self, plan: NetflowPlan) -> None:
+        item = (XML_TAG_NETFLOW, plan.server.label)
 
         def change(servers: NetflowServers) -> NetflowServers:
-            nonlocal kept
-            if kept := kept_netflow(plan, address, servers):
-                return servers
-            return with_server(servers, NetflowServer(plan.name, address, str(plan.port)))
+            # Only what the user saw is written; another try shows the new list.
+            needed = (plan.server,) if plan.keeps else plan.seen
+            if gone := [server.label for server in needed if server not in servers]:
+                raise SophosAPIError(
+                    f"the list on the firewall has changed, it lacks {', '.join(gone)}"
+                )
+            return servers if plan.keeps else with_server(servers, plan.server)
 
         async def before() -> None:
             self.created.append(item)
@@ -1289,7 +1308,6 @@ class Provisioner:
             self._unseen.discard(item)
             raise
         self._unseen.discard(item)
-        return plan.replaces if kept and plan.replaces is not None else plan.name
 
     async def close_syslog_port(self) -> None:
         """Stop listening."""
@@ -1333,7 +1351,10 @@ class Provisioner:
                 (XML_TAG_CA, outcome.syslog_ca or ""),
             }
         if outcome.netflow_works:
-            needed.add((XML_TAG_NETFLOW, outcome.netflow_server or ""))
+            needed.add((
+                XML_TAG_NETFLOW,
+                "" if outcome.netflow_server is None else outcome.netflow_server.label,
+            ))
         if plan.snmp_user is not None:
             needed.add((XML_TAG_SNMP_USER, plan.snmp_user))
             return [

@@ -301,8 +301,9 @@ class ExistingAccountFlow(AccountSetupFlow):
             })
         if CONF_ACCOUNT_NETFLOW_SERVER in account:
             changed.update({
-                k: options[k]
-                for k in (CONF_NETFLOW_ENABLED, CONF_NETFLOW_PORT, CONF_NETFLOW_SOURCE)
+                CONF_NETFLOW_ENABLED: True, CONF_NETFLOW_PORT: options[CONF_NETFLOW_PORT],
+                # The firewall may send from another address than its host's.
+                CONF_NETFLOW_SOURCE: entry.options.get(CONF_NETFLOW_SOURCE, ""),
             })
         else:
             retired = [item for item in retired if item[0] != XML_TAG_NETFLOW]

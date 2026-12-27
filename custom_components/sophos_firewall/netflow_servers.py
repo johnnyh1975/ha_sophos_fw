@@ -11,12 +11,13 @@
 - For an empty list the answer to a <Get> has no <NetFlowConfiguration>.
 
 So adding or removing one server means writing all others back. Whatever
-can't be read without doubt is therefore an error, never "none there".
+can't be read without doubt is therefore an error, never "none there". What a
+<Get> answers while somebody else changes the list is not measured.
 """
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 from dataclasses import astuple, dataclass
 
 from .const import XML_TAG_NETFLOW
@@ -35,6 +36,12 @@ class NetflowServer:
     address: str
     port: str
 
+    @property
+    def label(self) -> str:
+        """All of it, for the account and the notices: a server of this name
+        that sends elsewhere is not ours."""
+        return f"{self.name} ({self.address}:{self.port})"
+
 
 NetflowServers = tuple[NetflowServer, ...]
 
@@ -42,15 +49,24 @@ NetflowServers = tuple[NetflowServer, ...]
 def parse(record: ET.Element) -> NetflowServers:
     """The servers in a record, whichever way they are laid out."""
     columns = [[(e.text or "").strip() for e in record.iter(field)] for field in _FIELDS]
-    known = {XML_TAG_NETFLOW, "Server", "Status", *_FIELDS}
+    known = {XML_TAG_NETFLOW, "Server", *_FIELDS}
     rows = list(zip(*columns, strict=False))
+    # An empty list has no record at all, so one without servers is unclear too.
     if (
-        len({len(column) for column in columns}) != 1
+        not rows or len({len(column) for column in columns}) != 1
         or any(elem.tag not in known for elem in record.iter())
         or not all(all(row) for row in rows)
     ):
         raise SophosAPIError("The NetFlow servers on the firewall can't be read without doubt")
     return tuple(NetflowServer(*row) for row in rows)
+
+
+class NoPlaceError(SophosAPIError):
+    """The list can't take the server. ``reason``: the key of the form error."""
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 def body(servers: Iterable[NetflowServer]) -> str:
@@ -69,20 +85,25 @@ def with_server(servers: NetflowServers, new: NetflowServer) -> NetflowServers:
         if server.name.casefold() == new.name.casefold():
             raise SophosAPIError(f"the firewall has a NetFlow server {new.name!r} by now")
         if (server.address, server.port) == (new.address, new.port):
-            raise SophosAPIError(
+            raise NoPlaceError(
+                "netflow_server_exists",
                 f"the NetFlow server {server.name!r} on the firewall already sends to "
-                f"{new.address}, port {new.port}"
+                f"{new.address}, port {new.port}",
             )
     if len(servers) >= MAX_SERVERS:
-        raise SophosAPIError(f"the firewall already has {MAX_SERVERS} NetFlow servers, its limit")
+        raise NoPlaceError(
+            "netflow_servers_full",
+            f"the firewall already has {MAX_SERVERS} NetFlow servers, its limit",
+        )
     return (*servers, new)
 
 
-def without_server(servers: NetflowServers, name: str) -> NetflowServers:
-    """The list without this server."""
-    return tuple(server for server in servers if server.name.casefold() != name.casefold())
+def without_server(servers: NetflowServers, label: str) -> NetflowServers:
+    """The list without this very server (see ``NetflowServer.label``)."""
+    return tuple(server for server in servers if server.label != label)
 
 
-def same(one: Collection[NetflowServer], other: Collection[NetflowServer]) -> bool:
-    """Whether two lists have the same servers; the order means nothing."""
-    return sorted(map(astuple, one)) == sorted(map(astuple, other))
+def is_applied(now: NetflowServers, before: NetflowServers, wanted: NetflowServers) -> bool:
+    """Whether a change arrived. Servers that somebody else added meanwhile
+    don't matter."""
+    return set(wanted) <= set(now) and not (set(before) - set(wanted)) & set(now)

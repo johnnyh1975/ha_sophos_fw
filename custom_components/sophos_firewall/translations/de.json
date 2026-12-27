@@ -168,7 +168,7 @@
       },
       "preview_syslog": {
         "title": "Diesen Syslog-Server anlegen?",
-        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
+        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Wird ein bestehendes Konto geändert, ersetzt der neue Server dessen bisherigen. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
           "preview_netflow": "Weiter zu NetFlow",
@@ -179,7 +179,7 @@
       },
       "preview_syslog_tls": {
         "title": "Diesen Syslog-Server anlegen?",
-        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Zertifizierungsstelle `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, nur für diesen Server erstellt\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
+        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Zertifizierungsstelle `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, nur für diesen Server erstellt\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Wird ein bestehendes Konto geändert, ersetzt der neue Server dessen bisherigen. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
           "preview_netflow": "Weiter zu NetFlow",
@@ -190,7 +190,7 @@
       },
       "preview_netflow": {
         "title": "Diesen NetFlow-Server anlegen?",
-        "description": "Home Assistant legt auf der Firewall an:\n\n- NetFlow-Server `{name}` unter **Administration > NetFlow configuration**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n\nHeute vorhandene Server, die bleiben: {others}\n\nDie Firewall führt alle in einer Liste. Home Assistant schreibt deshalb die ganze Liste, die anderen unverändert. Bitte mit der Web-Oberfläche der Firewall vergleichen. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.\n\nNur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow; Home Assistant ändert keine Regel.",
+        "description": "Home Assistant legt auf der Firewall an:\n\n- NetFlow-Server `{name}` unter **Administration > NetFlow configuration**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n\nHeute vorhandene Server, die bleiben: {others}\n\nDie Firewall führt alle in einer Liste. Home Assistant schreibt deshalb die ganze Liste, die anderen unverändert. Bitte mit der Web-Oberfläche der Firewall vergleichen. Wird ein bestehendes Konto geändert, ersetzt der neue Server dessen bisherigen. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.\n\nNur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow; Home Assistant ändert keine Regel. Der Sensor **NetFlow-Empfang** zeigt, ob er ankommt.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
           "scope": "Zurück zur Auswahl",
@@ -351,7 +351,10 @@
       "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
       "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
-      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports."
+      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports.",
+      "servers_unreadable": "Die Firewall antwortet, aber ihre Liste der Syslog- oder NetFlow-Server ließ sich nicht zweifelsfrei lesen. Deshalb wurde nichts geschrieben. Bitte erneut versuchen oder ohne sie fortfahren. Einzelheiten stehen im Protokoll von Home Assistant.",
+      "netflow_server_exists": "Ein NetFlow-Server auf der Firewall sendet bereits an diesen Port von Home Assistant. Bitte einen anderen Port wählen oder ohne NetFlow einrichten und es danach in den Optionen der Integration einschalten.",
+      "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow configuration einen entfernen oder ohne NetFlow fortfahren."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -777,7 +780,7 @@
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
       "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
-      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports."
+      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -1263,7 +1266,7 @@
     },
     "netflow_silent": {
       "title": "Kein NetFlow von {title}",
-      "description": "Die Firewall hat seit über {minutes} Minuten keinen NetFlow an Port {port} gesendet.\n\nAuf der Firewall unter **Administration > NetFlow configuration** den Server prüfen: Er braucht die IP-Adresse von Home Assistant und Port {port}. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Wird NetFlow nicht mehr gebraucht, lässt er sich in den Optionen der Integration ausschalten."
+      "description": "Die Firewall hat seit über {minutes} Minuten keinen NetFlow an Port {port} gesendet.\n\nAuf der Firewall unter **Administration > NetFlow configuration** den Server prüfen: Er braucht die IP-Adresse von Home Assistant und Port {port}. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Läuft Home Assistant in einem Container, muss der UDP-Port {port} freigegeben sein. Sendet die Firewall von einer anderen Adresse als der eingerichteten, gehört diese in die Optionen der Integration unter **NetFlow**. Wird NetFlow nicht mehr gebraucht, lässt er sich in den Optionen der Integration ausschalten."
     },
     "netflow_port_unavailable": {
       "title": "Kein NetFlow-Empfang von {title}",
