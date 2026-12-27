@@ -7,6 +7,7 @@ connects when the server is saved, not again when the connection is lost.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import socket
 import ssl
@@ -30,7 +31,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from yarl import URL
 
-from custom_components.sophos_firewall import provisioning, setup_flow, syslog_receiver
+from custom_components.sophos_firewall import config_flow, provisioning, setup_flow, syslog_receiver
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
 from custom_components.sophos_firewall.syslog_receiver import (
@@ -606,6 +607,47 @@ async def test_an_older_home_assistant_names_the_way(
     result = await options.async_configure(result["flow_id"], {})
     assert result["step_id"] == "init"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_reconfigure_that_does_not_start_loses_no_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, next_flow: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page names the way, and the menu still has the other changes."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+
+    async def refused(self: Any, user_input: Any = None) -> Any:
+        return self.async_abort(reason="setup_expired")
+
+    monkeypatch.setattr(config_flow.SophosFirewallConfigFlow, "async_step_reconfigure", refused)
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    for step in ("write_access", {"write_access": True}, "syslog", "syslog_firewall"):
+        result = await options.async_configure(
+            result["flow_id"], {"next_step_id": step} if isinstance(step, str) else step
+        )
+    assert result["step_id"] == "use_reconfigure"
+    result = await options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "unsaved"
+    await options.async_configure(result["flow_id"], {"next_step_id": "save"})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["write_access"] is True
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_entry_deleted_meanwhile_ends_the_options_with_a_text(
+    hass: HomeAssistant, xml_api: FakeSophosApi, next_flow: None
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "syslog"})
+    await hass.config_entries.async_remove(entry.entry_id)
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "syslog_firewall"})
+    assert result["type"] is FlowResultType.ABORT
+    strings = json.loads(Path(config_flow.__file__).with_name("strings.json").read_text("utf-8"))
+    assert result["reason"] in strings["options"]["abort"]
 
 
 @pytest.mark.parametrize("transport", ["udp", "tls"])

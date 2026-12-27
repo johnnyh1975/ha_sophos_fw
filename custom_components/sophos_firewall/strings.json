@@ -580,7 +580,7 @@
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "write_access_firewall": "Asks once for an administrator. You choose there what may be switched.",
+          "write_access_firewall": "Asks once for an administrator. You choose there what may be switched. The same pages are under Reconfigure in the menu ⋮ of the integration.",
           "back": "To the options menu; nothing changes."
         }
       },
@@ -810,7 +810,7 @@
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew.",
+          "syslog_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew. The same pages are under Reconfigure in the menu ⋮ of the integration.",
           "syslog_here": "Switch it on or off, or change the port here. You change the firewall yourself.",
           "back": "To the options menu; nothing changes."
         }
@@ -853,7 +853,7 @@
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew.",
+          "netflow_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew. The same pages are under Reconfigure in the menu ⋮ of the integration.",
           "netflow_here": "Switch it on or off, or change the port here. You change the firewall yourself.",
           "back": "To the options menu; nothing changes."
         }
@@ -876,6 +876,9 @@
         "title": "On the firewall and in Home Assistant",
         "description": "Close this dialog. Then, in the menu ⋮ of the integration, choose **Reconfigure** and there the entry about the account."
       }
+    },
+    "abort": {
+      "entry_removed": "This firewall was removed from Home Assistant while the dialog was open."
     },
     "error": {
       "snmp_cannot_connect": "The SNMP agent does not answer. Check that SNMP is enabled on the firewall, the community string and that Home Assistant is an allowed manager.",

@@ -580,7 +580,7 @@
           "back": "Terug"
         },
         "menu_option_descriptions": {
-          "write_access_firewall": "Vraagt eenmalig om een beheerder. Daar kies je wat geschakeld mag worden.",
+          "write_access_firewall": "Vraagt eenmalig om een beheerder. Daar kies je wat geschakeld mag worden. Dezelfde pagina's staan onder 'Opnieuw configureren' in het menu ⋮ van de integratie.",
           "back": "Naar het optiemenu; er verandert niets."
         }
       },
@@ -810,7 +810,7 @@
           "back": "Terug"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt.",
+          "syslog_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt. Dezelfde pagina's staan onder 'Opnieuw configureren' in het menu ⋮ van de integratie.",
           "syslog_here": "Hier in- of uitschakelen of de poort wijzigen. De firewall wijzig je zelf.",
           "back": "Naar het optiemenu; er verandert niets."
         }
@@ -853,7 +853,7 @@
           "back": "Terug"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt.",
+          "netflow_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt. Dezelfde pagina's staan onder 'Opnieuw configureren' in het menu ⋮ van de integratie.",
           "netflow_here": "Hier in- of uitschakelen of de poort wijzigen. De firewall wijzig je zelf.",
           "back": "Naar het optiemenu; er verandert niets."
         }
@@ -876,6 +876,9 @@
         "title": "Op de firewall en in Home Assistant",
         "description": "Sluit dit venster. Kies daarna in het menu ⋮ van de integratie **Opnieuw configureren** en daar de optie over het account."
       }
+    },
+    "abort": {
+      "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was."
     },
     "error": {
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",

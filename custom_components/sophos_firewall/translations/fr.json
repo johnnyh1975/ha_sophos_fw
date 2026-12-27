@@ -580,7 +580,7 @@
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "write_access_firewall": "Demande une fois un administrateur. Vous y choisissez ce qui peut être commuté.",
+          "write_access_firewall": "Demande une fois un administrateur. Vous y choisissez ce qui peut être commuté. Les mêmes pages se trouvent sous « Reconfigurer » dans le menu ⋮ de l'intégration.",
           "back": "Au menu des options ; rien n'est modifié."
         }
       },
@@ -810,7 +810,7 @@
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé.",
+          "syslog_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé. Les mêmes pages se trouvent sous « Reconfigurer » dans le menu ⋮ de l'intégration.",
           "syslog_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
           "back": "Au menu des options ; rien n'est modifié."
         }
@@ -853,7 +853,7 @@
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé.",
+          "netflow_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé. Les mêmes pages se trouvent sous « Reconfigurer » dans le menu ⋮ de l'intégration.",
           "netflow_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
           "back": "Au menu des options ; rien n'est modifié."
         }
@@ -876,6 +876,9 @@
         "title": "Sur le pare-feu et dans Home Assistant",
         "description": "Fermez cette fenêtre. Puis, dans le menu ⋮ de l'intégration, choisissez **Reconfigurer** et l'entrée sur le compte."
       }
+    },
+    "abort": {
+      "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte."
     },
     "error": {
       "snmp_cannot_connect": "L'agent SNMP ne répond pas. Vérifiez que SNMP est activé sur le pare-feu, la chaîne de communauté et que Home Assistant est un gestionnaire autorisé.",
