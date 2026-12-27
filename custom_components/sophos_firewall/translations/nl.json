@@ -1111,8 +1111,8 @@
       "description": "Tijdens een installatie heeft Home Assistant op de Sophos Firewall op {host} wijzigingen gemaakt die het niet nodig heeft. Deze kon het niet ongedaan maken, bijvoorbeeld omdat het werd gestopt of de firewall niet antwoordde:\n\n{objects}\n\nSommige bestaan misschien niet. Verwijder of herstel de andere in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."
     },
     "full_admin": {
-      "title": "{title}: Home Assistant gebruikt een volledige beheerder",
-      "description": "De login die voor de Sophos Firewall op {host} is opgeslagen, mag daar alles wijzigen. Home Assistant heeft veel minder nodig.\n\nHet kan een eigen account aanmaken met alleen de benodigde rechten: open het menu van de integratie, kies **Opnieuw configureren** en daarna **Home Assistant een eigen account laten aanmaken**. Dit duurt een paar minuten; entiteiten en hun geschiedenis blijven behouden.\n\nWil je de beheerder houden, negeer dan deze melding."
+      "title": "{title}: Home Assistant gebruikt een account met veel meer rechten dan nodig",
+      "description": "De login die voor de Sophos Firewall op {host} is opgeslagen, heeft daar veel meer rechten dan Home Assistant nodig heeft, meestal die van een volledige beheerder.\n\nHet kan een eigen account aanmaken met alleen de benodigde rechten: open het menu van de integratie, kies **Opnieuw configureren** en daarna **Home Assistant een eigen account laten aanmaken**. Dit duurt een paar minuten; entiteiten en hun geschiedenis blijven behouden.\n\nWil je dit account houden, negeer dan deze melding."
     },
     "account_leftover": {
       "title": "Op de Sophos Firewall staat nog een account dat Home Assistant niet meer gebruikt",

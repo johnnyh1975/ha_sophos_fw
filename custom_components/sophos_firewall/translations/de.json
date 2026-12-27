@@ -1111,8 +1111,8 @@
       "description": "Bei einer Einrichtung hat Home Assistant auf der Sophos Firewall unter {host} Änderungen gemacht, die es nicht braucht. Diese konnte es nicht zurücknehmen, zum Beispiel weil es beendet wurde oder die Firewall nicht geantwortet hat:\n\n{objects}\n\nEinzelnes davon gibt es vielleicht nicht. Das Übrige in der Web-Admin-Konsole der Firewall entfernen oder zurückstellen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Danach diese Meldung ignorieren."
     },
     "full_admin": {
-      "title": "{title}: Home Assistant benutzt einen vollen Administrator",
-      "description": "Der für die Sophos Firewall unter {host} gespeicherte Login darf dort alles ändern. Home Assistant braucht viel weniger.\n\nEs kann sich ein eigenes Konto anlegen, das nur die nötigen Rechte hat: im Menü der Integration **Neu konfigurieren** und dann **Home Assistant ein eigenes Konto anlegen lassen** wählen. Das dauert ein paar Minuten, Entitäten und ihre Historie bleiben erhalten.\n\nSoll der Administrator bleiben, diese Meldung ignorieren."
+      "title": "{title}: Home Assistant benutzt ein Konto mit viel mehr Rechten als nötig",
+      "description": "Der für die Sophos Firewall unter {host} gespeicherte Login hat dort viel mehr Rechte, als Home Assistant braucht, meist die eines vollen Administrators.\n\nEs kann sich ein eigenes Konto anlegen, das nur die nötigen Rechte hat: im Menü der Integration **Neu konfigurieren** und dann **Home Assistant ein eigenes Konto anlegen lassen** wählen. Das dauert ein paar Minuten, Entitäten und ihre Historie bleiben erhalten.\n\nSoll das Konto bleiben, diese Meldung ignorieren."
     },
     "account_leftover": {
       "title": "Auf der Sophos Firewall ist noch ein Konto, das Home Assistant nicht mehr benutzt",
