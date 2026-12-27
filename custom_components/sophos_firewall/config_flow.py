@@ -169,7 +169,7 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
-from .syslog_receiver import async_test_port
+from .syslog_receiver import async_source, async_test_port
 from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, usable_for
 
 _LOGGER = logging.getLogger(__name__)
@@ -1711,7 +1711,7 @@ class SophosOptionsFlow(OptionsFlow):
                     return await self.async_step_syslog_tls()
                 errors = await async_test_port(
                     self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
-                    settings[CONF_SYSLOG_SOURCE] or host,
+                    settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
                 )
             if not errors:
                 return await self._update(settings)
@@ -1764,7 +1764,8 @@ class SophosOptionsFlow(OptionsFlow):
                 # The fields are on the page before: here it is an error of the page.
                 for error in (await async_test_port(
                     self.hass, self.config_entry, self._syslog[CONF_SYSLOG_PORT],
-                    self._syslog[CONF_SYSLOG_SOURCE] or host, stored,
+                    self._syslog[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+                    stored,
                 )).values():
                     errors["base"] = error
                 if not errors:

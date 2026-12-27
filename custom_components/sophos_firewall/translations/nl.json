@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "De integratie en haar account verwijderen",
-        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel en de SNMP-gebruiker van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel, de SNMP-gebruiker, en de syslogserver en certificeringsinstantie die de configuratie heeft toegevoegd, van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"

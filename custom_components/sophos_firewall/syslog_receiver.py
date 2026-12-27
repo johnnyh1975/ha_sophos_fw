@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import logging
+import socket
 from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any, Final
@@ -246,16 +248,21 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
         async_clear_issue(hass, entry, ISSUE_SYSLOG_SILENT)
         return None
     port = int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
-    source = entry.options.get(CONF_SYSLOG_SOURCE) or entry.data[CONF_HOST]
+    # Resolved at every start, so a new address of the firewall is noticed.
+    source = entry.options.get(CONF_SYSLOG_SOURCE) or await async_source(
+        hass, entry.data[CONF_HOST]
+    )
     tls = entry.options.get(CONF_SYSLOG_TRANSPORT) == SYSLOG_TLS
     receiver = SyslogReceiver(
         hass, entry, port=port, source=source,
-        certificate=entry.options[CONF_SYSLOG_TLS] if tls else None,
+        certificate=entry.options.get(CONF_SYSLOG_TLS, {}) if tls else None,
     )
     try:
         await receiver.async_start()
-    except AioSyslogNetflowError as err:
-        _LOGGER.warning("Syslog on %s port %s was not started: %s", "TLS" if tls else "UDP", port, err)
+    except (AioSyslogNetflowError, OSError, ValueError, KeyError) as err:
+        _LOGGER.warning(
+            "Syslog on %s port %s was not started: %r", "TLS" if tls else "UDP", port, err
+        )
         # A host name as the firewall's address, after a change under
         # Reconfigure: another port would not help.
         no_address = isinstance(err, ConfigError) and err.field == "sources"
@@ -268,6 +275,22 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
     async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
     entry.async_on_unload(receiver.async_close)
     return receiver
+
+
+async def async_source(hass: HomeAssistant, host: str) -> str:
+    """The IPv4 address of ``host``, whose lines are accepted.
+
+    The library takes addresses only. ``host`` itself if the name has none;
+    the library refuses that then, and the caller reports it.
+    """
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        pass
+    try:
+        return await hass.async_add_executor_job(socket.gethostbyname, host)
+    except (OSError, UnicodeError):
+        return host
 
 
 async def async_test_port(

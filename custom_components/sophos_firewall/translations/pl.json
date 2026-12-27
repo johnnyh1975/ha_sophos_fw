@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Usuń integrację i jej konto",
-        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora i użytkownika SNMP z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
+        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"

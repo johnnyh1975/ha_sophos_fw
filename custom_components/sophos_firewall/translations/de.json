@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Integration und ihr Konto entfernen",
-        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil und seinen SNMP-Benutzer von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
+        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil, seinen SNMP-Benutzer sowie den Syslog-Server und die Zertifizierungsstelle aus der Einrichtung von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"

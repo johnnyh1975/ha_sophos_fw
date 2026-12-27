@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Rimuovi l'integrazione e il suo account",
-        "description": "L'invio rimuove l'account `{account}`, il suo profilo amministratore e il suo utente SNMP dal firewall su {host}, poi questo firewall con tutte le sue entità da Home Assistant. L'operazione non si può annullare.\n\nIl servizio SNMP e le zone restano come sono. Inserisci un amministratore completo; l'accesso non viene salvato.",
+        "description": "L'invio rimuove l'account `{account}`, il suo profilo amministratore, il suo utente SNMP, e il server syslog e l'autorità di certificazione aggiunti dalla configurazione, dal firewall su {host}, poi questo firewall con tutte le sue entità da Home Assistant. L'operazione non si può annullare.\n\nIl servizio SNMP e le zone restano come sono. Inserisci un amministratore completo; l'accesso non viene salvato.",
         "data": {
           "username": "Nome utente",
           "password": "Password"

@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Remover a integração e a sua conta",
-        "description": "Submeter remove a conta `{account}`, o seu perfil de administrador e o seu utilizador SNMP da firewall em {host} e, depois, esta firewall com todas as entidades do Home Assistant. Não pode ser desfeito.\n\nO serviço SNMP e as zonas ficam como estão. Introduza um administrador completo; o acesso não é guardado.",
+        "description": "Submeter remove a conta `{account}`, o seu perfil de administrador, o seu utilizador SNMP, e o servidor syslog e a autoridade de certificação que a configuração adicionou, da firewall em {host} e, depois, esta firewall com todas as entidades do Home Assistant. Não pode ser desfeito.\n\nO serviço SNMP e as zonas ficam como estão. Introduza um administrador completo; o acesso não é guardado.",
         "data": {
           "username": "Nome de utilizador",
           "password": "Palavra-passe"

@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Remove the integration and its account",
-        "description": "Submit removes the account `{account}`, its admin profile and its SNMP user from the firewall at {host}, and then this firewall with all its entities from Home Assistant. This cannot be undone.\n\nThe SNMP service and the zones stay as they are. Enter a full administrator; the login is not stored.",
+        "description": "Submit removes the account `{account}`, its admin profile, its SNMP user, and the syslog server and certificate authority the setup added, from the firewall at {host}, and then this firewall with all its entities from Home Assistant. This cannot be undone.\n\nThe SNMP service and the zones stay as they are. Enter a full administrator; the login is not stored.",
         "data": {
           "username": "Username",
           "password": "Password"

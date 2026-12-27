@@ -11,9 +11,12 @@ import os
 import socket
 import ssl
 import sys
+import tempfile
 from collections.abc import AsyncGenerator
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from aiohttp import FormData
@@ -25,8 +28,10 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from yarl import URL
 
-from custom_components.sophos_firewall import provisioning, setup_flow
+from custom_components.sophos_firewall import provisioning, syslog_receiver
 from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.syslog_tls import certificate_files, make_certificate
 
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
 from .setup_pages import ALL, HERE, close, login, names, next_page, scope
@@ -50,7 +55,7 @@ class Sender:
         self.refused = 0
         self.connected = 0
         self._tasks: set[asyncio.Task[None]] = set()
-        self._tls: dict[str, asyncio.StreamWriter | None] = {}
+        self._tls: dict[tuple[str, str], asyncio.StreamWriter | None] = {}
 
     def __call__(self, server: dict[str, Any], trusted: str) -> None:
         line = LOGIN.format(name="ha").encode()
@@ -63,7 +68,7 @@ class Sender:
             sock.sendto(line, (HOST, int(server["Port"])))
 
     async def _send_tls(self, server: dict[str, Any], trusted: str, line: bytes) -> None:
-        name = server["Name"]
+        name = (server["Name"], trusted)
         if name not in self._tls:  # just saved: the only try
             self._tls[name] = None
             try:
@@ -115,7 +120,7 @@ def leftovers(hass: HomeAssistant) -> list[str]:
 
 async def past_the_handover(hass: HomeAssistant) -> None:
     async_fire_time_changed(
-        hass, dt_util.utcnow() + timedelta(seconds=setup_flow.SYSLOG_HANDOVER + 1)
+        hass, dt_util.utcnow() + timedelta(seconds=syslog_receiver.SYSLOG_HANDOVER + 1)
     )
     await hass.async_block_till_done(wait_background_tasks=True)
 
@@ -151,7 +156,7 @@ async def test_from_the_tick_to_the_first_line_of_the_entry(
     assert entry.state is ConfigEntryState.LOADED
     assert entry.options["syslog_enabled"]
     assert entry.options["syslog_transport"] == transport
-    assert entry.options["syslog_source"] == HOST
+    assert entry.options["syslog_source"] == ""  # the host, resolved at each start
     assert PASSWORD not in str({**entry.data, **entry.options})
 
     # The connection of the setup lives on: the firewall made only one.
@@ -477,3 +482,240 @@ async def test_deleting_the_entry_names_syslog(
     [objects] = leftovers(hass)
     assert "- System services > Log settings: HomeAssistant" in objects
     assert "- Certificates > Certificate authorities: HomeAssistant_syslog_" in objects
+
+
+# ── Hardening ─────────────────────────────────────────────────────────────────
+
+RETRY = {"next": "retry", "syslog_transport": "udp"}
+
+
+def key_files() -> list[Path]:
+    return [folder / "key.pem" for folder in temporary_folders()]
+
+
+async def test_a_retry_removes_what_the_first_try_left(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """The firewall refuses to remove the server; later it doesn't."""
+    xml_api.send_syslog = None
+    xml_api.reject_removes = {"SyslogServers"}
+    result = await next_page(hass, await login(hass), syslog_scope())
+    assert result["step_id"] == "syslog_missing"
+    assert made(xml_api) == ["HomeAssistant"]
+
+    xml_api.send_syslog = sender
+    xml_api.reject_removes = set()
+    result = await next_page(hass, result, {**RETRY, "syslog_port": PORT})
+    assert result["step_id"] == "done"
+    assert made(xml_api) == ["HomeAssistant"]
+    entry = (await next_page(hass, result, {}))["result"]
+    await past_the_handover(hass)
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_what_a_retry_can_not_remove_is_named_although_syslog_works(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    xml_api.send_syslog = None
+    xml_api.reject_removes = {"SyslogServers"}
+    result = await next_page(hass, await login(hass), syslog_scope())
+    xml_api.send_syslog = sender
+    result = await next_page(hass, result, {**RETRY, "syslog_port": PORT + 1000})
+    assert result["step_id"] == "done"
+    entry = (await next_page(hass, result, {}))["result"]
+    await past_the_handover(hass)
+    [objects] = leftovers(hass)
+    assert objects == "- System services > Log settings: HomeAssistant"
+    assert entry.data["account"]["syslog_server"] == "HomeAssistant_2"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_refused_certificate_is_not_named_as_left(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    xml_api.reject_sets = {"CertificateAuthority"}
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    assert result["step_id"] == "syslog_missing"
+    result = await next_page(hass, result, {**RETRY, "next": "finish", "syslog_port": PORT})
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not leftovers(hass)
+
+
+@pytest.mark.parametrize("finished", [False, True])
+async def test_the_key_goes_when_home_assistant_stops(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender,
+    monkeypatch: pytest.MonkeyPatch, finished: bool,
+) -> None:
+    """On the last page, and between "Finish" and the start of the entry."""
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    [key] = key_files()
+    assert key.stat().st_mode & 0o777 == 0o600
+    if finished:
+        monkeypatch.setattr(
+            "custom_components.sophos_firewall.async_start_syslog", AsyncMock(return_value=None)
+        )
+        await next_page(hass, result, {})
+        assert key_files() == [key]
+    await hass.async_stop(force=True)
+    assert not key_files()
+
+
+async def test_the_setups_listener_goes_when_the_entry_has_its_own(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """So the same port is free again at once if the entry is removed, for a
+    second setup with another certificate."""
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    entry = (await next_page(hass, result, {}))["result"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not tcp_port_is_free()
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert tcp_port_is_free()
+    assert not key_files()
+
+
+async def test_a_second_setup_ends_the_hand_over_of_the_first(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first entry never started its receiver."""
+    monkeypatch.setattr(
+        "custom_components.sophos_firewall.async_start_syslog", AsyncMock(return_value=None)
+    )
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    entry = (await next_page(hass, result, {}))["result"]
+    await hass.config_entries.async_remove(entry.entry_id)
+    for tag in SYSLOG:
+        xml_api.records[tag] = []
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    assert result["step_id"] == "done"
+    await past_the_handover(hass)  # the first one's timer leaves the new port alone
+    assert not tcp_port_is_free()
+    await close(hass, result)
+
+
+async def test_a_new_account_with_the_same_udp_port_uses_the_server_there_is(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """A second server for the same port would send every line twice, and the
+    old one's line would pass for the first line of the new one."""
+    entry = await own_entry(hass, "udp")
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": PORT}
+    result = await change(hass, entry, syslog=True, details=details)
+    assert result["step_id"] == "done"
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["username"] == "homeassistant-2"
+    assert made(xml_api) == ["HomeAssistant"]
+    assert entry.data["account"]["syslog_server"] == "HomeAssistant"
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_closing_with_the_same_udp_port_leaves_the_old_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    entry = await own_entry(hass, "udp")
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": PORT}
+    await close(hass, await change(hass, entry, syslog=True, details=details))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert made(xml_api) == ["HomeAssistant"]
+    assert entry.runtime_data.syslog is not None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("unloaded", [False, True])
+async def test_an_entry_that_starts_during_the_dialog_gets_its_port_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, unloaded: bool
+) -> None:
+    entry = await own_entry(hass)
+    if unloaded:
+        await hass.config_entries.async_unload(entry.entry_id)
+    result = await change(hass, entry, syslog=True)
+    if unloaded:
+        await hass.config_entries.async_setup(entry.entry_id)
+    else:
+        await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.syslog is None  # the dialog has the port
+    await close(hass, result)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.syslog is not None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_foreign_login_keeps_the_syslog_that_is_used(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """The connection page with another account: the notice names only what is
+    no longer needed, and the server stays ours."""
+    entry = await own_entry(hass, "udp")
+    result = await start_reconfigure(hass, entry, "reconfigure_connection")
+    await next_page(hass, result, {
+        "host": HOST, "port": 4444, "verify_ssl": False,
+        "username": "admin", "password": PASSWORD,
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["username"] == "admin"
+    [objects] = leftovers(hass)
+    assert "Log settings" not in objects
+    assert entry.data["account"]["syslog_server"] == "HomeAssistant"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_private_key_is_not_sent_to_the_browser(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    result = await next_page(hass, result, {})
+    assert "PRIVATE KEY" not in str(result["options"])
+    entry = result["result"]
+    assert "PRIVATE KEY" in entry.options["syslog_tls"]["key"]
+    assert "PRIVATE KEY" not in str(entry.data)
+    await past_the_handover(hass)
+    diagnostics = str(await async_get_config_entry_diagnostics(hass, entry))
+    for name in ("PRIVATE KEY", entry.data["account"]["syslog_ca"], "'HomeAssistant'"):
+        assert name not in diagnostics
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_files_that_can_not_be_written_are_an_error_of_the_port(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any, **__: Any) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(Path, "write_text", full)
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    assert result["step_id"] == "syslog_missing"
+    assert result["errors"] == {"syslog_port": "unknown"}
+    assert not temporary_folders()
+    await close(hass, result)
+
+
+async def test_the_same_files_for_all_users_at_the_same_time(hass: HomeAssistant) -> None:
+    stored = await hass.async_add_executor_job(make_certificate, HERE)
+
+    async def use() -> None:
+        async with certificate_files(hass, stored) as settings:
+            await asyncio.sleep(0)
+            assert Path(settings.keyfile or "").exists()
+
+    for _ in range(50):
+        await asyncio.gather(use(), use(), use())
+    assert not temporary_folders()
+
+
+async def test_folders_of_a_killed_home_assistant_are_removed(hass: HomeAssistant) -> None:
+    ended = await asyncio.create_subprocess_exec(sys.executable, "-c", "")
+    await ended.wait()
+    temporary = Path(tempfile.gettempdir())
+    running = temporary / f"sophos_firewall_syslog_{os.getppid()}_x"
+    old = [temporary / f"sophos_firewall_syslog_{p}_x" for p in (ended.pid, os.getpid())]
+    for folder in (running, *old):
+        folder.mkdir()
+        (folder / "key.pem").touch()
+    stored = await hass.async_add_executor_job(make_certificate, HERE)
+    async with certificate_files(hass, stored):
+        assert running.exists()
+        assert not any(folder.exists() for folder in old)

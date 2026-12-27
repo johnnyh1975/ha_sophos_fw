@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Eliminar la integración y su cuenta",
-        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador y su usuario SNMP del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer.\n\nEl servicio SNMP y las zonas quedan como están. Introduce un administrador completo; el acceso no se guarda.",
+        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador, su usuario SNMP, y el servidor syslog y la autoridad de certificación que añadió la configuración, del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer.\n\nEl servicio SNMP y las zonas quedan como están. Introduce un administrador completo; el acceso no se guarda.",
         "data": {
           "username": "Nombre de usuario",
           "password": "Contraseña"

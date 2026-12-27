@@ -233,7 +233,7 @@
       },
       "remove_account": {
         "title": "Supprimer l'intégration et son compte",
-        "description": "La validation supprime le compte `{account}`, son profil d'administrateur et son utilisateur SNMP du pare-feu à {host}, puis ce pare-feu avec toutes ses entités de Home Assistant. Cette action est irréversible.\n\nLe service SNMP et les zones restent inchangés. Saisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
+        "description": "La validation supprime le compte `{account}`, son profil d'administrateur, son utilisateur SNMP, ainsi que le serveur syslog et l'autorité de certification ajoutés par la configuration, du pare-feu à {host}, puis ce pare-feu avec toutes ses entités de Home Assistant. Cette action est irréversible.\n\nLe service SNMP et les zones restent inchangés. Saisissez un administrateur complet ; l'identifiant n'est pas enregistré.",
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe"
