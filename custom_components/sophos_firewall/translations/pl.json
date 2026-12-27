@@ -411,6 +411,7 @@
       "parental_cannot_read": "Nie udało się odczytać reguł ani hostów MAC zapory. Sprawdź, czy integracja działa, a zapora jest osiągalna, i otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_create_failed": "Zapora odmówiła: {error}",
+      "parental_create_not_allowed": "Konto używane przez Home Assistant nie może tego utworzyć. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write.",
       "parental_name_taken": "Zapora ma już regułę o nazwie {name}. Wybierz inną nazwę. Jeśli to Twoja reguła blokująca, wybierz ją w opcji „Mam już regułę blokującą”.",
       "parental_list_name_taken": "Zapora ma już obiekt o nazwie {name}. Wybierz inną nazwę. Jeśli to lista MAC tego dziecka, wybierz ją spośród istniejących hostów i list MAC.",
       "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
@@ -675,6 +676,9 @@
     },
     "write_failed": {
       "message": "Nie udało się zmienić {name}: {error}"
+    },
+    "write_not_allowed": {
+      "message": "Nie udało się zmienić {name}: konto używane przez Home Assistant nie ma do tego uprawnień. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write."
     },
     "no_data": {
       "message": "Urządzenie Sophos Firewall pod adresem {host} nie zwróciło użytecznych danych: {error}"
