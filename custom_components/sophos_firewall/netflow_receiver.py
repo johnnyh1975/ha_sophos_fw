@@ -110,15 +110,18 @@ async def async_start_netflow(hass: HomeAssistant, entry: ConfigEntry) -> Netflo
     return receiver
 
 
-async def async_test_port(entry: ConfigEntry, port: int, source: str) -> dict[str, str]:
-    """Form errors for these settings, by field; see syslog_receiver.py."""
+async def async_test_port(entry: ConfigEntry | None, port: int, source: str) -> dict[str, str]:
+    """Form errors for these settings, by field; see syslog_receiver.py.
+
+    ``entry``: the one that may listen there already; none during the setup.
+    """
     fields = {CONF_SYSLOG_PORT: CONF_NETFLOW_PORT, CONF_SYSLOG_SOURCE: CONF_NETFLOW_SOURCE}
     try:
         open_port = await _async_open(port, asnf.Subscription(
             f"{DOMAIN}.port_test", [source], on_flows=lambda batch: None
         ))
     except ListenerConflictError as err:
-        if err.owners == (owner(entry),):
+        if entry is not None and err.owners == (owner(entry),):
             return {}
         return {fields[field]: key for field, key in port_errors(err).items()}
     except AioSyslogNetflowError as err:

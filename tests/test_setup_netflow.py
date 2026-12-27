@@ -1,0 +1,431 @@
+"""NetFlow from the setup dialog (#125): the tick, the preview, the list.
+
+The firewall keeps all NetFlow servers in one record, so every change writes
+the others back too. Their fate is what most of these tests look at.
+"""
+from __future__ import annotations
+
+import asyncio
+import socket
+import xml.etree.ElementTree as ET
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from custom_components.sophos_firewall import netflow_servers
+from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.netflow_servers import NetflowServer
+from custom_components.sophos_firewall.provisioning import SophosAdminClient
+
+from .fake_sophos import HOST, PASSWORD, FakeSophosApi
+from .setup_pages import ALL, HERE, close, login, names, next_page, scope
+from .test_netflow import PORT, RECEPTION, datagram, send
+from .test_setup_syslog import leftovers, start_reconfigure
+from .test_syslog import port_is_free, state
+
+TAG = "NetFlowConfiguration"
+OTHERS = [("Collector", "192.0.2.50", "2055"), ("ntop & co", "192.0.2.51", "9996")]
+OURS = ("HomeAssistant", HERE, str(PORT))
+
+
+pytestmark = pytest.mark.usefixtures("socket_enabled", "full_admin", "no_waiting")
+
+
+@pytest.fixture(autouse=True)
+def _others(xml_api: FakeSophosApi) -> None:
+    """Two servers of somebody else are on the firewall."""
+    xml_api.netflow = list(OTHERS)
+
+
+def netflow_scope(port: int = PORT, **changes: Any) -> dict[str, Any]:
+    details = {"netflow_port": port, **changes.pop("details", {})}
+    return scope(netflow=True, details=details, **{"way": "no_snmp", **changes})
+
+
+async def own_entry(hass: HomeAssistant) -> ConfigEntry:
+    result = await next_page(hass, await login(hass), netflow_scope())
+    assert result["step_id"] == "done"
+    entry: ConfigEntry = (await next_page(hass, result, {}))["result"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return entry
+
+
+async def change(hass: HomeAssistant, entry: ConfigEntry, port: int = PORT, **values: Any) -> Any:
+    result = await start_reconfigure(hass, entry, "change_account")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["step_id"] == "scope_existing"
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
+               "netflow_port": port, **values.pop("details", {})}
+    return await next_page(hass, result, {
+        "mode": "view", "snmp": False, "allow_zone": True, "syslog": False, "netflow": True,
+        "details": details, **values,
+    })
+
+
+# ── A new firewall ───────────────────────────────────────────────────────────
+
+
+async def test_from_the_tick_to_the_sensor(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), netflow_scope(), confirm=False)
+    assert result["step_id"] == "preview_netflow"
+    assert result["description_placeholders"] == {
+        "name": "HomeAssistant", "address": HERE, "port": str(PORT),
+        "others": "`Collector`, `ntop & co`",
+    }
+    assert not [op for op, _ in xml_api.requests if op != "get"]
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert result["step_id"] == "done"
+    assert result["description_placeholders"]["netflow_server"] == "HomeAssistant"
+    assert xml_api.netflow == [*OTHERS, OURS]
+
+    entry = (await next_page(hass, result, {}))["result"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["netflow_enabled"]
+    assert entry.options["netflow_port"] == PORT
+    assert entry.options["netflow_source"] == ""
+    assert entry.data["account"]["netflow_server"] == "HomeAssistant"
+    await send(hass, datagram())
+    assert state(hass, RECEPTION).state == "on"
+    assert xml_api.peak_in_flight == 1
+    shown = await async_get_config_entry_diagnostics(hass, entry)
+    assert shown["entry"]["data"]["account"]["netflow_server"] == "**REDACTED**"
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_it_is_off_by_default(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await login(hass)
+    tick = next(k for k in result["data_schema"].schema if k == "netflow")
+    assert tick.default() is False
+    result = await next_page(hass, result, scope(way="no_snmp"))
+    entry = (await next_page(hass, result, {}))["result"]
+    assert xml_api.netflow == OTHERS
+    assert TAG not in {tag for _, tag in xml_api.requests}
+    assert "netflow_enabled" not in entry.options
+    assert "netflow_server" not in entry.data["account"]
+
+
+async def test_the_first_server_and_back_to_none(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    xml_api.netflow = []
+    result = await next_page(hass, await login(hass), netflow_scope(), confirm=False)
+    assert result["description_placeholders"]["others"] == "–"
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert xml_api.netflow == [OURS]
+    await close(hass, result)
+    assert xml_api.netflow == []
+    assert not leftovers(hass)
+
+
+async def test_syslog_and_netflow_have_a_preview_each(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), netflow_scope(syslog=True), confirm=False)
+    assert result["step_id"] == "preview_syslog"
+    assert result["menu_options"] == ["preview_netflow", "scope"]
+    result = await next_page(hass, result, {"next_step_id": "preview_netflow"}, confirm=False)
+    assert result["step_id"] == "preview_netflow"
+    assert result["menu_options"] == ["write", "scope"]
+    result = await next_page(hass, result, {"next_step_id": "scope"})
+    assert result["step_id"] == "scope"
+    assert not [op for op, _ in xml_api.requests if op != "get"]
+    same = netflow_scope(syslog=True, details={"syslog_port": PORT})
+    result = await next_page(hass, result, same)
+    assert result["errors"] == {"base": "port_used_twice"}
+
+
+async def test_closing_keeps_the_others(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    before = names(xml_api)
+    result = await next_page(hass, await login(hass), netflow_scope())
+    xml_api.netflow.insert(0, ("Meanwhile", "192.0.2.52", "2055"))  # made by hand now
+    await close(hass, result)
+    assert xml_api.netflow == [("Meanwhile", "192.0.2.52", "2055"), *OTHERS]
+    assert names(xml_api) == before
+    assert not leftovers(hass)
+
+
+# ── What can go wrong with the list ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("there", "said"),
+    [
+        ([("by hand", HERE, str(PORT))], "'by hand'"),
+        ([(f"C{n}", "192.0.2.50", str(2055 + n)) for n in range(5)], "limit"),
+    ],
+)
+async def test_a_list_that_can_not_take_it(
+    hass: HomeAssistant, xml_api: FakeSophosApi, there: list[tuple[str, ...]], said: str
+) -> None:
+    xml_api.netflow = list(there)
+    result = await next_page(hass, await login(hass), netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    assert said in result["description_placeholders"]["error"]
+    assert xml_api.count("set", TAG) == 0
+    assert "homeassistant" in names(xml_api)["User"]
+    finish = {"next": "finish", "netflow_port": PORT}
+    result = await next_page(hass, result, finish)
+    assert result["step_id"] == "done"
+    entry = (await next_page(hass, result, {}))["result"]
+    assert "netflow_enabled" not in entry.options
+    assert "netflow_server" not in entry.data["account"]
+    assert xml_api.netflow == there
+
+
+async def test_a_name_taken_after_the_preview(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), netflow_scope(), confirm=False)
+    xml_api.netflow.append(("homeassistant", "192.0.2.53", "2055"))
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert result["step_id"] == "netflow_missing"
+    assert xml_api.count("set", TAG) == 0
+    again = {"next": "retry", "netflow_port": PORT}
+    result = await next_page(hass, result, again, confirm=False)
+    assert result["description_placeholders"]["name"] == "HomeAssistant_2"
+    result = await next_page(hass, result, {"next_step_id": "netflow_missing"})
+    assert result["step_id"] == "netflow_missing"
+    result = await next_page(hass, result, again)
+    assert result["step_id"] == "done"
+    assert [server[0] for server in xml_api.netflow][-2:] == ["homeassistant", "HomeAssistant_2"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        # A field is missing for one of them.
+        "<NetFlowConfiguration><Server><ServerName>a</ServerName><ServerName>b</ServerName>"
+        "<NetflowServer>192.0.2.1</NetflowServer><NetflowServerPort>1</NetflowServerPort>"
+        "</Server></NetFlowConfiguration>",
+        # A field nobody knows would be lost.
+        "<NetFlowConfiguration><Server><ServerName>a</ServerName><NetflowServer>192.0.2.1"
+        "</NetflowServer><NetflowServerPort>1</NetflowServerPort><Version>9</Version></Server>"
+        "</NetFlowConfiguration>",
+        "<NetFlowConfiguration><Server><ServerName>a</ServerName><NetflowServer/>"
+        "<NetflowServerPort>1</NetflowServerPort></Server></NetFlowConfiguration>",
+        '<NetFlowConfiguration><Status code="500">failed</Status></NetFlowConfiguration>',
+        "<NetFlowConfiguration/><NetFlowConfiguration/>",
+    ],
+)
+async def test_a_list_that_is_not_clear_is_not_written(
+    hass: HomeAssistant, xml_api: FakeSophosApi, answer: str
+) -> None:
+    result = await login(hass)
+    xml_api.netflow_answers = [answer]
+    result = await next_page(hass, result, netflow_scope())
+    assert (result["step_id"], result["errors"]) == ("scope", {"base": "cannot_connect"})
+    result = await next_page(hass, result, netflow_scope(), confirm=False)
+    xml_api.netflow_answers = [answer]
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert result["step_id"] == "netflow_missing"
+    xml_api.netflow_answers = [answer]
+    result = await next_page(hass, result, {"next": "retry", "netflow_port": PORT})
+    assert result["step_id"] == "netflow_missing"
+    assert xml_api.count("set", TAG) == 0
+    assert xml_api.netflow == OTHERS
+
+
+async def test_one_answer_without_the_list_is_not_believed(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """An empty list looks just like that; the others would be lost."""
+    result = await next_page(hass, await login(hass), netflow_scope(), confirm=False)
+    xml_api.netflow_answers = [""]
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert result["step_id"] == "done"
+    assert xml_api.netflow == [*OTHERS, OURS]
+
+
+async def test_a_lost_answer_is_read_back(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """Never sent again (#46)."""
+    result = await login(hass)
+    xml_api.timeout_sets = {TAG}
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "done"
+    assert xml_api.count("set", TAG) == 1
+    assert xml_api.netflow == [*OTHERS, OURS]
+
+
+async def test_a_lost_request_leaves_nothing(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await login(hass)
+    xml_api.timeout_sets = xml_api.ignore_sets = {TAG}
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    assert xml_api.count("set", TAG) == 1
+    assert xml_api.netflow == OTHERS
+
+
+@pytest.mark.parametrize("fault", ["set_codes", "ignore_sets"])
+async def test_a_refusal_then_another_try(
+    hass: HomeAssistant, xml_api: FakeSophosApi, fault: str
+) -> None:
+    result = await login(hass)
+    if fault == "set_codes":
+        xml_api.set_codes[TAG] = "522"
+    else:
+        xml_api.ignore_sets = {TAG}  # answers 200, but nothing changed
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    assert xml_api.netflow == OTHERS
+    xml_api.set_codes, xml_api.ignore_sets = {}, set()
+    result = await next_page(hass, result, {"next": "retry", "netflow_port": PORT + 1000})
+    assert result["step_id"] == "done"
+    assert xml_api.netflow == [*OTHERS, ("HomeAssistant", HERE, str(PORT + 1000))]
+    await close(hass, result)
+    assert xml_api.netflow == OTHERS
+
+
+async def test_an_error_although_it_was_written(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await login(hass)
+    xml_api.lying_sets = {TAG}
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "done"
+    await close(hass, result)
+    assert xml_api.netflow == OTHERS
+
+
+async def test_a_taken_port(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+        other.bind((HOST, PORT))
+        result = await next_page(hass, await login(hass), netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    assert result["errors"] == {"netflow_port": "syslog_port_in_use"}
+    assert xml_api.count("set", TAG) == 0
+
+
+async def test_what_can_not_be_removed_is_named(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), netflow_scope())
+    xml_api.set_codes[TAG] = "500"
+    await close(hass, result)
+    assert leftovers(hass) == ["- Administration > NetFlow configuration: HomeAssistant"]
+
+
+# ── An existing entry ────────────────────────────────────────────────────────
+
+
+async def test_a_new_account_keeps_netflow(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = await own_entry(hass)
+    result = await change(hass, entry, netflow=False)
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["username"] == "homeassistant-2"
+    assert entry.data["account"]["netflow_server"] == "HomeAssistant"
+    assert entry.options["netflow_enabled"]
+    assert xml_api.netflow == [*OTHERS, OURS]
+    # The same port again: the server there is used, nothing is written.
+    sets = xml_api.count("set", TAG)
+    result = await change(hass, entry)
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.data["account"]["netflow_server"] == "HomeAssistant"
+    assert xml_api.count("set", TAG) == sets
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_another_port_replaces_the_server(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    entry = await own_entry(hass)
+    result = await change(hass, entry, PORT + 1000)
+    assert len(xml_api.netflow) == 4
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == [*OTHERS, ("HomeAssistant_2", HERE, str(PORT + 1000))]
+    assert entry.data["account"]["netflow_server"] == "HomeAssistant_2"
+    assert entry.options["netflow_port"] == PORT + 1000
+    assert port_is_free(PORT)
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_closing_the_dialog_keeps_the_old_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    for port in (PORT, PORT + 1000):
+        await close(hass, await change(hass, entry, port))
+        assert xml_api.netflow == [*OTHERS, OURS]
+    assert entry.state is ConfigEntryState.LOADED
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_refused_account_proposes_netflow_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_REAUTH, "entry_id": entry.entry_id}, data=entry.data
+    )
+    assert result["step_id"] == "reauth_account"
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    tick = next(k for k in result["data_schema"].schema if k == "netflow")
+    assert tick.default() is True
+    await close(hass, result)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_removing_the_account_removes_the_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    result = await start_reconfigure(hass, entry, "remove_account")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == OTHERS
+    assert not leftovers(hass)
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_a_foreign_login_lets_go_of_a_server_not_used(
+    hass: HomeAssistant, xml_api: FakeSophosApi, enabled: bool
+) -> None:
+    entry = await own_entry(hass)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "netflow_enabled": enabled}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    result = await start_reconfigure(hass, entry, "reconfigure_connection")
+    await next_page(hass, result, {
+        "host": HOST, "port": 4444, "verify_ssl": False,
+        "username": "admin", "password": PASSWORD,
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    [objects] = leftovers(hass)
+    assert ("NetFlow" in objects) is not enabled
+    assert ("netflow_server" in entry.data.get("account", {})) is enabled
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ── The list itself ──────────────────────────────────────────────────────────
+
+
+def test_a_server_per_entry_is_read_too() -> None:
+    """As Sophos documents it; the firewall was seen sending the other form."""
+    servers = (NetflowServer("a", "192.0.2.1", "1"), NetflowServer("b & c", "192.0.2.2", "2"))
+    text = netflow_servers.body(servers)
+    assert text.count("<Server>") == 2
+    assert netflow_servers.parse(ET.fromstring(text)) == servers
+    assert netflow_servers.body(()) == "<NetFlowConfiguration></NetFlowConfiguration>"
+
+
+async def test_two_changes_at_once_do_not_lose_each_other(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Read and write share one request slot."""
+    slot = asyncio.Semaphore(1)
+    session = async_get_clientsession(hass)
+    clients = [
+        SophosAdminClient(session, HOST, 4444, "admin", PASSWORD, slot=slot) for _ in range(2)
+    ]
+    new = [NetflowServer(f"N{n}", "192.0.2.60", str(n)) for n in (1, 2)]
+    with patch.object(xml_api, "delay", 0.01):
+        await asyncio.gather(*(
+            client.change_netflow(lambda s, n=n: netflow_servers.with_server(s, n))
+            for client, n in zip(clients, new, strict=True)
+        ))
+    assert {server[0] for server in xml_api.netflow} == {"Collector", "ntop & co", "N1", "N2"}

@@ -126,11 +126,13 @@
         "data": {
           "mode": "Home Assistant darf",
           "allow_zone": "SNMP in der Zone {zone} erlauben",
-          "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)"
+          "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)",
+          "netflow": "NetFlow empfangen"
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
-          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten."
+          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten.",
+          "netflow": "Legt auf der Firewall einen NetFlow-Server an, der an Home Assistant sendet. Bisher zeigt nur ein Sensor, ob NetFlow ankommt."
         },
         "sections": {
           "details": {
@@ -145,12 +147,14 @@
               "backup": "Sicherung der Firewall starten",
               "address": "IPv4-Adresse dieses Home Assistant",
               "syslog_transport": "Syslog: Übertragung",
-              "syslog_port": "Syslog: Port"
+              "syslog_port": "Syslog: Port",
+              "netflow_port": "NetFlow: Port"
             },
             "data_description": {
               "address": "Das Konto kann sich nur von dieser Adresse anmelden. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht.",
               "syslog_transport": "UDP ist nicht verschlüsselt. TLS ist verschlüsselt; Home Assistant erstellt ein Zertifikat und importiert dessen Zertifizierungsstelle auf der Firewall. Nach einem Neustart von Home Assistant fehlen bei TLS die Zeilen von bis zu 45 Minuten.",
-              "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte."
+              "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
+              "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
             }
           },
           "other_ways": {
@@ -167,6 +171,7 @@
         "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
+          "preview_netflow": "Weiter zu NetFlow",
           "scope": "Zurück zur Auswahl",
           "scope_existing": "Zurück zur Auswahl",
           "syslog_missing": "Zurück zur Auswahl"
@@ -177,9 +182,20 @@
         "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Zertifizierungsstelle `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, nur für diesen Server erstellt\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
+          "preview_netflow": "Weiter zu NetFlow",
           "scope": "Zurück zur Auswahl",
           "scope_existing": "Zurück zur Auswahl",
           "syslog_missing": "Zurück zur Auswahl"
+        }
+      },
+      "preview_netflow": {
+        "title": "Diesen NetFlow-Server anlegen?",
+        "description": "Home Assistant legt auf der Firewall an:\n\n- NetFlow-Server `{name}` unter **Administration > NetFlow configuration**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n\nHeute vorhandene Server, die bleiben: {others}\n\nDie Firewall führt alle in einer Liste. Home Assistant schreibt deshalb die ganze Liste, die anderen unverändert. Bitte mit der Web-Oberfläche der Firewall vergleichen. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.\n\nNur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow; Home Assistant ändert keine Regel.",
+        "menu_options": {
+          "write": "Auf die Firewall schreiben",
+          "scope": "Zurück zur Auswahl",
+          "scope_existing": "Zurück zur Auswahl",
+          "netflow_missing": "Zurück zur Auswahl"
         }
       },
       "refused": {
@@ -227,13 +243,24 @@
           "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte."
         }
       },
+      "netflow_missing": {
+        "title": "Kein NetFlow-Server auf der Firewall",
+        "description": "Das Konto funktioniert, NetFlow wurde nicht eingerichtet:\n\n{error}\n\nHome Assistant hat das dafür Angelegte zurückgenommen. Erneut versuchen oder ohne NetFlow abschließen. Es lässt sich später ergänzen.",
+        "data": {
+          "next": "Wie es weitergeht",
+          "netflow_port": "Port"
+        },
+        "data_description": {
+          "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
+        }
+      },
       "done": {
         "title": "Fertig",
-        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen oder bleibt er 15 Minuten offen, entfernt Home Assistant alles Angelegte wieder."
+        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen oder bleibt er 15 Minuten offen, entfernt Home Assistant alles Angelegte wieder."
       },
       "done_rights": {
         "title": "Fertig, mit Lücken",
-        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen oder bleibt er 15 Minuten offen, entfernt Home Assistant alles Angelegte wieder."
+        "description": "Home Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}\n\nAbsenden schließt die Einrichtung ab. Wird der Dialog stattdessen geschlossen oder bleibt er 15 Minuten offen, entfernt Home Assistant alles Angelegte wieder."
       },
       "admin_login": {
         "title": "Administrator-Login",
@@ -253,7 +280,7 @@
       },
       "remove_account": {
         "title": "Integration und ihr Konto entfernen",
-        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil, seinen SNMP-Benutzer sowie den Syslog-Server und die Zertifizierungsstelle aus der Einrichtung von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
+        "description": "Absenden entfernt das Konto `{account}`, sein Admin-Profil, seinen SNMP-Benutzer sowie den Syslog-Server, den NetFlow-Server und die Zertifizierungsstelle aus der Einrichtung von der Firewall unter {host} und danach diese Firewall mit allen Entitäten aus Home Assistant. Das lässt sich nicht rückgängig machen.\n\nDer SNMP-Dienst und die Zonen bleiben, wie sie sind. Einen vollen Administrator eingeben; der Login wird nicht gespeichert.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -265,12 +292,14 @@
           "mode": "Home Assistant darf",
           "allow_zone": "SNMP in der Zone {zone} erlauben",
           "snmp": "Auch einen SNMPv3-Benutzer anlegen",
-          "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)"
+          "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)",
+          "netflow": "NetFlow empfangen"
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
           "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist.",
-          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten."
+          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten.",
+          "netflow": "Legt auf der Firewall einen NetFlow-Server an, der an Home Assistant sendet. Bisher zeigt nur ein Sensor, ob NetFlow ankommt."
         },
         "sections": {
           "details": {
@@ -285,12 +314,14 @@
               "backup": "Sicherung der Firewall starten",
               "address": "IPv4-Adresse dieses Home Assistant",
               "syslog_transport": "Syslog: Übertragung",
-              "syslog_port": "Syslog: Port"
+              "syslog_port": "Syslog: Port",
+              "netflow_port": "NetFlow: Port"
             },
             "data_description": {
               "address": "Das Konto kann sich nur von dieser Adresse anmelden. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht.",
               "syslog_transport": "UDP ist nicht verschlüsselt. TLS ist verschlüsselt; Home Assistant erstellt ein Zertifikat und importiert dessen Zertifizierungsstelle auf der Firewall. Nach einem Neustart von Home Assistant fehlen bei TLS die Zeilen von bis zu 45 Minuten.",
-              "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte."
+              "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
+              "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
             }
           }
         },
@@ -319,7 +350,8 @@
       "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
       "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
-      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen."
+      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
+      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -343,6 +375,7 @@
       "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen.",
       "remove_account": "Das Konto wird von der Firewall entfernt.",
       "set_up_syslog": "Syslog wird eingerichtet, Home Assistant wartet auf die erste Zeile. Das kann zwei Minuten dauern.",
+      "set_up_netflow": "Der NetFlow-Server wird angelegt. Das kann eine Minute dauern.",
       "take_back_snmp": "SNMP-Benutzer und Änderungen für SNMP werden zurückgenommen."
     }
   },
@@ -1471,6 +1504,12 @@
       "options": {
         "retry": "Syslog erneut versuchen",
         "finish": "Ohne Syslog abschließen"
+      }
+    },
+    "setup_next_netflow": {
+      "options": {
+        "retry": "NetFlow erneut versuchen",
+        "finish": "Ohne NetFlow abschließen"
       }
     }
   },

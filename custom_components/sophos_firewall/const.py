@@ -42,6 +42,7 @@ CONF_ACCOUNT_FUNCTIONS = "functions"
 # Only there if the setup added a syslog server, and a CA for TLS (#125).
 CONF_ACCOUNT_SYSLOG_SERVER = "syslog_server"
 CONF_ACCOUNT_SYSLOG_CA = "syslog_ca"
+CONF_ACCOUNT_NETFLOW_SERVER = "netflow_server"
 # In a new entry only: options the setup generated that are secret. Options in
 # the setup's answer would reach the browser; async_setup_entry moves them.
 CONF_SETUP_SECRETS = "setup_secrets"
@@ -272,6 +273,7 @@ XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
 XML_TAG_SYSLOG_SERVER  = "SyslogServers"
+XML_TAG_NETFLOW        = "NetFlowConfiguration"
 XML_TAG_CA             = "CertificateAuthority"
 # Used by the setup with the one-time admin login (provisioning.py)
 XML_TAG_USER           = "User"

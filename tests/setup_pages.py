@@ -32,10 +32,11 @@ def names(api: FakeSophosApi) -> dict[str, list[str]]:
 
 def scope(**changes: Any) -> dict[str, Any]:
     """What the form sends, with the zone's tick set."""
-    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140}
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
+               "netflow_port": 2055}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "syslog": False, "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "netflow": False, "allow_zone": True, "details": details,
             "other_ways": {"way": way}, **changes}
 
 
@@ -72,10 +73,10 @@ async def next_page(
 ) -> Any:
     """Submit, confirm a preview, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
-    if confirm and result.get("step_id", "").startswith("preview_"):
+    while confirm and result.get("step_id", "").startswith("preview_"):
         check_texts(result)
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"next_step_id": "write"}
+            result["flow_id"], {"next_step_id": result["menu_options"][0]}
         )
     return await through_progress(hass, result)
 

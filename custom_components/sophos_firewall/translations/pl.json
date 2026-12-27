@@ -126,11 +126,13 @@
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
-          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)",
+          "netflow": "Odbieraj NetFlow"
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach."
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach.",
+          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera."
         },
         "sections": {
           "details": {
@@ -145,12 +147,14 @@
               "backup": "Uruchamianie kopii zapasowej zapory",
               "address": "Adres IPv4 tej instancji Home Assistant",
               "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: port"
+              "syslog_port": "Syslog: port",
+              "netflow_port": "NetFlow: port"
             },
             "data_description": {
               "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
               "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+              "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
             }
           },
           "other_ways": {
@@ -167,6 +171,7 @@
         "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n\nPozostałe serwery syslog pozostają bez zmian. Serwer z wcześniejszej konfiguracji tej integracji zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
         "menu_options": {
           "write": "Zapisz to na zaporze",
+          "preview_netflow": "Dalej do NetFlow",
           "scope": "Wróć do wyboru",
           "scope_existing": "Wróć do wyboru",
           "syslog_missing": "Wróć do wyboru"
@@ -177,9 +182,20 @@
         "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez TLS (szyfrowane)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n- Urząd certyfikacji `HomeAssistant_syslog_…` w **Certificates > Certificate authorities**, utworzony tylko dla tego serwera\n\nPozostałe serwery syslog pozostają bez zmian. Serwer z wcześniejszej konfiguracji tej integracji zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
         "menu_options": {
           "write": "Zapisz to na zaporze",
+          "preview_netflow": "Dalej do NetFlow",
           "scope": "Wróć do wyboru",
           "scope_existing": "Wróć do wyboru",
           "syslog_missing": "Wróć do wyboru"
+        }
+      },
+      "preview_netflow": {
+        "title": "Dodać ten serwer NetFlow?",
+        "description": "Home Assistant doda na zaporze:\n\n- Serwer NetFlow `{name}` w **Administration > NetFlow configuration**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n\nIstniejące serwery, które pozostaną: {others}\n\nZapora trzyma je wszystkie na jednej liście, dlatego Home Assistant zapisuje całą listę, a pozostałe serwery bez zmian. Porównaj je z konsolą WWW zapory. Serwer z wcześniejszej konfiguracji tej integracji zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.\n\nNetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**; Home Assistant nie zmienia żadnej reguły.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "netflow_missing": "Wróć do wyboru"
         }
       },
       "refused": {
@@ -227,13 +243,24 @@
           "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
         }
       },
+      "netflow_missing": {
+        "title": "Brak serwera NetFlow na zaporze",
+        "description": "Konto działa, NetFlow nie został skonfigurowany:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Spróbuj ponownie lub zakończ bez NetFlow. Możesz dodać go później.",
+        "data": {
+          "next": "Jak kontynuować",
+          "netflow_port": "Port"
+        },
+        "data_description": {
+          "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
+        }
+      },
       "done": {
         "title": "Gotowe",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
       },
       "done_rights": {
         "title": "Gotowe, z brakami",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
+        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -253,7 +280,7 @@
       },
       "remove_account": {
         "title": "Usuń integrację i jej konto",
-        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
+        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog, serwer NetFlow i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"
@@ -265,12 +292,14 @@
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
           "snmp": "Utwórz też użytkownika SNMPv3",
-          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)",
+          "netflow": "Odbieraj NetFlow"
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
           "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
-          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach."
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach.",
+          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera."
         },
         "sections": {
           "details": {
@@ -285,12 +314,14 @@
               "backup": "Uruchamianie kopii zapasowej zapory",
               "address": "Adres IPv4 tej instancji Home Assistant",
               "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: port"
+              "syslog_port": "Syslog: port",
+              "netflow_port": "NetFlow: port"
             },
             "data_description": {
               "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
               "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+              "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+              "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
             }
           }
         },
@@ -319,7 +350,8 @@
       "syslog_port_in_use": "Inny program używa już tego portu.",
       "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
       "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
-      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta."
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
+      "port_used_twice": "Syslog i NetFlow wymagają różnych portów."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -343,6 +375,7 @@
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
       "remove_account": "Usuwanie konta z zapory.",
       "set_up_syslog": "Konfigurowanie syslog i oczekiwanie na pierwszy wiersz. Może to potrwać dwie minuty.",
+      "set_up_netflow": "Dodawanie serwera NetFlow. Może to potrwać minutę.",
       "take_back_snmp": "Wycofywanie użytkownika SNMP i zmian dla SNMP."
     }
   },
@@ -1471,6 +1504,12 @@
       "options": {
         "retry": "Spróbuj ponownie z syslog",
         "finish": "Zakończ bez syslog"
+      }
+    },
+    "setup_next_netflow": {
+      "options": {
+        "retry": "Spróbuj ponownie z NetFlow",
+        "finish": "Zakończ bez NetFlow"
       }
     }
   },

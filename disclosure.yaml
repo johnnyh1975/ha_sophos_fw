@@ -83,6 +83,23 @@ x-listeners:
       nothing else; the key of that CA is thrown away. The certificate's own
       key is stored with the entry's other settings, and as a file in a
       private temporary folder while the port is open.
+  - protocol: udp
+    port: 2055
+    port_set_by: user
+    bind: all
+    accepts_from: setup_address
+    authenticated: never
+    receives: [logs]
+    when: setting
+    setting: NetFlow > Receive NetFlow, or the NetFlow tick during setup
+    on_by_default: false
+    purpose: >-
+      The firewall's NetFlow, to show whether it arrives.
+    note: >-
+      Only datagrams from the firewall's address are read, everything else is
+      dropped and counted. NetFlow lists connections with addresses and
+      ports; they are counted, not evaluated and not stored. NetFlow is not
+      encrypted, and someone on the local network can forge the sender.
 
 links:
   - url: https://github.com/johnnyh1975/ha_sophos_fw
@@ -164,7 +181,10 @@ x-changes:
       SNMPv3 user, and turns the SNMP agent on. It allows SNMP in Home
       Assistant's zone if the user ticks that. With the syslog tick it adds a
       syslog server that sends the admin events to Home Assistant and, for TLS,
-      imports a certificate authority made only for that. If it fails or is
+      imports a certificate authority made only for that. With the NetFlow
+      tick it adds a NetFlow server that sends to Home Assistant; the
+      firewall keeps these in one list, which is written back with the
+      others unchanged. Both are shown before they are written. If it fails or is
       cancelled, it takes these changes back; a repair notice names what it
       could not. Under Reconfigure the user can have the
       account created, replaced or removed later.
