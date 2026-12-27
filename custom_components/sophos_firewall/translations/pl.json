@@ -83,7 +83,7 @@
         }
       },
       "reconfigure": {
-        "title": "Skonfiguruj ponownie",
+        "title": "Rekonfiguracja",
         "description": "Encje i ich historia zostaną zachowane.",
         "menu_options": {
           "reconfigure_connection": "Zmień połączenie",
@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Szczegóły",
-            "description": "Przełączniki liczą się tylko wtedy, gdy Home Assistant może też przełączać. Pominiętą funkcję można dodać później, logując się jako administrator.",
+            "description": "Te zaznaczenia liczą się tylko wtedy, gdy Home Assistant może też przełączać. Pominiętą funkcję można dodać później, logując się jako administrator.",
             "data": {
               "rules": "Reguły zapory i NAT, kontrola rodzicielska",
               "objects": "Grupy hostów IP i listy MAC",
@@ -264,19 +264,19 @@
       },
       "snmp_missing": {
         "title": "SNMP jeszcze nie odpowiada",
-        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZwykle SNMP nie jest dozwolone w strefie, w której jest Home Assistant ({address}). Wybierz tę strefę, aby zezwolić tam na SNMP, albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Skonfiguruj ponownie” w menu integracji.",
+        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZwykle SNMP nie jest dozwolone w strefie, w której jest Home Assistant ({address}). Wybierz tę strefę, aby zezwolić tam na SNMP, albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Rekonfiguracja” w menu integracji.",
         "data": {
           "next": "Jak kontynuować",
           "zone": "Zezwól na SNMP w tej strefie"
         }
       },
       "done": {
-        "title": "Gotowe",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
+        "title": "Potwierdź, aby zakończyć",
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
       },
       "done_rights": {
-        "title": "Gotowe, z brakami",
-        "description": "Home Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}\n\nZatwierdź, aby zakończyć. Jeśli zamiast tego zamkniesz okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył."
+        "title": "Potwierdź, aby zakończyć, z brakami",
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Szczegóły",
-            "description": "Przełączniki liczą się tylko wtedy, gdy Home Assistant może też przełączać. Pominiętą funkcję można dodać później, logując się jako administrator.",
+            "description": "Te zaznaczenia liczą się tylko wtedy, gdy Home Assistant może też przełączać. Pominiętą funkcję można dodać później, logując się jako administrator.",
             "data": {
               "rules": "Reguły zapory i NAT, kontrola rodzicielska",
               "objects": "Grupy hostów IP i listy MAC",
@@ -348,7 +348,7 @@
       "snmp_v3_no_answer": "Agent SNMP nie odpowiada. Albo SNMP nie jest włączone na zaporze lub nie jest dozwolone dla strefy Home Assistant w Device access, albo hasło lub algorytm szyfrowania są błędne: wtedy zapora w ogóle nie odpowiada.",
       "snmp_v3_key_missing": "Podaj nazwę użytkownika, hasło uwierzytelniania oraz, poza szyfrowaniem Brak, hasło szyfrowania.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
-      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
       "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont."
@@ -357,6 +357,7 @@
       "already_configured": "Ta zapora jest już skonfigurowana.",
       "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
       "reconfigure_successful": "Połączenie zaktualizowane.",
+      "account_changed": "Gotowe. Home Assistant używa teraz nowego konta, a ustawienia są zapisane.",
       "setup_expired": "To okno nie jest już aktywne. Jeśli coś utworzyło na zaporze, Home Assistant to wycofuje. Zacznij od nowa.",
       "account_removed": "Zapora jest usuwana z Home Assistant. Jeśli czegoś nie dało się usunąć z zapory, wskazuje to komunikat w Ustawienia > Naprawy.",
       "already_in_progress": "Konfiguracja tej zapory jest już otwarta w innym oknie. Najpierw ją dokończ lub zamknij.",
@@ -421,7 +422,7 @@
           "data": "Co jest odczytywane z zapory i jak często.",
           "snmp": "Wersja i dane logowania albo bez SNMP.",
           "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
-          "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
+          "check": "Sprawdza zapisane ustawienia, bez zmian wprowadzonych tutaj. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
       },
@@ -673,7 +674,7 @@
       },
       "check_failed": {
         "title": "Brak połączenia z zaporą",
-        "description": "Adres i logowanie zmienia się w menu integracji w **Skonfiguruj ponownie**. SNMP nie sprawdzono."
+        "description": "Adres i logowanie zmienia się w menu integracji w **Rekonfiguracja**. SNMP nie sprawdzono."
       },
       "check_rights": {
         "title": "Kontu brakuje uprawnień",
@@ -732,10 +733,10 @@
       "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
       "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
-      "write_needs_rights": "Konto utworzone przez Home Assistant może tylko odczytywać. Aby to zmienić, otwórz menu integracji, wybierz „Skonfiguruj ponownie”, a potem „Zmień, co może robić Home Assistant”.",
+      "write_needs_rights": "Konto utworzone przez Home Assistant może tylko odczytywać. Aby to zmienić, otwórz menu integracji, wybierz „Rekonfiguracja”, a potem „Zmień, co może robić Home Assistant”.",
       "invalid_auth": "Zapora odrzuciła nazwę użytkownika lub hasło.",
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
-      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
+      "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
       "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
       "syslog_invalid_port": "Tego portu nie można użyć.",
@@ -1148,7 +1149,7 @@
     },
     "certificate_pinned": {
       "title": "{title}: certyfikat zapamiętany",
-      "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: niektóre wersje pokazują go w webowej konsoli administracyjnej w **Certificates**, przy ApplianceCertificate. Jeśli Twoja go nie pokazuje, uruchom to polecenie na komputerze w sieci zapory, nie na tej instancji Home Assistant:\n\n`{command}`\n\nJeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Skonfiguruj ponownie** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
+      "description": "„Weryfikuj certyfikat TLS” jest wyłączone dla Sophos Firewall pod adresem {host}. Od tej wersji Home Assistant zapamiętuje certyfikat przedstawiony przez zaporę i łączy się tylko z zaporą, która go przedstawia:\n\nSHA-256 `{fingerprint}`\n\nPorównaj go z zaporą: niektóre wersje pokazują go w webowej konsoli administracyjnej w **Certificates**, przy ApplianceCertificate. Jeśli Twoja go nie pokazuje, uruchom to polecenie na komputerze w sieci zapory, nie na tej instancji Home Assistant:\n\n`{command}`\n\nJeśli się nie zgadza, coś między Home Assistant a zaporą przedstawia własny certyfikat: sprawdź sieć, a potem wybierz **Rekonfiguracja** w menu integracji, aby potwierdzić certyfikat zapory.\n\nJeśli się zgadza, zignoruj tę wiadomość."
     },
     "certificate_changed": {
       "title": "{title}: certyfikat się zmienił",
@@ -1197,7 +1198,7 @@
     },
     "full_admin": {
       "title": "{title}: Home Assistant używa konta z dużo większymi uprawnieniami, niż potrzeba",
-      "description": "Logowanie zapisane dla Sophos Firewall pod adresem {host} ma tam dużo większe uprawnienia, niż potrzebuje Home Assistant, zwykle pełnego administratora.\n\nMoże utworzyć własne konto tylko z potrzebnymi uprawnieniami: otwórz menu integracji, wybierz **Skonfiguruj ponownie**, a potem **Pozwól Home Assistant utworzyć własne konto**. Trwa to kilka minut; encje i ich historia zostaną zachowane.\n\nAby zachować to konto, zignoruj ten komunikat."
+      "description": "Logowanie zapisane dla Sophos Firewall pod adresem {host} ma tam dużo większe uprawnienia, niż potrzebuje Home Assistant, zwykle pełnego administratora.\n\nMoże utworzyć własne konto tylko z potrzebnymi uprawnieniami: otwórz menu integracji, wybierz **Rekonfiguracja**, a potem **Pozwól Home Assistant utworzyć własne konto**. Trwa to kilka minut; encje i ich historia zostaną zachowane.\n\nAby zachować to konto, zignoruj ten komunikat."
     },
     "account_leftover": {
       "title": "Na Sophos Firewall nadal jest konto, którego Home Assistant już nie używa",

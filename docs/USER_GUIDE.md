@@ -233,7 +233,7 @@ like an agent that cannot be reached, so that message names both causes.
 
 ### Done
 
-<img src="images/setup-done.png" alt="Ready: the account, its profile, the SNMPv3 user, and what was read with it" width="450">
+<img src="images/setup-done.png" alt="Confirm to finish: the account, its profile, the SNMPv3 user, and what was read with it" width="450">
 
 With its own account, the page shows what was created and what could be read with
 it. Submit it to keep the account. If the firewall reports an API version nobody

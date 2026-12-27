@@ -983,7 +983,7 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         )
 
     def _async_update_and_finish(
-        self, entry: ConfigEntry, **changes: Any
+        self, entry: ConfigEntry, *, done: str = "reconfigure_successful", **changes: Any
     ) -> ConfigFlowResult:
         """Store new connection data and reload the entry exactly once.
 
@@ -999,7 +999,7 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             # The notice of the first pin shows a fingerprint that is no
             # longer the one in use (review of #151).
             async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
-        reason = "reauth_successful" if self.source == SOURCE_REAUTH else "reconfigure_successful"
+        reason = "reauth_successful" if self.source == SOURCE_REAUTH else done
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_update_reload_and_abort(entry, reason=reason, **changes)
         data_changed = changes["data"] != dict(entry.data)
@@ -1180,12 +1180,17 @@ class SophosOptionsFlow(OptionsFlow):
         """The entry's options of now, with what this flow changed.
 
         Reconfigure can store others while this dialog is open: a new SNMP
-        user and Allow changes. The old ones must not come back.
+        user and Allow changes. The old ones must not come back, and neither
+        may the defaults of a page that was submitted as it was shown.
         """
         working, before = self._options, self._before
+        now, really = self.config_entry.options, set(self._changed())
         gone = before.keys() - working.keys()
-        changed = {k: v for k, v in working.items() if k not in before or before[k] != v}
-        kept = {k: v for k, v in self.config_entry.options.items() if k not in gone}
+        changed = {
+            k: v for k, v in working.items()
+            if k in really or k not in before and k not in now
+        }
+        kept = {k: v for k, v in now.items() if k not in gone}
         return without_wanted_areas({**kept, **changed})
 
     async def _async_save_created(self, **changes: Any) -> ConfigFlowResult:
