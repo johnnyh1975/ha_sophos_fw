@@ -53,7 +53,7 @@ created when the firewall delivers data.
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
 | Failed admin sign-ins | Syslog | An event when somebody fails to sign in repeatedly, and whether syslog arrives; off by default ⚗️ |
 | NetFlow reception | NetFlow | Whether the firewall's NetFlow arrives; the connections are not evaluated yet; off by default ⚗️ |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), syslog or NetFlow does not arrive or its port can't be opened, NetFlow servers are missing after a change, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login has far more rights than needed, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), syslog or NetFlow does not arrive or its port can't be opened, NetFlow servers are missing after a change, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
