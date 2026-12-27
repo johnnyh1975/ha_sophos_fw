@@ -696,8 +696,8 @@ needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
 
 | Area | Read-only opens | Read-write also allows |
 |---|---|---|
-| Rules and policies | `FirewallRule`, `NATRule` | switching a rule, its source networks |
-| Objects | `IPHost`, `IPHostGroup`, `MACHost` | IP hosts and groups, MAC hosts and lists |
+| Rules and policies | `FirewallRule`, `NATRule` | switching a rule, its source networks, creating the block rule for parental control |
+| Objects | `IPHost`, `IPHostGroup`, `MACHost` | IP hosts and groups, MAC hosts and lists, also creating a child's list |
 | Network | `Interface`, `DHCPServer`, `Zone` | not used |
 | Web & content filter | `WebFilterPolicy`, `WebFilterURLGroup` | default action, URL groups |
 
