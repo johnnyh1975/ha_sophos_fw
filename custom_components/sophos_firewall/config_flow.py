@@ -601,7 +601,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             return self._async_show_user(self._entered or connection, errors)
         if full_admin:
             return await self._async_look(connection)
-        self._connection, self._keeps_login = connection, True
+        self._connection = connection
         return await self._async_keep_login()
 
     async def _async_show_blocked(self, connection: dict[str, Any]) -> ConfigFlowResult:
@@ -664,17 +664,23 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         async with self._slot(self._connection):
             errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
         if errors:
-            return self._async_show_user(self._entered or self._connection, errors)
+            return self._async_show_user(self._without_password(), errors)
         self._title = hostname or self._connection[CONF_HOST]
+        self._keeps_login = True
+        # Another administrator's login may have come before this one.
+        self._entered, self._pending = {}, {}
         return await self.async_step_snmp()
 
     async def _async_look_failed(self) -> ConfigFlowResult:
         if self._existing_entry() is not None:
             return await super()._async_look_failed()
+        return self._async_show_user(self._without_password(), {"base": "cannot_connect"})
+
+    def _without_password(self) -> dict[str, Any]:
+        """What was entered, for the form again. It may be an administrator's
+        login: like the other pages that ask for one."""
         entered = self._entered or self._connection
-        # It was an administrator's: like the other pages that ask for one.
-        entered = {k: v for k, v in entered.items() if k != CONF_PASSWORD}
-        return self._async_show_user(entered, {"base": "cannot_connect"})
+        return {k: v for k, v in entered.items() if k != CONF_PASSWORD}
 
     async def _async_test_login(self, connection: Mapping[str, Any]) -> dict[str, str]:
         async with self._slot(connection):

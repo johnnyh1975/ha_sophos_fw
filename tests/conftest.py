@@ -46,7 +46,7 @@ def storage(hass_storage: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def entry_saved_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0)
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0.01)
 
 
 @pytest.fixture(autouse=True)
