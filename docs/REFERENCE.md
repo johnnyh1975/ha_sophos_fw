@@ -547,7 +547,7 @@ From the firewall to Home Assistant, only with *Syslog* on, and only one of them
 | Port | Protocol | Purpose |
 |---|---|---|
 | 5140 (can be changed) | UDP | Syslog; not encrypted |
-| 5140 (can be changed) | TCP with TLS | Syslog, encrypted |
+| 6514 from the setup, 5140 from the options (can be changed) | TCP with TLS | Syslog, encrypted |
 
 Lines from any other address than the firewall's are ignored.
 

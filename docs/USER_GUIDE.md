@@ -156,8 +156,8 @@ what it will create:
   firewall is not ticked: it takes a tick of its own.
 - **Report failed sign-ins of administrators (syslog)** adds a syslog server on
   the firewall that sends its admin events to Home Assistant. Off by default.
-  UDP or TLS and the port are under *Details*. What it brings:
-  [syslog](#syslog).
+  UDP or TLS and the port are under *Details*. An empty port field means 5140 for
+  UDP and 6514 for TLS. What it brings: [syslog](#syslog).
 - **Receive NetFlow** adds a NetFlow server on the firewall that sends to Home
   Assistant. Off by default. What it brings: [NetFlow](#netflow).
 - **Other ways:** without SNMP, with an account you made yourself, or with the
