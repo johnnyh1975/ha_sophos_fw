@@ -71,7 +71,13 @@ from .parental import (
     parental_rule,
 )
 from .rights import WriteFunction, may_change
-from .sophos_client import SophosAPIError, SophosClient, SophosError, SophosWriteError
+from .sophos_client import (
+    SophosAPIError,
+    SophosClient,
+    SophosError,
+    SophosPermissionError,
+    SophosWriteError,
+)
 
 # No limit here: SophosClient sends one request at a time anyway (its request
 # slot). With 1, Home Assistant held a second tap back until the first write
@@ -289,6 +295,11 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
             await done
         except SophosError as exc:
             area = exc.area if isinstance(exc, SophosWriteError) else None
+            if isinstance(exc, SophosPermissionError):
+                # A switch reads the record it changes first. With the area on
+                # "None" that read is refused; asking for read-only here would
+                # only lead to the next refusal.
+                area = exc.write_area
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="write_failed" if area is None else "write_not_allowed",

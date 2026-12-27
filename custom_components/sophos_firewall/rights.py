@@ -59,8 +59,9 @@ RULES = Area(("Firewall",), "Rules and policies")
 OBJECTS = Area(("Objects",), "Objects")
 NETWORK = Area(("Network",), "Network")
 WEB_FILTER = Area(("WebFilter",), "Web & content filter")
-# The labels of these three are derived from the API names and a German web
-# admin ("WLAN-Netzwerke", "Tunnel verbinden", "Sicherung"), not read in an English one.
+# "Wireless networks" and "Connect tunnel" as in an English web admin of
+# SFOS 22.0.1 (#246). "Backup" is derived from the API name and a German web
+# admin ("Sicherung"), not read in an English one.
 WIRELESS = Area(
     ("WirelessProtection", "WirelessProtectionNetworkNetwork"),
     "Wireless protection > Wireless networks",

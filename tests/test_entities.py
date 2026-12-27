@@ -523,6 +523,20 @@ async def test_a_write_without_the_right_names_the_area(
     assert _state(hass, entity_id) == STATE_OFF
 
 
+async def test_a_switch_without_the_right_to_read_asks_for_read_write(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The read before the write is refused first; read-only would not do."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    xml_api.fail_tags["FirewallRule"] = "599"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, SERVICE_TURN_ON, f"switch.{P}_switch_fwrule_block_guest")
+    assert err.value.translation_key == "write_not_allowed"
+    assert err.value.translation_placeholders is not None
+    assert err.value.translation_placeholders["area"] == "Rules and policies"
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
 async def test_failed_write_flips_back_and_still_raises(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
