@@ -289,8 +289,10 @@ class ExistingAccountFlow(AccountSetupFlow):
             stored.pop(CONF_CERTIFICATE_SHA256, None)
 
         async def replaced() -> None:
-            await work.settle(account)
-            await work.retire(retired)
+            # Noted first: nothing else names them if Home Assistant stops now.
+            record = await work.note_retired(retired)
+            await work.settle()
+            await work.retire(retired, record)
 
         async_clean_up(self.hass, work, replaced())
         return self._async_update_and_finish(entry, data=stored, options=changed)

@@ -130,14 +130,11 @@ async def async_report_left(
         await JournalRecord(hass, host, text).finish(left)
 
 
-async def async_raise_leftovers(
-    hass: HomeAssistant, stored: tuple[str, Objects] | None = None
-) -> None:
+async def async_raise_leftovers(hass: HomeAssistant) -> None:
     """Notices for what is left, unless the user ignored them.
 
     What an account uses is left out, also in notices that are shown already:
-    they would tell the user to remove the account that works. ``stored`` is
-    (host, objects) of an account that is being stored just now.
+    they would tell the user to remove the account that works.
     """
     journal = _journal(hass)
     await journal.load()
@@ -150,19 +147,23 @@ async def async_raise_leftovers(
         # closing its record.
         used = [
             item for entry in hass.config_entries.async_entries(DOMAIN)
-            if CONF_ACCOUNT in entry.data and entry.data[CONF_HOST] == record["host"]
+            if CONF_ACCOUNT in entry.data and (
+                entry.data[CONF_HOST].lower() == record["host"].lower()  # as DNS does
+            )
             for item in account_objects(entry.data[CONF_ACCOUNT])
         ]
-        if stored is not None and stored[0] == record["host"]:
-            used.extend(stored[1])
         objects = [(tag, name) for tag, name in record["objects"]]
-        # The agent and the zone are needed if the SNMP user they were
-        # switched for is.
-        snmp_used = any(tag == XML_TAG_SNMP_USER and (tag, name) in used for tag, name in objects)
+        # There is one agent, needed by any SNMP user. A zone is needed if the
+        # SNMP user it was opened for is.
+        needed = set()
+        if any(tag == XML_TAG_SNMP_USER for tag, _ in used):
+            needed.add(XML_TAG_SNMP_AGENT)
+        if any(tag == XML_TAG_SNMP_USER and (tag, name) in used for tag, name in objects):
+            needed.add(XML_TAG_ZONE)
         left = [
             (tag, name) for tag, name in objects
             if (tag, name) not in used
-            and not (snmp_used and tag in (XML_TAG_SNMP_AGENT, XML_TAG_ZONE))
+            and tag not in needed
         ]
         issue = registry.async_get_issue(DOMAIN, key)
         if not left or (issue is not None and issue.dismissed_version is not None):

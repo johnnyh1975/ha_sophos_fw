@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -369,3 +370,198 @@ async def test_the_notice_after_an_update_needs_something_new(
     ir.async_delete_issue(hass, DOMAIN, f"after_update_{ENTRY_ID}")
     await _update_firmware(hass, entry, snmp_agent, "SFOS 22.0.9 MR-9-Build999")
     assert _issue(hass, entry) is None
+
+
+# ── Third review ──────────────────────────────────────────────────────────────
+
+
+def _flow(hass: HomeAssistant, result: Any) -> Any:
+    return hass.config_entries.flow._progress[result["flow_id"]]  # noqa: SLF001
+
+
+async def test_own_login_forgets_the_administrator(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), scope(way="own_account"))
+    assert result["step_id"] == "own_account"
+    xml_api.records["User"].append({"Name": "byhand", "Password": "hand-pass1"})
+    with patch(
+        "custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}
+    ), patch(
+        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
+        return_value=({}, "fw"),
+    ):
+        result = await next_page(hass, result, {"username": "byhand", "password": "hand-pass1"})
+    assert result["step_id"] == "snmp"
+    await _later(hass)
+    flow = _flow(hass, result)
+    held = str((flow._connection, flow._entered, flow._pending))
+    await close(hass, result)
+    assert PASSWORD not in held
+
+
+async def test_own_login_failure_does_not_send_admin_password(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), scope(way="own_account"))
+    with patch(
+        "custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}
+    ), patch(
+        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
+        return_value=({"base": "cannot_connect"}, None),
+    ):
+        result = await next_page(hass, result, {"username": "byhand", "password": "hand-pass1"})
+    assert result["step_id"] == "user"
+    shown = str([key.description for key in result["data_schema"].schema])
+    await close(hass, result)
+    assert PASSWORD not in shown
+
+
+async def test_limit_is_back_after_a_failed_kept_login(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    xml_api.fail_tags["User"] = "599"
+    with patch(
+        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
+        return_value=({"base": "cannot_connect"}, None),
+    ):
+        result = await login(hass)
+    assert result["step_id"] == "user"
+    xml_api.fail_tags.pop("User")
+    xml_api.certificate_sha256 = "7a" * 32  # asked again
+    result = await next_page(hass, result, CONNECTION)  # now an administrator
+    assert result["step_id"] == "certificate"
+    await _later(hass)
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_old_account_is_recorded_before_the_wait(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch,
+    hass_storage: dict[str, Any],
+) -> None:
+    entry = await _own_account(hass, xml_api)
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 30)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope())
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["reason"] == "reconfigure_successful"
+    await asyncio.sleep(0.1)
+    # Home Assistant stops: it cancels background work.
+    for tasks in hass.data[setup_flow._CLEANUPS].values():
+        for task in list(tasks):
+            task.cancel()
+    await _settle(hass)
+    assert entry.data["username"] == "homeassistant-2"
+    assert "homeassistant" in names(xml_api)["User"]
+    # the next start
+    hass.data.pop(setup_journal._JOURNAL)
+    await setup_journal.async_raise_leftovers(hass)
+    assert any("- User: homeassistant\n" in o + "\n" for o in _objects(hass)), (
+        hass_storage["sophos_firewall.setup"]["data"], _objects(hass))
+
+
+async def test_entry_removed_right_after_the_setup_is_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0.3)
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.config_entries.async_remove(result["result"].entry_id)
+    assert "- User: homeassistant" in _objects(hass)[0]
+    await asyncio.sleep(0.4)
+    await _settle(hass)
+    assert "homeassistant" in names(xml_api)["User"]
+    assert leftovers(hass)
+
+
+async def test_agent_in_use_is_not_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first try is closed and the agent can't be switched off again; the
+    second one makes an account that uses SNMP."""
+    result = await next_page(hass, await login(hass), scope())
+    assert result["step_id"] == "done"
+    switch = SophosAdminClient.switch_snmp_agent
+
+    async def fails(self: Any, on: bool, *args: Any) -> None:
+        if not on:
+            raise SophosTimeoutError("no answer")
+        await switch(self, on, *args)
+
+    monkeypatch.setattr(SophosAdminClient, "switch_snmp_agent", fails)
+    await close(hass, result)
+    assert _objects(hass) == ["- Administration > SNMP"]
+    result = await next_page(hass, await login(hass), scope())
+    assert result["step_id"] == "done"
+    result = await next_page(hass, result, {})
+    await _settle(hass)
+    assert result["result"].options["snmp_enabled"]
+    shown = _objects(hass)
+    hass.data.pop(setup_journal._JOURNAL)  # and at the next start
+    await setup_journal.async_raise_leftovers(hass)
+    shown = [shown, _objects(hass)]
+    await hass.config_entries.async_unload(result["result"].entry_id)
+    assert shown == [[], []]
+
+
+async def test_same_problem_after_it_was_fixed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
+) -> None:
+    entry = make_entry()
+    await setup_entry(hass, entry)
+    await _settle(hass)
+    xml_api.fail_tags["Zone"] = "599"
+    await _update_firmware(hass, entry, snmp_agent, "SFOS 22.0.8 MR-8-Build888")
+    assert _issue(hass, entry) is not None
+    xml_api.fail_tags.pop("Zone")
+    [page] = await _pages(hass, entry)
+    assert page["step_id"] == "check_ok"
+    assert _issue(hass, entry) is None
+    xml_api.fail_tags["Zone"] = "599"
+    await _update_firmware(hass, entry, snmp_agent, "SFOS 22.0.9 MR-9-Build999")
+    assert _issue(hass, entry) is not None
+
+
+async def test_record_outlives_a_slow_first_setup(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Home Assistant saves a new entry only after its setup."""
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0.1)
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    xml_api.delay = 0.5  # one read takes longer than the wait
+    saves: list[int] = []
+    save = hass.config_entries._async_schedule_save
+    monkeypatch.setattr(hass.config_entries, "_async_schedule_save", lambda: (saves.append(1), save())[1])
+    step = hass.async_create_task(hass.config_entries.flow.async_configure(result["flow_id"], {}))
+    await asyncio.sleep(0.3)
+    record = str(hass_storage["sophos_firewall.setup"]["data"])
+    asked = list(saves)
+    xml_api.delay = 0
+    await step
+    await _settle(hass)
+    assert asked or "homeassistant" in record
+
+
+async def test_host_written_differently(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _own_account(hass, xml_api)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "host": "fw.example"})
+    journal = setup_journal._journal(hass)
+    await journal.load()
+    journal.records["setup_leftover_x"] = {
+        "host": "FW.example", "text": "setup_leftover", "objects": [["User", "homeassistant"]],
+    }
+    await setup_journal.async_raise_leftovers(hass)
+    assert not _objects(hass)
+
+
+async def test_limit_does_not_end_a_page_that_is_being_submitted(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Submit in the last seconds; the first setup of the entry takes longer."""
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    xml_api.delay = 0.3
+    step = hass.async_create_task(hass.config_entries.flow.async_configure(result["flow_id"], {}))
+    await asyncio.sleep(0.05)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1))
+    await asyncio.sleep(0.05)
+    xml_api.delay = 0
+    assert (await step)["type"] == "create_entry"

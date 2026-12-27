@@ -22,7 +22,12 @@ from typing import Any
 
 import voluptuous as vol
 from aio_syslog_netflow import AioSyslogNetflowError
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.data_entry_flow import AbortFlow, UnknownFlow, section
@@ -96,7 +101,6 @@ from .setup_journal import (
     LEFT_SETUP,
     JournalRecord,
     Objects,
-    account_objects,
     async_raise_leftovers,
 )
 from .snmp_client import snmp_client_from_options
@@ -119,7 +123,8 @@ FORGOTTEN_AFTER = 15 * 60
 #: The same once the account is removed: the entry goes with the dialog.
 REMOVED_AFTER = 60
 
-#: Seconds until an entry is surely on the disk (Home Assistant waits one).
+#: Seconds until a started or changed entry is surely on the disk (Home
+#: Assistant waits one).
 ENTRY_SAVED_AFTER = 5
 
 #: Clean-ups under way, by host:port. A new look waits for them, or it would
@@ -199,27 +204,43 @@ class SetupWork:
             await self._record.finish(await self.provisioner.undo())
             self.provisioner = None
 
-    async def settle(self, account: Mapping[str, Any]) -> None:
+    def _entry_is_starting(self) -> bool:
+        return any(
+            entry.state is ConfigEntryState.SETUP_IN_PROGRESS
+            for entry in self._hass.config_entries.async_entries(DOMAIN)
+            if entry.data[CONF_HOST] == self.connection[CONF_HOST]
+        )
+
+    async def settle(self) -> None:
         """The account is stored; a notice names what it doesn't need."""
-        # Home Assistant writes its entries a second later. Until then the
-        # record is all that would tell of the account after a power cut.
+        # Home Assistant writes a new entry after its first start, and a second
+        # later. Until then the record is all that would tell of the account
+        # after a power cut.
         await asyncio.sleep(ENTRY_SAVED_AFTER)
+        while self._entry_is_starting():
+            await asyncio.sleep(ENTRY_SAVED_AFTER)
+            if not self._entry_is_starting():
+                await asyncio.sleep(ENTRY_SAVED_AFTER)
         if self.provisioner is not None and self._record is not None:
             await self._record.finish(self.provisioner.leftovers)
             self.provisioner = None
         # An earlier try may have left a notice with a name used now.
-        await async_raise_leftovers(
-            self._hass, (self.connection[CONF_HOST], account_objects(account))
-        )
+        await async_raise_leftovers(self._hass)
 
-    async def retire(self, objects: Objects) -> None:
+    async def note_retired(self, objects: Objects) -> JournalRecord:
+        """Write down an account that is no longer used, before anything else."""
+        record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_OLD)
+        await record.note(objects)
+        return record
+
+    async def retire(self, objects: Objects, record: JournalRecord | None = None) -> None:
         """Remove an account that is no longer used; name what stays.
 
         The SNMP agent and the zones stay as they are: other tools may use
         SNMP by now.
         """
-        record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_OLD)
-        await record.note(objects)
+        if record is None:
+            record = await self.note_retired(objects)
         for item in objects[:]:
             try:
                 await self.admin.remove(*item)
@@ -571,7 +592,6 @@ class AccountSetupFlow(ConfigFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Use the entered login itself."""
-        self._keeps_login = True
         self._async_discard_work()
         return await self._async_keep_login()
 
@@ -779,6 +799,7 @@ class AccountSetupFlow(ConfigFlow):
             errors = await self._async_test_login(connection)
             if not errors:
                 self._connection = connection
+                self._entered, self._pending = {}, {}  # the administrator's
                 return await self.async_step_keep_login()
         return self.async_show_form(
             step_id="own_account",
@@ -907,6 +928,7 @@ class AccountSetupFlow(ConfigFlow):
             return self.async_abort(reason="setup_expired")
         plan, outcome = provisioner.plan, provisioner.outcome
         if user_input is not None:
+            self._stop_waiting()  # the first start of the entry takes a while
             existing = self._existing_entry()  # may end the dialog: before the rest
             if (reason := self._outdated()) is not None:
                 return self.async_abort(reason=reason)
@@ -935,7 +957,7 @@ class AccountSetupFlow(ConfigFlow):
             work.hand_over_syslog()
             if existing is not None:
                 return await self._async_switch_account(data, options, work)
-            async_clean_up(self.hass, work, work.settle(data[CONF_ACCOUNT]))
+            async_clean_up(self.hass, work, work.settle())
             return await self._async_account_ready(data, options)
         return self.async_show_form(
             step_id="done_rights" if outcome.missing else "done", data_schema=vol.Schema({}),
