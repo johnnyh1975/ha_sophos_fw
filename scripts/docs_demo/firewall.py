@@ -6,7 +6,9 @@ It serves the test fakes on the ports the integration uses:
   self-signed certificate;
 * the SNMP agent (tests/fake_snmp.py) on UDP 127.0.0.1:161, with the
   community "public" and the SNMPv3 users created over the XML API, as the
-  setup does.
+  setup does;
+* syslog, sent to the servers the setup creates, over UDP or TLS: a line for
+  each login over the XML API, like the real one with *Admin events* ticked.
 
 So the firewall in the screenshots is the one the tests talk to: a virtual
 appliance named MyFirewall with the rules, interfaces and SNMP values of the
@@ -26,11 +28,12 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from aiohttp import web  # noqa: E402
+from aiohttp import FormData, web  # noqa: E402
 from yarl import URL  # noqa: E402
 
 import tests.fake_snmp as fake_snmp  # noqa: E402
 from tests.fake_sophos import URL_API, FakeSophosApi  # noqa: E402
+from tests.test_syslog import LOGIN  # noqa: E402
 
 
 class _Port161(socket.socket):
@@ -48,12 +51,48 @@ class _Socket:
     socket = _Port161
 
 
+class _Syslog:
+    """Sends the line of a login. Over TLS it connects only once, when the
+    server is saved, as measured on SFOS 22.0.3."""
+
+    def __init__(self) -> None:
+        self._writers: dict[int, asyncio.StreamWriter | None] = {}
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    def __call__(self, server: dict[str, Any], trusted: str) -> None:
+        line = LOGIN.format(name="homeassistant").encode()
+        if server["EnableSecureConnection"] != "Enable":
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.sendto(line, ("127.0.0.1", int(server["Port"])))
+            return
+        task = asyncio.get_running_loop().create_task(self._send_tls(server, trusted, line))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _send_tls(self, server: dict[str, Any], trusted: str, line: bytes) -> None:
+        saved = id(server)
+        if saved not in self._writers:
+            self._writers[saved] = None
+            try:
+                _, self._writers[saved] = await asyncio.open_connection(
+                    "127.0.0.1", int(server["Port"]),
+                    ssl=ssl.create_default_context(cadata=trusted or None),
+                    server_hostname=server["ServerAddress"],
+                )
+                print("syslog: connected over TLS", flush=True)
+            except OSError as err:
+                print("syslog: no TLS connection:", err, flush=True)
+        if (writer := self._writers[saved]) is not None and not writer.is_closing():
+            writer.write(line + b"\n")
+
+
 async def main(cert: Path, key: Path) -> None:
     fake_snmp.socket = _Socket  # type: ignore[assignment]
     agent = fake_snmp.FakeSnmpAgent(fake_snmp.sophos_mib())
     await agent.start()
 
     api = FakeSophosApi()
+    api.send_syslog = _Syslog()
     # Home Assistant runs on this machine, so it is in the zone of this port.
     api.client_address = "127.0.0.1"
     port = next(i for i in api.records["Interface"] if i["NetworkZone"] == "LAN")
@@ -69,7 +108,20 @@ async def main(cert: Path, key: Path) -> None:
         reqxml = str(form.get("reqxml", ""))
         if "<!DOCTYPE" in reqxml.upper() or "<!ENTITY" in reqxml.upper():
             return web.Response(status=400, text="DTDs are not accepted")
-        answer = await api.handle("post", URL(URL_API), form)
+        data: Any = form
+        if any(isinstance(part, web.FileField) for part in form.values()):
+            # The upload of a certificate authority, as the client sends it.
+            data = FormData()
+            for name, part in form.items():
+                if isinstance(part, web.FileField):
+                    data.add_field(name, part.file.read().decode(), filename=part.filename,
+                                   content_type=part.content_type)
+                else:
+                    # aiohttp leaves a part that isn't text/* as bytes, and
+                    # add_field would turn bytes into a file.
+                    text = part if isinstance(part, str) else bytes(part).decode()
+                    data.add_field(name, text, content_type="application/xml")
+        answer = await api.handle("post", URL(URL_API), data)
         for user in api.records["SNMPv3User"]:
             if user["Name"] not in known:
                 known.add(user["Name"])

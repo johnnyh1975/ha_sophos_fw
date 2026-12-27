@@ -46,6 +46,9 @@ connection*.
 **A new button.** *Applies to:* *Allow changes*. *Backup now* appears on the
 firewall's device. It starts a backup with the settings stored on the firewall.
 
+**Failed sign-ins of administrators.** Nothing to do; off until you turn it on
+([syslog](USER_GUIDE.md#syslog)).
+
 ---
 
 ## To 1.5.0 (from 1.4.0)

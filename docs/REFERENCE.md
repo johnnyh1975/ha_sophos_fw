@@ -51,7 +51,8 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login is a full administrator, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Failed admin sign-ins | Syslog | An event when somebody fails to sign in repeatedly, and whether syslog arrives; off by default ⚗️ |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login is a full administrator, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), syslog does not arrive or its port can't be opened, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -61,7 +62,7 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with five pages and *Save and close*, which
+with six pages and *Save and close*, which
 saves all changes at once. Creating a block rule or a MAC list saves and
 closes by itself.
 Pictures and what to choose:
@@ -74,6 +75,7 @@ Pictures and what to choose:
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
 | Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. With *Allow changes* saved, the page is a menu that can also create the block rule and a child's MAC list on the firewall ([creating](#parental-control)); without a rule it starts with that. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
+| Syslog | Off by default. *Transport*: UDP (default) or TLS. *Port*: 5140 by default. *Firewall's sender address*: only if the firewall sends from another address than the one set up; a host name is looked up at each start. The port is tried before the page accepts it. With TLS, more pages make a certificate for Home Assistant's address and show what to import on the firewall. Turning it off removes the two entities and leaves the syslog server on the firewall. [User guide](USER_GUIDE.md#syslog). |
 | Check the connection | Tests the login, the rights of the account, SNMP and the API version, and says what to do. Reads only. |
 
 ### Data sources
@@ -144,6 +146,8 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
 | `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
+| `event.myfirewall_failed_admin_logins` | Failed admin sign-ins | on | ⚗️ only with *Syslog*; event type `failed` after three failed sign-ins from one address within five minutes, then a pause of 15 minutes for that address. Attributes `source_address`, `attempts`, `service`; address and service are empty if the line repeats a field, because the name typed at the sign-in can forge them |
+| `binary_sensor.myfirewall_syslog_reception` | Syslog reception | on, Diagnostic | ⚗️ only with *Syslog*; whether lines arrive, *unknown* until the first line or the first hour without one |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses`, `mac_lists` (the MAC lists with this address) and, with a [parental-control](#parental-control) rule, `blocked_by` (its sources with this address: the MAC host itself or a list; empty while the rule is off, `null` while the rule is not known) |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses; without `mac_lists` and `blocked_by` |
@@ -525,7 +529,8 @@ own. Each data source belongs to a tier:
 
 ## Network ports
 
-The integration talks only to the firewall you set up, from Home Assistant:
+The integration talks only to the firewall you set up. From Home Assistant to
+the firewall:
 
 | Port | Protocol | Purpose |
 |---|---|---|
@@ -533,6 +538,15 @@ The integration talks only to the firewall you set up, from Home Assistant:
 | 161 | UDP | SNMP (v3 or v2c), if set up |
 
 Allow both for Home Assistant's zone under *Administration → Device access*.
+
+From the firewall to Home Assistant, only with *Syslog* on, and only one of them:
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 5140 (can be changed) | UDP | Syslog; not encrypted |
+| 5140 (can be changed) | TCP with TLS | Syslog, encrypted |
+
+Lines from any other address than the firewall's are ignored.
 
 ---
 
@@ -563,6 +577,9 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   are left out of the options.
 - **Connection check:** what the last check found, with the areas the account
   can't read and the API version, but no names.
+- **Syslog:** counters only, no addresses, names or lines. The sender address, the
+  certificate and the names of the syslog server and its certificate authority
+  are left out.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
   because a report needs them. Check the file before posting it, in case a
   name gives away more than you want to share.
@@ -585,6 +602,15 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   other cannot be reached, the integration reports the firewall as
   unreachable, not as a changed certificate, and no repair appears. Nothing
   is sent either way. Enter the firewall's IP address to avoid this.
+- **Syslog over TLS after a restart:** *Applies to:* syslog over TLS. The firewall
+  connects when its syslog server is saved, and otherwise only about every 45
+  minutes (measured on SFOS 22.0.3). After a restart of Home Assistant, lines are
+  missing until then. The same happens when a dialog on the same port is
+  cancelled.
+- **An account of its own needs IPv4:** the setup limits the account to Home
+  Assistant's IPv4 address. If Home Assistant reaches the firewall over IPv6, the
+  login is refused; enter the firewall's IPv4 address, or make the account
+  yourself.
 - **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and
   it handles them one after the other. The XML intervals are therefore
   deliberately long, and after startup it takes about 35 seconds until all
@@ -704,6 +730,7 @@ Writes need *Allow changes*.
 | `AdministrationProfile`, `User` | Create, check and remove the account and its profile |
 | `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
 | `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on |
+| `SyslogServers`, `CertificateAuthority` | Add and remove the syslog server and, for TLS, the certificate authority made for it, if you tick it ⚗️ |
 | `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |
 
 **Rights of the account.** What a profile under **Profiles > Device access**
@@ -813,8 +840,11 @@ on. Sophos' documentation may not be copied, so this page links to it.
 
 ### Syslog and NetFlow protocols
 
-The integration does not receive syslog or NetFlow yet (planned, #125). The
-standards a receiver builds on:
+With [*Syslog*](#options) on, the integration receives syslog over UDP or TLS in
+the format *Standard syslog protocol* of SFOS, with the library
+[aio-syslog-netflow](https://github.com/johnnyh1975/aio-syslog-netflow). It does
+not receive NetFlow yet
+([#125](https://github.com/johnnyh1975/ha_sophos_fw/issues/125)). The standards:
 
 | Protocol | Defined in |
 |---|---|

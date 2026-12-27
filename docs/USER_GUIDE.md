@@ -153,6 +153,10 @@ what it will create:
 - **Details:** for *View and switch*, what Home Assistant may change, one by one,
   and the only IPv4 address the account may log in from. In a container or behind
   another router, enter the address the firewall sees.
+- **Report failed sign-ins of administrators (syslog)** adds a syslog server on
+  the firewall that sends its admin events to Home Assistant. Off by default.
+  UDP or TLS and the port are under *Details*. What it brings:
+  [syslog](#syslog).
 - **Other ways:** without SNMP, with an account you made yourself, or with the
   administrator you entered. The last one stores its password and is not
   recommended.
@@ -173,7 +177,8 @@ closed. What it could not remove is named in a repair notice, and so is what a
 restart of Home Assistant in the middle of the setup left behind.
 
 If SNMP does not answer, you can finish without it. Home Assistant then takes
-back the SNMP user and its other changes for SNMP, and keeps the account.
+back the SNMP user and its other changes for SNMP, and keeps the account. The
+same goes for syslog, if no line arrives.
 
 The account can log in only from Home Assistant's IPv4 address. If Home
 Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
@@ -264,7 +269,7 @@ changed, the integration reloads once. While something is changed, the menu says
 them. One exception: creating a block rule or a MAC list under *Parental
 control* saves everything and closes the dialog by itself.
 
-<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Check the connection, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Syslog, Check the connection, Save and close" width="450">
 
 ### SNMP
 
@@ -515,6 +520,60 @@ Says what works and what is missing on the firewall, and what to do about it:
 the login, the rights of the account, SNMP, and whether this API version has been
 tried before. It only reads. After a firmware update of the firewall the check
 runs by itself once, and a repair notice tells you if something no longer works.
+
+### Syslog
+
+⚗️ The firewall can send its log lines to Home Assistant, which then reports
+**failed sign-ins of administrators**. Off by default. Two entities appear on
+the firewall's device:
+
+- **Failed admin sign-ins** fires after three failed sign-ins from one address
+  within five minutes, then pauses for 15 minutes for that address. It shows the
+  address, the number of attempts and the service, never the user name: people
+  type a password there by mistake.
+- **Syslog reception** shows whether lines arrive. After an hour without one it
+  turns off, and a repair notice says what to check.
+
+<img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
+
+**The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
+later the same page under *⋮ → Reconfigure*. Home Assistant adds the syslog
+server on the firewall itself.
+
+**By hand:**
+
+1. *Configure → Syslog*: turn on *Receive syslog* and choose transport and port.
+   Then *Save and close*.
+2. On the firewall, under **System services → Log settings**, add a syslog
+   server with Home Assistant's IP address, that port and the format **Standard
+   syslog protocol**, and tick **Admin events** for it. SFOS takes five syslog
+   servers at most.
+
+With TLS, the options also show a certificate authority to import on the
+firewall, and the steps in their order.
+
+**UDP or TLS?**
+
+- **UDP** is simple but not encrypted, and anyone in the network can send a line
+  in the firewall's name. Don't let an automation act on such an event alone.
+- **TLS** is encrypted, and the firewall checks Home Assistant's certificate.
+  But the firewall connects only when its syslog server is saved, and otherwise
+  about every 45 minutes. After a restart of Home Assistant, or while a dialog
+  uses the same port, the lines until then are lost. If Home Assistant gets
+  another address, the certificate has to be made and imported again.
+
+**In a container,** publish the port, for UDP or TCP. The firewall must reach
+Home Assistant directly, and Home Assistant must see the firewall's own address
+as the sender: lines from any other address are ignored. If the firewall sends
+from another address than the one you set up, enter it under *Firewall's sender
+address*.
+
+Home Assistant does not store the lines. If you change the port here, change it
+on the firewall as well.
+
+⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
+script. The setup itself has only run against the simulated firewall, and of the
+failed sign-ins only one over the API has been seen as a real line.
 
 ### Change the connection or the account
 
@@ -829,6 +888,15 @@ Home Assistant could not remove something it had created, for example because th
 firewall was unreachable. The notice names it. Remove it in the web admin console,
 the account before its profile, then ignore the notice.
 
+**Repair notice "No syslog from …"**
+No line has arrived for an hour. On the firewall, check the syslog server under
+*System services → Log settings*: Home Assistant's address, the port and *Admin
+events*. Over TLS, save it there once more: the firewall then connects at once.
+
+**Repair notice "Syslog is not received from …"**
+Home Assistant could not open the port, usually because another program uses it,
+or it has no IP address to accept lines from. The notice says which.
+
 **Repair notice "something no longer works after the update"**
 The firewall runs a new firmware and the check of the connection found something.
 Open *Configure → Check the connection*.
@@ -964,7 +1032,7 @@ pause.
 
 1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
    integration and its account*. It asks for a full administrator and removes
-   the account, its profile and its SNMP user from the firewall, then this
+   the account, its profile, its SNMP user and its syslog server from the firewall, then this
    firewall from Home Assistant. The SNMP agent and the zones stay as they are.
    Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
    integration's repair notices.
