@@ -454,7 +454,7 @@
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
-          "save": "Nog niets gewijzigd: sluit alleen."
+          "save": "Nog geen wijzigingen: dit sluit alleen het dialoogvenster."
         }
       },
       "unsaved": {

@@ -454,7 +454,7 @@
           "snmp": "Version et identifiants, ou sans SNMP.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
           "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
-          "save": "Rien n'est encore modifié : ferme simplement."
+          "save": "Aucune modification pour l'instant : ferme simplement la boîte de dialogue."
         }
       },
       "unsaved": {
