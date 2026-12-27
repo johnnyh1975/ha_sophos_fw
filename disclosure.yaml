@@ -82,7 +82,8 @@ x-listeners:
       Home Assistant shows a certificate it made itself, from a CA used for
       nothing else; the key of that CA is thrown away. The certificate's own
       key is stored with the entry's other settings, and as a file in a
-      private temporary folder while the port is open.
+      private temporary folder while the port is open, encrypted with a
+      password that is only in memory.
   - protocol: udp
     port: 2055
     port_set_by: user
