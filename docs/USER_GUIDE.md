@@ -167,9 +167,18 @@ Home Assistant then creates, checks and uses:
 
 If a name is taken, it picks another and shows it. It generates the passwords and
 never shows them. If something fails, or you close the dialog before the
-last page is submitted, Home Assistant takes back what it created; if only the
-browser was closed, after 30 minutes. What it could not remove is named in a
-repair notice.
+last page is submitted, Home Assistant takes back what it created. The same
+happens when a page waits longer than 15 minutes, also if only the browser was
+closed. What it could not remove is named in a repair notice, and so is what a
+restart of Home Assistant in the middle of the setup left behind.
+
+If SNMP does not answer, you can finish without it. Home Assistant then takes
+back the SNMP user and its other changes for SNMP, and keeps the account.
+
+The account can log in only from Home Assistant's IPv4 address. If Home
+Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
+IPv4 address, or make the account yourself. SFOS has no such limit for the
+SNMPv3 user ([#108](https://github.com/johnnyh1975/ha_sophos_fw/issues/108)).
 
 ⚗️ Each request of this step was measured on SFOS 22.0.1 MR-1 and 22.0.3; the
 dialog as a whole has only run against the simulated firewall.
@@ -521,7 +530,9 @@ runs by itself once, and a repair notice tells you if something no longer works.
 - **Remove the integration and its account:** also with an account Home Assistant
   created, see [Remove the integration](#8-remove-the-integration).
 
-The last three ask once for a full administrator, which is not stored.
+The last three ask once for a full administrator, which is not stored. If the
+firewall's certificate was never confirmed (installs from before 1.5.0 with
+verification off), it is shown first, before the password is sent.
 
 - **Password rejected:** Home Assistant starts re-authentication by itself. If it
   created the account itself, it asks for a full administrator and makes a new
