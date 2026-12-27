@@ -297,19 +297,26 @@ def _policies(groups: Iterable[ET.Element]) -> dict[str, str]:
     on an administrator's rights.
     """
     found = []
-    for group in groups:
-        names = {
-            "Group": (group.findtext("Name") or "").strip(),
-            "SurfingQuotaPolicy": (group.findtext("SurfingQuotaPolicy") or "").strip(),
-            "AccessTimePolicy": (group.findtext("AccessTimePolicy") or "").strip(),
-        }
-        if all(names.values()):
-            found.append(names)
+    for record in groups:
+        # The fields are one level down, in <GroupDetail> (API documentation
+        # 21.0, "Add Groups / Edit Groups"). Looked for at any level, as the
+        # measurements of #233 did on 22.0.1 MR-1 and 22.0.3.
+        for group in record.iter():
+            names = {
+                "Group": (group.findtext("Name") or "").strip(),
+                "SurfingQuotaPolicy": (group.findtext("SurfingQuotaPolicy") or "").strip(),
+                "AccessTimePolicy": (group.findtext("AccessTimePolicy") or "").strip(),
+            }
+            if all(names.values()):
+                found.append(names)
     for names in found:
         if names["Group"] in ("Open Group", "Offene Gruppe"):
             return names
     if found:
         return found[0]
+    _LOGGER.warning(
+        "The firewall named no user group with its policies; trying the English names"
+    )
     return {
         "Group": "Open Group",
         "SurfingQuotaPolicy": "Unlimited Internet Access",
