@@ -320,8 +320,9 @@ async def submit(hass: HomeAssistant, entry: MockConfigEntry, **values: Any) -> 
     """The page with these values; saved if it accepts them."""
     flow = hass.config_entries.options
     result = await flow.async_init(entry.entry_id)
-    result = await flow.async_configure(result["flow_id"], {"next_step_id": "syslog"})
-    assert result["step_id"] == "syslog"
+    for step in ("syslog", "syslog_here"):
+        result = await flow.async_configure(result["flow_id"], {"next_step_id": step})
+        assert result["step_id"] == step
     result = await flow.async_configure(result["flow_id"], {"syslog_port": PORT, **values})
     if result["type"] is FlowResultType.MENU:
         result = await flow.async_configure(result["flow_id"], {"next_step_id": "save"})

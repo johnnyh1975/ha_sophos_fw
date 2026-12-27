@@ -572,6 +572,18 @@
           "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen."
         }
       },
+      "write_needs_rights": {
+        "title": "Het account mag alleen lezen",
+        "description": "Het account van Home Assistant mag op de firewall alleen lezen, dus er zou niets te schakelen zijn.",
+        "menu_options": {
+          "write_access_firewall": "Het account laten schakelen",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Vraagt eenmalig om een beheerder. Daar kies je wat geschakeld mag worden.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
       "data": {
         "title": "Gegevens en intervallen",
         "description": "Zet uit wat je niet nodig hebt: de firewall krijgt minder verzoeken, en de entiteiten van een uitgezette bron worden verwijderd. SNMP-bronnen verschijnen alleen met SNMP aan.",
@@ -792,6 +804,19 @@
       },
       "syslog": {
         "title": "Syslog",
+        "menu_options": {
+          "syslog_firewall": "Op de firewall en in Home Assistant",
+          "syslog_here": "Alleen in Home Assistant",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "syslog_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt.",
+          "syslog_here": "Hier in- of uitschakelen of de poort wijzigen. De firewall wijzig je zelf.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
+      "syslog_here": {
+        "title": "Syslog",
         "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nHeeft Home Assistant de syslogserver tijdens de installatie toegevoegd, wijzig die dan ook op de firewall als je hier iets wijzigt.",
         "data": {
           "syslog_enabled": "Syslog ontvangen",
@@ -822,6 +847,19 @@
       },
       "netflow": {
         "title": "NetFlow",
+        "menu_options": {
+          "netflow_firewall": "Op de firewall en in Home Assistant",
+          "netflow_here": "Alleen in Home Assistant",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "netflow_firewall": "Voegt de server op de firewall toe of vervangt hem, na een voorbeeld. Vraagt eenmalig om een beheerder, en het account van Home Assistant wordt opnieuw aangemaakt.",
+          "netflow_here": "Hier in- of uitschakelen of de poort wijzigen. De firewall wijzig je zelf.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
+      "netflow_here": {
+        "title": "NetFlow",
         "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow configuration** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.\n\nHeeft Home Assistant de NetFlow-server tijdens de installatie toegevoegd, wijzig die dan op de firewall in plaats van er nog een toe te voegen.",
         "data": {
           "netflow_enabled": "NetFlow ontvangen",
@@ -833,6 +871,10 @@
           "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort.",
           "netflow_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
         }
+      },
+      "use_reconfigure": {
+        "title": "Op de firewall en in Home Assistant",
+        "description": "Sluit dit venster. Kies daarna in het menu ⋮ van de integratie **Opnieuw configureren** en daar de optie over het account."
       }
     },
     "error": {
@@ -853,7 +895,6 @@
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
       "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
-      "write_needs_rights": "Het account dat Home Assistant heeft aangemaakt mag alleen lezen. Open om dat te wijzigen het menu van de integratie, kies ‘Opnieuw configureren’ en daarna ‘Wijzigen wat Home Assistant mag’.",
       "invalid_auth": "De firewall heeft de gebruikersnaam of het wachtwoord geweigerd.",
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",

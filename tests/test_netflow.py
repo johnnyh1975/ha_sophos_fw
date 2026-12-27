@@ -153,9 +153,11 @@ async def test_a_sender_that_is_no_address(hass: HomeAssistant) -> None:
 
 async def options(hass: HomeAssistant, entry: MockConfigEntry, page: str) -> Any:
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    return await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": page}
-    )
+    for step in (page, f"{page}_here"):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": step}
+        )
+    return result
 
 
 async def test_the_options_page_switches_it_on_and_off(hass: HomeAssistant) -> None:
@@ -212,7 +214,8 @@ async def test_one_port_for_syslog_and_netflow_is_an_error(
     result = await flows.async_configure(result["flow_id"], syslog)
     assert result["errors"] == {"syslog_port": "port_used_twice"}
     result = await flows.async_configure(result["flow_id"], {**syslog, "syslog_port": SYSLOG_PORT})
-    result = await flows.async_configure(result["flow_id"], {"next_step_id": "netflow"})
+    for step in ("netflow", "netflow_here"):
+        result = await flows.async_configure(result["flow_id"], {"next_step_id": step})
     result = await flows.async_configure(
         result["flow_id"], {"netflow_enabled": True, "netflow_port": SYSLOG_PORT}
     )

@@ -572,6 +572,18 @@
           "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser."
         }
       },
+      "write_needs_rights": {
+        "title": "Le compte ne peut que lire",
+        "description": "Le compte de Home Assistant sur le pare-feu ne peut que lire : rien ne pourrait être commuté.",
+        "menu_options": {
+          "write_access_firewall": "Autoriser le compte à commuter",
+          "back": "Retour"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Demande une fois un administrateur. Vous y choisissez ce qui peut être commuté.",
+          "back": "Au menu des options ; rien n'est modifié."
+        }
+      },
       "data": {
         "title": "Données et intervalles",
         "description": "Désactivez ce dont vous n'avez pas besoin : le pare-feu reçoit moins de requêtes et les entités d'une source désactivée sont supprimées. Les sources SNMP n'apparaissent qu'avec SNMP activé.",
@@ -792,6 +804,19 @@
       },
       "syslog": {
         "title": "Syslog",
+        "menu_options": {
+          "syslog_firewall": "Sur le pare-feu et dans Home Assistant",
+          "syslog_here": "Seulement dans Home Assistant",
+          "back": "Retour"
+        },
+        "menu_option_descriptions": {
+          "syslog_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé.",
+          "syslog_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
+          "back": "Au menu des options ; rien n'est modifié."
+        }
+      },
+      "syslog_here": {
+        "title": "Syslog",
         "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nSi Home Assistant a ajouté le serveur syslog pendant la configuration, modifiez-le aussi sur le pare-feu quand vous changez quelque chose ici.",
         "data": {
           "syslog_enabled": "Recevoir le syslog",
@@ -822,6 +847,19 @@
       },
       "netflow": {
         "title": "NetFlow",
+        "menu_options": {
+          "netflow_firewall": "Sur le pare-feu et dans Home Assistant",
+          "netflow_here": "Seulement dans Home Assistant",
+          "back": "Retour"
+        },
+        "menu_option_descriptions": {
+          "netflow_firewall": "Ajoute ou remplace le serveur sur le pare-feu, après un aperçu. Demande une fois un administrateur, et le compte de Home Assistant est recréé.",
+          "netflow_here": "Activer, désactiver ou changer le port ici. Vous modifiez le pare-feu vous-même.",
+          "back": "Au menu des options ; rien n'est modifié."
+        }
+      },
+      "netflow_here": {
+        "title": "NetFlow",
         "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow configuration** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nSi Home Assistant a ajouté le serveur NetFlow pendant la configuration, modifiez celui-ci sur le pare-feu au lieu d'en ajouter un autre.",
         "data": {
           "netflow_enabled": "Recevoir le NetFlow",
@@ -833,6 +871,10 @@
           "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog.",
           "netflow_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
         }
+      },
+      "use_reconfigure": {
+        "title": "Sur le pare-feu et dans Home Assistant",
+        "description": "Fermez cette fenêtre. Puis, dans le menu ⋮ de l'intégration, choisissez **Reconfigurer** et l'entrée sur le compte."
       }
     },
     "error": {
@@ -853,7 +895,6 @@
       "parental_bad_mac": "Pas une adresse MAC : {mac}",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
       "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
-      "write_needs_rights": "Le compte créé par Home Assistant ne peut que lire. Pour changer cela, ouvrez le menu de l'intégration, choisissez « Reconfigurer », puis « Modifier ce que Home Assistant peut faire ».",
       "invalid_auth": "Le pare-feu a refusé le nom d'utilisateur ou le mot de passe.",
       "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",

@@ -32,10 +32,11 @@ import asyncio
 import ipaddress
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from yarl import URL
+from homeassistant import config_entries
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -47,7 +48,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import AbortFlow, section
+from homeassistant.data_entry_flow import AbortFlow, FlowResultType, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.translation import async_get_translations
@@ -65,7 +66,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account_flow import ADMIN_LOGIN_STEPS
+from .account_flow import ADMIN_LOGIN_STEPS, CONF_TICK, TICK_NETFLOW, TICK_SWITCH, TICK_SYSLOG
 from .connection_check import (
     ConnectionCheck,
     async_check,
@@ -906,8 +907,15 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The connection, or the account Home Assistant uses on the firewall."""
+        """The connection, or the account Home Assistant uses on the firewall.
+
+        From the options, straight to the account, with what the user wants
+        to change already chosen on its page.
+        """
         own = own_account(self._entry) is not None
+        if user_input is not None and CONF_TICK in user_input:
+            self._tick = user_input[CONF_TICK]
+            return await (self.async_step_change_account() if own else self.async_step_new_account())
         account = ["change_account", "remove_account"] if own else ["new_account"]
         return self.async_show_menu(
             step_id="reconfigure", menu_options=["reconfigure_connection", *account]
@@ -1263,17 +1271,16 @@ class SophosOptionsFlow(OptionsFlow):
         stored list the next time this page is saved.
         """
         candidates = await self._allowed_user_candidates()
-        errors: dict[str, str] = {}
         if user_input is not None:
+            chosen = user_input.get(CONF_ALLOWED_USERS, ())
+            allowed = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in chosen]}
             account = own_account(self.config_entry)
             if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
-                # The switches would never appear: say where the rights are.
-                errors["base"] = "write_needs_rights"
-        if user_input is not None and not errors:
-            chosen = user_input.get(CONF_ALLOWED_USERS, ())
+                # The switches would never appear: lead to where the rights are.
+                self._keep(allowed)
+                return await self.async_step_write_needs_rights()
             return await self._update({
-                CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS],
-                CONF_ALLOWED_USERS: [uid for uid in candidates if uid in chosen],
+                CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **allowed,
             })
         options = self._options
         schema: dict[vol.Marker, Any] = {
@@ -1296,8 +1303,21 @@ class SophosOptionsFlow(OptionsFlow):
                 )
             )
         return self.async_show_form(
-            step_id="write_access", data_schema=vol.Schema(schema), errors=errors
+            step_id="write_access", data_schema=vol.Schema(schema)
         )
+
+    async def async_step_write_needs_rights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Our own account may only read: give it rights, or leave it."""
+        return self.async_show_menu(
+            step_id="write_needs_rights", menu_options=["write_access_firewall", "back"]
+        )
+
+    async def async_step_write_access_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_SWITCH)
 
     async def async_step_parental_control(
         self, user_input: dict[str, Any] | None = None
@@ -1755,6 +1775,65 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_syslog(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Change syslog on the firewall too, or only here."""
+        return self.async_show_menu(
+            step_id="syslog", menu_options=["syslog_firewall", "syslog_here", "back"]
+        )
+
+    async def async_step_netflow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """As for syslog."""
+        return self.async_show_menu(
+            step_id="netflow", menu_options=["netflow_firewall", "netflow_here", "back"]
+        )
+
+    async def async_step_syslog_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_SYSLOG)
+
+    async def async_step_netflow_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_NETFLOW)
+
+    async def _async_go_on_in_reconfigure(self, tick: str) -> ConfigFlowResult:
+        """Save, and go on in the same dialog with the pages of *Reconfigure*.
+
+        Only an administrator may change these settings on the firewall, and
+        those pages ask for one, show what will be written and take it back
+        if it fails. They belong to a config flow; Home Assistant's dialog
+        moves on to the flow a result names in ``next_flow``. Its helpers set
+        that only for config flows, its options API hands it on as it is
+        (config_entries.py, OptionsFlowManager.async_finish_flow; tried in the
+        demo, HA 2026.10). An older Home Assistant without it gets a page
+        that names the way.
+        """
+        if not hasattr(config_entries, "FlowType"):
+            return await self.async_step_use_reconfigure()
+        flow = await self.hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_RECONFIGURE, "entry_id": self.config_entry.entry_id},
+            data={CONF_TICK: tick},
+        )
+        if flow["type"] is FlowResultType.ABORT:
+            return self.async_abort(reason=flow["reason"])
+        result = await self.async_step_save()
+        cast(dict[str, Any], result)["next_flow"] = ("config_flow", flow["flow_id"])
+        return result
+
+    async def async_step_use_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Where to change it, then back to the menu."""
+        if user_input is not None:
+            return await self.async_step_init()
+        return self.async_show_form(step_id="use_reconfigure", data_schema=vol.Schema({}))
+
+    async def async_step_syslog_here(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Receive the firewall's syslog or not (#125).
 
         When it is switched on, the port is opened for a moment as a test;
@@ -1790,7 +1869,7 @@ class SophosOptionsFlow(OptionsFlow):
             shown = settings
         port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
         return self.async_show_form(
-            step_id="syslog",
+            step_id="syslog_here",
             data_schema=vol.Schema({
                 vol.Required(
                     CONF_SYSLOG_ENABLED, default=shown.get(CONF_SYSLOG_ENABLED, False)
@@ -1813,7 +1892,7 @@ class SophosOptionsFlow(OptionsFlow):
             description_placeholders={"host": host},
         )
 
-    async def async_step_netflow(
+    async def async_step_netflow_here(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Receive the firewall's NetFlow or not (#125)."""
@@ -1843,7 +1922,7 @@ class SophosOptionsFlow(OptionsFlow):
             shown = settings
         port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
         return self.async_show_form(
-            step_id="netflow",
+            step_id="netflow_here",
             data_schema=vol.Schema({
                 vol.Required(
                     CONF_NETFLOW_ENABLED, default=shown.get(CONF_NETFLOW_ENABLED, False)
@@ -1912,14 +1991,16 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
-        """Keep the changes in the flow, with all other options, and return to the menu.
+        """Keep the changes in the flow and return to the menu."""
+        self._keep(changes)
+        return await self.async_step_init()
 
-        A page submitted as it was shown leaves nothing to save.
-        """
+    def _keep(self, changes: Mapping[str, Any]) -> None:
+        """The changes with all other options; a page submitted as it was
+        shown leaves nothing to save."""
         self._working = {**self._options, **changes}
         if not self._changed():
             self._working = dict(self._before)
-        return await self.async_step_init()
 
     async def async_step_snmp_v2c(
         self, user_input: dict[str, Any] | None = None

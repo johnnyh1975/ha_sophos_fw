@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock
 import pytest
 import voluptuous as vol
 from aiohttp import FormData
+from homeassistant import config_entries
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -39,6 +40,7 @@ from custom_components.sophos_firewall.syslog_receiver import (
 )
 from custom_components.sophos_firewall.syslog_tls import certificate_files, make_certificate
 
+from .conftest import make_entry, setup_entry
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
 from .setup_pages import ALL, HERE, close, login, names, next_page, scope, through_progress
 from .test_syslog import LOGIN, own_temporary_folder, temporary_folders
@@ -522,6 +524,87 @@ async def test_a_new_account_keeps_syslog(
     assert entry.data["account"]["syslog_server"] == server[0]
     assert entry.data["account"]["syslog_ca"] == server[1]
     assert entry.options["syslog_tls"] == options["syslog_tls"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.fixture
+def next_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Home Assistant whose dialog can go on with another flow; 2025.8 can't."""
+    monkeypatch.setattr(config_entries, "FlowType", object(), raising=False)
+
+
+async def from_the_options(hass: HomeAssistant, entry: ConfigEntry, page: str) -> Any:
+    """Options > page > "On the firewall and in Home Assistant"."""
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    for step in ("write_access", page, f"{page}_firewall"):
+        result = await options.async_configure(result["flow_id"], {"next_step_id": step})
+        if step == "write_access":
+            result = await options.async_configure(result["flow_id"], {"write_access": False})
+    return result
+
+
+@pytest.mark.parametrize("page", ["syslog", "netflow"])
+async def test_the_options_lead_to_the_pages_that_change_the_firewall(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, next_flow: None, page: str
+) -> None:
+    """In the same dialog, and with the tick set and the port in sight."""
+    entry = await own_entry(hass)
+    before = dict(entry.options)
+    result = await from_the_options(hass, entry, page)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert dict(entry.options) == before
+    kind, flow_id = result["next_flow"]
+    assert kind == "config_flow"
+    flows = hass.config_entries.flow
+    # What the dialog asks for first.
+    shown = await flows.async_configure(flow_id)
+    assert shown["step_id"] == "admin_login"
+    shown = await next_page(hass, shown, {"username": "admin", "password": PASSWORD})
+    assert shown["step_id"] == "scope_existing"
+    schema = shown["data_schema"].schema
+    ticks = {k: k.default() for k in schema if k in ("syslog", "netflow")}
+    assert ticks == {"syslog": page == "syslog", "netflow": page == "netflow"}
+    assert schema["details"].options == {"collapsed": False}
+    flows.async_abort(flow_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_without_an_own_account_the_options_lead_to_a_new_one(
+    hass: HomeAssistant, xml_api: FakeSophosApi, next_flow: None
+) -> None:
+    """What was changed on other pages before is saved."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    for step in ("write_access", {"write_access": True}, "syslog", "syslog_firewall"):
+        result = await options.async_configure(
+            result["flow_id"], {"next_step_id": step} if isinstance(step, str) else step
+        )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["write_access"] is True
+    shown = await hass.config_entries.flow.async_configure(result["next_flow"][1])
+    assert shown["step_id"] == "admin_login"
+    hass.config_entries.flow.async_abort(shown["flow_id"])
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_older_home_assistant_names_the_way(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(config_entries, "FlowType", raising=False)
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    options = hass.config_entries.options
+    result = await options.async_init(entry.entry_id)
+    for step in ("syslog", "syslog_firewall"):
+        result = await options.async_configure(result["flow_id"], {"next_step_id": step})
+    assert result["step_id"] == "use_reconfigure"
+    assert not hass.config_entries.flow.async_progress()
+    result = await options.async_configure(result["flow_id"], {})
+    assert result["step_id"] == "init"
     await hass.config_entries.async_unload(entry.entry_id)
 
 
