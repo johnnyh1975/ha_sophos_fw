@@ -456,6 +456,34 @@ async def test_snmp_failure_keeps_the_account_and_can_be_repeated(
     assert xml_api.count("set", "SNMPAgentConfiguration") == 1
 
 
+async def test_agent_that_answers_only_after_a_while(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The normal case: a new agent answers 5 to 10 s after it was switched on."""
+    monkeypatch.setattr(provisioning, "SNMP_ANSWER_WITHIN", 60)
+    agent, asked = Agent(xml_api), 0
+
+    async def starting(user: str, auth: str, priv: str) -> None:
+        nonlocal asked
+        asked += 1
+        if asked < 3:
+            raise TimeoutError
+        await agent(user, auth, priv)
+
+    provisioner = Provisioner(
+        admin, PLAN,
+        login=lambda user, password: SophosClient(
+            async_get_clientsession(hass), HOST, PORT, user, password
+        ),
+        ask_snmp=starting,
+    )
+    await _run(provisioner)
+    assert asked == 3
+    assert provisioner.outcome.snmp_works
+    assert provisioner.outcome.snmp_error is None
+
+
 async def test_agent_that_never_answers(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:

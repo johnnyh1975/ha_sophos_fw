@@ -170,11 +170,13 @@ class SophosPermissionError(SophosAPIError):
     <FirewallRule><Status code="599">You do not have permission for the
     requested entity</Status></FirewallRule> (measured with a restricted
     account on SFOS 22.0.3, #151). ``area`` is the area of the admin profile
-    that opens the type, or the type's own name if that is not known.
+    that opens the type, or the type's own name if that is not known;
+    ``write_area`` is the one to open for changing it.
     """
 
     def __init__(self, tag: str, code: str) -> None:
         self.area = read_label(tag)
+        self.write_area = write_label(tag)
         super().__init__(
             f"The account may not read {tag} (code {code}); its admin profile on the"
             f" firewall needs at least read-only for {self.area!r}"
