@@ -565,6 +565,9 @@ the firewall's device:
   within five minutes, then pauses for 15 minutes for that address. It shows the
   address, the number of attempts and the service, never the user name: people
   type a password there by mistake.
+  With a made-up user name somebody can put a false address into the log line:
+  the firewall writes the name down as typed. Home Assistant then shows no
+  address and no service instead of a false one.
 - **Syslog reception** shows whether lines arrive. After an hour without one it
   turns off, and a repair notice says what to check.
 
@@ -593,7 +596,9 @@ that can't open those pages from the options, a page names the entry there.
 2. On the firewall, under **System services → Log settings**, add a syslog
    server with Home Assistant's IP address, that port and the format **Standard
    syslog protocol**, and tick **Admin events** for it. SFOS takes five syslog
-   servers at most.
+   servers at most. Without *Admin events* there are no failed sign-ins to
+   report, and a quiet firewall gets the notice about missing lines: these
+   events include Home Assistant's own logins, which keep the check quiet.
 
 With TLS, the options also show a certificate authority to import on the
 firewall, and the steps in their order.
