@@ -25,7 +25,7 @@ pysnmp==7.1.27
 # habluetooth 10.0.0 (20.12.2026) removed habluetooth.util.recover_adapter,
 # which PHCC's fixtures patch for every test (AttributeError at setup).
 # Same version as homeassistant/components/bluetooth/manifest.json at 2026.10.4.
-habluetooth==7.1.2
+habluetooth==9.0.0
 
 # The linter, pinned so that a new release cannot break the build or run
 # unreviewed in CI. The Lint job installs exactly this line; Dependabot
