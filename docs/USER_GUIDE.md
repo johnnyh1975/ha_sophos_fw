@@ -571,7 +571,7 @@ the firewall's device:
 <img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later *Configure → Syslog → Set up on the firewall and in Home Assistant*. It asks once
+later *Configure → Syslog → Set up, also on the firewall*. It asks once
 for an administrator, shows what it will write and changes both sides together:
 a new server replaces the one Home Assistant made before. With it, Home
 Assistant's account is made anew, as under *⋮ → Reconfigure*. Log types you
@@ -631,7 +631,7 @@ far, Home Assistant only shows whether it arrives**, in the sensor *NetFlow
 reception*. It does not evaluate or store the connections. Off by default.
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later *Configure → NetFlow → Set up on the firewall and in Home Assistant*. That
+later *Configure → NetFlow → Set up, also on the firewall*. That
 and *Turn off, also on the firewall* work as for [syslog](#syslog).
 
 The firewall keeps all its NetFlow servers in one list, five at most. Home
@@ -964,7 +964,7 @@ Assistant under another address, for example in a container or behind another
 router. The log viewer of the firewall (*Admin* events) shows the address. Try
 again and enter it under *Details*.
 
-**Repair notice "Left over from the setup" or "An account Home Assistant no longer uses"**
+**Repair notice "Left over from the setup" or "Something Home Assistant no longer uses"**
 Home Assistant could not remove something it had created, for example because the
 firewall was unreachable. The notice names it. Remove it in the web admin console,
 the account before its profile, then ignore the notice.
