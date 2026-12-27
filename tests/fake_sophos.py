@@ -220,8 +220,11 @@ ADMIN_RECORDS: dict[str, list[dict[str, Any]]] = {
          "Profile": "Administrator", "Group": "Offene Gruppe"},
     ],
     "UserGroup": [
-        {"Name": "Offene Gruppe", "SurfingQuotaPolicy": "Unbegrenzter Internetzugriff",
-         "AccessTimePolicy": "Immer erlaubt"},
+        # one level down: API documentation 21.0, "Add Groups / Edit Groups"
+        {"GroupDetail": {
+            "Name": "Offene Gruppe", "SurfingQuotaPolicy": "Unbegrenzter Internetzugriff",
+            "AccessTimePolicy": "Immer erlaubt",
+        }},
     ],
     "AdministrationProfile": [
         {"Name": "Audit Admin", "Objects": "None", "Network": "None",
@@ -597,7 +600,7 @@ class FakeSophosApi:
 
     def _unknown_policies(self, user: dict[str, Any]) -> list[str]:
         """Group and policies are matched by their localised names (#151)."""
-        groups = self.records["UserGroup"]
+        groups = [group["GroupDetail"] for group in self.records["UserGroup"]]
         wanted = {
             "Group": {group["Name"] for group in groups},
             "SurfingQuotaPolicy": {group["SurfingQuotaPolicy"] for group in groups},
