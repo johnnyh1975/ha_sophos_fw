@@ -230,6 +230,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     return True
 
 
+#: Whether to suggest an account of our own to those who set up with a full
+#: administrator. Off until creating, changing and removing one was tried on a
+#: real firewall: it would send every existing installation there (#249).
+SUGGEST_OWN_ACCOUNT = False
+
+
 async def _async_first_reads(
     hass: HomeAssistant, entry: SophosConfigEntry, xml: SophosXmlCoordinator
 ) -> None:
@@ -237,13 +243,14 @@ async def _async_first_reads(
 
     A full administrator's password in Home Assistant opens the whole
     firewall. The notice says how to get an account with only the needed
-    rights (#233). Once ignored, it stays ignored.
+    rights (#233). Once ignored, it stays ignored. A profile made by hand that
+    may read the accounts gets it too, so it doesn't speak of an administrator.
     """
     await xml.async_refresh()
     if xml.stopped:
         return  # unloaded meanwhile: the coordinator ends a cancelled refresh normally
     full_admin = False
-    if own_account(entry) is None:
+    if SUGGEST_OWN_ACCOUNT and own_account(entry) is None:
         try:
             full_admin = await xml.async_ask(xml.client.may_read_accounts())
         except SophosError as err:

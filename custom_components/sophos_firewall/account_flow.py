@@ -21,6 +21,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigFlowR
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
 
+from .connection_check import with_all_areas
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
@@ -72,7 +73,7 @@ _LOGGER = logging.getLogger(__name__)
 #: The pages that ask for an administrator.
 ADMIN_LOGIN_STEPS = ("admin_login", "reauth_account", "remove_account")
 
-_LOGIN = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
+LOGIN_FIELDS = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
 
 
 class ExistingAccountFlow(AccountSetupFlow):
@@ -156,7 +157,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         entry = self._entry
         shown = {k: v for k, v in (entered or {}).items() if k != CONF_PASSWORD}
         return self.async_show_form(
-            step_id=step_id, data_schema=self.add_suggested_values_to_schema(_LOGIN, shown),
+            step_id=step_id, data_schema=self.add_suggested_values_to_schema(LOGIN_FIELDS, shown),
             errors=errors,
             description_placeholders={
                 "host": entry.data[CONF_HOST], "account": entry.data[CONF_USERNAME],
@@ -271,7 +272,10 @@ class ExistingAccountFlow(AccountSetupFlow):
         retired = [] if old is None else account_objects(old)
         old_snmp = None if old is None else old[CONF_ACCOUNT_SNMP_USER]
         new_snmp = account[CONF_ACCOUNT_SNMP_USER]
-        changed = {**entry.options, CONF_WRITE_ACCESS: options[CONF_WRITE_ACCESS]}
+        # The new account may read what an earlier one was not allowed to.
+        changed = {
+            **with_all_areas(entry.options), CONF_WRITE_ACCESS: options[CONF_WRITE_ACCESS]
+        }
         if new_snmp is not None:
             changed.update({
                 k: options[k]
