@@ -16,7 +16,7 @@ from unittest.mock import PropertyMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.sophos_firewall import provisioning, sophos_client
+from custom_components.sophos_firewall import provisioning, setup_flow, sophos_client
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.sophos_client import SophosConnectionError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -42,6 +42,11 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 def storage(hass_storage: dict[str, Any]) -> dict[str, Any]:
     """Home Assistant's .storage in memory: nothing goes from test to test."""
     return hass_storage
+
+
+@pytest.fixture(autouse=True)
+def entry_saved_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0)
 
 
 @pytest.fixture(autouse=True)

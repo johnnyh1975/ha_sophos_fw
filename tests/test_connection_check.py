@@ -75,7 +75,7 @@ async def test_without_snmp_and_without_the_entry_loaded(
 async def test_every_finding_gets_its_page(
     hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent
 ) -> None:
-    entry = make_entry()
+    entry = make_entry(poll_xml_nat_rules=True)
     await setup_entry(hass, entry)
     xml_api.fail_tags.update({"Interface": "599", "DHCPServer": "599", "NATRule": "571"})
     xml_api.api_version = "2300.1"
@@ -206,7 +206,7 @@ async def test_update_while_home_assistant_was_off(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
     """The version is kept over a reload; without SNMP it is the API's."""
-    entry = make_entry(snmp_enabled=False)
+    entry = make_entry(snmp_enabled=False, poll_xml_nat_rules=True)
     await setup_entry(hass, entry)
     await _settle(hass)
     assert await hass.config_entries.async_unload(entry.entry_id)
