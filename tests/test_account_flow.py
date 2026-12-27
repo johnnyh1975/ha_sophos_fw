@@ -166,7 +166,7 @@ async def test_existing_entry_gets_its_own_account(
     assert result["step_id"] == "done"
     assert entry.data["username"] == USERNAME  # until Submit
     result = await next_page(hass, result, {})
-    assert result["reason"] == "reconfigure_successful"
+    assert result["reason"] == "account_changed"
     await _settle(hass)
 
     assert entry.data["username"] == "homeassistant"
@@ -201,7 +201,9 @@ async def test_snmp_is_added_or_kept(
     page = _scope()
     del page["allow_zone"]  # the zone allows SNMP by now
     result = await next_page(hass, result, page)
-    await next_page(hass, result, {})
+    assert result["description_placeholders"]["snmp_user"] == "homeassistant"  # not "–"
+    result = await next_page(hass, result, {})
+    assert result["reason"] in STRINGS["config"]["abort"]
     await _settle(hass)
     assert entry.data["username"] == "homeassistant-2"
     assert entry.data["account"]["account_snmp_user"] == "homeassistant"
@@ -639,6 +641,11 @@ async def test_options_opened_before_do_not_come_back(
     assert dialog._merged() == {  # noqa: SLF001
         **entry.options, "poll_nat": False, "new": 2,
     }
+    # A page submitted as shown stores its defaults in the dialog; they are no
+    # change and must not replace what was stored meanwhile.
+    dialog._before = {}  # noqa: SLF001
+    dialog._working = {"write_access": False, "poll_nat": False}  # noqa: SLF001
+    assert dialog._merged() == {**entry.options, "poll_nat": False}  # noqa: SLF001
     flow.async_abort(options["flow_id"])
 
 
