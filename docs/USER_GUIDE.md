@@ -297,13 +297,12 @@ Traffic rates appear after the second reading, 30 seconds later.
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu.
 Each page returns to it when you submit. Change as many pages as you like,
-then choose **Save and close**: everything is saved at once, and if anything
-changed, the integration reloads once. While something is changed, the menu says
-*unsaved changes*. Closing the dialog without *Save and close* discards
-them. One exception: creating a block rule or a MAC list under *Parental
+then choose **Save and close**: everything is saved at once, and the
+integration reloads once. Until then the menu names the pages with unsaved
+changes. Closing the dialog without *Save and close* discards them. One exception: creating a block rule or a MAC list under *Parental
 control* saves everything and closes the dialog by itself.
 
-<img src="images/options-menu.png" alt="Options: SNMP, Allow changes, Parental control, Data and intervals, Syslog, Check the connection, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: Allow changes, Parental control, Data and intervals, SNMP, Syslog, NetFlow, Check the connection, Save and close" width="450">
 
 ### SNMP
 

@@ -472,44 +472,44 @@
       "init": {
         "title": "Opcje",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
-          "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "snmp": "Wersja i dane logowania albo bez SNMP.",
           "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "netflow": "Odbieranie NetFlow zapory: pokazuje, czy dociera.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
-          "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; jeśli coś zmieniono, integracja przeładuje się raz."
+          "save": "Jeszcze nic nie zmieniono: tylko zamyka."
         }
       },
       "unsaved": {
         "title": "Opcje: niezapisane zmiany",
-        "description": "Zmiany są tu przechowywane, dopóki nie wybierzesz **Zapisz i zamknij**. Zamknięcie tego okna je odrzuca.",
+        "description": "Jeszcze niezapisane: **{pages}**. Zmiany są tu przechowywane, dopóki nie wybierzesz **Zapisz i zamknij**. Zamknięcie tego okna je odrzuca.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Zezwalaj na zmiany",
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
         "menu_option_descriptions": {
-          "snmp": "Wersja i dane logowania albo bez SNMP.",
           "write_access": "Przełączniki i akcje, które zmieniają zaporę.",
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
+          "snmp": "Wersja i dane logowania albo bez SNMP.",
           "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "netflow": "Odbieranie NetFlow zapory: pokazuje, czy dociera.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
