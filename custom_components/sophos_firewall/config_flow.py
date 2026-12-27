@@ -105,6 +105,9 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_PRIV_PROTOCOL,
     CONF_SNMP_V3_USER,
+    CONF_NETFLOW_ENABLED,
+    CONF_NETFLOW_PORT,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_ENABLED,
     CONF_SYSLOG_PORT,
     CONF_SYSLOG_SOURCE,
@@ -139,6 +142,7 @@ from .const import (
     DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PRIV_PROTOCOL,
+    DEFAULT_NETFLOW_PORT,
     DEFAULT_SYSLOG_PORT,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
@@ -169,6 +173,7 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
+from .netflow_receiver import async_test_port as async_test_netflow_port
 from .syslog_receiver import async_source, async_test_port
 from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, usable_for
 
@@ -1092,7 +1097,7 @@ class SophosOptionsFlow(OptionsFlow):
         unsaved = self._options != self._before
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
-        menu = ["snmp", "write_access", "parental_control", "data", "syslog", "check", "save"]
+        menu = ["snmp", "write_access", "parental_control", "data", "syslog", "netflow", "check", "save"]
         return self.async_show_menu(step_id="unsaved" if unsaved else "init", menu_options=menu)
 
     async def async_step_unsaved(
@@ -1724,13 +1729,20 @@ class SophosOptionsFlow(OptionsFlow):
                 CONF_SYSLOG_TRANSPORT: user_input[CONF_SYSLOG_TRANSPORT],
             }
             if settings[CONF_SYSLOG_ENABLED]:
-                if settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
+                if (
+                    settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_UDP
+                    and shown.get(CONF_NETFLOW_ENABLED, False)
+                    and settings[CONF_SYSLOG_PORT] == shown[CONF_NETFLOW_PORT]
+                ):
+                    errors[CONF_SYSLOG_PORT] = "port_used_twice"
+                elif settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
                     self._syslog = settings
                     return await self.async_step_syslog_tls()
-                errors = await async_test_port(
-                    self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
-                    settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
-                )
+                else:
+                    errors = await async_test_port(
+                        self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
+                        settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+                    )
             if not errors:
                 return await self._update(settings)
             shown = settings
@@ -1753,6 +1765,53 @@ class SophosOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_SYSLOG_SOURCE,
                     description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE, "")},
+                ): TextSelector(),
+            }),
+            errors=errors,
+            description_placeholders={"host": host},
+        )
+
+    async def async_step_netflow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Receive the firewall's NetFlow or not (#125)."""
+        shown: Mapping[str, Any] = self._options
+        host = str(self.config_entry.data[CONF_HOST])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {
+                CONF_NETFLOW_ENABLED: user_input[CONF_NETFLOW_ENABLED],
+                CONF_NETFLOW_PORT: int(user_input[CONF_NETFLOW_PORT]),
+                CONF_NETFLOW_SOURCE: (user_input.get(CONF_NETFLOW_SOURCE) or "").strip(),
+            }
+            if settings[CONF_NETFLOW_ENABLED]:
+                if (
+                    shown.get(CONF_SYSLOG_ENABLED, False)
+                    and shown.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP) == SYSLOG_UDP
+                    and settings[CONF_NETFLOW_PORT] == shown[CONF_SYSLOG_PORT]
+                ):
+                    errors[CONF_NETFLOW_PORT] = "port_used_twice"
+                else:
+                    errors = await async_test_netflow_port(
+                        self.config_entry, settings[CONF_NETFLOW_PORT],
+                        settings[CONF_NETFLOW_SOURCE] or await async_source(self.hass, host),
+                    )
+            if not errors:
+                return await self._update(settings)
+            shown = settings
+        port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
+        return self.async_show_form(
+            step_id="netflow",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_NETFLOW_ENABLED, default=shown.get(CONF_NETFLOW_ENABLED, False)
+                ): bool,
+                vol.Required(
+                    CONF_NETFLOW_PORT, default=shown.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)
+                ): NumberSelector(port),
+                vol.Optional(
+                    CONF_NETFLOW_SOURCE,
+                    description={"suggested_value": shown.get(CONF_NETFLOW_SOURCE, "")},
                 ): TextSelector(),
             }),
             errors=errors,

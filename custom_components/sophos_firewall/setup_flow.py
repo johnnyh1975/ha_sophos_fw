@@ -18,6 +18,7 @@ import ipaddress
 import logging
 import socket
 from collections.abc import Callable, Coroutine, Mapping
+from dataclasses import replace
 from typing import Any
 
 import voluptuous as vol
@@ -47,12 +48,16 @@ from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
     CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_CERTIFICATE_SHA256,
     CONF_FIREWALL_NAME,
+    CONF_NETFLOW_ENABLED,
+    CONF_NETFLOW_PORT,
+    CONF_NETFLOW_SOURCE,
     CONF_SNMP_ENABLED,
     CONF_SNMP_PROTOCOL,
     CONF_SNMP_V3_AUTH_KEY,
@@ -67,6 +72,7 @@ from .const import (
     CONF_SYSLOG_TRANSPORT,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
+    DEFAULT_NETFLOW_PORT,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_SYSLOG_PORT,
     DOMAIN,
@@ -76,13 +82,17 @@ from .const import (
     TESTED_API_VERSIONS,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
+    XML_TAG_NETFLOW,
 )
+from .netflow_receiver import async_test_port as async_test_netflow_port
+from .netflow_servers import NoPlaceError, with_server
 from .provisioning import (
     ACCOUNT_NAME,
     PROFILE_NAME,
     SNMP_USER_NAME,
     AccountLoginError,
     NameTakenError,
+    NetflowPlan,
     Outcome,
     Plan,
     Provisioner,
@@ -92,19 +102,25 @@ from .provisioning import (
     SyslogPort,
     SyslogPortError,
     free_name,
+    kept_server,
+    plan_netflow,
     survey,
+    syslog_server_name,
+    syslog_servers,
 )
 from .request_slot import request_slot, setup_slot
 from .rights import WriteFunction
 from .setup_journal import (
     LEFT_OLD,
     LEFT_SETUP,
+    LOST_NETFLOW,
     JournalRecord,
     Objects,
     async_raise_leftovers,
+    async_report_left,
 )
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient, SophosError
+from .sophos_client import SophosClient, SophosConnectionError, SophosError
 from .syslog_receiver import (
     FirstLine,
     async_end_keeping,
@@ -171,6 +187,7 @@ class SetupWork:
         self.admin = SophosAdminClient(self._sessions[0], *self._login(
             connection[CONF_USERNAME], connection[CONF_PASSWORD]
         ), slot=slot)
+        self.admin.on_netflow_lost = self._report_lost
         self.provisioner: Provisioner | None = None
         #: The zone the stored account asks SNMP from, if it does.
         self.snmp_zone: str | None = None
@@ -195,10 +212,16 @@ class SetupWork:
         self._record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_SETUP)
         self.provisioner = Provisioner(
             self.admin, plan, login=self._new_account, ask_snmp=self._ask_snmp,
-            open_syslog=self._open_syslog,
+            open_syslog=self._open_syslog, test_netflow=self._test_netflow,
             note=self._record.note,
         )
         return self.provisioner
+
+    async def _report_lost(self, servers: list[str]) -> None:
+        await async_report_left(
+            self._hass, self.connection[CONF_HOST],
+            [(XML_TAG_NETFLOW, server) for server in servers], LOST_NETFLOW,
+        )
 
     async def undo(self) -> None:
         """Take back what was created; a notice names what stays."""
@@ -271,13 +294,24 @@ class SetupWork:
         finally:
             client.close()
 
+    async def _source(self, option: str) -> str:
+        """What the firewall sends from: the entry may know another address."""
+        stored = None if self._entry is None else self._entry.options.get(option)
+        return stored or await async_source(self._hass, self.connection[CONF_HOST])
+
+    async def _test_netflow(self, port: int) -> str | None:
+        source = await self._source(CONF_NETFLOW_SOURCE)
+        return next(
+            iter((await async_test_netflow_port(self._entry, port, source)).values()), None
+        )
+
     async def _open_syslog(self, plan: SyslogPlan) -> tuple[SyslogPort, dict[str, str] | None]:
         assert self.provisioner is not None
         address = self.provisioner.plan.address
         certificate = None
         if plan.transport == SYSLOG_TLS:
             certificate = await self._hass.async_add_executor_job(make_certificate, address)
-        source = await async_source(self._hass, self.connection[CONF_HOST])
+        source = await self._source(CONF_SYSLOG_SOURCE)
         # An entry made a moment ago has the port itself by now, with another
         # certificate than the one that comes next.
         await async_end_keeping(self._hass, plan.port)
@@ -406,6 +440,11 @@ class AccountSetupFlow(ConfigFlow):
         # The task the dialog waits with, and the phase it shows.
         self._waiter: asyncio.Task[Any] | None = None
         self._phase, self._reached = "", 0.0
+        # The choices, and what the preview shows: exactly what is written.
+        self._chosen: dict[str, Any] | None = None
+        self._plan: Plan | None = None
+        self._netflow_preview = False  # besides syslog, or on its own
+        self._others = ""  # the NetFlow servers that stay
         self._after_undo = "refused"
         self._error = ""
         self._forgotten: CALLBACK_TYPE | None = None
@@ -629,19 +668,39 @@ class AccountSetupFlow(ConfigFlow):
                 errors["base"] = "address_needed"
             else:
                 self._address = address  # also for another try
+                self._chosen = user_input  # also for the way back
                 switching = user_input["mode"] == MODE_SWITCH
                 functions = frozenset(
                     f for f in WriteFunction if switching and details[f.value]
                 )
-                return await self._async_create(Plan(
+                self._plan = plan = Plan(
                     account, profile, address, functions,
                     snmp_user=None if way == WAY_NO_SNMP else snmp_user,
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
-                    syslog=self._syslog_plan(details) if user_input["syslog"] else None,
-                ))
+                )
+                syslog, netflow = user_input["syslog"], user_input["netflow"]
+                if self._one_port_for_both(
+                    details if syslog else None, details if netflow else None
+                ):
+                    errors["base"] = "port_used_twice"
+                else:
+                    try:
+                        return await self._async_preview(
+                            plan, details if syslog else None, details if netflow else None
+                        )
+                    except NoPlaceError as err:
+                        errors["base"] = err.reason
+                    except SophosError as err:
+                        _LOGGER.warning("The firewall's servers could not be read: %s", err)
+                        errors["base"] = (
+                            "cannot_connect" if isinstance(err, SophosConnectionError)
+                            else "servers_unreadable"
+                        )
         return self.async_show_form(
-            step_id="scope" if existing is None else "scope_existing",
-            data_schema=self.add_suggested_values_to_schema(self._scope_schema(seen), user_input),
+            step_id=self._scope_step(),
+            data_schema=self.add_suggested_values_to_schema(
+                self._scope_schema(seen), user_input or self._chosen
+            ),
             errors=errors,
             description_placeholders={
                 "account": account, "profile": profile, "snmp_user": snmp_user,
@@ -659,14 +718,108 @@ class AccountSetupFlow(ConfigFlow):
         """Whether to set up syslog, over what and on which port."""
         return False, SYSLOG_UDP, DEFAULT_SYSLOG_PORT
 
-    def _syslog_plan(self, entered: Mapping[str, Any]) -> SyslogPlan:
-        account: Mapping[str, Any] = {}
-        if (entry := self._existing_entry()) is not None:
-            account = entry.data.get(CONF_ACCOUNT) or {}
-        return SyslogPlan(
-            entered[CONF_SYSLOG_TRANSPORT], int(entered[CONF_SYSLOG_PORT]),
-            replaces=account.get(CONF_ACCOUNT_SYSLOG_SERVER),
+    def _scope_step(self) -> str:
+        return "scope" if self._existing_entry() is None else "scope_existing"
+
+    async def _async_preview(
+        self, plan: Plan, syslog: Mapping[str, Any] | None, netflow: Mapping[str, Any] | None
+    ) -> ConfigFlowResult:
+        """Look at the lists that are added to, then show what is new there."""
+        kept = True
+        if syslog is not None:
+            planned, kept = await self._async_syslog_plan(plan.address, syslog)
+            plan = replace(plan, syslog=planned)
+        netflow_preview = False
+        if netflow is not None:
+            wanted, netflow_kept = await self._async_netflow_plan(plan.address, netflow)
+            plan = replace(plan, netflow=wanted)
+            netflow_preview = not netflow_kept
+        if (page := self._gone_on()) is not None:
+            return await page
+        self._plan, self._netflow_preview = plan, netflow_preview
+        if not kept:
+            return await self.async_step_preview_syslog()
+        if self._netflow_preview:
+            return await self.async_step_preview_netflow()
+        return await self.async_step_write()  # nothing to write to a list
+
+    def _gone_on(self) -> Coroutine[Any, Any, ConfigFlowResult] | None:
+        """The page to show instead, if the dialog was sent twice and the other
+        one is already creating things."""
+        if self._waiter is not None:
+            return self.async_step_create()
+        if self._finished() is not None:
+            return self.async_step_result()
+        return None
+
+    def _one_port_for_both(
+        self, syslog: Mapping[str, Any] | None, netflow: Mapping[str, Any] | None
+    ) -> bool:
+        """Whether syslog over UDP and NetFlow would get the same port.
+
+        What the existing entry has counts too, also where it would change:
+        it stays if the new one can't be set up.
+        """
+        stored = {} if (entry := self._existing_entry()) is None else entry.options
+        lines = [
+            settings for settings in (
+                syslog, stored if stored.get(CONF_SYSLOG_ENABLED, False) else None
+            ) if settings is not None
+            and settings.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP) == SYSLOG_UDP
+        ]
+        flows = [
+            settings for settings in (
+                netflow, stored if stored.get(CONF_NETFLOW_ENABLED, False) else None
+            ) if settings is not None
+        ]
+        return bool(
+            {int(settings.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)) for settings in lines}
+            & {int(settings.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)) for settings in flows}
         )
+
+    async def _async_netflow_plan(
+        self, address: str, entered: Mapping[str, Any]
+    ) -> tuple[NetflowPlan, bool]:
+        """The NetFlow server to add, and whether the one of today stays instead."""
+        assert self._work is not None
+        # What a try before this one may have added goes first.
+        tried = [] if self._work.provisioner is None else self._work.provisioner.created
+        servers = tuple(
+            server for server in await self._work.admin.netflow_servers()
+            if (XML_TAG_NETFLOW, server.label) not in tried
+        )
+        ours = self._own_account_data().get(CONF_ACCOUNT_NETFLOW_SERVER)
+        plan = plan_netflow(address, int(entered[CONF_NETFLOW_PORT]), servers, ours)
+        self._others = ", ".join(
+            "`{}`".format(server.name.replace("`", "'"))
+            for server in servers if server.label != ours
+        )
+        if not plan.keeps:
+            with_server(servers, plan.server)  # else a preview would promise too much
+        return plan, plan.keeps
+
+    def _own_account_data(self) -> Mapping[str, Any]:
+        """What the existing entry's account has, or nothing."""
+        entry = self._existing_entry()
+        return {} if entry is None else entry.data.get(CONF_ACCOUNT) or {}
+
+    async def _async_syslog_plan(
+        self, address: str, entered: Mapping[str, Any]
+    ) -> tuple[SyslogPlan, bool]:
+        """The syslog server to add, and whether the one of today stays instead."""
+        assert self._work is not None
+        servers = await syslog_servers(self._work.admin)
+        plan = SyslogPlan(
+            entered[CONF_SYSLOG_TRANSPORT], int(entered[CONF_SYSLOG_PORT]),
+            syslog_server_name(servers),
+            replaces=self._own_account_data().get(CONF_ACCOUNT_SYSLOG_SERVER),
+        )
+        keeps = kept_server(plan, address, servers) is not None
+        return replace(plan, keeps=keeps), keeps
+
+    def _preselected_netflow(self) -> tuple[bool, int]:
+        """Whether to set up NetFlow, and on which port."""
+        return False, DEFAULT_NETFLOW_PORT
 
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
@@ -677,7 +830,9 @@ class AccountSetupFlow(ConfigFlow):
         if existing:
             fields[vol.Required("snmp", default=snmp)] = bool
         syslog, transport, port = self._preselected_syslog()
+        netflow, netflow_port = self._preselected_netflow()
         fields[vol.Required("syslog", default=syslog)] = bool
+        fields[vol.Required("netflow", default=netflow)] = bool
         if seen.zone_needs_snmp:
             # A change to something that is there: only with a tick of its own.
             fields[vol.Required("allow_zone", default=False)] = bool
@@ -686,7 +841,7 @@ class AccountSetupFlow(ConfigFlow):
         }
         details[vol.Required("address", default=self._address or "")] = str
         fields[vol.Required("details")] = section(vol.Schema({
-            **details, **_syslog_fields(transport, port),
+            **details, **_syslog_fields(transport, port), **_netflow_fields(netflow_port),
         }), {"collapsed": self._address is not None})
         if existing:
             return vol.Schema(fields)
@@ -696,6 +851,73 @@ class AccountSetupFlow(ConfigFlow):
             ),
         }), {"collapsed": True})
         return vol.Schema(fields)
+
+    # ── Pages: what the firewall gets for syslog and NetFlow ──────────────────
+
+    async def async_step_preview_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Exactly what will be written, before anything is (#252)."""
+        plan = self._plan
+        if plan is None or plan.syslog is None:
+            return self.async_abort(reason="setup_expired")
+        tls = plan.syslog.transport == SYSLOG_TLS
+        return self.async_show_menu(
+            step_id="preview_syslog_tls" if tls else "preview_syslog",
+            menu_options=[
+                "preview_netflow" if self._netflow_preview else "write",
+                self._scope_step() if self._finished() is None else "syslog_missing",
+            ],
+            description_placeholders={
+                "name": plan.syslog.name, "address": plan.address,
+                "port": str(plan.syslog.port),
+            },
+        )
+
+    async def async_step_preview_syslog_tls(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same with the certificate."""
+        return await self.async_step_preview_syslog()
+
+    async def async_step_preview_netflow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same for NetFlow. It names the servers that stay: the firewall
+        has them in one record, so they are written back with the new one."""
+        plan = self._plan
+        if plan is None or plan.netflow is None:
+            return self.async_abort(reason="setup_expired")
+        return self.async_show_menu(
+            step_id="preview_netflow",
+            menu_options=[
+                "write", self._scope_step() if self._finished() is None else "netflow_missing"
+            ],
+            description_placeholders={
+                "name": plan.netflow.server.name, "address": plan.netflow.server.address,
+                "port": plan.netflow.server.port, "others": self._others or "–",
+            },
+        )
+
+    async def async_step_write(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The preview is confirmed, or there is nothing it would add."""
+        if self._waiter is not None:  # sent twice
+            return await self.async_step_create()
+        plan, self._plan = self._plan, None
+        if plan is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        if (provisioner := self._work.provisioner) is None:
+            return await self._async_create(plan)
+        # The account is there; only one of the two is tried again.
+        if plan.syslog is not None and not provisioner.outcome.syslog_works:
+            provisioner.change_syslog(plan.syslog)
+            self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
+        else:
+            provisioner.change_netflow(plan.netflow)
+            self._phases = [("set_up_netflow", 1.0, provisioner.set_up_netflow)]
+        return await self.async_step_create()
 
     # ── Page: working ─────────────────────────────────────────────────────────
 
@@ -709,7 +931,9 @@ class AccountSetupFlow(ConfigFlow):
         if plan.snmp_user is not None:
             self._phases.append(("set_up_snmp", 0.8, provisioner.set_up_snmp))
         if plan.syslog is not None:
-            self._phases.append(("set_up_syslog", 1.0, provisioner.set_up_syslog))
+            self._phases.append(("set_up_syslog", 0.9, provisioner.set_up_syslog))
+        if plan.netflow is not None:
+            self._phases.append(("set_up_netflow", 1.0, provisioner.set_up_netflow))
         return await self.async_step_create()
 
     async def async_step_create(
@@ -846,7 +1070,70 @@ class AccountSetupFlow(ConfigFlow):
             and not provisioner.outcome.syslog_works
         ):
             return await self.async_step_syslog_missing()
+        if (
+            provisioner is not None and provisioner.plan.netflow is not None
+            and not provisioner.outcome.netflow_works
+        ):
+            return await self.async_step_netflow_missing()
         return await self.async_step_done()
+
+    async def async_step_netflow_missing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The account is good, the NetFlow server is not there."""
+        provisioner = self._finished()
+        if provisioner is None or provisioner.plan.netflow is None:
+            return self.async_abort(reason="setup_expired")
+        if user_input is not None:
+            if user_input["next"] == NEXT_FINISH:
+                provisioner.change_netflow(None)
+                return await self.async_step_done()
+            syslog = provisioner.plan.syslog
+            if self._one_port_for_both(
+                None if syslog is None else {
+                    CONF_SYSLOG_TRANSPORT: syslog.transport, CONF_SYSLOG_PORT: syslog.port
+                }, user_input,
+            ):
+                return self._show_netflow_missing(
+                    provisioner.plan.netflow, provisioner, "port_used_twice"
+                )
+            provisioner.outcome.netflow_port_error = None  # of the port before
+            try:
+                netflow, kept = await self._async_netflow_plan(
+                    provisioner.plan.address, user_input
+                )
+            except NoPlaceError as err:
+                return self._show_netflow_missing(
+                    provisioner.plan.netflow, provisioner, err.reason
+                )
+            except SophosError as err:
+                _LOGGER.warning("The NetFlow servers could not be read: %s", err)
+                provisioner.outcome.netflow_error = str(err)
+            else:
+                if self._waiter is not None:  # sent twice
+                    return await self.async_step_create()
+                self._plan = replace(provisioner.plan, netflow=netflow)
+                if kept or netflow == provisioner.plan.netflow:  # already seen
+                    return await self.async_step_write()
+                return await self.async_step_preview_netflow()
+        return self._show_netflow_missing(
+            provisioner.plan.netflow, provisioner, provisioner.outcome.netflow_port_error
+        )
+
+    def _show_netflow_missing(
+        self, plan: NetflowPlan, provisioner: Provisioner, port_error: str | None
+    ) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="netflow_missing",
+            data_schema=vol.Schema({
+                vol.Required("next", default=NEXT_RETRY): _choice(
+                    (NEXT_RETRY, NEXT_FINISH), "setup_next_netflow"
+                ),
+                **_netflow_fields(int(plan.server.port)),
+            }),
+            errors={CONF_NETFLOW_PORT: port_error} if port_error else {},
+            description_placeholders={"error": provisioner.outcome.netflow_error or "–"},
+        )
 
     async def async_step_syslog_missing(
         self, user_input: dict[str, Any] | None = None
@@ -855,14 +1142,41 @@ class AccountSetupFlow(ConfigFlow):
         provisioner = self._finished()
         if provisioner is None or provisioner.plan.syslog is None:
             return self.async_abort(reason="setup_expired")
+        plan, outcome = provisioner.plan.syslog, provisioner.outcome
+        errors = {}
+        if outcome.syslog_port_error:
+            errors[CONF_SYSLOG_PORT] = outcome.syslog_port_error
         if user_input is not None:
             if user_input["next"] == NEXT_FINISH:
                 provisioner.change_syslog(None)
-                return await self.async_step_done()
-            provisioner.change_syslog(self._syslog_plan(user_input))
-            self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
-            return await self.async_step_create()
-        plan, outcome = provisioner.plan.syslog, provisioner.outcome
+                return await self._async_after_snmp()
+            netflow = provisioner.plan.netflow
+            if self._one_port_for_both(
+                user_input, None if netflow is None else {CONF_NETFLOW_PORT: netflow.server.port}
+            ):
+                errors[CONF_SYSLOG_PORT] = "port_used_twice"
+                return self._show_syslog_missing(plan, provisioner, errors)
+            errors, outcome.syslog_port_error = {}, None  # of the port before
+            try:
+                syslog, kept = await self._async_syslog_plan(
+                    provisioner.plan.address, user_input
+                )
+            except SophosError as err:
+                _LOGGER.warning("The syslog servers could not be read: %s", err)
+                provisioner.outcome.syslog_error = str(err)
+            else:
+                if self._waiter is not None:  # sent twice
+                    return await self.async_step_create()
+                self._plan = replace(provisioner.plan, syslog=syslog)
+                self._netflow_preview = False  # that was seen before
+                if kept or syslog == provisioner.plan.syslog:  # already seen
+                    return await self.async_step_write()
+                return await self.async_step_preview_syslog()
+        return self._show_syslog_missing(plan, provisioner, errors)
+
+    def _show_syslog_missing(
+        self, plan: SyslogPlan, provisioner: Provisioner, errors: dict[str, str]
+    ) -> ConfigFlowResult:
         return self.async_show_form(
             step_id="syslog_missing",
             data_schema=vol.Schema({
@@ -871,9 +1185,10 @@ class AccountSetupFlow(ConfigFlow):
                 ),
                 **_syslog_fields(plan.transport, plan.port),
             }),
-            errors={CONF_SYSLOG_PORT: outcome.syslog_port_error} if outcome.syslog_port_error else {},
+            errors=errors,
             description_placeholders={
-                "error": outcome.syslog_error or "–", "address": provisioner.plan.address,
+                "error": provisioner.outcome.syslog_error or "–",
+                "address": provisioner.plan.address,
             },
         )
 
@@ -954,6 +1269,8 @@ class AccountSetupFlow(ConfigFlow):
                     CONF_ACCOUNT_SYSLOG_SERVER: outcome.syslog_server,
                     CONF_ACCOUNT_SYSLOG_CA: outcome.syslog_ca,
                 })
+            if outcome.netflow_server is not None:
+                data[CONF_ACCOUNT][CONF_ACCOUNT_NETFLOW_SERVER] = outcome.netflow_server.label
             if self._survey is not None and self._survey.hostname:
                 data[CONF_FIREWALL_NAME] = self._survey.hostname
             # From here on it is not taken back any more.
@@ -974,6 +1291,9 @@ class AccountSetupFlow(ConfigFlow):
                 "account": plan.account, "profile": plan.profile,
                 "snmp_user": plan.snmp_user or "–",
                 "syslog_server": outcome.syslog_server or "–",
+                "netflow_server": (
+                    "–" if outcome.netflow_server is None else outcome.netflow_server.name
+                ),
                 "rules": str(outcome.found.get(XML_TAG_FIREWALL_RULE, "–")),
                 "interfaces": str(outcome.found.get(XML_TAG_INTERFACE, "–")),
                 "areas": "\n".join(f"- {area}" for area in outcome.missing),
@@ -1005,7 +1325,21 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
         })
         if outcome.syslog_certificate is not None:
             options[CONF_SYSLOG_TLS] = outcome.syslog_certificate
+    if outcome.netflow_server is not None:
+        options.update({
+            CONF_NETFLOW_ENABLED: True,
+            CONF_NETFLOW_PORT: int(outcome.netflow_server.port),
+            CONF_NETFLOW_SOURCE: "",  # the firewall's own address
+        })
     return options
+
+
+def _netflow_fields(port: int) -> dict[vol.Marker, Any]:
+    return {
+        vol.Required(CONF_NETFLOW_PORT, default=port): NumberSelector(NumberSelectorConfig(
+            min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
+        )),
+    }
 
 
 def _syslog_fields(transport: str, port: int) -> dict[vol.Marker, Any]:

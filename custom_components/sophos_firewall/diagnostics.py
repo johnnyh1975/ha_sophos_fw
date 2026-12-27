@@ -26,6 +26,7 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_ALLOWED_USERS,
@@ -38,6 +39,7 @@ from .const import (
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_USER,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_SOURCE,
     CONF_SYSLOG_TLS,
 )
@@ -51,6 +53,7 @@ TO_REDACT = {
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_HOST,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_SOURCE,
     CONF_SYSLOG_TLS,  # a private key
     "serial",
@@ -68,6 +71,7 @@ TO_REDACT = {
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_FIREWALL_NAME,
@@ -255,6 +259,7 @@ async def async_get_config_entry_diagnostics(
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
             "syslog": None if runtime.syslog is None else runtime.syslog.diagnostics(),
+            "netflow": None if runtime.netflow is None else runtime.netflow.diagnostics(),
             # The last *Check the connection*; not run here, it takes up to a
             # minute and would hold up the download.
             "connection_check": None if check is None else check.as_diagnostics(),

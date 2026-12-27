@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import os
+import secrets
 import shutil
 import tempfile
 from collections.abc import AsyncIterator, Mapping
@@ -142,23 +143,30 @@ def _remove_stale_folders() -> None:
 class _CertificateFiles:
     """The stored certificate as files, which the library asks for.
 
-    In a folder only this user can read (``mkdtemp``), and the key is written
-    so that only this user can read it wherever it ends up.
+    In a folder only this user can read (``mkdtemp``). The key is encrypted
+    with a password that is only in memory, so a copy of the folder, or one
+    that a killed Home Assistant left, holds no key anybody can use.
     """
 
     def __init__(self, stored: Mapping[str, Any]) -> None:
         """Write the files (blocking)."""
-        content, secret = stored[CERTIFICATE] + stored[AUTHORITY], stored[KEY]
+        password = secrets.token_urlsafe(32)
+        encrypted = serialization.load_pem_private_key(
+            stored[KEY].encode(), password=None
+        ).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.BestAvailableEncryption(password.encode()),
+        )
         self._folder = Path(tempfile.mkdtemp(prefix=f"{_FOLDER}{os.getpid()}_"))
         chain, key = self._folder / "chain.pem", self._folder / "key.pem"
         try:
-            chain.write_text(content, encoding="ascii")
+            chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
             key.touch(mode=0o600)
-            key.write_text(secret, encoding="ascii")
+            key.write_bytes(encrypted)
         except BaseException:
             self.remove()
             raise
-        self.settings = asnf.TlsSettings(chain, key)
+        self.settings = asnf.TlsSettings(chain, key, key_password=password)
         self.users = 0
 
     def remove(self) -> None:

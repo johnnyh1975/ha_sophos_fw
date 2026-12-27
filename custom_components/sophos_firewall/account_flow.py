@@ -25,11 +25,15 @@ from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
     CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_CERTIFICATE_SHA256,
+    CONF_NETFLOW_ENABLED,
+    CONF_NETFLOW_PORT,
+    CONF_NETFLOW_SOURCE,
     CONF_SNMP_ENABLED,
     CONF_SNMP_PROTOCOL,
     CONF_SYSLOG_ENABLED,
@@ -40,12 +44,14 @@ from .const import (
     CONF_SNMP_V3_USER,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
+    DEFAULT_NETFLOW_PORT,
     DEFAULT_PORT,
     DEFAULT_SYSLOG_PORT,
     SNMP_V3,
     SNMP_V3_KEYS,
     SYSLOG_UDP,
     XML_TAG_CA,
+    XML_TAG_NETFLOW,
     XML_TAG_SNMP_USER,
     XML_TAG_SYSLOG_SERVER,
 )
@@ -243,6 +249,18 @@ class ExistingAccountFlow(AccountSetupFlow):
             int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)),
         )
 
+    def _preselected_netflow(self) -> tuple[bool, int]:
+        """As for syslog."""
+        if (entry := self._existing_entry()) is None:
+            return super()._preselected_netflow()
+        options = entry.options
+        return (
+            self._login_step == "reauth_account"
+            and self._own_account_data().get(CONF_ACCOUNT_NETFLOW_SERVER) is not None
+            and options.get(CONF_NETFLOW_ENABLED, False),
+            int(options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
+        )
+
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
@@ -267,9 +285,11 @@ class ExistingAccountFlow(AccountSetupFlow):
             changed.update({
                 k: options[k] for k in (
                     CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT,
-                    CONF_SYSLOG_SOURCE, CONF_SYSLOG_TLS,
+                    CONF_SYSLOG_TLS,
                 ) if k in options
             })
+            # The firewall may send from another address than its host's.
+            changed[CONF_SYSLOG_SOURCE] = entry.options.get(CONF_SYSLOG_SOURCE, "")
             if CONF_SYSLOG_TLS not in options:  # UDP now: nobody trusts the old key
                 changed.pop(CONF_SYSLOG_TLS, None)
         else:
@@ -281,6 +301,15 @@ class ExistingAccountFlow(AccountSetupFlow):
                 k: old[k] for k in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA)
                 if old is not None and k in old
             })
+        if CONF_ACCOUNT_NETFLOW_SERVER in account:
+            changed.update({
+                CONF_NETFLOW_ENABLED: True, CONF_NETFLOW_PORT: options[CONF_NETFLOW_PORT],
+                CONF_NETFLOW_SOURCE: entry.options.get(CONF_NETFLOW_SOURCE, ""),
+            })
+        else:
+            retired = [item for item in retired if item[0] != XML_TAG_NETFLOW]
+            if old is not None and CONF_ACCOUNT_NETFLOW_SERVER in old:
+                account[CONF_ACCOUNT_NETFLOW_SERVER] = old[CONF_ACCOUNT_NETFLOW_SERVER]
         # An old name that was free again, because someone deleted the object on
         # the firewall, now belongs to the new account.
         retired = [item for item in retired if item not in account_objects(account)]
@@ -370,7 +399,7 @@ class ExistingAccountFlow(AccountSetupFlow):
     async def _async_without_foreign_account(self, data: dict[str, Any]) -> dict[str, Any]:
         """Let go of our account when the user entered another one.
 
-        An SNMP user and a syslog server that are still in use stay ours, so
+        An SNMP user, a syslog and a NetFlow server that are still in use stay ours, so
         they are removed or named later.
         """
         entry = self._entry
@@ -390,6 +419,8 @@ class ExistingAccountFlow(AccountSetupFlow):
         if not entry.options.get(CONF_SYSLOG_ENABLED, False):
             for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
                 kept.pop(key, None)
+        if not entry.options.get(CONF_NETFLOW_ENABLED, False):
+            kept.pop(CONF_ACCOUNT_NETFLOW_SERVER, None)
         left = [item for item in account_objects(account) if item not in account_objects(kept)]
         await async_report_left(self.hass, entry.data[CONF_HOST], left, LEFT_OLD)
         rest = {k: v for k, v in data.items() if k != CONF_ACCOUNT}

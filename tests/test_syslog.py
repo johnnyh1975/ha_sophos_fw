@@ -442,6 +442,11 @@ async def test_tls_from_the_options_page_to_the_event(hass: HomeAssistant) -> No
     await send_tls(hass, authority, HOST, *[FAILED_LOGIN.format(name="somebody")] * 3)
     assert state(hass, RECEPTION).state == "on"
     assert state(hass, LOGINS).attributes["attempts"] == 3
+    # No file holds a key that can be used without the password in memory.
+    [folder] = temporary_folders() - before
+    written = "".join([file.read_text() for file in folder.iterdir()])
+    assert "BEGIN ENCRYPTED PRIVATE KEY" in written
+    assert "BEGIN PRIVATE KEY" not in written
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     assert diagnostics["syslog"]["transport"] == "tls"

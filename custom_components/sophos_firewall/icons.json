@@ -46,6 +46,12 @@
         "state": {
           "off": "mdi:text-box-remove-outline"
         }
+      },
+      "netflow_reception": {
+        "default": "mdi:text-box-check-outline",
+        "state": {
+          "off": "mdi:text-box-remove-outline"
+        }
       }
     },
     "button": {

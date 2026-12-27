@@ -32,10 +32,11 @@ def names(api: FakeSophosApi) -> dict[str, list[str]]:
 
 def scope(**changes: Any) -> dict[str, Any]:
     """What the form sends, with the zone's tick set."""
-    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140}
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
+               "netflow_port": 2055}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "syslog": False, "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "netflow": False, "allow_zone": True, "details": details,
             "other_ways": {"way": way}, **changes}
 
 
@@ -67,9 +68,16 @@ def check_texts(result: Any, flow: str = "config") -> None:
             assert texts["data"][str(key)]
 
 
-async def next_page(hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None) -> Any:
-    """Submit, then wait through the pages with progress."""
+async def next_page(
+    hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
+) -> Any:
+    """Submit, confirm a preview, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    while confirm and result.get("step_id", "").startswith("preview_"):
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": result["menu_options"][0]}
+        )
     return await through_progress(hass, result)
 
 

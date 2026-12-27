@@ -57,6 +57,8 @@ unavailable and are logged once:
 * ``syslog_silent`` — no syslog line for an hour. A warning: polling still
   works. Cleared by the next line. Over TLS with the text
   ``syslog_silent_tls``, which names the certificate.
+* ``netflow_port_unavailable``, ``netflow_silent`` — the same for NetFlow,
+  with the text ``netflow_no_address``.
 
 * ``parental_rule_missing``, ``parental_rule_off``, ``parental_not_blocking``,
   ``parental_not_top``, ``parental_foreign_source`` — the parental-control
@@ -107,6 +109,9 @@ ISSUE_SYSLOG_SILENT = "syslog_silent"
 SYSLOG_NO_ADDRESS_TEXT = "syslog_no_address"
 #: Text of ISSUE_SYSLOG_SILENT over TLS, where the certificate can be the reason.
 SYSLOG_SILENT_TLS_TEXT = "syslog_silent_tls"
+ISSUE_NETFLOW_PORT = "netflow_port_unavailable"
+ISSUE_NETFLOW_SILENT = "netflow_silent"
+NETFLOW_NO_ADDRESS_TEXT = "netflow_no_address"
 ISSUE_PARENTAL_RULE_MISSING = "parental_rule_missing"
 ISSUE_PARENTAL_RULE_OFF = "parental_rule_off"
 ISSUE_PARENTAL_NOT_BLOCKING = "parental_not_blocking"
@@ -131,6 +136,8 @@ ISSUES = (
     ISSUE_AFTER_UPDATE,
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
+    ISSUE_NETFLOW_PORT,
+    ISSUE_NETFLOW_SILENT,
     *_DEPRECATED,
     *PARENTAL_ISSUES,
 )
@@ -145,6 +152,8 @@ _WARNINGS = (
     ISSUE_AFTER_UPDATE,
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
+    ISSUE_NETFLOW_PORT,
+    ISSUE_NETFLOW_SILENT,
     *_DEPRECATED,
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_FOREIGN_SOURCE,

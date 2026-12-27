@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import SophosConfigEntry
 from .const import (
     CONF_SNMP_ENABLED,
+    CONF_NETFLOW_ENABLED,
     CONF_SYSLOG_ENABLED,
     EP_FIREWALL_RULES,
     EP_HA,
@@ -54,11 +55,12 @@ from .models import (
     WirelessNetwork,
 )
 from .rights import WriteFunction, may_change
-from .syslog_receiver import SyslogReceiver
+from .syslog_receiver import Receiver
 
 PARALLEL_UPDATES = 0
 
 SYSLOG_RECEPTION = "syslog_reception"
+NETFLOW_RECEPTION = "netflow_reception"
 
 
 async def async_setup_entry(
@@ -104,10 +106,15 @@ async def async_setup_entry(
         hass, entry, runtime.xml, "binary_sensor", async_add_entities, xml_families
     )
 
-    if not entry.options.get(CONF_SYSLOG_ENABLED, False):
-        async_remove_entities(hass, entry, "binary_sensor", [SYSLOG_RECEPTION])
-    elif runtime.syslog is not None:
-        async_add_entities([SophosSyslogSensor(runtime.xml, runtime.syslog)])
+    receivers: tuple[tuple[str, str, Receiver | None], ...] = (
+        (CONF_SYSLOG_ENABLED, SYSLOG_RECEPTION, runtime.syslog),
+        (CONF_NETFLOW_ENABLED, NETFLOW_RECEPTION, runtime.netflow),
+    )
+    for option, key, receiver in receivers:
+        if not entry.options.get(option, False):
+            async_remove_entities(hass, entry, "binary_sensor", [key])
+        elif receiver is not None:
+            async_add_entities([SophosReceptionSensor(runtime.xml, key, receiver)])
 
     if (snmp := runtime.snmp) is None:
         if not entry.options.get(CONF_SNMP_ENABLED, False):
@@ -328,32 +335,32 @@ class SophosPortForwardSensor(SophosXmlEntity, BinarySensorEntity):
         }
 
 
-# ── Syslog ────────────────────────────────────────────────────────────────────
+# ── Syslog and NetFlow ────────────────────────────────────────────────────────
 
 
-class SophosSyslogSensor(SophosEntity[SophosXmlCoordinator], BinarySensorEntity):
-    """Whether the firewall's syslog arrives (#125)."""
+class SophosReceptionSensor(SophosEntity[SophosXmlCoordinator], BinarySensorEntity):
+    """Whether what the firewall sends on its own arrives (#125)."""
 
-    _attr_translation_key = "syslog_reception"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator: SophosXmlCoordinator, syslog: SyslogReceiver) -> None:
-        super().__init__(coordinator, SYSLOG_RECEPTION, None)
-        self._syslog = syslog
+    def __init__(self, coordinator: SophosXmlCoordinator, key: str, receiver: Receiver) -> None:
+        super().__init__(coordinator, key, None)
+        self._attr_translation_key = key
+        self._receiver = receiver
 
     @property
     def available(self) -> bool:
-        """Syslog arrives whether or not the XML API answers."""
+        """It arrives whether or not the XML API answers."""
         return True
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(self._syslog.async_on_reception(self.async_write_ha_state))
+        self.async_on_remove(self._receiver.async_on_reception(self.async_write_ha_state))
 
     @property
     def is_on(self) -> bool | None:
-        return self._syslog.receiving
+        return self._receiver.receiving
 
 
 # ── SNMP entities ─────────────────────────────────────────────────────────────
