@@ -39,6 +39,7 @@ from .setup_pages import (
     check_texts,
     close,
     close_during,
+    default,
     names,
     next_page,
 )
@@ -237,7 +238,7 @@ async def test_other_rights_replace_the_account(
     entry = await _own_account(hass, xml_api, functions=("rules",), write_access=True)
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
     details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
-    assert {str(k) for k in details.schema.schema if k.default() is True} == {"rules"}
+    assert {str(k) for k in details.schema.schema if default(k) is True} == {"rules"}
     result = await next_page(
         hass, result, _scope(mode="switch", details={"rules": False, "vpn": False})
     )

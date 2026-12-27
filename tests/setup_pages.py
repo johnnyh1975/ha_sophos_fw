@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow, section
@@ -28,6 +29,11 @@ STRINGS = json.loads(
 
 def names(api: FakeSophosApi) -> dict[str, list[str]]:
     return {tag: [rec["Name"] for rec in api.records[tag]] for tag in MADE}
+
+
+def default(key: Any) -> Any:
+    """What a field starts with; None if it has no default."""
+    return None if key.default is vol.UNDEFINED else key.default()
 
 
 def scope(**changes: Any) -> dict[str, Any]:
