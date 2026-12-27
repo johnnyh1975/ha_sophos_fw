@@ -400,7 +400,7 @@
           "snmp": "Version and credentials, or without SNMP.",
           "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
-          "save": "Nothing is changed yet: just closes."
+          "save": "No changes yet: this only closes the dialog."
         }
       },
       "unsaved": {
