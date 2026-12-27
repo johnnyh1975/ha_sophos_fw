@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Dettagli",
-            "description": "Gli interruttori contano solo se Home Assistant può anche comandare. Una funzione esclusa si può aggiungere in seguito con un accesso amministratore.",
+            "description": "Queste caselle contano solo se Home Assistant può anche comandare. Una funzione esclusa si può aggiungere in seguito con un accesso amministratore.",
             "data": {
               "rules": "Regole firewall e NAT, controllo parentale",
               "objects": "Gruppi di host IP ed elenchi MAC",
@@ -271,12 +271,12 @@
         }
       },
       "done": {
-        "title": "Pronto",
-        "description": "Home Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nInvia per terminare. Se invece chiudi la finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato."
+        "title": "Conferma per terminare",
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce"
       },
       "done_rights": {
-        "title": "Pronto, con lacune",
-        "description": "Home Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}\n\nInvia per terminare. Se invece chiudi la finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato."
+        "title": "Conferma per terminare, con lacune",
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Accesso amministratore",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Dettagli",
-            "description": "Gli interruttori contano solo se Home Assistant può anche comandare. Una funzione esclusa si può aggiungere in seguito con un accesso amministratore.",
+            "description": "Queste caselle contano solo se Home Assistant può anche comandare. Una funzione esclusa si può aggiungere in seguito con un accesso amministratore.",
             "data": {
               "rules": "Regole firewall e NAT, controllo parentale",
               "objects": "Gruppi di host IP ed elenchi MAC",
@@ -417,7 +417,7 @@
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "snmp": "Versione e credenziali, oppure senza SNMP.",
-          "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
+          "check": "Verifica le impostazioni salvate, senza le modifiche fatte qui. Non modifica nulla.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
       },
