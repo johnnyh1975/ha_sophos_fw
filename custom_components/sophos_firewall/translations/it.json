@@ -313,11 +313,11 @@
       },
       "done": {
         "title": "Conferma per terminare",
-        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce"
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce"
       },
       "done_rights": {
         "title": "Conferma per terminare, con lacune",
-        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove tutto ciò che ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}"
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Accesso amministratore",
@@ -398,7 +398,7 @@
       "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "invalid_host": "Host non valido: inserire un indirizzo IP o un nome host, eventualmente con :porta.",
       "address_needed": "Inserisci un indirizzo IPv4 in Dettagli, per esempio 192.0.2.10.",
-      "admin_needed": "Questo accesso non è di un amministratore completo. Ne serve uno per creare o rimuovere account.",
+      "admin_needed": "Questo accesso non è di un amministratore completo. Ne serve uno per questa modifica sul firewall.",
       "syslog_invalid_port": "Questa porta non può essere usata.",
       "syslog_port_in_use": "Un altro programma usa già questa porta.",
       "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",

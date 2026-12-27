@@ -313,11 +313,11 @@
       },
       "done": {
         "title": "Confirmar para terminar",
-        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove tudo o que criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces"
+        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirmar para terminar, com lacunas",
-        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove tudo o que criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nNão consegue ler estas áreas (nomes em inglês), embora o perfil o permita. As respetivas entidades estarão indisponíveis; tudo o resto funciona:\n\n{areas}"
+        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nNão consegue ler estas áreas (nomes em inglês), embora o perfil o permita. As respetivas entidades estarão indisponíveis; tudo o resto funciona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Acesso de administrador",
@@ -398,7 +398,7 @@
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
       "invalid_host": "Anfitrião inválido: introduza um endereço IP ou nome de anfitrião, opcionalmente com :porta.",
       "address_needed": "Introduza um endereço IPv4 em Detalhes, por exemplo 192.0.2.10.",
-      "admin_needed": "Este acesso não é de um administrador completo. É preciso um para criar ou remover contas.",
+      "admin_needed": "Este acesso não é de um administrador completo. É preciso um para esta alteração na firewall.",
       "syslog_invalid_port": "Esta porta não pode ser usada.",
       "syslog_port_in_use": "Outro programa já usa esta porta.",
       "syslog_port_privileged": "O Home Assistant não pode abrir esta porta. Escolha uma acima de 1023.",

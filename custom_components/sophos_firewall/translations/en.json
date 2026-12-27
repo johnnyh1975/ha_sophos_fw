@@ -313,11 +313,11 @@
       },
       "done": {
         "title": "Confirm to finish",
-        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes everything it created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirm to finish, with gaps",
-        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes everything it created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
       },
       "admin_login": {
         "title": "Administrator login",
@@ -398,7 +398,7 @@
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port.",
       "address_needed": "Enter an IPv4 address under Details, for example 192.0.2.10.",
-      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one.",
+      "admin_needed": "This login is not a full administrator. This change on the firewall needs one.",
       "syslog_invalid_port": "This port can't be used.",
       "syslog_port_in_use": "Another program already uses this port.",
       "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
