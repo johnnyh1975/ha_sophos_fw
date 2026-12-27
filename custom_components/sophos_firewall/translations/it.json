@@ -12,7 +12,7 @@
           "verify_ssl": "Verifica il certificato TLS"
         },
         "data_description": {
-          "host": "Indirizzo IP o nome host del firewall. Un indirizzo incollato come https://firewall:4444 imposta anche la porta.",
+          "host": "Indirizzo IP o nome host del firewall. Un indirizzo incollato come `https://firewall:4444` imposta anche la porta.",
           "port": "Porta della console di amministrazione web / XML API, di solito 4444.",
           "username": "Un amministratore del firewall. Con un amministratore completo, Home Assistant crea un proprio account limitato e dimentica questo. Un account creato per Home Assistant viene usato direttamente.",
           "password": "Password di questo amministratore.",
@@ -180,6 +180,88 @@
           "password": "Password"
         }
       },
+      "login_scope": {
+        "title": "Che cosa può fare Home Assistant?",
+        "description": "L'account `{account}` può leggere tutto ciò che serve a Home Assistant. Home Assistant lo usa così com'è e non crea nulla sul firewall.\n\nPer comandare, l'account ha bisogno di **Read-write** per l'area. Home Assistant non può verificarlo senza modificare qualcosa: se il diritto manca, il primo tentativo non riesce e il messaggio indica l'area. Puoi cambiare questa scelta in seguito nelle opzioni.",
+        "menu_options": {
+          "view_only": "Solo visualizzare",
+          "view_and_switch": "Visualizzare e comandare",
+          "admin_login": "Crea un account (serve un admin)"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
+      "login_scope_partial": {
+        "title": "Che cosa può fare Home Assistant?",
+        "description": "Home Assistant usa l'account `{account}` così com'è e non crea nulla sul firewall. Le aree che non può leggere vengono tralasciate. Per aggiungerne una in seguito, aprila prima sul firewall, poi attiva i suoi dati nelle opzioni dell'integrazione, in **Dati e intervalli**.\n\nPer comandare, l'account ha bisogno di **Read-write** per l'area. Home Assistant non può verificarlo senza modificare qualcosa: se il diritto manca, il primo tentativo non riesce e il messaggio indica l'area. Puoi cambiare questa scelta in seguito nelle opzioni.",
+        "menu_options": {
+          "view_only": "Solo visualizzare",
+          "view_and_switch": "Visualizzare e comandare",
+          "admin_login": "Crea un account (serve un admin)"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
+      "login_scope_unknown": {
+        "title": "Che cosa può fare Home Assistant?",
+        "description": "Home Assistant non ha potuto verificare del tutto ciò che l'account `{account}` può leggere. Puoi proseguire: se manca un diritto alla lettura dei dati, un messaggio in **Impostazioni > Riparazioni** indica l'area. Home Assistant usa l'account così com'è e non crea nulla sul firewall.\n\nPer comandare, l'account ha bisogno di **Read-write** per l'area. Home Assistant non può verificarlo senza modificare qualcosa: se il diritto manca, il primo tentativo non riesce e il messaggio indica l'area. Puoi cambiare questa scelta in seguito nelle opzioni.",
+        "menu_options": {
+          "view_only": "Solo visualizzare",
+          "view_and_switch": "Visualizzare e comandare",
+          "admin_login": "Crea un account (serve un admin)"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
+      "login_scope_admin": {
+        "title": "Che cosa può fare Home Assistant?",
+        "description": "Home Assistant usa l'amministratore `{account}` e ne salva la password. Questo accesso può modificare tutto sul firewall.\n\nIn seguito puoi cambiare nelle opzioni se Home Assistant può apportare modifiche.",
+        "menu_options": {
+          "view_only": "Solo visualizzare",
+          "view_and_switch": "Visualizzare e comandare"
+        }
+      },
+      "login_rights": {
+        "title": "Questo account non può leggere tutto",
+        "description": "L'accesso con `{account}` funziona. ✅ l'account può leggerlo, ❌ non può, ❓ non è stato possibile verificare:\n\n- {firewall} **Rules and policies**: regole del firewall; inoltri di porte (facoltativo)\n- {network} **Network**: interfacce, server DHCP\n- {webfilter} **Web & content filter**: policy del filtro web\n- {objects} **Objects**: dispositivi dagli host MAC (facoltativo); serve anche per il controllo parentale e per bloccare dispositivi\n\nPer aprire un'area:\n\n1. Sul firewall apri **Profiles > Device access** e modifica il profilo di questo account.\n2. Imposta l'area su **Read-only**, o su **Read-write** se Home Assistant deve anche apportarvi modifiche.\n3. Salva il profilo, poi scegli qui **Verifica di nuovo**. Questa finestra può restare aperta.",
+        "menu_options": {
+          "check_again": "Verifica di nuovo",
+          "go_without": "Prosegui senza le aree ❌",
+          "admin_login": "Crea un account (serve un admin)",
+          "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
+      "login_blind": {
+        "title": "Questo account non può leggere nulla",
+        "description": "L'accesso con `{account}` funziona, ma l'account non può leggere nulla di ciò che Home Assistant mostra. Serve almeno una delle prime tre aree:\n\n- {firewall} **Rules and policies**: regole del firewall; inoltri di porte (facoltativo)\n- {network} **Network**: interfacce, server DHCP\n- {webfilter} **Web & content filter**: policy del filtro web\n- {objects} **Objects**: dispositivi dagli host MAC (facoltativo); serve anche per il controllo parentale e per bloccare dispositivi\n\nPer aprire un'area:\n\n1. Sul firewall apri **Profiles > Device access** e modifica il profilo di questo account.\n2. Imposta l'area su **Read-only**, o su **Read-write** se Home Assistant deve anche apportarvi modifiche.\n3. Salva il profilo, poi scegli qui **Verifica di nuovo**. Questa finestra può restare aperta.",
+        "menu_options": {
+          "check_again": "Verifica di nuovo",
+          "admin_login": "Crea un account (serve un admin)",
+          "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
+      "login_still_closed": {
+        "title": "Aree ancora chiuse",
+        "description": "Verificato di nuovo: il firewall rifiuta ancora le aree contrassegnate con ❌. Controlla di aver modificato il profilo assegnato a `{account}` e di averlo salvato. ❓ non è stato possibile verificare.\n\n- {firewall} **Rules and policies**: regole del firewall; inoltri di porte (facoltativo)\n- {network} **Network**: interfacce, server DHCP\n- {webfilter} **Web & content filter**: policy del filtro web\n- {objects} **Objects**: dispositivi dagli host MAC (facoltativo); serve anche per il controllo parentale e per bloccare dispositivi\n\nPer aprire un'area:\n\n1. Sul firewall apri **Profiles > Device access** e modifica il profilo di questo account.\n2. Imposta l'area su **Read-only**, o su **Read-write** se Home Assistant deve anche apportarvi modifiche.\n3. Salva il profilo, poi scegli qui **Verifica di nuovo**. Questa finestra può restare aperta.",
+        "menu_options": {
+          "check_again": "Verifica di nuovo",
+          "go_without": "Prosegui senza le aree ❌",
+          "admin_login": "Crea un account (serve un admin)",
+          "other_login": "Accedi con un altro account"
+        },
+        "menu_option_descriptions": {
+          "admin_login": "Home Assistant lo crea con i soli diritti necessari. Chiede una volta un amministratore completo e non salva quell'accesso."
+        }
+      },
       "snmp_missing": {
         "title": "SNMP non risponde ancora",
         "description": "L'account funziona, SNMP no:\n\n{error}\n\nDi solito SNMP non è consentito nella zona in cui si trova Home Assistant ({address}). Scegli quella zona per consentire SNMP, oppure termina senza SNMP. In tal caso Home Assistant annulla l'utente SNMP e le altre modifiche per SNMP; potrai configurarlo in seguito con «Riconfigura» nel menu dell'integrazione.",
@@ -198,7 +280,7 @@
       },
       "admin_login": {
         "title": "Accesso amministratore",
-        "description": "Inserisci un amministratore completo del firewall su {host}. Home Assistant usa questo accesso solo ora e non lo salva. Nella pagina successiva scegli che cosa può fare Home Assistant.",
+        "description": "Home Assistant crea un proprio account sul firewall, con i soli diritti necessari. Per farlo, inserisci un amministratore completo del firewall su {host}. Questo accesso viene usato solo ora e non viene salvato. Nella pagina successiva scegli che cosa può fare Home Assistant.",
         "data": {
           "username": "Nome utente",
           "password": "Password"
@@ -281,12 +363,15 @@
       "entry_removed": "Questo firewall è stato rimosso da Home Assistant mentre la finestra era aperta. Home Assistant annulla ciò che la finestra aveva creato sul firewall."
     },
     "create_entry": {
-      "with_snmp": "Connesso a {name} con {snmp}.\n\nLe modifiche al firewall sono disattivate. Per consentirle, o per scegliere quali dati leggere e con quale frequenza, apri le opzioni dell'integrazione.",
-      "without_snmp": "Connesso a {name}, senza SNMP.\n\nLe modifiche al firewall sono disattivate. Per consentirle, aggiungere SNMP o scegliere quali dati leggere e con quale frequenza, apri le opzioni dell'integrazione.",
+      "kept_login": "Home Assistant è connesso a {name} con l'account `{account}`. Sul firewall non è stato creato nulla.\n\nMostra soltanto i dati. Perché possa anche comandare, scegli **Consenti modifiche** nelle opzioni dell'integrazione; l'account ha allora bisogno anche di **Read-write** sul firewall.",
+      "kept_login_switching": "Home Assistant è connesso a {name} con l'account `{account}`. Sul firewall non è stato creato nulla.\n\nPuò comandare dove l'account ha **Read-write**.",
+      "kept_login_partial": "Home Assistant è connesso a {name} con l'account `{account}`. Sul firewall non è stato creato nulla.\n\nMostra soltanto i dati. Perché possa anche comandare, scegli **Consenti modifiche** nelle opzioni dell'integrazione; l'account ha allora bisogno anche di **Read-write** sul firewall.\n\nCiò che l'account non può leggere viene tralasciato. Per aggiungerlo in seguito, impostalo su **Read-only** nel profilo dell'account sul firewall, poi attiva i suoi dati nelle opzioni, in **Dati e intervalli**.",
+      "kept_login_partial_switching": "Home Assistant è connesso a {name} con l'account `{account}`. Sul firewall non è stato creato nulla.\n\nPuò comandare dove l'account ha **Read-write**.\n\nCiò che l'account non può leggere viene tralasciato. Per aggiungerlo in seguito, impostalo su **Read-only** nel profilo dell'account sul firewall, poi attiva i suoi dati nelle opzioni, in **Dati e intervalli**.",
       "own_account": "Connesso a {name} con l'account {account}. L'accesso amministratore non è stato salvato.\n\nPer scegliere quali dati leggere e con quale frequenza, apri le opzioni dell'integrazione."
     },
     "progress": {
       "look": "Lettura del firewall. Può richiedere un minuto.",
+      "check_login": "Verifica di ciò che questo account può leggere. Richiede da 10 a 30 secondi.",
       "create_account": "Creazione del profilo e dell'account. Il firewall può richiedere un minuto per ciascuno.",
       "check_account": "Accesso con il nuovo account e verifica dei suoi diritti.",
       "set_up_snmp": "Configurazione di SNMP e attesa della prima risposta.",
