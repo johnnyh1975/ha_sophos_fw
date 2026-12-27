@@ -180,6 +180,83 @@
           "password": "Password"
         }
       },
+      "login_scope": {
+        "title": "What may Home Assistant do?",
+        "description": "The account `{account}` may read everything Home Assistant needs. Home Assistant uses it as it is and creates nothing on the firewall.",
+        "data": {
+          "mode": "Home Assistant may"
+        },
+        "data_description": {
+          "mode": "To switch, the account needs Read-write on the firewall. That can't be checked in advance: if a right is missing, Home Assistant names the area at the first switch."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Other ways",
+            "description": "It gets only the rights it needs. Asks once for an administrator.",
+            "data": {
+              "create_account": "Let Home Assistant create its own account instead"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "What may Home Assistant do?",
+        "description": "Home Assistant uses the account `{account}` as it is and creates nothing on the firewall. What the account may not read is missing in Home Assistant.",
+        "data": {
+          "mode": "Home Assistant may"
+        },
+        "data_description": {
+          "mode": "To switch, the account needs Read-write on the firewall. That can't be checked in advance: if a right is missing, Home Assistant names the area at the first switch."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Other ways",
+            "description": "It gets only the rights it needs. Asks once for an administrator.",
+            "data": {
+              "create_account": "Let Home Assistant create its own account instead"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "This account lacks rights",
+        "description": "The login with `{account}` works, but Home Assistant would lack the data below.\n\nTo add it, open **Profiles > Device access** on the firewall, edit the profile of this account and set the areas named here to **Read-only**. Then check again.",
+        "data": {
+          "next": "What next?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Rules and policies",
+            "description": "Missing: firewall rules, port forwards and parental control."
+          },
+          "objects": {
+            "name": "Objects",
+            "description": "Missing: devices from MAC hosts, and actions with IP host groups."
+          },
+          "network": {
+            "name": "Network",
+            "description": "Missing: interfaces and DHCP servers."
+          },
+          "webfilter": {
+            "name": "Web & content filter",
+            "description": "Missing: web filter policies, and actions with URL groups."
+          },
+          "other_ways": {
+            "name": "Other ways",
+            "description": "It gets only the rights it needs. Asks once for an administrator.",
+            "data": {
+              "create_account": "Let Home Assistant create its own account instead"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "This account can't read anything",
+        "description": "The login with `{account}` works, but the firewall gives this account no data. Home Assistant would stay empty.\n\nOn the firewall, open **Profiles > Device access**, edit the profile of this account and set these areas to **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
+        "data": {
+          "next": "What next?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP does not answer yet",
         "description": "The account works, SNMP does not:\n\n{error}\n\nUsually SNMP is not allowed in the zone Home Assistant ({address}) is in. Choose that zone to allow SNMP there, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
@@ -269,7 +346,8 @@
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port.",
       "address_needed": "Enter an IPv4 address under Details, for example 192.0.2.10.",
-      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one."
+      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one.",
+      "still_closed": "Checked again: the firewall still refuses this. Check that you edited the profile of this account and saved it."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -281,12 +359,15 @@
       "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall."
     },
     "create_entry": {
-      "with_snmp": "Connected to {name} with {snmp}.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
-      "without_snmp": "Connected to {name}, without SNMP.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options.",
-      "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options."
+      "with_snmp": "Connected to {name} with {snmp}, using the account {account}. Nothing was created on the firewall.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
+      "without_snmp": "Connected to {name} without SNMP, using the account {account}. Nothing was created on the firewall.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options.",
+      "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options.",
+      "with_snmp_switching": "Connected to {name} with {snmp}, using the account {account}. Nothing was created on the firewall.\n\nHome Assistant may switch what the account has Read-write for. To choose which data is read and how often, open the integration's options.",
+      "without_snmp_switching": "Connected to {name} without SNMP, using the account {account}. Nothing was created on the firewall.\n\nHome Assistant may switch what the account has Read-write for. To add SNMP, or to choose which data is read and how often, open the integration's options."
     },
     "progress": {
       "look": "Looking at the firewall. This can take a minute.",
+      "check_login": "Checking what this account may read. This takes 10 to 30 seconds.",
       "create_account": "Creating the profile and the account. The firewall can take a minute for each.",
       "check_account": "Logging in with the new account and checking its rights.",
       "set_up_snmp": "Setting up SNMP and waiting for its first answer.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Create the account, without SNMP",
         "own_account": "Use an account I created myself",
         "admin": "Go on with this administrator (its password is stored)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Check again: I have given the rights",
+        "without": "Go on without this data; it can be turned on later in the options"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Check again: I have given the rights",
+        "other": "Log in with another account"
       }
     },
     "setup_next": {

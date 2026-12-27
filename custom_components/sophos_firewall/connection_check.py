@@ -25,6 +25,7 @@ from . import session as xml_session
 from . import setup_flow
 from .const import (
     CONF_CERTIFICATE_SHA256,
+    CONF_LEFT_OUT,
     CONF_POLL_XML_DHCP,
     CONF_POLL_XML_FW_RULES,
     CONF_POLL_XML_INTERFACES,
@@ -208,7 +209,7 @@ def last_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionCheck | Non
 
 #: Types that are read only while this option is on; the others also belong to
 #: switches and actions.
-_POLLED_WITH = {
+POLLED_WITH = {
     XML_TAG_INTERFACE:     (CONF_POLL_XML_INTERFACES, DEFAULT_POLL_XML_INTERFACES),
     XML_TAG_FIREWALL_RULE: (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES),
     XML_TAG_DHCP_SERVER:   (CONF_POLL_XML_DHCP, DEFAULT_POLL_XML_DHCP),
@@ -219,8 +220,9 @@ _POLLED_WITH = {
 
 
 def _is_polled(entry: ConfigEntry, tag: str) -> bool:
-    if (option := _POLLED_WITH.get(tag)) is None:
-        return True
+    if (option := POLLED_WITH.get(tag)) is None:
+        # Left out on purpose in the setup: nothing to remind of.
+        return READ_AREA_OF_TAG[tag].key not in entry.options.get(CONF_LEFT_OUT, ())
     return bool(entry.options.get(*option))
 
 

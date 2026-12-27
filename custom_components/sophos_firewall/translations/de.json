@@ -180,6 +180,83 @@
           "password": "Passwort"
         }
       },
+      "login_scope": {
+        "title": "Was darf Home Assistant?",
+        "description": "Das Konto `{account}` darf alles lesen, was Home Assistant braucht. Home Assistant benutzt es, wie es ist, und legt auf der Firewall nichts an.",
+        "data": {
+          "mode": "Home Assistant darf"
+        },
+        "data_description": {
+          "mode": "Zum Schalten braucht das Konto auf der Firewall Lesen + Schreiben. Vorab prüfen lässt sich das nicht: Fehlt ein Recht, nennt Home Assistant beim ersten Schalten den Bereich."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Andere Wege",
+            "description": "Es bekommt nur die nötigen Rechte. Dafür ist einmal ein Administrator-Login nötig.",
+            "data": {
+              "create_account": "Stattdessen Home Assistant ein eigenes Konto anlegen lassen"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "Was darf Home Assistant?",
+        "description": "Home Assistant benutzt das Konto `{account}`, wie es ist, und legt auf der Firewall nichts an. Was das Konto nicht lesen darf, fehlt in Home Assistant.",
+        "data": {
+          "mode": "Home Assistant darf"
+        },
+        "data_description": {
+          "mode": "Zum Schalten braucht das Konto auf der Firewall Lesen + Schreiben. Vorab prüfen lässt sich das nicht: Fehlt ein Recht, nennt Home Assistant beim ersten Schalten den Bereich."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Andere Wege",
+            "description": "Es bekommt nur die nötigen Rechte. Dafür ist einmal ein Administrator-Login nötig.",
+            "data": {
+              "create_account": "Stattdessen Home Assistant ein eigenes Konto anlegen lassen"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "Diesem Konto fehlen Rechte",
+        "description": "Die Anmeldung mit `{account}` klappt, in Home Assistant würden aber die Daten unten fehlen.\n\nUm sie zu ergänzen, auf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und die hier genannten Bereiche auf **Nur Lesen** stellen. Danach erneut prüfen.",
+        "data": {
+          "next": "Wie weiter?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Regeln und Richtlinien (Rules and policies)",
+            "description": "Es fehlen: Firewall-Regeln, Portweiterleitungen und Jugendschutz."
+          },
+          "objects": {
+            "name": "Objekte (Objects)",
+            "description": "Es fehlen: Geräte aus MAC-Hosts und Aktionen mit IP-Host-Gruppen."
+          },
+          "network": {
+            "name": "Netzwerk (Network)",
+            "description": "Es fehlen: Interfaces und DHCP-Server."
+          },
+          "webfilter": {
+            "name": "Web- & Inhaltsfilter (Web & content filter)",
+            "description": "Es fehlen: Web-Filter-Richtlinien und Aktionen mit URL-Gruppen."
+          },
+          "other_ways": {
+            "name": "Andere Wege",
+            "description": "Es bekommt nur die nötigen Rechte. Dafür ist einmal ein Administrator-Login nötig.",
+            "data": {
+              "create_account": "Stattdessen Home Assistant ein eigenes Konto anlegen lassen"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "Dieses Konto darf nichts lesen",
+        "description": "Die Anmeldung mit `{account}` klappt, aber die Firewall gibt diesem Konto keine Daten. Home Assistant bliebe leer.\n\nAuf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und diese Bereiche auf **Nur Lesen** stellen:\n\n- Regeln und Richtlinien (Rules and policies)\n- Objekte (Objects)\n- Web- & Inhaltsfilter (Web & content filter)\n- Netzwerk (Network)",
+        "data": {
+          "next": "Wie weiter?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP antwortet noch nicht",
         "description": "Das Konto funktioniert, SNMP nicht:\n\n{error}\n\nMeist ist SNMP in der Zone nicht erlaubt, in der Home Assistant ({address}) ist. Diese Zone auswählen, um SNMP dort zu erlauben, oder ohne SNMP abschließen. Dann nimmt Home Assistant den SNMP-Benutzer und seine übrigen Änderungen für SNMP zurück; später lässt es sich über „Neu konfigurieren“ im Menü der Integration einrichten.",
@@ -269,7 +346,8 @@
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "invalid_host": "Kein gültiger Host: IP-Adresse oder Hostname eingeben, optional mit :Port.",
       "address_needed": "Unter Einzelheiten eine IPv4-Adresse eingeben, zum Beispiel 192.0.2.10.",
-      "admin_needed": "Dieser Login ist kein voller Administrator. Zum Anlegen und Entfernen von Konten ist einer nötig."
+      "admin_needed": "Dieser Login ist kein voller Administrator. Zum Anlegen und Entfernen von Konten ist einer nötig.",
+      "still_closed": "Erneut geprüft: Die Firewall lehnt das weiterhin ab. Wurde das Profil dieses Kontos bearbeitet und gespeichert?"
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -281,12 +359,15 @@
       "entry_removed": "Diese Firewall wurde aus Home Assistant entfernt, während der Dialog offen war. Home Assistant nimmt zurück, was der Dialog auf der Firewall angelegt hatte."
     },
     "create_entry": {
-      "with_snmp": "Mit {name} über {snmp} verbunden.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
-      "without_snmp": "Mit {name} verbunden, ohne SNMP.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben, SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
-      "own_account": "Mit {name} über das Konto {account} verbunden. Der Administrator-Login wurde nicht gespeichert.\n\nUm festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
+      "with_snmp": "Mit {name} über {snmp} verbunden, mit dem Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "without_snmp": "Mit {name} ohne SNMP verbunden, mit dem Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nÄnderungen an der Firewall sind ausgeschaltet. Um sie zu erlauben, SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "own_account": "Mit {name} über das Konto {account} verbunden. Der Administrator-Login wurde nicht gespeichert.\n\nUm festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "with_snmp_switching": "Mit {name} über {snmp} verbunden, mit dem Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nHome Assistant darf schalten, wofür das Konto Lesen + Schreiben hat. Um festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen.",
+      "without_snmp_switching": "Mit {name} ohne SNMP verbunden, mit dem Konto {account}. Auf der Firewall wurde nichts angelegt.\n\nHome Assistant darf schalten, wofür das Konto Lesen + Schreiben hat. Um SNMP hinzuzufügen oder festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
     },
     "progress": {
       "look": "Home Assistant sieht sich die Firewall an. Das kann eine Minute dauern.",
+      "check_login": "Home Assistant prüft, was dieses Konto lesen darf. Das dauert 10 bis 30 Sekunden.",
       "create_account": "Profil und Konto werden angelegt. Die Firewall kann für jedes davon eine Minute brauchen.",
       "check_account": "Anmeldung mit dem neuen Konto und Prüfung seiner Rechte.",
       "set_up_snmp": "SNMP wird eingerichtet, Home Assistant wartet auf die erste Antwort.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Das Konto anlegen, ohne SNMP",
         "own_account": "Ein selbst angelegtes Konto benutzen",
         "admin": "Mit diesem Administrator weitermachen (sein Passwort wird gespeichert)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Erneut prüfen: Die Rechte sind jetzt vergeben",
+        "without": "Ohne diese Daten weiter; später in den Optionen einschaltbar"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Erneut prüfen: Die Rechte sind jetzt vergeben",
+        "other": "Mit einem anderen Konto anmelden"
       }
     },
     "setup_next": {

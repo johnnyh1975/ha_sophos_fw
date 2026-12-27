@@ -180,6 +180,83 @@
           "password": "Contraseña"
         }
       },
+      "login_scope": {
+        "title": "¿Qué puede hacer Home Assistant?",
+        "description": "La cuenta `{account}` puede leer todo lo que Home Assistant necesita. Home Assistant la usa tal como está y no crea nada en el firewall.",
+        "data": {
+          "mode": "Home Assistant puede"
+        },
+        "data_description": {
+          "mode": "Para los interruptores, la cuenta necesita Read-write en el firewall. No se puede comprobar de antemano: si falta un permiso, Home Assistant indica el área al usar un interruptor por primera vez."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Otras opciones",
+            "description": "Recibe solo los permisos necesarios. Pide una vez un administrador.",
+            "data": {
+              "create_account": "Dejar que Home Assistant cree su propia cuenta"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "¿Qué puede hacer Home Assistant?",
+        "description": "Home Assistant usa la cuenta `{account}` tal como está y no crea nada en el firewall. Lo que la cuenta no puede leer falta en Home Assistant.",
+        "data": {
+          "mode": "Home Assistant puede"
+        },
+        "data_description": {
+          "mode": "Para los interruptores, la cuenta necesita Read-write en el firewall. No se puede comprobar de antemano: si falta un permiso, Home Assistant indica el área al usar un interruptor por primera vez."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Otras opciones",
+            "description": "Recibe solo los permisos necesarios. Pide una vez un administrador.",
+            "data": {
+              "create_account": "Dejar que Home Assistant cree su propia cuenta"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "A esta cuenta le faltan permisos",
+        "description": "El acceso con `{account}` funciona, pero en Home Assistant faltarían los datos de abajo.\n\nPara añadirlos, abre en el firewall **Profiles > Device access**, edita el perfil de esta cuenta y pon en **Read-only** las áreas nombradas aquí. Después, comprueba de nuevo.",
+        "data": {
+          "next": "¿Cómo continuar?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Rules and policies",
+            "description": "Faltan: reglas del firewall, redirecciones de puertos y control parental."
+          },
+          "objects": {
+            "name": "Objects",
+            "description": "Faltan: dispositivos de hosts MAC y acciones con grupos de hosts IP."
+          },
+          "network": {
+            "name": "Network",
+            "description": "Faltan: interfaces y servidores DHCP."
+          },
+          "webfilter": {
+            "name": "Web & content filter",
+            "description": "Faltan: políticas del filtro web y acciones con grupos de URL."
+          },
+          "other_ways": {
+            "name": "Otras opciones",
+            "description": "Recibe solo los permisos necesarios. Pide una vez un administrador.",
+            "data": {
+              "create_account": "Dejar que Home Assistant cree su propia cuenta"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "Esta cuenta no puede leer nada",
+        "description": "El acceso con `{account}` funciona, pero el firewall no da ningún dato a esta cuenta. Home Assistant quedaría vacío.\n\nEn el firewall, abre **Profiles > Device access**, edita el perfil de esta cuenta y pon estas áreas en **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
+        "data": {
+          "next": "¿Cómo continuar?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP aún no responde",
         "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nNormalmente SNMP no está permitido en la zona en la que está Home Assistant ({address}). Elige esa zona para permitir SNMP allí, o termina sin SNMP. En ese caso, Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP; puedes configurarlo más tarde con «Reconfigurar» en el menú de la integración.",
@@ -269,7 +346,8 @@
       "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija «Reconfigurar» para confirmar el nuevo.",
       "invalid_host": "Host no válido: introduzca una dirección IP o un nombre de host, opcionalmente con :puerto.",
       "address_needed": "Introduce una dirección IPv4 en Detalles, por ejemplo 192.0.2.10.",
-      "admin_needed": "Este acceso no es de un administrador completo. Hace falta uno para crear o eliminar cuentas."
+      "admin_needed": "Este acceso no es de un administrador completo. Hace falta uno para crear o eliminar cuentas.",
+      "still_closed": "Comprobado de nuevo: el firewall sigue rechazándolo. Comprueba que has editado el perfil de esta cuenta y lo has guardado."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -281,12 +359,15 @@
       "entry_removed": "Este firewall se eliminó de Home Assistant mientras el diálogo estaba abierto. Home Assistant deshace lo que el diálogo había creado en el firewall."
     },
     "create_entry": {
-      "with_snmp": "Conectado a {name} con {snmp}.\n\nLos cambios en el firewall están desactivados. Para permitirlos, o para elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
-      "without_snmp": "Conectado a {name}, sin SNMP.\n\nLos cambios en el firewall están desactivados. Para permitirlos, añadir SNMP o elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
-      "own_account": "Conectado a {name} con la cuenta {account}. El acceso de administrador no se ha guardado.\n\nPara elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración."
+      "with_snmp": "Conectado a {name} con {snmp}, con la cuenta {account}. No se ha creado nada en el firewall.\n\nLos cambios en el firewall están desactivados. Para permitirlos, o para elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
+      "without_snmp": "Conectado a {name} sin SNMP, con la cuenta {account}. No se ha creado nada en el firewall.\n\nLos cambios en el firewall están desactivados. Para permitirlos, añadir SNMP o elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
+      "own_account": "Conectado a {name} con la cuenta {account}. El acceso de administrador no se ha guardado.\n\nPara elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
+      "with_snmp_switching": "Conectado a {name} con {snmp}, con la cuenta {account}. No se ha creado nada en el firewall.\n\nHome Assistant puede cambiar aquello para lo que la cuenta tiene Read-write. Para elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración.",
+      "without_snmp_switching": "Conectado a {name} sin SNMP, con la cuenta {account}. No se ha creado nada en el firewall.\n\nHome Assistant puede cambiar aquello para lo que la cuenta tiene Read-write. Para añadir SNMP o elegir qué datos se leen y con qué frecuencia, abre las opciones de la integración."
     },
     "progress": {
       "look": "Consultando el firewall. Puede tardar un minuto.",
+      "check_login": "Comprobando qué puede leer esta cuenta. Tarda de 10 a 30 segundos.",
       "create_account": "Creando el perfil y la cuenta. El firewall puede tardar un minuto en cada uno.",
       "check_account": "Iniciando sesión con la cuenta nueva y comprobando sus permisos.",
       "set_up_snmp": "Configurando SNMP y esperando su primera respuesta.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Crear la cuenta, sin SNMP",
         "own_account": "Usar una cuenta creada por mí",
         "admin": "Continuar con este administrador (se guarda su contraseña)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Comprobar de nuevo: ya he dado los permisos",
+        "without": "Continuar sin estos datos; se pueden activar después en las opciones"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Comprobar de nuevo: ya he dado los permisos",
+        "other": "Iniciar sesión con otra cuenta"
       }
     },
     "setup_next": {

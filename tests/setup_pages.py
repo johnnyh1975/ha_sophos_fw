@@ -62,7 +62,7 @@ def check_texts(result: Any, flow: str = "config") -> None:
         if isinstance(value, section):
             labels = texts["sections"][str(key)]
             assert labels["name"]
-            assert {str(field) for field in value.schema.schema} == set(labels["data"])
+            assert {str(field) for field in value.schema.schema} == set(labels.get("data", ()))
         else:
             assert texts["data"][str(key)]
 
@@ -71,6 +71,21 @@ async def next_page(hass: HomeAssistant, result: Any, data: dict[str, Any] | Non
     """Submit, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
     return await through_progress(hass, result)
+
+
+def login_page(**changes: Any) -> dict[str, Any]:
+    """What the page for a login that is kept sends."""
+    create = changes.pop("create_account", False)
+    return {"mode": "view", "other_ways": {"create_account": create}, **changes}
+
+
+async def to_snmp(hass: HomeAssistant, result: Any, **changes: Any) -> Any:
+    """From the login that is kept to the SNMP menu."""
+    result = await through_progress(hass, result)
+    assert result["step_id"] == "login_scope", result
+    result = await next_page(hass, result, login_page(**changes))
+    assert result["step_id"] == "snmp"
+    return result
 
 
 async def through_progress(hass: HomeAssistant, result: Any) -> Any:

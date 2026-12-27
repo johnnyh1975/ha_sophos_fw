@@ -60,7 +60,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account_flow import ADMIN_LOGIN_STEPS, ExistingAccountFlow
+from .account_flow import ADMIN_LOGIN_STEPS
 from .connection_check import ConnectionCheck, async_check, async_try_xml
 from .const import (
     CONF_SETUP_SECRETS,
@@ -147,13 +147,13 @@ from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue, issue_id
 from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
+from .own_login import OwnLoginFlow
 from .parental import overlaps, stranded
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
 from .setup_flow import own_ipv4
 from .setup_journal import async_raise_leftovers
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
-    SophosAPIError,
     SophosClient,
     SophosError,
     SophosWriteError,
@@ -456,31 +456,6 @@ async def async_test_xml_connection(
     return errors
 
 
-async def async_connect_and_read_hostname(
-    hass: HomeAssistant, data: Mapping[str, Any]
-) -> tuple[dict[str, str], str | None]:
-    """Setup's connection test: one request, which also reads the hostname.
-
-    The hostname is the <AdminSettings> record the coordinator reads for the
-    device name (field data: HostnameSettings/HostName). Every request carries
-    the credentials, and _post checks the login status and the response
-    status of a Get as of the bare login, so the errors are the same (review
-    of #80: one login instead of two, 5-10 s less before the next step).
-    """
-
-    async def attempt(client: SophosClient) -> str | None:
-        try:
-            return (await client.get_admin_settings()).hostname or None
-        except SophosAPIError as err:
-            # Only this Get was refused, e.g. by an API profile without access
-            # to it: the bare login decides, and the title is the host.
-            _LOGGER.debug("Hostname not readable, testing the login alone: %s", err)
-            await client.test_connection()
-            return None
-
-    return await _async_try_xml(data, attempt)
-
-
 async def async_test_snmp_connection(
     hass: HomeAssistant, host: str, options: Mapping[str, Any]
 ) -> dict[str, str]:
@@ -508,19 +483,18 @@ async def async_test_snmp_connection(
 # ── Config flow ───────────────────────────────────────────────────────────────
 
 
-class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
+class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
     """Set up a Sophos Firewall.
 
     The pages that create an account of our own are in setup_flow.py, those
-    for a firewall that is already set up in account_flow.py.
+    for a firewall that is already set up in account_flow.py, those for a
+    login that is kept in own_login.py.
     """
 
     VERSION = CONFIG_ENTRY_VERSION
 
     def __init__(self) -> None:
         super().__init__()
-        self._options: dict[str, Any] = {}
-        self._title = ""
         # The certificate step (#151): the form the user came from, what
         # they entered there, and the certificate read before any login.
         self._back_to = "user"
@@ -575,7 +549,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
 
     async def _async_setup_login(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """The login test of setup. A full administrator goes on to the page
-        that creates an account of our own (#233), others to the SNMP menu."""
+        that creates an account of our own (#233), others to the check of
+        what they may read."""
         async with self._slot(connection):
             errors, full_admin = await _async_try_xml(
                 connection, lambda client: client.may_read_accounts()
@@ -644,21 +619,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         )
         return errors or ({} if full_admin else {"base": "admin_needed"})
 
-    async def _async_keep_login(self) -> ConfigFlowResult:
-        """The entered account stays: its name for the title, then SNMP."""
-        if self._existing_entry() is not None:
-            return await super()._async_keep_login()
-        async with self._slot(self._connection):
-            errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
-        if self._gone:
-            return self.async_abort(reason="setup_expired")
-        if errors:
-            return self._async_show_user(self._without_password(), errors)
-        self._title = hostname or self._connection[CONF_HOST]
-        self._keeps_login = True
-        # Another administrator's login may have come before this one.
-        self._entered, self._pending = {}, {}
-        return await self.async_step_snmp()
+    def _show_connection(self, errors: dict[str, str]) -> ConfigFlowResult:
+        return self._async_show_user(self._without_password(), errors)
 
     async def _async_look_failed(self) -> ConfigFlowResult:
         if self._existing_entry() is not None:
@@ -848,7 +810,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
         )
 
     def _async_finish(self) -> ConfigFlowResult:
-        """Create the entry, with defaults for write access and polling.
+        """Create the entry, with defaults for polling.
 
         The message after setup names the firewall and says where write
         access and polling went (strings.json: config.create_entry).
@@ -859,7 +821,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             **_polling_defaults(snmp_enabled),
             **self._options,
         }
-        placeholders = {"name": self._title}
+        placeholders = {"name": self._title, "account": self._connection[CONF_USERNAME]}
         data = self._connection
         if CONF_ACCOUNT in data:
             # Home Assistant sends the options back to the browser, the data
@@ -870,7 +832,6 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             }
             if secret:
                 data = {**data, CONF_SETUP_SECRETS: secret}
-            placeholders["account"] = self._connection[CONF_USERNAME]
         if snmp_enabled:
             placeholders["snmp"] = "SNMPv3" if options[CONF_SNMP_PROTOCOL] == SNMP_V3 else "SNMPv2c"
         return self.async_create_entry(
@@ -879,7 +840,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             options=options,
             description=(
                 "own_account" if CONF_ACCOUNT in self._connection
-                else "with_snmp" if snmp_enabled else "without_snmp"
+                else ("with_snmp" if snmp_enabled else "without_snmp")
+                + ("_switching" if options[CONF_WRITE_ACCESS] else "")
             ),
             description_placeholders=placeholders,
         )

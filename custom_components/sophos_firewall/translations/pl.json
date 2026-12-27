@@ -180,6 +180,83 @@
           "password": "Hasło"
         }
       },
+      "login_scope": {
+        "title": "Co może robić Home Assistant?",
+        "description": "Konto `{account}` może odczytać wszystko, czego potrzebuje Home Assistant. Home Assistant używa go bez zmian i niczego nie tworzy na zaporze.",
+        "data": {
+          "mode": "Home Assistant może"
+        },
+        "data_description": {
+          "mode": "Do przełączania konto potrzebuje na zaporze Read-write. Nie da się tego sprawdzić z góry: jeśli brakuje uprawnienia, Home Assistant poda obszar przy pierwszym przełączeniu."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Inne sposoby",
+            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
+            "data": {
+              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "Co może robić Home Assistant?",
+        "description": "Home Assistant używa konta `{account}` bez zmian i niczego nie tworzy na zaporze. Tego, czego konto nie może odczytać, brakuje w Home Assistant.",
+        "data": {
+          "mode": "Home Assistant może"
+        },
+        "data_description": {
+          "mode": "Do przełączania konto potrzebuje na zaporze Read-write. Nie da się tego sprawdzić z góry: jeśli brakuje uprawnienia, Home Assistant poda obszar przy pierwszym przełączeniu."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Inne sposoby",
+            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
+            "data": {
+              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "Temu kontu brakuje uprawnień",
+        "description": "Logowanie jako `{account}` działa, ale w Home Assistant zabrakłoby danych wymienionych niżej.\n\nAby je dodać, otwórz na zaporze **Profiles > Device access**, edytuj profil tego konta i ustaw wymienione tu obszary na **Read-only**. Potem sprawdź ponownie.",
+        "data": {
+          "next": "Co dalej?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Rules and policies",
+            "description": "Brakuje: reguł zapory, przekierowań portów i kontroli rodzicielskiej."
+          },
+          "objects": {
+            "name": "Objects",
+            "description": "Brakuje: urządzeń z hostów MAC i akcji z grupami hostów IP."
+          },
+          "network": {
+            "name": "Network",
+            "description": "Brakuje: interfejsów i serwerów DHCP."
+          },
+          "webfilter": {
+            "name": "Web & content filter",
+            "description": "Brakuje: zasad filtra WWW i akcji z grupami URL."
+          },
+          "other_ways": {
+            "name": "Inne sposoby",
+            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
+            "data": {
+              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "To konto nie może nic odczytać",
+        "description": "Logowanie jako `{account}` działa, ale zapora nie daje temu kontu żadnych danych. Home Assistant pozostałby pusty.\n\nNa zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw te obszary na **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
+        "data": {
+          "next": "Co dalej?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP jeszcze nie odpowiada",
         "description": "Konto działa, SNMP nie:\n\n{error}\n\nZwykle SNMP nie jest dozwolone w strefie, w której jest Home Assistant ({address}). Wybierz tę strefę, aby zezwolić tam na SNMP, albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Skonfiguruj ponownie” w menu integracji.",
@@ -269,7 +346,8 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
-      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont."
+      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont.",
+      "still_closed": "Sprawdzono ponownie: zapora nadal odmawia. Sprawdź, czy profil tego konta został zmieniony i zapisany."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -281,12 +359,15 @@
       "entry_removed": "Tę zaporę usunięto z Home Assistant, gdy okno było otwarte. Home Assistant wycofuje to, co okno utworzyło na zaporze."
     },
     "create_entry": {
-      "with_snmp": "Połączono z {name} przez {snmp}.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "without_snmp": "Połączono z {name}, bez SNMP.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić, dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "own_account": "Połączono z {name} przez konto {account}. Logowanie administratora nie zostało zapisane.\n\nAby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji."
+      "with_snmp": "Połączono z {name} przez {snmp}, z kontem {account}. Na zaporze niczego nie utworzono.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
+      "without_snmp": "Połączono z {name} bez SNMP, z kontem {account}. Na zaporze niczego nie utworzono.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić, dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
+      "own_account": "Połączono z {name} przez konto {account}. Logowanie administratora nie zostało zapisane.\n\nAby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
+      "with_snmp_switching": "Połączono z {name} przez {snmp}, z kontem {account}. Na zaporze niczego nie utworzono.\n\nHome Assistant może przełączać to, do czego konto ma Read-write. Aby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
+      "without_snmp_switching": "Połączono z {name} bez SNMP, z kontem {account}. Na zaporze niczego nie utworzono.\n\nHome Assistant może przełączać to, do czego konto ma Read-write. Aby dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji."
     },
     "progress": {
       "look": "Sprawdzanie zapory. Może to potrwać minutę.",
+      "check_login": "Sprawdzanie, co to konto może odczytać. Trwa to od 10 do 30 sekund.",
       "create_account": "Tworzenie profilu i konta. Każde z nich może zająć zaporze minutę.",
       "check_account": "Logowanie na nowe konto i sprawdzanie jego uprawnień.",
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Utwórz konto, bez SNMP",
         "own_account": "Użyj konta utworzonego przeze mnie",
         "admin": "Kontynuuj z tym administratorem (jego hasło zostanie zapisane)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Sprawdź ponownie: uprawnienia zostały nadane",
+        "without": "Kontynuuj bez tych danych; można je włączyć później w opcjach"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Sprawdź ponownie: uprawnienia zostały nadane",
+        "other": "Zaloguj się na inne konto"
       }
     },
     "setup_next": {

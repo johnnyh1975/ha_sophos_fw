@@ -568,7 +568,7 @@ class AccountSetupFlow(ConfigFlow):
         mode, functions, snmp = self._preselected(seen)
         existing = self._existing_entry() is not None
         fields: dict[vol.Marker, Any] = {
-            vol.Required("mode", default=mode): _choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
+            vol.Required("mode", default=mode): choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
         }
         if existing:
             fields[vol.Required("snmp", default=snmp)] = bool
@@ -582,7 +582,7 @@ class AccountSetupFlow(ConfigFlow):
         if existing:
             return vol.Schema(fields)
         fields[vol.Required("other_ways")] = section(vol.Schema({
-            vol.Required("way", default=WAY_CREATE): _choice(
+            vol.Required("way", default=WAY_CREATE): choice(
                 (WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN), "setup_way"
             ),
         }), {"collapsed": True})
@@ -753,7 +753,7 @@ class AccountSetupFlow(ConfigFlow):
             self._phases = [("set_up_snmp", 1.0, provisioner.set_up_snmp)]
             return await self.async_step_create()
         fields: dict[vol.Marker, Any] = {
-            vol.Required("next", default=NEXT_RETRY): _choice(
+            vol.Required("next", default=NEXT_RETRY): choice(
                 (NEXT_RETRY, NEXT_FINISH), "setup_next"
             ),
         }
@@ -843,7 +843,8 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
     return options
 
 
-def _choice(options: tuple[str, ...], translation_key: str) -> SelectSelector:
+def choice(options: tuple[str, ...], translation_key: str) -> SelectSelector:
+    """One of a few, all in sight."""
     return SelectSelector(SelectSelectorConfig(
         options=list(options), translation_key=translation_key, mode=SelectSelectorMode.LIST,
     ))

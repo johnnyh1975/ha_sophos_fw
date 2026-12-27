@@ -180,6 +180,83 @@
           "password": "Wachtwoord"
         }
       },
+      "login_scope": {
+        "title": "Wat mag Home Assistant doen?",
+        "description": "Het account `{account}` mag alles lezen wat Home Assistant nodig heeft. Home Assistant gebruikt het zoals het is en maakt niets aan op de firewall.",
+        "data": {
+          "mode": "Home Assistant mag"
+        },
+        "data_description": {
+          "mode": "Om te schakelen heeft het account Read-write nodig op de firewall. Dat is niet vooraf te controleren: ontbreekt een recht, dan noemt Home Assistant het onderdeel bij de eerste keer schakelen."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Andere manieren",
+            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
+            "data": {
+              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "Wat mag Home Assistant doen?",
+        "description": "Home Assistant gebruikt het account `{account}` zoals het is en maakt niets aan op de firewall. Wat het account niet mag lezen, ontbreekt in Home Assistant.",
+        "data": {
+          "mode": "Home Assistant mag"
+        },
+        "data_description": {
+          "mode": "Om te schakelen heeft het account Read-write nodig op de firewall. Dat is niet vooraf te controleren: ontbreekt een recht, dan noemt Home Assistant het onderdeel bij de eerste keer schakelen."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Andere manieren",
+            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
+            "data": {
+              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "Dit account mist rechten",
+        "description": "Inloggen met `{account}` lukt, maar in Home Assistant zouden de gegevens hieronder ontbreken.\n\nOm ze toe te voegen, open je op de firewall **Profiles > Device access**, bewerk je het profiel van dit account en zet je de onderdelen die hier staan op **Read-only**. Controleer daarna opnieuw.",
+        "data": {
+          "next": "Hoe verder?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Rules and policies",
+            "description": "Ontbreekt: firewallregels, port forwards en ouderlijk toezicht."
+          },
+          "objects": {
+            "name": "Objects",
+            "description": "Ontbreekt: apparaten uit MAC-hosts en acties met IP-hostgroepen."
+          },
+          "network": {
+            "name": "Network",
+            "description": "Ontbreekt: interfaces en DHCP-servers."
+          },
+          "webfilter": {
+            "name": "Web & content filter",
+            "description": "Ontbreekt: webfilterbeleid en acties met URL-groepen."
+          },
+          "other_ways": {
+            "name": "Andere manieren",
+            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
+            "data": {
+              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "Dit account mag niets lezen",
+        "description": "Inloggen met `{account}` lukt, maar de firewall geeft dit account geen gegevens. Home Assistant zou leeg blijven.\n\nOpen op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet deze onderdelen op **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
+        "data": {
+          "next": "Hoe verder?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP antwoordt nog niet",
         "description": "Het account werkt, SNMP niet:\n\n{error}\n\nMeestal is SNMP niet toegestaan in de zone waarin Home Assistant ({address}) zit. Kies die zone om SNMP daar toe te staan, of rond af zonder SNMP. Home Assistant maakt dan de SNMP-gebruiker en zijn andere wijzigingen voor SNMP ongedaan; later kun je het instellen met \"Opnieuw configureren\" in het menu van de integratie.",
@@ -269,7 +346,8 @@
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
       "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
-      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen."
+      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen.",
+      "still_closed": "Opnieuw gecontroleerd: de firewall weigert dit nog steeds. Controleer of je het profiel van dit account hebt bewerkt en opgeslagen."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -281,12 +359,15 @@
       "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt."
     },
     "create_entry": {
-      "with_snmp": "Verbonden met {name} via {snmp}.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "without_snmp": "Verbonden met {name}, zonder SNMP.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
+      "with_snmp": "Verbonden met {name} via {snmp}, met het account {account}. Op de firewall is niets aangemaakt.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "without_snmp": "Verbonden met {name} zonder SNMP, met het account {account}. Op de firewall is niets aangemaakt.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "with_snmp_switching": "Verbonden met {name} via {snmp}, met het account {account}. Op de firewall is niets aangemaakt.\n\nHome Assistant mag schakelen waarvoor het account Read-write heeft. Om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
+      "without_snmp_switching": "Verbonden met {name} zonder SNMP, met het account {account}. Op de firewall is niets aangemaakt.\n\nHome Assistant mag schakelen waarvoor het account Read-write heeft. Om SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
     },
     "progress": {
       "look": "De firewall wordt bekeken. Dit kan een minuut duren.",
+      "check_login": "Controleren wat dit account mag lezen. Dit duurt 10 tot 30 seconden.",
       "create_account": "Het profiel en het account worden aangemaakt. De firewall kan voor elk een minuut nodig hebben.",
       "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Het account aanmaken, zonder SNMP",
         "own_account": "Een zelf aangemaakt account gebruiken",
         "admin": "Doorgaan met deze beheerder (het wachtwoord wordt opgeslagen)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Opnieuw controleren: ik heb de rechten gegeven",
+        "without": "Doorgaan zonder deze gegevens; later in te schakelen in de opties"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Opnieuw controleren: ik heb de rechten gegeven",
+        "other": "Inloggen met een ander account"
       }
     },
     "setup_next": {

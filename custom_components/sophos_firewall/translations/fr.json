@@ -180,6 +180,83 @@
           "password": "Mot de passe"
         }
       },
+      "login_scope": {
+        "title": "Que peut faire Home Assistant ?",
+        "description": "Le compte `{account}` peut lire tout ce dont Home Assistant a besoin. Home Assistant l'utilise tel quel et ne crée rien sur le pare-feu.",
+        "data": {
+          "mode": "Home Assistant peut"
+        },
+        "data_description": {
+          "mode": "Pour les interrupteurs, le compte a besoin de Read-write sur le pare-feu. Cela ne peut pas être vérifié à l'avance : s'il manque un droit, Home Assistant indique la zone à la première utilisation d'un interrupteur."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Autres possibilités",
+            "description": "Il ne reçoit que les droits nécessaires. Demande une fois un administrateur.",
+            "data": {
+              "create_account": "Laisser plutôt Home Assistant créer son propre compte"
+            }
+          }
+        }
+      },
+      "login_scope_partial": {
+        "title": "Que peut faire Home Assistant ?",
+        "description": "Home Assistant utilise le compte `{account}` tel quel et ne crée rien sur le pare-feu. Ce que le compte ne peut pas lire manque dans Home Assistant.",
+        "data": {
+          "mode": "Home Assistant peut"
+        },
+        "data_description": {
+          "mode": "Pour les interrupteurs, le compte a besoin de Read-write sur le pare-feu. Cela ne peut pas être vérifié à l'avance : s'il manque un droit, Home Assistant indique la zone à la première utilisation d'un interrupteur."
+        },
+        "sections": {
+          "other_ways": {
+            "name": "Autres possibilités",
+            "description": "Il ne reçoit que les droits nécessaires. Demande une fois un administrateur.",
+            "data": {
+              "create_account": "Laisser plutôt Home Assistant créer son propre compte"
+            }
+          }
+        }
+      },
+      "login_rights": {
+        "title": "Il manque des droits à ce compte",
+        "description": "La connexion avec `{account}` fonctionne, mais les données ci-dessous manqueraient dans Home Assistant.\n\nPour les ajouter, ouvrez **Profiles > Device access** sur le pare-feu, modifiez le profil de ce compte et réglez les zones nommées ici sur **Read-only**. Puis vérifiez de nouveau.",
+        "data": {
+          "next": "Comment continuer ?"
+        },
+        "sections": {
+          "firewall": {
+            "name": "Rules and policies",
+            "description": "Il manque : règles de pare-feu, redirections de ports et contrôle parental."
+          },
+          "objects": {
+            "name": "Objects",
+            "description": "Il manque : appareils issus des hôtes MAC et actions sur les groupes d'hôtes IP."
+          },
+          "network": {
+            "name": "Network",
+            "description": "Il manque : interfaces et serveurs DHCP."
+          },
+          "webfilter": {
+            "name": "Web & content filter",
+            "description": "Il manque : politiques de filtrage web et actions sur les groupes d'URL."
+          },
+          "other_ways": {
+            "name": "Autres possibilités",
+            "description": "Il ne reçoit que les droits nécessaires. Demande une fois un administrateur.",
+            "data": {
+              "create_account": "Laisser plutôt Home Assistant créer son propre compte"
+            }
+          }
+        }
+      },
+      "login_blind": {
+        "title": "Ce compte ne peut rien lire",
+        "description": "La connexion avec `{account}` fonctionne, mais le pare-feu ne donne aucune donnée à ce compte. Home Assistant resterait vide.\n\nSur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez ces zones sur **Read-only** :\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
+        "data": {
+          "next": "Comment continuer ?"
+        }
+      },
       "snmp_missing": {
         "title": "SNMP ne répond pas encore",
         "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nEn général, SNMP n'est pas autorisé dans la zone où se trouve Home Assistant ({address}). Choisissez cette zone pour y autoriser SNMP, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
@@ -269,7 +346,8 @@
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "invalid_host": "Hôte non valide : saisir une adresse IP ou un nom d'hôte, éventuellement avec :port.",
       "address_needed": "Saisissez une adresse IPv4 sous Détails, par exemple 192.0.2.10.",
-      "admin_needed": "Cet identifiant n'est pas un administrateur complet. Il en faut un pour créer ou supprimer des comptes."
+      "admin_needed": "Cet identifiant n'est pas un administrateur complet. Il en faut un pour créer ou supprimer des comptes.",
+      "still_closed": "Vérifié de nouveau : le pare-feu refuse toujours. Vérifiez que vous avez modifié et enregistré le profil de ce compte."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -281,12 +359,15 @@
       "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
     },
     "create_entry": {
-      "with_snmp": "Connecté à {name} avec {snmp}.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
-      "without_snmp": "Connecté à {name}, sans SNMP.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
-      "own_account": "Connecté à {name} avec le compte {account}. L'identifiant d'administrateur n'a pas été enregistré.\n\nPour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
+      "with_snmp": "Connecté à {name} avec {snmp}, avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "without_snmp": "Connecté à {name} sans SNMP, avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "own_account": "Connecté à {name} avec le compte {account}. L'identifiant d'administrateur n'a pas été enregistré.\n\nPour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "with_snmp_switching": "Connecté à {name} avec {snmp}, avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nHome Assistant peut modifier ce pour quoi le compte a Read-write. Pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
+      "without_snmp_switching": "Connecté à {name} sans SNMP, avec le compte {account}. Rien n'a été créé sur le pare-feu.\n\nHome Assistant peut modifier ce pour quoi le compte a Read-write. Pour ajouter SNMP ou choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration."
     },
     "progress": {
       "look": "Lecture du pare-feu. Cela peut prendre une minute.",
+      "check_login": "Vérification de ce que ce compte peut lire. Cela prend de 10 à 30 secondes.",
       "create_account": "Création du profil et du compte. Le pare-feu peut prendre une minute pour chacun.",
       "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
@@ -1283,6 +1364,18 @@
         "no_snmp": "Créer le compte, sans SNMP",
         "own_account": "Utiliser un compte que j'ai créé",
         "admin": "Continuer avec cet administrateur (son mot de passe est enregistré)"
+      }
+    },
+    "setup_login_rights": {
+      "options": {
+        "again": "Vérifier de nouveau : j'ai donné les droits",
+        "without": "Continuer sans ces données ; activables plus tard dans les options"
+      }
+    },
+    "setup_login_blind": {
+      "options": {
+        "again": "Vérifier de nouveau : j'ai donné les droits",
+        "other": "Se connecter avec un autre compte"
       }
     },
     "setup_next": {

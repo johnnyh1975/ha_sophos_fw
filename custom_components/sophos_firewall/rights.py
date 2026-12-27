@@ -54,6 +54,11 @@ class Area:
     path: tuple[str, ...]
     label: str
 
+    @property
+    def key(self) -> str:
+        """Its name in options and translations."""
+        return "_".join(self.path).lower()
+
 
 RULES = Area(("Firewall",), "Rules and policies")
 OBJECTS = Area(("Objects",), "Objects")
