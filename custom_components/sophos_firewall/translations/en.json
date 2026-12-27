@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Details",
-            "description": "The switches count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "description": "These ticks count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
             "data": {
               "rules": "Firewall and NAT rules, parental control",
               "objects": "IP host groups and MAC lists",
@@ -271,12 +271,12 @@
         }
       },
       "done": {
-        "title": "Ready",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
+        "title": "Confirm to finish",
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Ready, with gaps",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
+        "title": "Confirm to finish, with gaps",
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
       },
       "admin_login": {
         "title": "Administrator login",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Details",
-            "description": "The switches count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "description": "These ticks count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
             "data": {
               "rules": "Firewall and NAT rules, parental control",
               "objects": "IP host groups and MAC lists",
@@ -351,7 +351,7 @@
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port.",
       "address_needed": "Enter an IPv4 address under Details, for example 192.0.2.10.",
-      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one."
+      "admin_needed": "This login is not a full administrator. This change on the firewall needs one."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -417,7 +417,7 @@
           "parental_control": "The block rule, and the children and devices that get an \"Internet access\" switch. Needs \"Allow changes\".",
           "data": "What is read from the firewall, and how often.",
           "snmp": "Version and credentials, or without SNMP.",
-          "check": "Says what works and what is missing on the firewall. Changes nothing.",
+          "check": "Checks the saved settings, without the changes made here. Changes nothing.",
           "save": "Applies every change made here; the integration reloads once."
         }
       },
