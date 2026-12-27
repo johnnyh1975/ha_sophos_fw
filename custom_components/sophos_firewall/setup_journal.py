@@ -26,6 +26,7 @@ from .const import (
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
+    CONF_SNMP_ENABLED,
     DOMAIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_CA,
@@ -130,11 +131,15 @@ async def async_report_left(
         await JournalRecord(hass, host, text).finish(left)
 
 
-async def async_raise_leftovers(hass: HomeAssistant) -> None:
+async def async_raise_leftovers(
+    hass: HomeAssistant, *, snmp_zone: tuple[str, str] | None = None
+) -> None:
     """Notices for what is left, unless the user ignored them.
 
     What an account uses is left out, also in notices that are shown already:
-    they would tell the user to remove the account that works.
+    they would tell the user to remove the account that works. ``snmp_zone``
+    is (host, zone) of an SNMP user stored just now: an earlier try may have
+    opened that zone, and this one found it open.
     """
     journal = _journal(hass)
     await journal.load()
@@ -145,19 +150,23 @@ async def async_raise_leftovers(hass: HomeAssistant) -> None:
             continue
         # Home Assistant may have stopped between storing an account and
         # closing its record.
+        host = record["host"].lower()  # DNS ignores the case
+        entries = [
+            entry for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.data[CONF_HOST].lower() == host
+        ]
         used = [
-            item for entry in hass.config_entries.async_entries(DOMAIN)
-            if CONF_ACCOUNT in entry.data and (
-                entry.data[CONF_HOST].lower() == record["host"].lower()  # as DNS does
-            )
+            item for entry in entries if CONF_ACCOUNT in entry.data
             for item in account_objects(entry.data[CONF_ACCOUNT])
         ]
         objects = [(tag, name) for tag, name in record["objects"]]
-        # There is one agent, needed by any SNMP user. A zone is needed if the
-        # SNMP user it was opened for is.
+        # There is one agent, needed by any entry with SNMP. A zone is needed
+        # if the SNMP user it was opened for is.
         needed = set()
-        if any(tag == XML_TAG_SNMP_USER for tag, _ in used):
+        if any(entry.options.get(CONF_SNMP_ENABLED, False) for entry in entries):
             needed.add(XML_TAG_SNMP_AGENT)
+        if snmp_zone is not None and snmp_zone[0].lower() == host:
+            used.append((XML_TAG_ZONE, snmp_zone[1]))
         if any(tag == XML_TAG_SNMP_USER and (tag, name) in used for tag, name in objects):
             needed.add(XML_TAG_ZONE)
         left = [

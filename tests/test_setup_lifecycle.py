@@ -565,3 +565,84 @@ async def test_limit_does_not_end_a_page_that_is_being_submitted(
     await asyncio.sleep(0.05)
     xml_api.delay = 0
     assert (await step)["type"] == "create_entry"
+
+
+async def test_zone_in_use_is_not_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = await next_page(hass, await login(hass), scope())
+    assert result["step_id"] == "done"
+    allow = SophosAdminClient.allow_snmp_in_zone
+
+    async def fails(self: Any, zone: str, allowed: bool = True) -> None:
+        if not allowed:
+            raise SophosTimeoutError("no answer")
+        await allow(self, zone, allowed)
+
+    monkeypatch.setattr(SophosAdminClient, "allow_snmp_in_zone", fails)
+    await close(hass, result)
+    first = _objects(hass)
+    assert len(first) == 1
+    assert "Zones" in first[0]
+    again = {k: v for k, v in scope().items() if k != "allow_zone"}  # the zone is open by now
+    result = await next_page(hass, await login(hass), again)
+    assert result["step_id"] == "done"
+    result = await next_page(hass, result, {})
+    await _settle(hass)
+    entry = result["result"]
+    assert entry.options["snmp_enabled"]
+    shown = _objects(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert shown == []
+
+
+async def test_agent_used_by_a_login_by_hand_is_not_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry()  # SNMP on, account by hand
+    assert entry.options["snmp_enabled"]
+    entry.add_to_hass(hass)
+    journal = setup_journal._journal(hass)
+    await journal.load()
+    journal.records["setup_leftover_x"] = {
+        "host": HOST, "text": "setup_leftover", "objects": [["SNMPAgentConfiguration", ""]],
+    }
+    await setup_journal.async_raise_leftovers(hass)
+    assert _objects(hass) == []
+
+
+async def test_new_look_waits_with_host_in_other_case(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    async def never() -> None:
+        await asyncio.sleep(0.3)
+
+    a = {"host": "FW.example", "port": 4444, "username": "a", "password": "b", "verify_ssl": True}
+    slot = asyncio.Semaphore(1)
+    w1 = setup_flow.SetupWork(hass, a, slot=slot)
+    w2 = setup_flow.SetupWork(hass, {**a, "host": "fw.example"}, slot=slot)
+    task = setup_flow.async_clean_up(hass, w1, never())
+    with patch.object(setup_flow, "survey", return_value=None):
+        await setup_flow._survey_when_clean(hass, w2, None)
+    done = task.done()
+    await task
+    await w2.close()
+    assert done
+
+
+async def test_limit_does_not_fire_during_a_kept_login(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), scope(way="own_account"))
+    async def slow(*_: Any) -> Any:
+        await asyncio.sleep(0.2)
+        return {}, None
+    with patch("custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}), patch(
+        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname", side_effect=slow
+    ):
+        step = hass.async_create_task(hass.config_entries.flow.async_configure(
+            result["flow_id"], {"username": "byhand", "password": "x"}))
+        await asyncio.sleep(0.05)
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1))
+        res = await step
+    assert res["step_id"] == "snmp"
+    await close(hass, res)

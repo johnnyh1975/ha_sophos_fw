@@ -172,12 +172,14 @@ class SetupWork:
             connection[CONF_USERNAME], connection[CONF_PASSWORD]
         ), slot=slot)
         self.provisioner: Provisioner | None = None
+        #: The zone the stored account asks SNMP from, if it does.
+        self.snmp_zone: str | None = None
         self._record: JournalRecord | None = None
 
     @property
     def firewall(self) -> str:
         """The key of what is per firewall."""
-        return f"{self.connection[CONF_HOST]}:{self.connection[CONF_PORT]}"
+        return f"{self.connection[CONF_HOST].lower()}:{self.connection[CONF_PORT]}"
 
     def _session(self) -> Any:
         return xml_session.create_xml_session(
@@ -225,7 +227,10 @@ class SetupWork:
             await self._record.finish(self.provisioner.leftovers)
             self.provisioner = None
         # An earlier try may have left a notice with a name used now.
-        await async_raise_leftovers(self._hass)
+        zone = self.snmp_zone
+        await async_raise_leftovers(self._hass, snmp_zone=(
+            None if zone is None else (self.connection[CONF_HOST], zone)
+        ))
 
     async def note_retired(self, objects: Objects) -> JournalRecord:
         """Write down an account that is no longer used, before anything else."""
@@ -795,6 +800,7 @@ class AccountSetupFlow(ConfigFlow):
         """User and password of an account made by hand."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            self._stop_waiting()  # the tests take a while
             connection = {**self._connection, **user_input}
             errors = await self._async_test_login(connection)
             if not errors:
@@ -955,6 +961,9 @@ class AccountSetupFlow(ConfigFlow):
             work, self._work = self._work, None
             assert work is not None
             work.hand_over_syslog()
+            if plan.snmp_user is not None:
+                seen = self._survey
+                work.snmp_zone = plan.snmp_zone or (None if seen is None else seen.zone)
             if existing is not None:
                 return await self._async_switch_account(data, options, work)
             async_clean_up(self.hass, work, work.settle())

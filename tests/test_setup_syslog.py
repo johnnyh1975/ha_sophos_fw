@@ -311,6 +311,7 @@ async def test_what_stays_is_named_when_finishing_without_syslog(
     finish = {"next": "finish", "syslog_transport": "udp", "syslog_port": PORT}
     result = await next_page(hass, result, finish)
     await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert leftovers(hass) == ["- System services > Log settings: HomeAssistant"]
 
 
