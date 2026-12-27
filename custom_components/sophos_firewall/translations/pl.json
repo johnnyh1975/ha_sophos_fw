@@ -272,11 +272,11 @@
       },
       "done": {
         "title": "Potwierdź, aby zakończyć",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
       },
       "done_rights": {
         "title": "Potwierdź, aby zakończyć, z brakami",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie wszystko, co utworzył.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -351,7 +351,7 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
-      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont."
+      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tej zmiany na zaporze."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
