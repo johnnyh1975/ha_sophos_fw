@@ -376,9 +376,9 @@
       "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
       "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
-      "remove_account": "Het account wordt van de firewall verwijderd.",
+      "remove_account": "Het account wordt van de firewall verwijderd. Dat kan een of twee minuten duren.",
       "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren.",
-      "set_up_netflow": "De NetFlow-server wordt toegevoegd. Dat kan een minuut duren.",
+      "set_up_netflow": "De NetFlow-server wordt toegevoegd. Dat kan een paar minuten duren.",
       "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt."
     }
   },

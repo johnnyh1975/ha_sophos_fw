@@ -376,9 +376,9 @@
       "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
       "undo": "Une étape a échoué. Annulation de ce qui a été créé.",
-      "remove_account": "Suppression du compte du pare-feu.",
+      "remove_account": "Suppression du compte du pare-feu. Cela peut prendre une à deux minutes.",
       "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes.",
-      "set_up_netflow": "Ajout du serveur NetFlow. Cela peut prendre une minute.",
+      "set_up_netflow": "Ajout du serveur NetFlow. Cela peut prendre quelques minutes.",
       "take_back_snmp": "Annulation de l'utilisateur SNMP et des modifications pour SNMP."
     }
   },

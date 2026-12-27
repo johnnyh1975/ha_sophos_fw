@@ -27,6 +27,7 @@ its fields are those of Sophos' Ansible collection
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import ipaddress
 import logging
@@ -477,6 +478,8 @@ class SophosAdminClient(SophosClient):
     """The one-time admin login: what only the setup may do."""
 
     _netflow_expected: NetflowServers | None = None
+    #: Ours from now on. It may well have the name of the one before.
+    netflow_added: NetflowServer | None = None
     #: Called with the NetFlow servers a change has cost the user.
     on_netflow_lost: Callable[[list[str]], Awaitable[None]] | None = None
 
@@ -650,18 +653,27 @@ class SophosAdminClient(SophosClient):
             except SophosConnectionError as err:
                 failed = err
             except SophosWriteError as err:  # believed only after looking, see add()
-                if await self.netflow_servers(slot_held=True) == today:
+                failed, now = err, None
+                with contextlib.suppress(SophosError):
+                    now = await self.netflow_servers(slot_held=True)
+                if now == today:
                     raise
-                failed = err
             else:
-                if await applied():
-                    return
+                with contextlib.suppress(SophosError):
+                    if await applied():
+                        return
             # A list read while it is being changed may not be whole, so it is
             # looked at for a while. Never written once more.
             try:
                 await self._read_back_after_timeout(what, applied, failed)
             except SophosError:
-                now = await self.netflow_servers(slot_held=True)
+                try:
+                    now = await self.netflow_servers(slot_held=True)
+                except SophosError as err:
+                    raise SophosAPIError(
+                        "the list of NetFlow servers could not be read after the change, please "
+                        "check it under Administration > NetFlow configuration"
+                    ) from err
                 lost = [s.label for s in wanted if s in today and s not in now]
                 if not lost:
                     raise
@@ -700,7 +712,9 @@ class SophosAdminClient(SophosClient):
                 raise SophosAPIError(
                     f"the list on the firewall has changed, it lacks {', '.join(gone)}"
                 )
-            if others == servers and any(resembles(server, label) for server in servers):
+            if others == servers and any(
+                resembles(server, label) for server in servers if server != self.netflow_added
+            ):
                 raise SophosAPIError("our NetFlow server was changed by hand")
             return others
 
@@ -1359,6 +1373,7 @@ class Provisioner:
 
         try:
             await self._admin.change_netflow(change, before)
+            self._admin.netflow_added = plan.server
         except SophosWriteError:  # answered, so it won't appear later
             self._unseen.discard(item)
             raise

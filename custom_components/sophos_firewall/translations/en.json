@@ -376,9 +376,9 @@
       "check_account": "Logging in with the new account and checking its rights.",
       "set_up_snmp": "Setting up SNMP and waiting for its first answer.",
       "undo": "Something failed. Taking back what was created.",
-      "remove_account": "Removing the account from the firewall.",
+      "remove_account": "Removing the account from the firewall. This can take a minute or two.",
       "set_up_syslog": "Setting up syslog and waiting for its first line. This can take two minutes.",
-      "set_up_netflow": "Adding the NetFlow server. This can take a minute.",
+      "set_up_netflow": "Adding the NetFlow server. This can take a few minutes.",
       "take_back_snmp": "Taking back the SNMP user and the changes for SNMP."
     }
   },

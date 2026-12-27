@@ -358,6 +358,64 @@ async def test_a_list_that_is_whole_only_later(
     assert not lost(hass)
 
 
+@pytest.mark.parametrize("loses", [False, True])
+@pytest.mark.parametrize("how", ["200", "500"])
+async def test_an_unreadable_answer_after_the_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch, loses: bool,
+    how: str,
+) -> None:
+    """One is not enough to give up, neither when adding nor when removing."""
+    store = xml_api._set_netflow  # noqa: SLF001
+
+    def unclear(elem: ET.Element) -> str:
+        reply = store(elem)
+        if loses:
+            xml_api.netflow = [server for server in xml_api.netflow if server[0] != "Collector"]
+        xml_api.netflow_answers = ["<NetFlowConfiguration/>"]
+        return reply
+
+    if how == "500":
+        xml_api.lying_sets = {TAG}
+    result = await login(hass)
+    if loses:
+        monkeypatch.setattr(xml_api, "_set_netflow", unclear)
+        result = await next_page(hass, result, netflow_scope())
+        assert result["step_id"] == "netflow_missing"
+        assert "Collector (192.0.2.50:2055)" in result["description_placeholders"]["error"]
+        await close(hass, result)
+        assert len(lost(hass)) == 1
+        return
+    monkeypatch.setattr(xml_api, "_set_netflow", unclear)
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "done"
+    entry = (await next_page(hass, result, {}))["result"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await remove_account(hass, entry)
+    assert xml_api.netflow == OTHERS
+    assert not leftovers(hass)
+    assert not lost(hass)
+
+
+async def test_a_list_that_stays_unreadable_after_the_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = await login(hass)
+    store = xml_api._set_netflow  # noqa: SLF001
+
+    def unclear(elem: ET.Element) -> str:
+        reply = store(elem)
+        xml_api.netflow_answers = ["<NetFlowConfiguration/>"] * 50
+        return reply
+
+    monkeypatch.setattr(xml_api, "_set_netflow", unclear)
+    result = await next_page(hass, result, netflow_scope())
+    assert result["step_id"] == "netflow_missing"
+    assert "please check it" in result["description_placeholders"]["error"]
+    await close(hass, result)
+    assert xml_api.count("set", TAG) == 1
+    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+
+
 async def test_closing_does_not_write_half_a_list(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -456,6 +514,9 @@ async def test_a_refusal_then_another_try(
     result = await next_page(hass, result, netflow_scope())
     assert result["step_id"] == "netflow_missing"
     assert xml_api.netflow == OTHERS
+    if fault == "set_codes":  # a plain refusal is not looked at for long
+        assert "522" in result["description_placeholders"]["error"]
+        assert xml_api.count("get", TAG) < 8
     xml_api.set_codes, xml_api.ignore_sets = {}, set()
     result = await next_page(hass, result, {"next": "retry", "netflow_port": PORT + 1000})
     assert result["step_id"] == "done"
@@ -528,6 +589,19 @@ async def test_another_port_replaces_the_server(hass: HomeAssistant, xml_api: Fa
     assert entry.data["account"]["netflow_server"] == f"HomeAssistant_2 ({HERE}:{PORT + 1000})"
     assert entry.options["netflow_port"] == PORT + 1000
     assert port_is_free(PORT)
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_another_port_after_ours_was_deleted_by_hand(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The new one gets the free name; it isn't the old one changed by hand."""
+    entry = await own_entry(hass)
+    xml_api.netflow = list(OTHERS)
+    await next_page(hass, await change(hass, entry, PORT + 1000), {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == [*OTHERS, ("HomeAssistant", HERE, str(PORT + 1000))]
     assert not leftovers(hass)
     await hass.config_entries.async_unload(entry.entry_id)
 

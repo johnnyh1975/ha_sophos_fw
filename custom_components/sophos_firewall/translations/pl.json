@@ -376,9 +376,9 @@
       "check_account": "Logowanie na nowe konto i sprawdzanie jego uprawnień.",
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
-      "remove_account": "Usuwanie konta z zapory.",
+      "remove_account": "Usuwanie konta z zapory. Może to potrwać minutę lub dwie.",
       "set_up_syslog": "Konfigurowanie syslog i oczekiwanie na pierwszy wiersz. Może to potrwać dwie minuty.",
-      "set_up_netflow": "Dodawanie serwera NetFlow. Może to potrwać minutę.",
+      "set_up_netflow": "Dodawanie serwera NetFlow. Może to potrwać kilka minut.",
       "take_back_snmp": "Wycofywanie użytkownika SNMP i zmian dla SNMP."
     }
   },

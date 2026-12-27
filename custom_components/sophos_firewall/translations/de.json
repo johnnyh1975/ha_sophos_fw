@@ -376,9 +376,9 @@
       "check_account": "Anmeldung mit dem neuen Konto und Prüfung seiner Rechte.",
       "set_up_snmp": "SNMP wird eingerichtet, Home Assistant wartet auf die erste Antwort.",
       "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen.",
-      "remove_account": "Das Konto wird von der Firewall entfernt.",
+      "remove_account": "Das Konto wird von der Firewall entfernt. Das kann ein bis zwei Minuten dauern.",
       "set_up_syslog": "Syslog wird eingerichtet, Home Assistant wartet auf die erste Zeile. Das kann zwei Minuten dauern.",
-      "set_up_netflow": "Der NetFlow-Server wird angelegt. Das kann eine Minute dauern.",
+      "set_up_netflow": "Der NetFlow-Server wird angelegt. Das kann einige Minuten dauern.",
       "take_back_snmp": "SNMP-Benutzer und Änderungen für SNMP werden zurückgenommen."
     }
   },

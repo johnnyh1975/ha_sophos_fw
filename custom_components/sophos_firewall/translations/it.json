@@ -376,9 +376,9 @@
       "check_account": "Accesso con il nuovo account e verifica dei suoi diritti.",
       "set_up_snmp": "Configurazione di SNMP e attesa della prima risposta.",
       "undo": "Qualcosa non è riuscito. Annullamento di ciò che è stato creato.",
-      "remove_account": "Rimozione dell'account dal firewall.",
+      "remove_account": "Rimozione dell'account dal firewall. Può richiedere uno o due minuti.",
       "set_up_syslog": "Configurazione del syslog e attesa della prima riga. Può richiedere due minuti.",
-      "set_up_netflow": "Aggiunta del server NetFlow. Può richiedere un minuto.",
+      "set_up_netflow": "Aggiunta del server NetFlow. Può richiedere alcuni minuti.",
       "take_back_snmp": "Annullamento dell'utente SNMP e delle modifiche per SNMP."
     }
   },

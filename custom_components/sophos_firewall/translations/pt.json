@@ -376,9 +376,9 @@
       "check_account": "A iniciar sessão com a nova conta e a verificar os seus direitos.",
       "set_up_snmp": "A configurar o SNMP e a aguardar a primeira resposta.",
       "undo": "Algo falhou. A desfazer o que foi criado.",
-      "remove_account": "A remover a conta da firewall.",
+      "remove_account": "A remover a conta da firewall. Pode demorar um ou dois minutos.",
       "set_up_syslog": "A configurar o syslog e a aguardar a primeira linha. Pode demorar dois minutos.",
-      "set_up_netflow": "A adicionar o servidor NetFlow. Pode demorar um minuto.",
+      "set_up_netflow": "A adicionar o servidor NetFlow. Pode demorar alguns minutos.",
       "take_back_snmp": "A desfazer o utilizador SNMP e as alterações para SNMP."
     }
   },
