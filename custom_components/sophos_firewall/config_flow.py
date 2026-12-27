@@ -163,7 +163,7 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
-from .syslog_receiver import async_test_port
+from .syslog_receiver import async_source, async_test_port
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1696,7 +1696,7 @@ class SophosOptionsFlow(OptionsFlow):
             if settings[CONF_SYSLOG_ENABLED]:
                 errors = await async_test_port(
                     self.config_entry, settings[CONF_SYSLOG_PORT],
-                    settings[CONF_SYSLOG_SOURCE] or host,
+                    settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
                 )
             if not errors:
                 return await self._update(settings)

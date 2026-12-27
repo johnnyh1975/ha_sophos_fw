@@ -1,6 +1,7 @@
 """Event platform: failed sign-ins of administrators, from syslog (#125)."""
 from __future__ import annotations
 
+import ipaddress
 from typing import Any, Final
 
 from aio_syslog_netflow import Event
@@ -64,9 +65,27 @@ class SophosFailedLoginsEvent(SophosEntity[SophosXmlCoordinator], EventEntity):
         # made-up src_ip. The library marks such lines; their address is not
         # shown.
         attributes: dict[str, Any] = {
-            "source_address": None if event.ambiguous else event.key,
+            "source_address": None if event.ambiguous else _address(event.key),
             "attempts": event.count,
-            "service": None if event.ambiguous else event.sample.fields.get("log_component"),
+            "service": (
+                None if event.ambiguous else _service(event.sample.fields.get("log_component"))
+            ),
         }
         self._trigger_event(EVENT_FAILED, attributes)
         self.async_write_ha_state()
+
+
+def _address(value: object) -> str | None:
+    """The address, or None. UDP has no proof of the sender: whoever is in the
+    network can send lines in the firewall's name, and automations may put the
+    attributes into messages and commands."""
+    try:
+        return str(ipaddress.ip_address(str(value)))
+    except ValueError:
+        return None
+
+
+def _service(value: object) -> str | None:
+    """A short name like "API" or "GUI", or None."""
+    text = str(value or "")
+    return text if 0 < len(text) <= 32 and text.replace(" ", "").isalnum() else None

@@ -12,6 +12,7 @@ import os
 import socket
 from collections.abc import AsyncGenerator
 from typing import Any
+from unittest.mock import AsyncMock
 
 import aio_syslog_netflow as asnf
 import pytest
@@ -22,6 +23,7 @@ from aio_syslog_netflow.errors import (
     ListenerConflictError,
     PermissionDeniedError,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -35,6 +37,7 @@ from custom_components.sophos_firewall.syslog_receiver import (
     HEALTH_CONFIRM,
     SILENT_AFTER,
     SyslogReceiver,
+    async_start_syslog,
     async_test_port,
 )
 
@@ -143,6 +146,21 @@ async def test_a_made_up_address_in_the_user_name_is_not_shown(
     assert diagnostics["syslog"]["events_ambiguous"] == 3
 
 
+async def test_attributes_hold_only_an_address_and_a_short_name(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """UDP proves no sender, and automations may use the attributes in commands."""
+    line = (
+        FAILED_LOGIN.format(name="x").replace('"192.0.2.7"', '"$(reboot)"')
+        .replace('"API"', '"API; reboot"')
+    )
+    await send(hass, line, line, line)
+    event = state(hass, LOGINS)
+    assert event.attributes["event_type"] == "failed"
+    assert event.attributes["source_address"] is None
+    assert event.attributes["service"] is None
+
+
 # ── Reception ─────────────────────────────────────────────────────────────────
 
 
@@ -237,6 +255,40 @@ async def test_a_host_name_gets_its_own_text(hass: HomeAssistant) -> None:
     found = issue(hass, "syslog_port_unavailable")
     assert found is not None
     assert found.translation_key == "syslog_no_address"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_firewalls_host_name_is_resolved_at_each_start(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    addresses = {"fw.example": "192.0.2.1"}
+    monkeypatch.setattr(
+        "custom_components.sophos_firewall.syslog_receiver.socket.gethostbyname", addresses.get
+    )
+    entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "host": "fw.example"})
+    receiver = await async_start_syslog(hass, entry)
+    assert receiver is not None
+    assert receiver.source == "192.0.2.1"
+    await receiver.async_close()
+
+    addresses["fw.example"] = "192.0.2.2"
+    receiver = await async_start_syslog(hass, entry)
+    assert receiver is not None
+    assert receiver.source == "192.0.2.2"
+    await receiver.async_close()
+
+
+@pytest.mark.parametrize("error", [OSError("no space left"), ValueError("not a certificate")])
+async def test_no_error_of_the_receiver_stops_the_integration(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    monkeypatch.setattr(SyslogReceiver, "async_start", AsyncMock(side_effect=error))
+    entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
+    await setup_entry(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert issue(hass, "syslog_port_unavailable") is not None
     await hass.config_entries.async_unload(entry.entry_id)
 
 
