@@ -290,17 +290,20 @@ class TypeAnswer:
 
     ``code``: the refusal, None if there was none. ``fields``: the names of
     the records' fields, to see what another SFOS version adds or leaves out.
+    ``sent``: whether the answer mentions the type at all.
     """
 
     count: int
     code: str | None
     fields: tuple[str, ...]
+    sent: bool = True
 
 
 def _type_answer(root: ET.Element, tag: str) -> TypeAnswer:
     records = []
     code = None
-    for elem in root.findall(tag):
+    elements = root.findall(tag)
+    for elem in elements:
         if _is_status_only(elem):
             # "No. of records Zero." has no code (#176).
             sent = elem[0].get("code", "")
@@ -308,7 +311,8 @@ def _type_answer(root: ET.Element, tag: str) -> TypeAnswer:
         else:
             records.append(elem)
     return TypeAnswer(
-        len(records), code, tuple(sorted({child.tag for elem in records for child in elem}))
+        len(records), code, tuple(sorted({child.tag for elem in records for child in elem})),
+        bool(elements),
     )
 
 

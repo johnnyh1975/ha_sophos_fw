@@ -25,7 +25,7 @@ from custom_components.sophos_firewall.setup_flow import own_ipv4
 from .conftest import CONNECTION, KEYS
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, USERNAME, FakeSophosApi
-from .setup_pages import ALL, HERE, close, close_during, login, names, next_page, scope
+from .setup_pages import ALL, HERE, close, close_during, login, names, next_page, scope, to_snmp
 
 def leftovers(hass: HomeAssistant) -> list[ir.IssueEntry]:
     return [
@@ -174,7 +174,7 @@ async def test_without_snmp(hass: HomeAssistant, xml_api: FakeSophosApi) -> None
 async def test_go_on_with_the_administrator(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     before = names(xml_api)
     result = await next_page(hass, await login(hass), scope(way="admin"))
-    assert result["step_id"] == "snmp"
+    result = await to_snmp(hass, result)
     result = await next_page(hass, result, {"next_step_id": "no_snmp"})
     assert result["result"].data["username"] == USERNAME
     assert "account" not in result["result"].data
@@ -182,7 +182,10 @@ async def test_go_on_with_the_administrator(hass: HomeAssistant, xml_api: FakeSo
 
 
 async def test_an_account_of_the_user(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    xml_api.records["AdministrationProfile"].append({"Name": "Mine"})
+    xml_api.records["AdministrationProfile"].append({
+        "Name": "Mine",
+        **dict.fromkeys(("Firewall", "Objects", "Network", "WebFilter"), "Read-Only"),
+    })
     xml_api.records["User"].append(
         {"Name": "mine", "Username": "mine", "Password": "own-pass1", "Profile": "Mine"}
     )
@@ -191,7 +194,7 @@ async def test_an_account_of_the_user(hass: HomeAssistant, xml_api: FakeSophosAp
     result = await next_page(hass, result, {"username": "mine", "password": "wrong"})
     assert result["errors"] == {"base": "invalid_auth"}
     result = await next_page(hass, result, {"username": "mine", "password": "own-pass1"})
-    assert result["step_id"] == "snmp"
+    result = await to_snmp(hass, result)
     result = await next_page(hass, result, {"next_step_id": "no_snmp"})
     assert result["result"].data["username"] == "mine"
 
