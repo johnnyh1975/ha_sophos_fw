@@ -151,7 +151,7 @@ class _CertificateFiles:
     def __init__(self, stored: Mapping[str, Any]) -> None:
         """Write the files (blocking)."""
         password = secrets.token_urlsafe(32)
-        secret = serialization.load_pem_private_key(
+        encrypted = serialization.load_pem_private_key(
             stored[KEY].encode(), password=None
         ).private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -162,7 +162,7 @@ class _CertificateFiles:
         try:
             chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
             key.touch(mode=0o600)
-            key.write_bytes(secret)
+            key.write_bytes(encrypted)
         except BaseException:
             self.remove()
             raise
