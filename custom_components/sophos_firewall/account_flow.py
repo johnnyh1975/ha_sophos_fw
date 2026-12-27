@@ -91,7 +91,9 @@ class ExistingAccountFlow(AccountSetupFlow):
         raise NotImplementedError
 
     @callback
-    def _async_update_and_finish(self, entry: ConfigEntry, **changes: Any) -> ConfigFlowResult:
+    def _async_update_and_finish(
+        self, entry: ConfigEntry, *, done: str = "reconfigure_successful", **changes: Any
+    ) -> ConfigFlowResult:
         raise NotImplementedError
 
     @property
@@ -256,7 +258,18 @@ class ExistingAccountFlow(AccountSetupFlow):
             await work.retire(retired, record)
 
         async_clean_up(self.hass, work, replaced())
-        return self._async_update_and_finish(entry, data=stored, options=changed)
+        return self._async_update_and_finish(
+            entry, done="account_changed", data=stored, options=changed
+        )
+
+    def _kept_snmp_user(self) -> str | None:
+        """The SNMPv3 user that stays when no new one is made."""
+        if (entry := self._existing_entry()) is None:
+            return super()._kept_snmp_user()
+        options = entry.options
+        if not options.get(CONF_SNMP_ENABLED) or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3:
+            return None
+        return options.get(CONF_SNMP_V3_USER)
 
     # ── Removing ──────────────────────────────────────────────────────────────
 

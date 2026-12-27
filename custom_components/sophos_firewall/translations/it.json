@@ -357,6 +357,7 @@
       "already_configured": "Questo firewall è già configurato.",
       "reauth_successful": "Nuova autenticazione riuscita.",
       "reconfigure_successful": "Connessione aggiornata.",
+      "account_changed": "Fatto. Home Assistant usa ora il suo nuovo account e le impostazioni sono salvate.",
       "setup_expired": "Questa finestra non è più attiva. Se aveva creato qualcosa sul firewall, Home Assistant lo annulla. Ricomincia.",
       "account_removed": "Il firewall viene rimosso da Home Assistant. Se qualcosa non è stato rimosso dal firewall, lo indica un messaggio in Impostazioni > Riparazioni.",
       "already_in_progress": "La configurazione di questo firewall è già aperta in un'altra finestra. Prima completala o chiudila.",
