@@ -838,11 +838,6 @@ to **Read-only** under **Profiles > Device access** (**Read-write** to switch
 things), or switch off their polling in the options. The notice disappears once
 every poll has succeeded; reloading the integration checks at once.
 
-**Repair notice "Home Assistant uses a full administrator"**
-The stored login may change everything on the firewall. Home Assistant can create
-its own account with far less: *⋮ → Reconfigure → Let Home Assistant create its
-own account*. To keep the administrator, ignore the notice.
-
 **"The new account cannot log in" during the setup**
 The firewall created the account but refused its login. Most likely it sees Home
 Assistant under another address, for example in a container or behind another

@@ -32,10 +32,9 @@ Release notes, with everything that changed in each version:
 **An account of its own.** *Applies to:* a full administrator as the stored
 login.
 
-- A repair notice says that Home Assistant needs far less. It can create its own
-  account, with only the needed rights: *⋮ → Reconfigure → Let Home Assistant
-  create its own account*. Or ignore the notice and keep the administrator.
-  Entities, history and automations stay the same either way
+- Home Assistant can create its own account with only the needed rights:
+  *⋮ → Reconfigure → Let Home Assistant create its own account*. Or keep the
+  administrator. Entities, history and automations stay the same either way
   ([#233](https://github.com/johnnyh1975/ha_sophos_fw/issues/233)).
 - Afterwards, change the password of the old administrator if it was used only
   by you and Home Assistant: a Home Assistant backup may still hold it.

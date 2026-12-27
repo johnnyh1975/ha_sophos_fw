@@ -51,7 +51,7 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login is a full administrator, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -717,8 +717,8 @@ needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
 | Objects | `IPHost`, `IPHostGroup`, `MACHost` | IP hosts and groups, MAC hosts and lists, also creating a child's list |
 | Network | `Interface`, `DHCPServer`, `Zone` | not used |
 | Web & content filter | `WebFilterPolicy`, `WebFilterURLGroup` | default action, URL groups |
-| Wireless protection > Wireless networks ¹ | not needed | wireless networks ⚗️ |
-| VPN > Connect tunnel ¹ | not needed | IPsec connections ⚗️ |
+| Wireless protection > Wireless networks | not needed | wireless networks ⚗️ |
+| VPN > Connect tunnel | not needed | IPsec connections ⚗️ |
 | System > Backup ¹ | not needed | *Backup now* (measured on 22.0.3 only) |
 
 ¹ Name derived from the API; the English web admin may word it differently.
