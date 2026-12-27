@@ -1,6 +1,6 @@
-"""Button platform: "Pause internet" for each parental-control child (R19).
+"""Button platform: "Pause internet" for each child (R19), and "Backup now".
 
-A press blocks the child's internet for the time set in the parental-control
+A press of "Pause internet" blocks the child's internet for the time set in the parental-control
 options and allows it again afterwards. The "Internet access" switch of the
 same child does the write and keeps the timer (switch.py); the button only
 asks it.
@@ -8,6 +8,7 @@ asks it.
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -19,16 +20,21 @@ from .entity import (
     DynamicFamily,
     SophosEntity,
     async_remove_stale_entities,
+    async_require_admin,
     async_setup_dynamic_entities,
 )
 from .mac_hosts import mac_host_device_info
 from .models import MacHost
 from .parental import parental_devices, parental_items, parental_pause
+from .rights import WriteFunction, may_change
+from .sophos_client import SophosError, SophosTimeoutError, SophosWriteError
 
 # The switch serialises the writes; a press only waits for its own.
 PARALLEL_UPDATES = 0
 
 PAUSE_PREFIX = "internet_access_pause_"
+#: Not "button_backup": that was the button of v1.0.x (__init__.py).
+BACKUP_NOW = "backup_now"
 
 
 async def async_setup_entry(
@@ -36,7 +42,11 @@ async def async_setup_entry(
     entry: SophosConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """One "Pause internet" button per child, while parental control is set up."""
+    """"Backup now", and "Pause internet" per child with parental control."""
+    if may_change(entry, WriteFunction.BACKUP):
+        async_add_entities([SophosBackupButton(entry.runtime_data.xml)])
+    else:
+        async_remove_stale_entities(hass, entry, "button", BACKUP_NOW, (), remove_all=True)
     if not parental_devices(entry):  # also without a rule or without write access
         async_remove_stale_entities(hass, entry, "button", PAUSE_PREFIX, (), remove_all=True)
         return
@@ -78,3 +88,27 @@ class SophosPauseButton(SophosEntity[SophosXmlCoordinator], ButtonEntity):
                 translation_placeholders={"name": self._name},
             )
         await switch.async_set_access(False, parental_pause(entry), self._context)
+
+
+class SophosBackupButton(SophosEntity[SophosXmlCoordinator], ButtonEntity):
+    """Make a backup now, sent to the destination set on the firewall (#233)."""
+
+    _attr_translation_key = "backup_now"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: SophosXmlCoordinator) -> None:
+        super().__init__(coordinator, BACKUP_NOW, None)
+
+    async def async_press(self) -> None:
+        await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
+        try:
+            await self.coordinator.client.start_backup()
+        except SophosError as err:
+            area = err.area if isinstance(err, SophosWriteError) else None
+            key = "backup_failed" if area is None else "backup_not_allowed"
+            if isinstance(err, SophosTimeoutError):
+                key = "backup_unconfirmed"
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key=key,
+                translation_placeholders={"error": str(err), "area": area or ""},
+            ) from err

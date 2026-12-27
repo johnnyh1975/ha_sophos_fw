@@ -37,6 +37,7 @@ import itertools
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -57,6 +58,7 @@ from .const import (
     XML_TAG_MAC_HOST,
     XML_TAG_WIRELESS_NETWORKS,
     XML_TAG_BACKUP,
+    XML_TAG_BACKUP_NOW,
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
@@ -91,7 +93,7 @@ _RESPONSE_OK_CODES = frozenset({"200", "201", "202", ""})
 _ACCESS_DENIED_CODES = frozenset({"532", "534"})
 _AUTH_FAILED_CODES = frozenset({"535"})
 # Record-level: the account's admin profile lacks the right (#151).
-_NO_PRIVILEGE_CODE = "599"
+NO_PRIVILEGE_CODE = "599"
 
 
 def _is_success(code: str) -> bool:
@@ -168,11 +170,13 @@ class SophosPermissionError(SophosAPIError):
     <FirewallRule><Status code="599">You do not have permission for the
     requested entity</Status></FirewallRule> (measured with a restricted
     account on SFOS 22.0.3, #151). ``area`` is the area of the admin profile
-    that opens the type, or the type's own name if that is not known.
+    that opens the type, or the type's own name if that is not known;
+    ``write_area`` is the one to open for changing it.
     """
 
     def __init__(self, tag: str, code: str) -> None:
         self.area = read_label(tag)
+        self.write_area = write_label(tag)
         super().__init__(
             f"The account may not read {tag} (code {code}); its admin profile on the"
             f" firewall needs at least read-only for {self.area!r}"
@@ -276,8 +280,36 @@ def _check_permission(root: ET.Element, tag: str) -> None:
         if not _is_status_only(elem):
             continue
         code = elem[0].get("code", "")
-        if code == _NO_PRIVILEGE_CODE:
+        if code == NO_PRIVILEGE_CODE:
             raise SophosPermissionError(tag, code)
+
+
+@dataclass(frozen=True, slots=True)
+class TypeAnswer:
+    """What the firewall sent for one object type; no names, no values.
+
+    ``code``: the refusal, None if there was none. ``fields``: the names of
+    the records' fields, to see what another SFOS version adds or leaves out.
+    """
+
+    count: int
+    code: str | None
+    fields: tuple[str, ...]
+
+
+def _type_answer(root: ET.Element, tag: str) -> TypeAnswer:
+    records = []
+    code = None
+    for elem in root.findall(tag):
+        if _is_status_only(elem):
+            # "No. of records Zero." has no code (#176).
+            sent = elem[0].get("code", "")
+            code = code or (sent if sent and not _is_success(sent) else None)
+        else:
+            records.append(elem)
+    return TypeAnswer(
+        len(records), code, tuple(sorted({child.tag for elem in records for child in elem}))
+    )
 
 
 def _mac_key(mac: str) -> str:
@@ -583,6 +615,8 @@ class SophosClient:
         self._password = password
         self._url = f"https://{url_host(host)}:{port}{XML_API_PATH}"
         self._timeout = aiohttp.ClientTimeout(total=timeout)
+        #: From the newest answer, e.g. "2200.1" for SFOS 22.0.1 to 22.0.3.
+        self.api_version: str | None = None
         self._write_timeout = aiohttp.ClientTimeout(total=XML_WRITE_TIMEOUT)
         # One request at a time. The integration passes its entry's slot, which
         # outlives a reload, so a write of the old client still running holds
@@ -689,6 +723,7 @@ class SophosClient:
         except ET.ParseError as exc:
             raise SophosAPIError(f"Invalid XML response: {exc}") from exc
 
+        self.api_version = root.get("APIVersion") or self.api_version
         login_el = root.find("Login/status")
         if login_el is not None:
             status_text = (login_el.text or "").lower()
@@ -764,39 +799,40 @@ class SophosClient:
     async def may_read_accounts(self) -> bool:
         """Whether this login sees the admin accounts, as only a full
         administrator does: with the profile for this integration the
-        answer is 599 (measured, SFOS 22.0.3 and 22.0.1 MR-1)."""
+        answer is 599 (measured, SFOS 22.0.3 and 22.0.1 MR-1). Any other
+        failure is raised: taken for "no", it would store a full
+        administrator without asking."""
         try:
             await self._get_records(XML_TAG_USER)
         except SophosPermissionError:
             return False
-        except SophosAPIError as err:
-            # Only this read failed: the login decides, nothing is created.
-            _LOGGER.debug("Admin accounts not readable: %s", err)
-            await self.test_connection()
-            return False
         return True
 
-    async def check_rights(self) -> tuple[dict[str, int], tuple[str, ...]]:
-        """(records per readable type, labels of the areas that are closed).
+    async def read_types(self) -> dict[str, TypeAnswer]:
+        """The answer for every type the integration reads that needs a right.
 
-        Asks for every type the integration reads that needs a right. Up to
-        seven types per request were measured (SFOS 22.0.3 and 22.0.1 MR-1).
+        Up to seven types per request were measured (SFOS 22.0.3 and 22.0.1
+        MR-1).
         """
-        found: dict[str, int] = {}
-        closed: dict[str, None] = {}
+        answers: dict[str, TypeAnswer] = {}
         for tags in itertools.batched(READ_AREA_OF_TAG, 7):
             root = await self._post(
                 self._request(f"<Get>{''.join(f'<{tag}/>' for tag in tags)}</Get>"),
                 label="Get of all types", write=True,
             )
-            for tag in tags:
-                try:
-                    _check_permission(root, tag)
-                except SophosPermissionError as err:
-                    closed[err.area] = None
-                    continue
-                found[tag] = sum(not _is_status_only(elem) for elem in root.findall(tag))
-        return found, tuple(closed)
+            answers.update({tag: _type_answer(root, tag) for tag in tags})
+        return answers
+
+    async def check_rights(self) -> tuple[dict[str, int], tuple[str, ...]]:
+        """(records per readable type, labels of the areas that are closed)."""
+        answers = await self.read_types()
+        closed = dict.fromkeys(
+            read_label(tag) for tag, answer in answers.items() if answer.code == NO_PRIVILEGE_CODE
+        )
+        return {
+            tag: answer.count for tag, answer in answers.items()
+            if answer.code != NO_PRIVILEGE_CODE
+        }, tuple(closed)
 
     # ── Data fetch methods ────────────────────────────────────────────────────
 
@@ -866,7 +902,7 @@ class SophosClient:
         if not _is_success(code):
             params = " ".join(p.text or "" for p in root.iter("Params")).strip()
             detail = f"{status_el.text or ''} {params}".strip()
-            if code == _NO_PRIVILEGE_CODE:
+            if code == NO_PRIVILEGE_CODE:
                 # "Not having privilege to add/modify configuration.", sent in
                 # the place of any other status (SFOS 22.0.3, #151).
                 raise SophosWriteError(
@@ -952,7 +988,7 @@ class SophosClient:
         return True
 
     async def _read_back_after_timeout(
-        self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosTimeoutError
+        self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosError
     ) -> None:
         """After a write timed out: wait for the change to show up, or re-raise.
 
@@ -975,6 +1011,28 @@ class SophosClient:
                 _LOGGER.debug("%s: read-back %d after a timed-out write failed: %s",
                               what, attempt, read_err)
         raise err
+
+    async def start_backup(self) -> None:
+        """Make a backup now and send it where the schedule's backups go.
+
+        An empty <ScheduleBackup/> uses the stored settings and changes none
+        of them: hdcoffeeboy's test on SFOS 22.0.1 MR-1 with FTP, where the
+        file arrived, 200 came only after the upload, and a failed upload was
+        541. The block is needed: without it SFOS 22.0.3 answered 200 too,
+        but no mail came. Mail with the block and local are not tested.
+        Without the right System/Backup it is 599 (SFOS 22.0.3, #233).
+
+        After a timeout there is nothing to read back, and sending it again
+        could make a second backup, so the timeout goes to the caller.
+        """
+        root = await self._post(
+            self._request(
+                f'<Set operation="update"><{XML_TAG_BACKUP_NOW}><ScheduleBackup/>'
+                f'</{XML_TAG_BACKUP_NOW}></Set>'
+            ),
+            label="Backup now", write=True,
+        )
+        self._confirm(root, "Backup now", f"{XML_TAG_BACKUP_NOW}/Status")
 
     async def _update_field(
         self, tag: str, name: str, field: str, value: str, *, slot_held: bool = False

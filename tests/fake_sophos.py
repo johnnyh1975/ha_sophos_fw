@@ -249,6 +249,7 @@ _RIGHTS: dict[str, tuple[str, ...]] = {
     "WirelessNetworkStatus": ("WirelessProtection", "WirelessProtectionNetworkNetwork"),
     "VPNIPSecConnection": ("VPN", "ConnectTunnel"),
     "User": ("Identity", "AdministratorUsers"),
+    "BackupRestore_Now": ("System", "Backup"),
 }
 
 
@@ -275,6 +276,7 @@ class FakeSophosApi:
         self.reject_sets: set[str] = set()      # tags whose <Set> is rejected
         self.ignore_sets: set[str] = set()      # tags whose <Set> answers 200 but changes nothing
         self.set_operations: list[str] = []     # operation attribute of each <Set>
+        self.backups = 0                        # backups made by BackupRestore_Now
         self.ipsec_actions: list[tuple[str, str]] = []  # (Active|DeActive, name)
         self.set_codes: dict[str, str] = {}     # tag → status code answered to a <Set>
         self.auth_failures_left = 0             # transient auth failures
@@ -329,7 +331,14 @@ class FakeSophosApi:
             closing.set()
             await close()
 
+        request = session._request  # noqa: SLF001
+
+        async def request_from_here(*args: Any, **kwargs: Any) -> Any:
+            self.session = session  # several are open while a dialog works
+            return await request(*args, **kwargs)
+
         object.__setattr__(session, "close", close_and_abort)
+        object.__setattr__(session, "_request", request_from_here)
         self._pins[id(session)] = fingerprint
         self.session = session
         return session
@@ -441,6 +450,12 @@ class FakeSophosApi:
                 action = elem[0]
                 self.ipsec_actions.append((action.tag, action.findtext("Name") or ""))
                 return reply(f'{login}<{tag}><{action.tag}><Status code="200">Configuration applied successfully.</Status></{action.tag}></{tag}>')
+            if tag == "BackupRestore_Now":
+                # With an empty <ScheduleBackup/> the file arrived (FTP, SFOS
+                # 22.0.1 MR-1). Without it the answer is 200 too, but nothing
+                # came (mail, SFOS 22.0.3).
+                self.backups += elem.find("ScheduleBackup") is not None
+                return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
             new = _from_xml(elem)
             if tag == "User" and (wrong := self._unknown_policies(new)):
                 params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)

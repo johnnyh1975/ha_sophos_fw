@@ -45,6 +45,9 @@
     "button": {
       "internet_access_pause": {
         "default": "mdi:timer-pause-outline"
+      },
+      "backup_now": {
+        "default": "mdi:backup-restore"
       }
     },
     "select": {

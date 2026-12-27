@@ -71,6 +71,15 @@
     "unique_id": "sophos_test_entry_vpn_3",
     "unit": null
   },
+  "button.myfirewall_backup_now": {
+    "device_class": null,
+    "disabled_by_default": false,
+    "entity_category": "config",
+    "state_class": null,
+    "translation_key": "backup_now",
+    "unique_id": "sophos_test_entry_backup_now",
+    "unit": null
+  },
   "sensor.myfirewall_dhcp_leases_guest_dhcp": {
     "device_class": "enum",
     "disabled_by_default": false,

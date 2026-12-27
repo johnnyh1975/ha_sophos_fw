@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
@@ -11,18 +12,27 @@ from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.sophos_firewall import setup_flow
+from custom_components.sophos_firewall import setup_flow, setup_journal
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.rights import WriteFunction, may_change
 from custom_components.sophos_firewall.setup_flow import own_ipv4
 
-from .conftest import KEYS
+from .conftest import CONNECTION, KEYS
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, USERNAME, FakeSophosApi
-from .setup_pages import ALL, HERE, close, login, names, next_page, scope, through_progress
+from .setup_pages import ALL, HERE, close, close_during, login, names, next_page, scope
+
+def leftovers(hass: HomeAssistant) -> list[ir.IssueEntry]:
+    return [
+        issue for issue in ir.async_get(hass).issues.values()
+        if (issue.translation_key or "").endswith("_leftover")
+    ]
+
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
@@ -228,6 +238,10 @@ async def test_firewall_sees_another_address(
     assert result["step_id"] == "refused_login"
     assert result["description_placeholders"] == {"address": HERE}
     assert names(xml_api) == before
+    # Another wrong one: the page names what was entered, not what was found.
+    result = await next_page(hass, result, {"next_step_id": "look_again"})
+    result = await next_page(hass, result, scope(details={"address": "198.51.100.8"}))
+    assert result["description_placeholders"] == {"address": "198.51.100.8"}
     result = await next_page(hass, result, {"next_step_id": "look_again"})
     result = await next_page(
         hass, result, scope(way="no_snmp", details={"address": "198.51.100.7"})
@@ -272,12 +286,52 @@ async def test_snmp_silent_then_finished_without(
     zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
     assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Enable"
     assert result["step_id"] == "snmp_missing"
+    [picked] = [key for key in result["data_schema"].schema if key == "zone"]
+    assert picked.default() == "LAN"  # Submit alone doesn't close it again
     result = await next_page(hass, result, {"next": "finish", "zone": "none"})
     assert result["step_id"] == "done"
+    assert result["description_placeholders"]["snmp_user"] == "–"
+    # Nothing of it stays: not the user, not the agent, not the open zone.
+    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
+    assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Disable"
+    assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "false"
+    assert names(xml_api)["SNMPv3User"] == ["nagios"]
     result = await next_page(hass, result, {})
-    options = result["result"].options
-    assert not options["snmp_enabled"]
-    assert options["snmp_v3_user"] == "homeassistant"  # can be turned on later
+    assert not result["result"].options["snmp_enabled"]
+    assert "snmp_v3_user" not in result["result"].options
+    assert result["result"].data["account"]["account_snmp_user"] is None
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not leftovers(hass)
+
+
+async def test_somebody_elses_snmp_user_stays_theirs(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """Taken since the preview: ours gets the next name, and says so."""
+    result = await login(hass)
+    xml_api.records["SNMPv3User"].append({"Username": "homeassistant", "Name": "homeassistant"})
+    result = await next_page(hass, result, scope())
+    assert result["step_id"] == "done"
+    assert result["description_placeholders"]["snmp_user"] == "homeassistant-2"
+    await close(hass, result)
+    assert names(xml_api)["SNMPv3User"] == ["nagios", "homeassistant"]
+
+
+async def test_snmp_that_cannot_be_taken_back_is_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def silent(*_: str) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(setup_flow.SetupWork, "_ask_snmp", silent)
+    xml_api.reject_removes = {"SNMPv3User"}
+    result = await next_page(hass, await login(hass), scope())
+    result = await next_page(hass, result, {"next": "finish", "zone": "none"})
+    result = await next_page(hass, result, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done(wait_background_tasks=True)
+    [issue] = leftovers(hass)
+    assert issue.translation_placeholders["objects"] == "- SNMPv3User: homeassistant"
 
 
 async def test_missing_right_is_named(
@@ -334,6 +388,186 @@ async def test_forgotten_dialog(
     )
     await hass.async_block_till_done(wait_background_tasks=True)
     assert names(xml_api) == before
-    result = await next_page(hass, result, {})
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "setup_expired"
+    assert not hass.config_entries.flow.async_progress()
+    # It doesn't stand in the way of the next one.
+    result = await login(hass)
+    assert result["step_id"] == "scope"
+    assert result["description_placeholders"]["account"] == "homeassistant"
+    await close(hass, result)
+
+
+@pytest.mark.parametrize("page", ["certificate", "scope"])
+async def test_a_password_does_not_wait_forever(
+    hass: HomeAssistant, xml_api: FakeSophosApi, page: str
+) -> None:
+    """Also on the pages before anything is created."""
+    if page == "scope":
+        result = await login(hass)
+    else:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+        result = await next_page(hass, result, CONNECTION)
+    assert result["step_id"] == page
+    flow = hass.config_entries.flow._progress[result["flow_id"]]  # noqa: SLF001
+    assert PASSWORD in str(vars(flow))
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not hass.config_entries.flow.async_progress()
+    assert PASSWORD not in str(vars(flow))
+
+
+async def test_closing_during_the_login(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The firewall answers a closed dialog: nothing starts any more."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await next_page(hass, result, CONNECTION)
+    xml_api.delay = 0.1
+    with patch.object(setup_flow, "SetupWork") as work:
+        await close_during(hass, result, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    work.assert_not_called()
+
+
+async def test_submitting_twice(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    flow = hass.config_entries.flow
+    await asyncio.gather(
+        *(flow.async_configure(result["flow_id"], {}) for _ in range(2)), return_exceptions=True
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    assert entry.data["username"] in names(xml_api)["User"]
+    assert not leftovers(hass)
+
+
+async def test_a_new_setup_waits_for_the_clean_up(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    xml_api.delay = 0.02
+    xml_api.peak_in_flight = 0
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    result = await login(hass)
+    # Its names are free again, and never two requests ran at once.
+    assert result["description_placeholders"]["account"] == "homeassistant"
+    assert xml_api.peak_in_flight == 1
+    xml_api.delay = 0
+    await close(hass, result)
+
+
+# ── What the browser and the disk get to see ─────────────────────────────────
+
+
+async def test_generated_passwords_never_reach_the_browser(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent,
+    hass_client: ClientSessionGenerator, hass_storage: dict[str, Any],
+) -> None:
+    """Home Assistant sends a finished setup's options back, but not its data."""
+    assert await async_setup_component(hass, "config", {})
+    result = await next_page(hass, await login(hass), scope())
+    assert KEYS not in str(hass_storage[f"{DOMAIN}.setup"])
+    client = await hass_client()
+    answer = await client.post(
+        f"/api/config/config_entries/flow/{result['flow_id']}", json={}
+    )
+    text = await answer.text()
+    assert '"create_entry"' in text
+    assert KEYS not in text
+    await hass.async_block_till_done(wait_background_tasks=True)
+    [entry] = hass.config_entries.async_entries(DOMAIN)
+    assert "setup_secrets" not in entry.data
+    assert entry.options["snmp_v3_auth_key"] == entry.options["snmp_v3_priv_key"] == KEYS
+    assert entry.runtime_data.snmp is not None
+
+
+async def _restart(hass: HomeAssistant) -> None:
+    """Forget what is only in memory, as far as the setup is concerned."""
+    hass.data.pop(setup_journal._JOURNAL, None)  # noqa: SLF001
+    for issue in list(leftovers(hass)):
+        ir.async_delete_issue(hass, DOMAIN, issue.issue_id)
+
+
+async def test_home_assistant_stops_during_the_setup(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """It cancels the work halfway; the next setup says what is there."""
+    result = await login(hass)
+    xml_api.delay = 0.05
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], scope(way="no_snmp")
+    )
+    while ("set", "User") not in xml_api.requests:
+        await asyncio.sleep(0.01)
+    for task in list(hass._background_tasks):  # noqa: SLF001
+        task.cancel("Home Assistant is stopping")
+    xml_api.delay = 0
+    with contextlib.suppress(asyncio.CancelledError):
+        await hass.async_block_till_done(wait_background_tasks=True)
+    await _restart(hass)
+    await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    [issue] = leftovers(hass)
+    assert issue.translation_placeholders["objects"].splitlines() == [
+        "- User: homeassistant", "- AdministrationProfile: Home Assistant",
+    ]
+    assert HOST not in str(issue.to_json())
+    # Once ignored it stays away, and the record goes.
+    ir.async_ignore_issue(hass, DOMAIN, issue.issue_id, True)
+    hass.data.pop(setup_journal._JOURNAL)  # noqa: SLF001
+    await setup_journal.async_raise_leftovers(hass)
+    assert not setup_journal._journal(hass).records  # noqa: SLF001
+
+
+async def test_a_stop_right_after_the_setup_is_no_leftover(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    result = await next_page(hass, await login(hass), scope())
+    with patch.object(setup_flow.SetupWork, "settle"):  # never gets to it
+        await next_page(hass, result, {})
+        await hass.async_block_till_done(wait_background_tasks=True)
+    await _restart(hass)
+    await setup_journal.async_raise_leftovers(hass)
+    assert not leftovers(hass)
+
+
+async def test_an_open_setup_is_no_leftover(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    other = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert not leftovers(hass)
+    # And a second one for the same firewall is refused, in words.
+    other = await next_page(hass, other, CONNECTION)
+    assert other["reason"] == "already_in_progress"
+    await close(hass, result)
+
+
+async def test_a_look_that_fails_unexpectedly(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    with patch.object(setup_flow, "survey", side_effect=RuntimeError("bug")):
+        result = await login(hass)
+    assert result["step_id"] == "user"
+    await close(hass, result)
+
+
+async def test_only_599_means_no_administrator(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Any other error would store the administrator without a word."""
+    xml_api.fail_tags["User"] = "500"
+    result = await login(hass)
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "cannot_connect"}
+    await close(hass, result)
+
+
+async def test_no_version_is_no_news(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """The check of the connection has nothing to say then either (#250)."""
+    xml_api.api_version = ""
+    result = await next_page(hass, await login(hass), scope(way="no_snmp"))
+    assert result["step_id"] == "done"
+    await close(hass, result)

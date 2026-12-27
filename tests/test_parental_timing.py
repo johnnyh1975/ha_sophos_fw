@@ -241,7 +241,7 @@ async def test_no_buttons_or_selects_without_parental_control(
 ) -> None:
     _add_rule(xml_api)
     await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
-    assert hass.states.async_entity_ids(BUTTON_DOMAIN) == []
+    assert hass.states.async_entity_ids(BUTTON_DOMAIN) == ["button.myfirewall_backup_now"]
     assert hass.states.async_entity_ids(SELECT_DOMAIN) == []
 
 

@@ -8,17 +8,23 @@ type, on SFOS 22.0.3 and 22.0.1 MR-1 (#151, #233): a type is refused with 599
 without its right and works with this right alone. The exceptions are the
 wireless and IPsec writes: they were only measured with names that don't
 exist, where the right changes the answer from 599 to "does not exist".
+The backup was measured on SFOS 22.0.3 only.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.const import CONF_USERNAME
 
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
+    CONF_ACCOUNT_NAME,
     CONF_WRITE_ACCESS,
+    XML_TAG_BACKUP_NOW,
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
@@ -53,13 +59,15 @@ RULES = Area(("Firewall",), "Rules and policies")
 OBJECTS = Area(("Objects",), "Objects")
 NETWORK = Area(("Network",), "Network")
 WEB_FILTER = Area(("WebFilter",), "Web & content filter")
-# The labels of these two are derived from the API names and a German web
-# admin ("WLAN-Netzwerke", "Tunnel verbinden"), not read in an English one.
+# "Wireless networks" and "Connect tunnel" as in an English web admin of
+# SFOS 22.0.1 (#246). "Backup" is derived from the API name and a German web
+# admin ("Sicherung"), not read in an English one.
 WIRELESS = Area(
     ("WirelessProtection", "WirelessProtectionNetworkNetwork"),
     "Wireless protection > Wireless networks",
 )
 VPN = Area(("VPN", "ConnectTunnel"), "VPN > Connect tunnel")
+BACKUP = Area(("System", "Backup"), "System > Backup")
 
 #: Areas that have to be at least "Read-only" for everything the integration
 #: reads.
@@ -88,6 +96,7 @@ class WriteFunction(StrEnum):
     WEB_FILTER = "web_filter"  # web filter switches, URL groups
     WIRELESS = "wireless"      # wireless network switches
     VPN = "vpn"                # IPsec connection switches
+    BACKUP = "backup"          # the "Backup now" button
 
 
 #: Area that has to be "Read-write" for each function.
@@ -97,6 +106,7 @@ WRITE_AREA = {
     WriteFunction.WEB_FILTER: WEB_FILTER,
     WriteFunction.WIRELESS:   WIRELESS,
     WriteFunction.VPN:        VPN,
+    WriteFunction.BACKUP:     BACKUP,
 }
 
 #: Type sent in a <Set> → function it belongs to.
@@ -109,6 +119,7 @@ FUNCTION_OF_TAG = {
     XML_TAG_URL_GROUP:       WriteFunction.WEB_FILTER,
     XML_TAG_WIRELESS_STATUS: WriteFunction.WIRELESS,
     XML_TAG_IPSEC_ACTION:    WriteFunction.VPN,
+    XML_TAG_BACKUP_NOW:      WriteFunction.BACKUP,
 }
 
 
@@ -122,9 +133,22 @@ def may_change(entry: ConfigEntry, function: WriteFunction) -> bool:
     return entry.options.get(CONF_WRITE_ACCESS, False) and not lacks_right(entry, function)
 
 
+def own_account(entry: ConfigEntry) -> Mapping[str, Any] | None:
+    """The account the setup created, if the entry logs in with it.
+
+    After a change to another login the entry may still hold the names of
+    other objects of the setup, the SNMP user for example. Version 1.5 kept
+    the account as it was, so the login decides.
+    """
+    account: Mapping[str, Any] | None = entry.data.get(CONF_ACCOUNT)
+    if not account or account[CONF_ACCOUNT_NAME] != entry.data.get(CONF_USERNAME):
+        return None
+    return account
+
+
 def lacks_right(entry: ConfigEntry, function: WriteFunction) -> bool:
     """Whether the account the setup created was made without this right."""
-    account = entry.data.get(CONF_ACCOUNT)
+    account = own_account(entry)
     return account is not None and function not in account[CONF_ACCOUNT_FUNCTIONS]
 
 
