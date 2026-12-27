@@ -580,7 +580,7 @@
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "write_access_firewall": "Fragt einmal nach einem Administrator. Was geschaltet werden darf, wählst du dort.",
+          "write_access_firewall": "Fragt einmal nach einem Administrator. Was geschaltet werden darf, wählst du dort. Dieselben Seiten stehen unter „Neu konfigurieren“ im Menü ⋮ der Integration.",
           "back": "Zum Optionsmenü; nichts wird geändert."
         }
       },
@@ -810,7 +810,7 @@
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt.",
+          "syslog_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt. Dieselben Seiten stehen unter „Neu konfigurieren“ im Menü ⋮ der Integration.",
           "syslog_here": "Hier ein- und ausschalten oder den Port ändern. Die Firewall änderst du selbst.",
           "back": "Zum Optionsmenü; nichts wird geändert."
         }
@@ -853,7 +853,7 @@
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt.",
+          "netflow_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt. Dieselben Seiten stehen unter „Neu konfigurieren“ im Menü ⋮ der Integration.",
           "netflow_here": "Hier ein- und ausschalten oder den Port ändern. Die Firewall änderst du selbst.",
           "back": "Zum Optionsmenü; nichts wird geändert."
         }
@@ -876,6 +876,9 @@
         "title": "Auf der Firewall und in Home Assistant",
         "description": "Schließe diesen Dialog. Wähle dann im Menü ⋮ der Integration **Neu konfigurieren** und dort den Eintrag zum Konto."
       }
+    },
+    "abort": {
+      "entry_removed": "Diese Firewall wurde aus Home Assistant entfernt, während der Dialog offen war."
     },
     "error": {
       "snmp_cannot_connect": "Der SNMP-Agent antwortet nicht. Prüfen, ob SNMP auf der Firewall aktiv ist, den Community-String und ob Home Assistant als Manager erlaubt ist.",

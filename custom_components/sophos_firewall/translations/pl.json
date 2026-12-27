@@ -580,7 +580,7 @@
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "write_access_firewall": "Jednorazowo pyta o administratora. Tam wybierzesz, co można przełączać.",
+          "write_access_firewall": "Jednorazowo pyta o administratora. Tam wybierzesz, co można przełączać. Te same strony są pod „Skonfiguruj ponownie” w menu ⋮ integracji.",
           "back": "Do menu opcji; nic się nie zmienia."
         }
       },
@@ -810,7 +810,7 @@
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo.",
+          "syslog_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo. Te same strony są pod „Skonfiguruj ponownie” w menu ⋮ integracji.",
           "syslog_here": "Włącz, wyłącz lub zmień port tutaj. Zaporę zmieniasz samodzielnie.",
           "back": "Do menu opcji; nic się nie zmienia."
         }
@@ -853,7 +853,7 @@
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo.",
+          "netflow_firewall": "Dodaje lub zastępuje serwer na zaporze, po podglądzie. Jednorazowo pyta o administratora, a konto Home Assistant jest tworzone na nowo. Te same strony są pod „Skonfiguruj ponownie” w menu ⋮ integracji.",
           "netflow_here": "Włącz, wyłącz lub zmień port tutaj. Zaporę zmieniasz samodzielnie.",
           "back": "Do menu opcji; nic się nie zmienia."
         }
@@ -876,6 +876,9 @@
         "title": "Na zaporze i w Home Assistant",
         "description": "Zamknij to okno. Następnie w menu ⋮ integracji wybierz **Skonfiguruj ponownie**, a tam pozycję dotyczącą konta."
       }
+    },
+    "abort": {
+      "entry_removed": "Tę zaporę usunięto z Home Assistant, gdy okno było otwarte."
     },
     "error": {
       "snmp_cannot_connect": "Agent SNMP nie odpowiada. Sprawdź, czy SNMP jest włączone na zaporze, nazwę community oraz czy Home Assistant jest dozwolonym menedżerem.",

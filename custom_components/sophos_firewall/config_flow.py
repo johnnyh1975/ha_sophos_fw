@@ -1808,17 +1808,22 @@ class SophosOptionsFlow(OptionsFlow):
         that only for config flows, its options API hands it on as it is
         (config_entries.py, OptionsFlowManager.async_finish_flow; tried in the
         demo, HA 2026.10). An older Home Assistant without it gets a page
-        that names the way.
+        that names the way. So does one whose pages don't start: aborting here
+        would lose what was changed on the other pages.
         """
+        try:
+            entry_id = self.config_entry.entry_id
+        except UnknownEntry:  # deleted while the dialog was open
+            return self.async_abort(reason="entry_removed")
         if not hasattr(config_entries, "FlowType"):
             return await self.async_step_use_reconfigure()
         flow = await self.hass.config_entries.flow.async_init(
             DOMAIN,
-            context={"source": SOURCE_RECONFIGURE, "entry_id": self.config_entry.entry_id},
+            context={"source": SOURCE_RECONFIGURE, "entry_id": entry_id},
             data={CONF_TICK: tick},
         )
         if flow["type"] is FlowResultType.ABORT:
-            return self.async_abort(reason=flow["reason"])
+            return await self.async_step_use_reconfigure()
         result = await self.async_step_save()
         cast(dict[str, Any], result)["next_flow"] = ("config_flow", flow["flow_id"])
         return result
