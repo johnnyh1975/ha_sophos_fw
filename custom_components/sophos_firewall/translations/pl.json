@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Dodać ten serwer syslog?",
+        "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n\nPozostałe serwery syslog pozostają bez zmian. Serwer z wcześniejszej konfiguracji tej integracji zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "syslog_missing": "Wróć do wyboru"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Dodać ten serwer syslog?",
+        "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez TLS (szyfrowane)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n- Urząd certyfikacji `HomeAssistant_syslog_…` w **Certificates > Certificate authorities**, utworzony tylko dla tego serwera\n\nPozostałe serwery syslog pozostają bez zmian. Serwer z wcześniejszej konfiguracji tej integracji zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "syslog_missing": "Wróć do wyboru"
+        }
+      },
       "refused": {
         "title": "Nie udało się utworzyć konta",
         "description": "Zapora odpowiedziała:\n\n{error}\n\nHome Assistant wycofał to, co utworzył. Jeśli czegoś nie dało się usunąć, wskazuje to komunikat w **Ustawienia > Naprawy**.",

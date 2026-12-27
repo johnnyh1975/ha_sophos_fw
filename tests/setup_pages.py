@@ -67,9 +67,16 @@ def check_texts(result: Any, flow: str = "config") -> None:
             assert texts["data"][str(key)]
 
 
-async def next_page(hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None) -> Any:
-    """Submit, then wait through the pages with progress."""
+async def next_page(
+    hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
+) -> Any:
+    """Submit, confirm a preview, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    if confirm and result.get("step_id", "").startswith("preview_"):
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "write"}
+        )
     return await through_progress(hass, result)
 
 

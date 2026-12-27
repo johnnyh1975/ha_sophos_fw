@@ -18,6 +18,7 @@ import ipaddress
 import logging
 import socket
 from collections.abc import Callable, Coroutine, Mapping
+from dataclasses import replace
 from typing import Any
 
 import voluptuous as vol
@@ -92,7 +93,10 @@ from .provisioning import (
     SyslogPort,
     SyslogPortError,
     free_name,
+    kept_server,
     survey,
+    syslog_server_name,
+    syslog_servers,
 )
 from .request_slot import request_slot, setup_slot
 from .rights import WriteFunction
@@ -406,6 +410,9 @@ class AccountSetupFlow(ConfigFlow):
         # The task the dialog waits with, and the phase it shows.
         self._waiter: asyncio.Task[Any] | None = None
         self._phase, self._reached = "", 0.0
+        # The choices, and what the preview shows: exactly what is written.
+        self._chosen: dict[str, Any] | None = None
+        self._plan: Plan | None = None
         self._after_undo = "refused"
         self._error = ""
         self._forgotten: CALLBACK_TYPE | None = None
@@ -629,19 +636,33 @@ class AccountSetupFlow(ConfigFlow):
                 errors["base"] = "address_needed"
             else:
                 self._address = address  # also for another try
+                self._chosen = user_input  # also for the way back
                 switching = user_input["mode"] == MODE_SWITCH
                 functions = frozenset(
                     f for f in WriteFunction if switching and details[f.value]
                 )
-                return await self._async_create(Plan(
+                self._plan = plan = Plan(
                     account, profile, address, functions,
                     snmp_user=None if way == WAY_NO_SNMP else snmp_user,
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
-                    syslog=self._syslog_plan(details) if user_input["syslog"] else None,
-                ))
+                )
+                if not user_input["syslog"]:
+                    return await self.async_step_write()
+                try:
+                    syslog, kept = await self._async_syslog_plan(address, details)
+                except SophosError as err:
+                    _LOGGER.warning("The syslog servers could not be read: %s", err)
+                    errors["base"] = "cannot_connect"
+                else:
+                    self._plan = replace(plan, syslog=syslog)
+                    if kept:  # nothing to write for it
+                        return await self.async_step_write()
+                    return await self.async_step_preview_syslog()
         return self.async_show_form(
-            step_id="scope" if existing is None else "scope_existing",
-            data_schema=self.add_suggested_values_to_schema(self._scope_schema(seen), user_input),
+            step_id=self._scope_step(),
+            data_schema=self.add_suggested_values_to_schema(
+                self._scope_schema(seen), user_input or self._chosen
+            ),
             errors=errors,
             description_placeholders={
                 "account": account, "profile": profile, "snmp_user": snmp_user,
@@ -659,14 +680,24 @@ class AccountSetupFlow(ConfigFlow):
         """Whether to set up syslog, over what and on which port."""
         return False, SYSLOG_UDP, DEFAULT_SYSLOG_PORT
 
-    def _syslog_plan(self, entered: Mapping[str, Any]) -> SyslogPlan:
+    def _scope_step(self) -> str:
+        return "scope" if self._existing_entry() is None else "scope_existing"
+
+    async def _async_syslog_plan(
+        self, address: str, entered: Mapping[str, Any]
+    ) -> tuple[SyslogPlan, bool]:
+        """The syslog server to add, and whether the one of today stays instead."""
+        assert self._work is not None
+        servers = await syslog_servers(self._work.admin)
         account: Mapping[str, Any] = {}
         if (entry := self._existing_entry()) is not None:
             account = entry.data.get(CONF_ACCOUNT) or {}
-        return SyslogPlan(
+        plan = SyslogPlan(
             entered[CONF_SYSLOG_TRANSPORT], int(entered[CONF_SYSLOG_PORT]),
+            syslog_server_name(servers),
             replaces=account.get(CONF_ACCOUNT_SYSLOG_SERVER),
         )
+        return plan, kept_server(plan, address, servers) is not None
 
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
@@ -696,6 +727,47 @@ class AccountSetupFlow(ConfigFlow):
             ),
         }), {"collapsed": True})
         return vol.Schema(fields)
+
+    # ── Page: what the firewall gets for syslog ───────────────────────────────
+
+    async def async_step_preview_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Exactly what will be written, before anything is (#252)."""
+        plan = self._plan
+        if plan is None or plan.syslog is None:
+            return self.async_abort(reason="setup_expired")
+        tls = plan.syslog.transport == SYSLOG_TLS
+        return self.async_show_menu(
+            step_id="preview_syslog_tls" if tls else "preview_syslog",
+            menu_options=[
+                "write", self._scope_step() if self._finished() is None else "syslog_missing"
+            ],
+            description_placeholders={
+                "name": plan.syslog.name, "address": plan.address,
+                "port": str(plan.syslog.port),
+            },
+        )
+
+    async def async_step_preview_syslog_tls(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same with the certificate."""
+        return await self.async_step_preview_syslog()
+
+    async def async_step_write(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The preview is confirmed, or there is nothing it would add."""
+        plan, self._plan = self._plan, None
+        if plan is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        if (provisioner := self._work.provisioner) is None:
+            return await self._async_create(plan)
+        # The account is there; only syslog is tried again.
+        provisioner.change_syslog(plan.syslog)
+        self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
+        return await self.async_step_create()
 
     # ── Page: working ─────────────────────────────────────────────────────────
 
@@ -859,9 +931,18 @@ class AccountSetupFlow(ConfigFlow):
             if user_input["next"] == NEXT_FINISH:
                 provisioner.change_syslog(None)
                 return await self.async_step_done()
-            provisioner.change_syslog(self._syslog_plan(user_input))
-            self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
-            return await self.async_step_create()
+            try:
+                syslog, kept = await self._async_syslog_plan(
+                    provisioner.plan.address, user_input
+                )
+            except SophosError as err:
+                _LOGGER.warning("The syslog servers could not be read: %s", err)
+                provisioner.outcome.syslog_error = str(err)
+            else:
+                self._plan = replace(provisioner.plan, syslog=syslog)
+                if kept or syslog == provisioner.plan.syslog:  # already seen
+                    return await self.async_step_write()
+                return await self.async_step_preview_syslog()
         plan, outcome = provisioner.plan.syslog, provisioner.outcome
         return self.async_show_form(
             step_id="syslog_missing",

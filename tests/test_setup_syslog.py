@@ -111,6 +111,12 @@ def syslog_scope(transport: str = "udp", port: int = PORT, **changes: Any) -> di
     return scope(syslog=True, details=details, **{"way": "no_snmp", **changes})
 
 
+def other_server(name: str) -> dict[str, Any]:
+    """One that sends elsewhere."""
+    return {"Name": name, "ServerAddress": "192.0.2.9", "Port": "514",
+            "EnableSecureConnection": "Disable", "LogSettings": {"Events": {}}}
+
+
 def made(api: FakeSophosApi) -> list[str]:
     return [rec["Name"] for tag in SYSLOG for rec in api.records.get(tag, [])]
 
@@ -199,6 +205,75 @@ async def test_syslog_is_off_by_default(
     assert not made(xml_api)
     assert "syslog_enabled" not in entry.options
     assert "syslog_server" not in entry.data["account"]
+
+
+@pytest.mark.parametrize("transport", ["udp", "tls"])
+async def test_the_preview_shows_what_is_written(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, transport: str
+) -> None:
+    """Nothing is written before it is confirmed, and then just that (#252)."""
+    xml_api.records["SyslogServers"] = [other_server("homeassistant")]
+    before = names(xml_api)
+    result = await next_page(hass, await login(hass), syslog_scope(transport), confirm=False)
+    assert result["step_id"] == ("preview_syslog_tls" if transport == "tls" else "preview_syslog")
+    assert result["description_placeholders"] == {
+        "name": "HomeAssistant_2", "address": HERE, "port": str(PORT),
+    }
+    assert not [op for op, _ in xml_api.requests if op != "get"]
+
+    # Back to the choices, which are still there.
+    result = await next_page(hass, result, {"next_step_id": "scope"})
+    details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
+    shown = {str(k): k.description["suggested_value"] for k in details.schema.schema}
+    assert (shown["syslog_port"], shown["syslog_transport"]) == (PORT, transport)
+    assert names(xml_api) == before
+
+    result = await next_page(hass, result, syslog_scope(transport))
+    assert result["step_id"] == "done"
+    assert made(xml_api)[:2] == ["homeassistant", "HomeAssistant_2"]
+    await close(hass, result)
+    assert names(xml_api) == before
+
+
+async def test_a_name_taken_after_the_preview(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """Never another name than the one shown; the next try shows the new one."""
+    result = await next_page(hass, await login(hass), syslog_scope(), confirm=False)
+    xml_api.records["SyslogServers"] = [other_server("HomeAssistant")]
+    result = await next_page(hass, result, {"next_step_id": "write"})
+    assert result["step_id"] == "syslog_missing"
+    assert "'HomeAssistant'" in result["description_placeholders"]["error"]
+    assert xml_api.count("set", "SyslogServers") == 0
+    again = {"next": "retry", "syslog_transport": "udp", "syslog_port": PORT}
+    result = await next_page(hass, result, again, confirm=False)
+    assert result["description_placeholders"]["name"] == "HomeAssistant_2"
+    result = await next_page(hass, result, {"next_step_id": "syslog_missing"})
+    assert result["step_id"] == "syslog_missing"
+    result = await next_page(hass, result, again)
+    assert result["step_id"] == "done"
+    await close(hass, result)
+
+
+async def test_the_syslog_servers_cannot_be_read(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """No preview, no writing; the page stays."""
+    result = await login(hass)
+    xml_api.broken_gets = {"SyslogServers"}
+    result = await next_page(hass, result, syslog_scope())
+    assert (result["step_id"], result["errors"]) == ("scope", {"base": "cannot_connect"})
+    assert not [op for op, _ in xml_api.requests if op != "get"]
+    xml_api.broken_gets = set()
+    xml_api.send_syslog = None
+    result = await next_page(hass, result, syslog_scope())
+    xml_api.broken_gets = {"SyslogServers"}
+    again = {"next": "retry", "syslog_transport": "udp", "syslog_port": PORT}
+    result = await next_page(hass, result, again)
+    assert result["step_id"] == "syslog_missing"
+    assert "no line arrived" not in result["description_placeholders"]["error"]
+    xml_api.broken_gets = set()
+    await close(hass, result)
 
 
 @pytest.mark.parametrize("transport", ["udp", "tls"])
@@ -513,7 +588,8 @@ async def test_a_retry_removes_what_the_first_try_left(
     xml_api.reject_removes = set()
     result = await next_page(hass, result, {**RETRY, "syslog_port": PORT})
     assert result["step_id"] == "done"
-    assert made(xml_api) == ["HomeAssistant"]
+    # The name of the preview: the first one was still taken then.
+    assert made(xml_api) == ["HomeAssistant_2"]
     entry = (await next_page(hass, result, {}))["result"]
     await past_the_handover(hass)
     assert not leftovers(hass)

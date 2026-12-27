@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Ajouter ce serveur syslog ?",
+        "description": "En plus du compte, Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n\nVos autres serveurs syslog restent tels quels. Un serveur issu d'une configuration précédente de cette intégration est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci.",
+        "menu_options": {
+          "write": "Écrire ceci sur le pare-feu",
+          "scope": "Retour aux choix",
+          "scope_existing": "Retour aux choix",
+          "syslog_missing": "Retour aux choix"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Ajouter ce serveur syslog ?",
+        "description": "En plus du compte, Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par TLS (chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n- Autorité de certification `HomeAssistant_syslog_…` sous **Certificates > Certificate authorities**, créée uniquement pour ce serveur\n\nVos autres serveurs syslog restent tels quels. Un serveur issu d'une configuration précédente de cette intégration est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci.",
+        "menu_options": {
+          "write": "Écrire ceci sur le pare-feu",
+          "scope": "Retour aux choix",
+          "scope_existing": "Retour aux choix",
+          "syslog_missing": "Retour aux choix"
+        }
+      },
       "refused": {
         "title": "Le compte n'a pas pu être créé",
         "description": "Le pare-feu a répondu :\n\n{error}\n\nHome Assistant a annulé ce qu'il avait créé. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique.",

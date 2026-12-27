@@ -211,8 +211,35 @@ class SyslogPlan:
 
     transport: str
     port: int
+    #: Its name on the firewall, as the preview showed it.
+    name: str
     #: The server of an earlier setup: it goes once the new one is in use.
     replaces: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SyslogServer:
+    """What tells whether a syslog server on the firewall sends to us."""
+
+    name: str
+    address: str
+    port: str
+    secure: bool
+
+
+def kept_server(
+    plan: SyslogPlan, address: str, servers: Collection[SyslogServer]
+) -> SyslogServer | None:
+    """Our own server of an earlier setup, if it is just what is wanted.
+
+    A second one would send every line twice, and its first line could not be
+    told from this one's. Over TLS there is always a new one, because the
+    certificate is new.
+    """
+    if plan.transport != SYSLOG_UDP or plan.replaces is None:
+        return None
+    wanted = SyslogServer(plan.replaces, address, str(plan.port), secure=False)
+    return next((server for server in servers if server == wanted), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -657,6 +684,25 @@ async def survey(client: SophosAdminClient, address: str | None) -> Survey:
     )
 
 
+async def syslog_servers(client: SophosAdminClient) -> tuple[SyslogServer, ...]:
+    """The syslog servers on the firewall."""
+    _, records = await client.get_many(XML_TAG_SYSLOG_SERVER)
+    return tuple(
+        SyslogServer(
+            (record.findtext("Name") or "").strip(),
+            (record.findtext("ServerAddress") or "").strip(),
+            (record.findtext("Port") or "").strip(),
+            _is_on(record.findtext("EnableSecureConnection")),
+        )
+        for record in records[XML_TAG_SYSLOG_SERVER]
+    )
+
+
+def syslog_server_name(servers: Collection[SyslogServer]) -> str:
+    """A name none of them has."""
+    return free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
+
+
 async def zone_without_snmp(client: SophosAdminClient, address: str | None) -> str | None:
     """The zone Home Assistant is in, if it does not allow SNMP; else None."""
     _, records = await client.get_many(XML_TAG_ZONE, XML_TAG_INTERFACE, XML_TAG_VLAN)
@@ -1027,29 +1073,24 @@ class Provisioner:
         self, plan: SyslogPlan, certificate: dict[str, str] | None
     ) -> None:
         outcome = self.outcome
-        _, records = await self._admin.get_many(XML_TAG_SYSLOG_SERVER)
-        taken = _names(records[XML_TAG_SYSLOG_SERVER])
-        for record in records[XML_TAG_SYSLOG_SERVER]:
-            name = (record.findtext("Name") or "").strip()
-            if (
-                (record.findtext("ServerAddress") or "").strip(),
-                (record.findtext("Port") or "").strip(),
-            ) != (self.plan.address, str(plan.port)):
-                continue
-            secure = _is_on(record.findtext("EnableSecureConnection"))
-            if name == plan.replaces and plan.transport == SYSLOG_UDP and not secure:
-                # Ours, and just what is wanted: a second one would send every
-                # line twice, and its first line could not be told from this
-                # one's. The line that has to come is this one's then.
-                outcome.syslog_server = name
-                return
-            if name != plan.replaces:
+        servers = await syslog_servers(self._admin)
+        if (kept := kept_server(plan, self.plan.address, servers)) is not None:
+            # The line that has to come is this one's.
+            outcome.syslog_server = kept.name
+            return
+        for server in servers:
+            if server.name != plan.replaces and (server.address, server.port) == (
+                self.plan.address, str(plan.port)
+            ):
                 # Two would send every line twice, and its first line would
                 # be taken for one of ours.
                 raise SophosAPIError(
-                    f"the syslog server {name!r} on the firewall already sends to "
+                    f"the syslog server {server.name!r} on the firewall already sends to "
                     f"{self.plan.address}, port {plan.port}"
                 )
+        if plan.name.casefold() in {server.name.casefold() for server in servers}:
+            # Only what the user saw is written; another try shows another name.
+            raise SophosAPIError(f"the firewall has a syslog server {plan.name!r} by now")
         if certificate is not None:
             # First, or the firewall would refuse Home Assistant's certificate
             # and try again only 45 minutes later.
@@ -1063,7 +1104,7 @@ class Provisioner:
             except SophosWriteError as err:
                 await self._forget_refused_authority(authority, err)
                 raise
-        outcome.syslog_server = free_name(SYSLOG_SERVER_NAME, taken, "_")
+        outcome.syslog_server = plan.name
         await self._add(
             XML_TAG_SYSLOG_SERVER, outcome.syslog_server,
             _syslog_body(outcome.syslog_server, self.plan.address, plan),

@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Diesen Syslog-Server anlegen?",
+        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
+        "menu_options": {
+          "write": "Auf die Firewall schreiben",
+          "scope": "Zurück zur Auswahl",
+          "scope_existing": "Zurück zur Auswahl",
+          "syslog_missing": "Zurück zur Auswahl"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Diesen Syslog-Server anlegen?",
+        "description": "Home Assistant legt zusätzlich zum Konto auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Zertifizierungsstelle `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, nur für diesen Server erstellt\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Ein Server aus einer früheren Einrichtung dieser Integration wird ersetzt. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder.",
+        "menu_options": {
+          "write": "Auf die Firewall schreiben",
+          "scope": "Zurück zur Auswahl",
+          "scope_existing": "Zurück zur Auswahl",
+          "syslog_missing": "Zurück zur Auswahl"
+        }
+      },
       "refused": {
         "title": "Das Konto konnte nicht angelegt werden",
         "description": "Die Firewall hat geantwortet:\n\n{error}\n\nHome Assistant hat das bereits Angelegte zurückgenommen. Ließ sich etwas nicht entfernen, nennt es eine Meldung unter **Einstellungen > Reparaturen**.",

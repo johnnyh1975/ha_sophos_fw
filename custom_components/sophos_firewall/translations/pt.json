@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Adicionar este servidor syslog?",
+        "description": "Além da conta, o Home Assistant adiciona isto na firewall:\n\n- Servidor syslog `{name}` em **System services > Log settings**\n- Envia para `{address}`, porta {port}, por UDP (não cifrado)\n- Recebe apenas os **Admin events**; todos os outros tipos de registo ficam desligados\n- Facility `DAEMON`, gravidade `Information`, formato `Standard syslog protocol`\n\nOs seus outros servidores syslog ficam como estão. Um servidor de uma configuração anterior desta integração é substituído. Se remover a integração juntamente com a sua conta, o Home Assistant remove também isto.",
+        "menu_options": {
+          "write": "Escrever isto na firewall",
+          "scope": "Voltar às opções",
+          "scope_existing": "Voltar às opções",
+          "syslog_missing": "Voltar às opções"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Adicionar este servidor syslog?",
+        "description": "Além da conta, o Home Assistant adiciona isto na firewall:\n\n- Servidor syslog `{name}` em **System services > Log settings**\n- Envia para `{address}`, porta {port}, por TLS (cifrado)\n- Recebe apenas os **Admin events**; todos os outros tipos de registo ficam desligados\n- Facility `DAEMON`, gravidade `Information`, formato `Standard syslog protocol`\n- Autoridade de certificação `HomeAssistant_syslog_…` em **Certificates > Certificate authorities**, criada só para este servidor\n\nOs seus outros servidores syslog ficam como estão. Um servidor de uma configuração anterior desta integração é substituído. Se remover a integração juntamente com a sua conta, o Home Assistant remove também isto.",
+        "menu_options": {
+          "write": "Escrever isto na firewall",
+          "scope": "Voltar às opções",
+          "scope_existing": "Voltar às opções",
+          "syslog_missing": "Voltar às opções"
+        }
+      },
       "refused": {
         "title": "Não foi possível criar a conta",
         "description": "A firewall respondeu:\n\n{error}\n\nO Home Assistant desfez o que tinha criado. Se algo não pôde ser removido, uma mensagem em **Definições > Reparações** indica-o.",

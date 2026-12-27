@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Aggiungere questo server syslog?",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite UDP (non cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n\nGli altri tuoi server syslog restano come sono. Un server di una configurazione precedente di questa integrazione viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "menu_options": {
+          "write": "Scrivi sul firewall",
+          "scope": "Torna alle scelte",
+          "scope_existing": "Torna alle scelte",
+          "syslog_missing": "Torna alle scelte"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Aggiungere questo server syslog?",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite TLS (cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n- Autorità di certificazione `HomeAssistant_syslog_…` in **Certificates > Certificate authorities**, creata solo per questo server\n\nGli altri tuoi server syslog restano come sono. Un server di una configurazione precedente di questa integrazione viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "menu_options": {
+          "write": "Scrivi sul firewall",
+          "scope": "Torna alle scelte",
+          "scope_existing": "Torna alle scelte",
+          "syslog_missing": "Torna alle scelte"
+        }
+      },
       "refused": {
         "title": "Non è stato possibile creare l'account",
         "description": "Il firewall ha risposto:\n\n{error}\n\nHome Assistant ha annullato ciò che aveva creato. Se qualcosa non è stato rimosso, lo indica un messaggio in **Impostazioni > Riparazioni**.",

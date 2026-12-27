@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Add this syslog server?",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "menu_options": {
+          "write": "Write this to the firewall",
+          "scope": "Back to the choices",
+          "scope_existing": "Back to the choices",
+          "syslog_missing": "Back to the choices"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Add this syslog server?",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "menu_options": {
+          "write": "Write this to the firewall",
+          "scope": "Back to the choices",
+          "scope_existing": "Back to the choices",
+          "syslog_missing": "Back to the choices"
+        }
+      },
       "refused": {
         "title": "The account could not be created",
         "description": "The firewall answered:\n\n{error}\n\nHome Assistant has taken back what it had created. If something could not be removed, a message under **Settings > Repairs** names it.",

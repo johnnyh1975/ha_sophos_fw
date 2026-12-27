@@ -162,6 +162,26 @@
           }
         }
       },
+      "preview_syslog": {
+        "title": "Deze syslogserver toevoegen?",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Een server van een eerdere installatie van deze integratie wordt vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Deze syslogserver toevoegen?",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Een server van een eerdere installatie van deze integratie wordt vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes"
+        }
+      },
       "refused": {
         "title": "Het account kon niet worden aangemaakt",
         "description": "De firewall antwoordde:\n\n{error}\n\nHome Assistant heeft ongedaan gemaakt wat het had aangemaakt. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het.",
