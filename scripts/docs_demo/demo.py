@@ -199,6 +199,7 @@ def shots(demo: Path, chrome: str) -> None:
             await page.wait_for_timeout(3000)
             await options(page)
             await page.get_by_text("Syslog", exact=True).click()
+            await page.get_by_text("Only in Home Assistant").click()
             await page.get_by_text("Receive syslog").wait_for()
             await dialog(page, "options_syslog")
             await page.keyboard.press("Escape")

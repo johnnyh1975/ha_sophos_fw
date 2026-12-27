@@ -326,7 +326,8 @@ wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them. An account Home Assistant created shows entities only for
 what it may change; add more under
-[*Reconfigure*](#change-the-connection-or-the-account).
+[*Reconfigure*](#change-the-connection-or-the-account). If that account may only
+read, the page leads there itself.
 
 **Backup now** ⚗️ is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
@@ -570,12 +571,16 @@ the firewall's device:
 <img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later the same page under *⋮ → Reconfigure*. Home Assistant adds the syslog
-server on the firewall itself.
+later *Configure → Syslog → On the firewall and in Home Assistant*. It asks once
+for an administrator, shows what it will write and changes both sides together:
+a new server replaces the one Home Assistant made before. With it, Home
+Assistant's account is made anew, as under *⋮ → Reconfigure*. Log types you
+ticked yourself on the replaced server are gone then. Changes from other option
+pages are saved first.
 
 **By hand:**
 
-1. *Configure → Syslog*: turn on *Receive syslog* and choose transport and port.
+1. *Configure → Syslog → Only in Home Assistant*: turn on *Receive syslog* and choose transport and port.
    Then *Save and close*.
 2. On the firewall, under **System services → Log settings**, add a syslog
    server with Home Assistant's IP address, that port and the format **Standard
@@ -601,11 +606,13 @@ as the sender: lines from any other address are ignored. If the firewall sends
 from another address than the one you set up, enter it under *Firewall's sender
 address*.
 
-Home Assistant does not store the lines. If you change the port here, change it
-on the firewall as well.
+Home Assistant does not store the lines. If you change the port under *Only in
+Home Assistant*, change it on the firewall as well. Turning syslog off is there
+too, and leaves the server on the firewall.
 
 ⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
-script. The setup itself has only run against the simulated firewall, and of the
+script. The setup itself has added it over TLS on one firewall (22.0.3); over
+UDP, and the change from the options, only on the simulated one. Of the
 failed sign-ins only one over the API has been seen as a real line.
 
 ### NetFlow
@@ -615,7 +622,8 @@ far, Home Assistant only shows whether it arrives**, in the sensor *NetFlow
 reception*. It does not evaluate or store the connections. Off by default.
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
-later the same page under *⋮ → Reconfigure*.
+later *Configure → NetFlow → On the firewall and in Home Assistant*, which works
+as for [syslog](#syslog).
 
 The firewall keeps all its NetFlow servers in one list, five at most. Home
 Assistant writes the whole list, with your other servers unchanged, and only if
@@ -624,7 +632,7 @@ console meanwhile: a change saved in between would be overwritten.
 
 **By hand:**
 
-1. *Configure → NetFlow*: turn on *Receive NetFlow* and choose the port, 2055 by
+1. *Configure → NetFlow → Only in Home Assistant*: turn on *Receive NetFlow* and choose the port, 2055 by
    default. It must differ from the syslog port. Then *Save and close*.
 2. On the firewall, under **Administration → NetFlow configuration**, add a
    server with Home Assistant's IP address and that port.
@@ -638,8 +646,8 @@ firewall sends from another address than the one you set up, enter it under
 *Firewall's sender address*.
 
 ⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
-script, and NetFlow v5 arrived afterwards. The setup itself has only run against
-the simulated firewall.
+script, and NetFlow v5 arrived afterwards. The setup itself has added it on one
+firewall (22.0.3); the change from the options only on the simulated one.
 
 ### Change the connection or the account
 
