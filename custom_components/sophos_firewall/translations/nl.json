@@ -472,44 +472,44 @@
       "init": {
         "title": "Opties",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
-          "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
-          "save": "Past alle hier gemaakte wijzigingen toe; als er iets is gewijzigd, herlaadt de integratie één keer."
+          "save": "Nog niets gewijzigd: sluit alleen."
         }
       },
       "unsaved": {
         "title": "Opties: niet-opgeslagen wijzigingen",
-        "description": "Je wijzigingen blijven hier bewaard tot je **Opslaan en sluiten** kiest. Als je dit venster sluit, gaan ze verloren.",
+        "description": "Nog niet opgeslagen: **{pages}**. Je wijzigingen blijven hier bewaard tot je **Opslaan en sluiten** kiest. Als je dit venster sluit, gaan ze verloren.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Wijzigingen toestaan",
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
         "menu_option_descriptions": {
-          "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "write_access": "Schakelaars en acties die de firewall wijzigen.",
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
+          "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",

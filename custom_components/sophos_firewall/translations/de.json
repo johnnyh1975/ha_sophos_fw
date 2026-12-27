@@ -472,44 +472,44 @@
       "init": {
         "title": "Optionen",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
-          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
           "netflow": "NetFlow der Firewall empfangen: zeigt, ob er ankommt.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
-          "save": "Übernimmt alle hier gemachten Änderungen; wurde etwas geändert, lädt die Integration einmal neu."
+          "save": "Noch nichts geändert: schließt nur."
         }
       },
       "unsaved": {
         "title": "Optionen: ungespeicherte Änderungen",
-        "description": "Die Änderungen bleiben hier erhalten, bis **Speichern und schließen** gewählt wird. Wird dieser Dialog geschlossen, gehen sie verloren.",
+        "description": "Noch nicht gespeichert: **{pages}**. Die Änderungen bleiben hier erhalten, bis **Speichern und schließen** gewählt wird. Wird dieser Dialog geschlossen, gehen sie verloren.",
         "menu_options": {
-          "snmp": "SNMP",
           "write_access": "Änderungen erlauben",
           "parental_control": "Jugendschutz",
           "data": "Daten und Intervalle",
+          "snmp": "SNMP",
           "syslog": "Syslog",
           "netflow": "NetFlow",
           "check": "Verbindung prüfen",
           "save": "Speichern und schließen"
         },
         "menu_option_descriptions": {
-          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "write_access": "Schalter und Aktionen, die die Firewall ändern.",
           "parental_control": "Die Sperrregel, und die Kinder und Geräte, die einen Schalter „Internetzugang“ bekommen. Braucht „Änderungen erlauben“.",
           "data": "Was von der Firewall gelesen wird, und wie oft.",
+          "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "syslog": "Syslog der Firewall empfangen: meldet fehlgeschlagene Anmeldungen von Administratoren.",
           "netflow": "NetFlow der Firewall empfangen: zeigt, ob er ankommt.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
