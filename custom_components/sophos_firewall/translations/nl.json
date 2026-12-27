@@ -342,11 +342,11 @@
       },
       "done": {
         "title": "Bevestig om af te ronden",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant alles wat het heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Bevestig om af te ronden, met hiaten",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant alles wat het heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
       },
       "admin_login": {
         "title": "Beheerderslogin",
@@ -447,7 +447,7 @@
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
       "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
-      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen.",
+      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig voor deze wijziging op de firewall.",
       "syslog_invalid_port": "Deze poort kan niet worden gebruikt.",
       "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
