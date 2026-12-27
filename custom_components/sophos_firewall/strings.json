@@ -398,7 +398,7 @@
           "data": "What is read from the firewall, and how often.",
           "snmp": "Version and credentials, or without SNMP.",
           "check": "Says what works and what is missing on the firewall. Changes nothing.",
-          "save": "Nothing is changed yet: just closes."
+          "save": "No changes yet: this only closes the dialog."
         }
       },
       "unsaved": {

@@ -398,7 +398,7 @@
           "data": "Was von der Firewall gelesen wird, und wie oft.",
           "snmp": "Version und Zugangsdaten, oder ohne SNMP.",
           "check": "Sagt, was funktioniert und was auf der Firewall fehlt. Ändert nichts.",
-          "save": "Noch nichts geändert: schließt nur."
+          "save": "Noch keine Änderungen: Das schließt nur den Dialog."
         }
       },
       "unsaved": {
