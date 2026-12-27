@@ -20,7 +20,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.data_entry_flow import section
@@ -54,9 +54,13 @@ from .const import (
     DEFAULT_SNMP_PROTOCOL_NEW,
     DOMAIN,
     SNMP_V3,
+    XML_MAX_CONCURRENT_REQUESTS,
+    XML_TAG_ADMIN_PROFILE,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
     XML_TAG_SNMP_AGENT,
+    XML_TAG_SNMP_USER,
+    XML_TAG_USER,
     XML_TAG_ZONE,
 )
 from .provisioning import (
@@ -72,6 +76,7 @@ from .provisioning import (
     Survey,
     survey,
 )
+from .request_slot import request_slot
 from .rights import WriteFunction
 from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient, SophosError
@@ -82,7 +87,9 @@ _LOGGER = logging.getLogger(__name__)
 #: may be closed for good, and the admin password is still in memory.
 FORGOTTEN_AFTER = 30 * 60
 
-ISSUE_SETUP_LEFTOVER = "setup_leftover"
+#: Texts of the notices about what is still on the firewall: from a setup
+#: that was given up, or from an account that is no longer used.
+LEFT_SETUP, LEFT_OLD = "setup_leftover", "account_leftover"
 
 MODE_VIEW, MODE_SWITCH = "view", "switch"
 WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN = "create", "no_snmp", "own_account", "admin"
@@ -110,13 +117,15 @@ def own_ipv4(host: str, port: int) -> str | None:
 class SetupWork:
     """The admin login of one dialog: its sessions, and what it created."""
 
-    def __init__(self, hass: HomeAssistant, connection: Mapping[str, Any]) -> None:
+    def __init__(
+        self, hass: HomeAssistant, connection: Mapping[str, Any], *, slot: asyncio.Semaphore
+    ) -> None:
         self._hass = hass
         self.connection = dict(connection)
         self._sessions = [self._session()]
         self.admin = SophosAdminClient(self._sessions[0], *self._login(
             connection[CONF_USERNAME], connection[CONF_PASSWORD]
-        ))
+        ), slot=slot)
         self.provisioner: Provisioner | None = None
 
     def _session(self) -> Any:
@@ -187,9 +196,49 @@ async def async_abandon(
         await work.close()
 
 
+def account_objects(account: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """What the setup made for this account, in the order it can be removed:
+    a profile in use stays on the firewall."""
+    objects = [
+        (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
+        (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
+        (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),
+    ]
+    return [(tag, name) for tag, name in objects if name]
+
+
+async def async_retire(
+    hass: HomeAssistant, work: SetupWork, objects: list[tuple[str, str]]
+) -> None:
+    """Remove an account that is no longer used; name what stays.
+
+    The SNMP agent and the zones stay as they are: other tools may use SNMP
+    by now.
+    """
+    left = []
+    try:
+        for tag, name in objects:
+            try:
+                await work.admin.remove(tag, name)
+            except SophosError as err:
+                _LOGGER.warning("Could not remove %s from the firewall: %s", tag, err)
+                left.append((tag, name))
+    finally:
+        await work.close()
+    async_report_leftover(hass, work.connection[CONF_HOST], left, LEFT_OLD)
+
+
+@callback
+def async_report_account_left(
+    hass: HomeAssistant, host: str, account: Mapping[str, Any]
+) -> None:
+    """The entry is deleted, its account is still on the firewall."""
+    async_report_leftover(hass, host, account_objects(account), LEFT_OLD)
+
+
 @callback
 def async_report_leftover(
-    hass: HomeAssistant, host: str, left: list[tuple[str, str]]
+    hass: HomeAssistant, host: str, left: list[tuple[str, str]], text: str = LEFT_SETUP
 ) -> None:
     """A repair notice naming what could not be removed, or none."""
     if not left:
@@ -201,9 +250,9 @@ def async_report_leftover(
     ir.async_create_issue(
         # Neither persistent nor named after the host: Home Assistant puts
         # both into every diagnostics download (see issues.py).
-        hass, DOMAIN, f"{ISSUE_SETUP_LEFTOVER}_{ulid_now()}",
+        hass, DOMAIN, f"{text}_{ulid_now()}",
         is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
-        translation_key=ISSUE_SETUP_LEFTOVER,
+        translation_key=text,
         translation_placeholders={
             "host": host,
             "objects": "\n".join(
@@ -237,6 +286,16 @@ class AccountSetupFlow(ConfigFlow):
 
     # ── What the flow has to add ──────────────────────────────────────────────
 
+    def _existing_entry(self) -> ConfigEntry | None:
+        """The entry that gets a new account, or None during the setup."""
+        raise NotImplementedError
+
+    async def _async_switch_account(
+        self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
+    ) -> ConfigFlowResult:
+        """Store the new account in the existing entry; closes ``work``."""
+        raise NotImplementedError
+
     async def _async_account_ready(
         self, data: dict[str, Any], options: dict[str, Any]
     ) -> ConfigFlowResult:
@@ -257,10 +316,19 @@ class AccountSetupFlow(ConfigFlow):
         """Run ``work`` on its own; return the task the dialog waits with."""
         self._task = self.hass.async_create_background_task(work, "sophos_firewall setup")
 
-        async def wait(task: asyncio.Task[Any]) -> None:
-            await asyncio.wait({task})
+        return self.hass.async_create_task(
+            self._wait(self._task), "sophos_firewall setup dialog"
+        )
 
-        return self.hass.async_create_task(wait(self._task), "sophos_firewall setup dialog")
+    @staticmethod
+    async def _wait(task: asyncio.Task[Any]) -> None:
+        await asyncio.wait({task})
+
+    def _slot(self) -> asyncio.Semaphore:
+        """One request at a time, also while the existing entry polls."""
+        if (entry := self._existing_entry()) is not None:
+            return request_slot(self.hass, entry)
+        return asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
 
     @callback
     def async_remove(self) -> None:
@@ -305,7 +373,7 @@ class AccountSetupFlow(ConfigFlow):
         """Start with a login that turned out to be a full administrator."""
         await self._async_discard_work()
         self._connection = connection
-        self._work = SetupWork(self.hass, connection)
+        self._work = SetupWork(self.hass, connection, slot=self._slot())
         self._address = await self.hass.async_add_executor_job(
             own_ipv4, connection[CONF_HOST], connection[CONF_PORT]
         )
@@ -358,11 +426,14 @@ class AccountSetupFlow(ConfigFlow):
         if seen is None or self._work is None:
             return self.async_abort(reason="setup_expired")
         errors: dict[str, str] = {}
+        existing = self._existing_entry()
         account = seen.free_name(ACCOUNT_NAME, seen.accounts, "-")
         profile = seen.free_name(PROFILE_NAME, seen.profiles, " ")
         snmp_user = seen.free_name(SNMP_USER_NAME, seen.snmp_users, "-")
         if user_input is not None:
-            way = user_input["other_ways"]["way"]
+            way = user_input["other_ways"]["way"] if existing is None else (
+                WAY_CREATE if user_input["snmp"] else WAY_NO_SNMP
+            )
             if way == WAY_ADMIN:
                 return await self.async_step_keep_login()
             if way == WAY_OWN:
@@ -383,27 +454,38 @@ class AccountSetupFlow(ConfigFlow):
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
                 ))
         return self.async_show_form(
-            step_id="scope",
+            step_id="scope" if existing is None else "scope_existing",
             data_schema=self.add_suggested_values_to_schema(self._scope_schema(seen), user_input),
             errors=errors,
             description_placeholders={
                 "account": account, "profile": profile, "snmp_user": snmp_user,
                 "zone": seen.zone or "–",
+                "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
             },
         )
 
-    def _scope_schema(self, seen: Survey) -> vol.Schema:
+    def _preselected(self, seen: Survey) -> tuple[str, dict[WriteFunction, bool], bool]:
+        """View or switch, the functions, and whether to set up SNMP."""
         there = {WriteFunction.WIRELESS: seen.has_wireless, WriteFunction.VPN: seen.has_vpn}
+        return MODE_VIEW, {f: there.get(f, True) for f in WriteFunction}, True
+
+    def _scope_schema(self, seen: Survey) -> vol.Schema:
+        mode, functions, snmp = self._preselected(seen)
+        existing = self._existing_entry() is not None
         fields: dict[vol.Marker, Any] = {
-            vol.Required("mode", default=MODE_VIEW): _choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
+            vol.Required("mode", default=mode): _choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
         }
+        if existing:
+            fields[vol.Required("snmp", default=snmp)] = bool
         if seen.zone_needs_snmp:
             # A change to something that is there: only with a tick of its own.
             fields[vol.Required("allow_zone", default=False)] = bool
         fields[vol.Required("details")] = section(vol.Schema({
-            **{vol.Required(f.value, default=there.get(f, True)): bool for f in WriteFunction},
+            **{vol.Required(f.value, default=on): bool for f, on in functions.items()},
             vol.Required("address", default=self._address or ""): str,
         }), {"collapsed": self._address is not None})
+        if existing:
+            return vol.Schema(fields)
         fields[vol.Required("other_ways")] = section(vol.Schema({
             vol.Required("way", default=WAY_CREATE): _choice(
                 (WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN), "setup_way"
@@ -486,12 +568,16 @@ class AccountSetupFlow(ConfigFlow):
         """Another try from the preview on."""
         return await self._async_look(self._connection)
 
+    def _after_refusal(self) -> list[str]:
+        # An existing entry has its account; another one goes under Reconfigure.
+        return ["look_again"] if self._existing_entry() else ["look_again", "own_account"]
+
     async def async_step_refused(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The firewall refused; nothing is left on it."""
         return self.async_show_menu(
-            step_id="refused", menu_options=["look_again", "own_account"],
+            step_id="refused", menu_options=self._after_refusal(),
             description_placeholders={"error": self._error},
         )
 
@@ -500,7 +586,7 @@ class AccountSetupFlow(ConfigFlow):
     ) -> ConfigFlowResult:
         """The new account can't log in, most likely another address."""
         return self.async_show_menu(
-            step_id="refused_login", menu_options=["look_again", "own_account"],
+            step_id="refused_login", menu_options=self._after_refusal(),
             description_placeholders={"address": self._address or "–"},
         )
 
@@ -603,8 +689,13 @@ class AccountSetupFlow(ConfigFlow):
             if self._survey is not None and self._survey.hostname:
                 data[CONF_FIREWALL_NAME] = self._survey.hostname
             # From here on it is not taken back any more.
+            options = _options(plan, outcome)
+            if self._existing_entry() is not None and self._work is not None:
+                self._stop_waiting()
+                work, self._work = self._work, None
+                return await self._async_switch_account(data, options, work)
             await self._async_discard_work()
-            return await self._async_account_ready(data, _options(plan, outcome))
+            return await self._async_account_ready(data, options)
         return self.async_show_form(
             step_id="done_rights" if outcome.missing else "done", data_schema=vol.Schema({}),
             description_placeholders={

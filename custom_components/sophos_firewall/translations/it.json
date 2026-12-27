@@ -83,6 +83,22 @@
         }
       },
       "reconfigure": {
+        "title": "Riconfigura",
+        "description": "Le entità e la loro cronologia vengono mantenute.",
+        "menu_options": {
+          "reconfigure_connection": "Modifica la connessione",
+          "new_account": "Fai creare a Home Assistant un proprio account",
+          "change_account": "Modifica ciò che Home Assistant può fare",
+          "remove_account": "Rimuovi l'integrazione e il suo account"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_connection": "Indirizzo, porta, certificato o un altro accesso.",
+          "new_account": "Con i soli diritti necessari. Chiede una volta un amministratore.",
+          "change_account": "Dà anche una nuova password all'account. Chiede una volta un amministratore.",
+          "remove_account": "Elimina questo firewall da Home Assistant e l'account dal firewall."
+        }
+      },
+      "reconfigure_connection": {
         "title": "Modifica connessione",
         "description": "Impostazioni di connessione del firewall, attualmente all'indirizzo {host}. Le entità e la loro cronologia vengono mantenute.",
         "data": {
@@ -177,6 +193,60 @@
       "done_rights": {
         "title": "Pronto, con lacune",
         "description": "Home Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}\n\nInvia per terminare. Se invece chiudi la finestra, Home Assistant rimuove tutto ciò che ha creato."
+      },
+      "admin_login": {
+        "title": "Accesso amministratore",
+        "description": "Inserisci un amministratore completo del firewall su {host}. Home Assistant usa questo accesso solo ora e non lo salva. Nella pagina successiva scegli che cosa può fare Home Assistant.",
+        "data": {
+          "username": "Nome utente",
+          "password": "Password"
+        }
+      },
+      "reauth_account": {
+        "title": "L'account va rinnovato",
+        "description": "Il firewall su {host} non accetta più l'account `{account}` creato da Home Assistant per sé. È stato modificato o eliminato lì, oppure Home Assistant ha un nuovo indirizzo.\n\nInserisci un amministratore completo. Home Assistant usa questo accesso solo ora e non lo salva. Crea un nuovo account e rimuove quello vecchio.",
+        "data": {
+          "username": "Nome utente",
+          "password": "Password"
+        }
+      },
+      "remove_account": {
+        "title": "Rimuovi l'integrazione e il suo account",
+        "description": "L'invio rimuove l'account `{account}`, il suo profilo amministratore e il suo utente SNMP dal firewall su {host}, poi questo firewall con tutte le sue entità da Home Assistant. L'operazione non si può annullare.\n\nIl servizio SNMP e le zone restano come sono. Inserisci un amministratore completo; l'accesso non viene salvato.",
+        "data": {
+          "username": "Nome utente",
+          "password": "Password"
+        }
+      },
+      "scope_existing": {
+        "title": "Che cosa può fare Home Assistant?",
+        "data": {
+          "mode": "Home Assistant può",
+          "allow_zone": "Consenti SNMP nella zona {zone}",
+          "snmp": "Crea anche un utente SNMPv3"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
+          "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è."
+        },
+        "sections": {
+          "details": {
+            "name": "Dettagli",
+            "description": "Gli interruttori contano solo se Home Assistant può anche comandare. Una funzione esclusa si può aggiungere in seguito con un accesso amministratore.",
+            "data": {
+              "rules": "Regole firewall e NAT, controllo parentale",
+              "objects": "Gruppi di host IP ed elenchi MAC",
+              "web_filter": "Filtro web e gruppi di URL",
+              "wireless": "Reti Wi-Fi",
+              "vpn": "Connessioni VPN",
+              "address": "Indirizzo IPv4 di questo Home Assistant"
+            },
+            "data_description": {
+              "address": "L'account e l'utente SNMP accettano solo questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall."
+            }
+          }
+        },
+        "description": "Home Assistant crea un nuovo account con i soli diritti necessari, lo verifica e poi lo usa al posto di `{old_account}`:\n\n- Account `{account}` con il profilo amministratore `{profile}`; può accedere solo dall'indirizzo di questo Home Assistant\n\nUn account creato in precedenza da Home Assistant viene poi rimosso. Ogni altro account resta sul firewall. Se qualcosa non riesce, non cambia nulla."
       }
     },
     "error": {
@@ -191,13 +261,15 @@
       "certificate_not_trusted": "Home Assistant non considera attendibile il certificato del firewall. Con il certificato autofirmato del firewall, disattiva «Verifica il certificato TLS».",
       "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "invalid_host": "Host non valido: inserire un indirizzo IP o un nome host, eventualmente con :porta.",
-      "address_needed": "Inserisci un indirizzo IPv4 in Dettagli, per esempio 192.0.2.10."
+      "address_needed": "Inserisci un indirizzo IPv4 in Dettagli, per esempio 192.0.2.10.",
+      "admin_needed": "Questo accesso non è di un amministratore completo. Ne serve uno per creare o rimuovere account."
     },
     "abort": {
       "already_configured": "Questo firewall è già configurato.",
       "reauth_successful": "Nuova autenticazione riuscita.",
       "reconfigure_successful": "Connessione aggiornata.",
-      "setup_expired": "La configurazione è rimasta aperta troppo a lungo, quindi Home Assistant ha rimosso l'account creato. Ricomincia."
+      "setup_expired": "La configurazione è rimasta aperta troppo a lungo, quindi Home Assistant ha rimosso l'account creato. Ricomincia.",
+      "account_removed": "Il firewall viene rimosso da Home Assistant. Se qualcosa non è stato rimosso dal firewall, lo indica un messaggio in Impostazioni > Riparazioni."
     },
     "create_entry": {
       "with_snmp": "Connesso a {name} con {snmp}.\n\nLe modifiche al firewall sono disattivate. Per consentirle, o per scegliere quali dati leggere e con quale frequenza, apri le opzioni dell'integrazione.",
@@ -209,7 +281,8 @@
       "create_account": "Creazione del profilo e dell'account. Il firewall può richiedere un minuto per ciascuno.",
       "check_account": "Accesso con il nuovo account e verifica dei suoi diritti.",
       "set_up_snmp": "Configurazione di SNMP e attesa della prima risposta.",
-      "undo": "Qualcosa non è riuscito. Annullamento di ciò che è stato creato."
+      "undo": "Qualcosa non è riuscito. Annullamento di ciò che è stato creato.",
+      "remove_account": "Rimozione dell'account dal firewall."
     }
   },
   "options": {
@@ -505,7 +578,8 @@
       "parental_list_empty": "Scegli almeno un dispositivo o digita un indirizzo MAC.",
       "parental_bad_mac": "Non è un indirizzo MAC: {mac}",
       "parental_still_blocked": "{names}: ancora bloccati dalla regola attuale. Accendi prima i loro interruttori «Accesso a internet»; altrimenti resterebbero offline senza interruttore.",
-      "parental_timer_running": "{names}: consentito solo per un po'. Termina prima questo toccando il suo interruttore Accesso a internet; altrimenti il blocco non tornerebbe mai."
+      "parental_timer_running": "{names}: consentito solo per un po'. Termina prima questo toccando il suo interruttore Accesso a internet; altrimenti il blocco non tornerebbe mai.",
+      "write_needs_rights": "L'account creato da Home Assistant può solo leggere. Per cambiarlo, apri il menu dell'integrazione, scegli «Riconfigura» e poi «Modifica ciò che Home Assistant può fare»."
     }
   },
   "entity": {
@@ -918,6 +992,14 @@
     "setup_leftover": {
       "title": "Residui della configurazione del Sophos Firewall",
       "description": "La configurazione del Sophos Firewall su {host} non è stata completata. Home Assistant non è riuscito ad annullare queste modifiche:\n\n{objects}\n\nRimuovile o ripristinale nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Poi ignora questo messaggio."
+    },
+    "full_admin": {
+      "title": "{title}: Home Assistant usa un amministratore completo",
+      "description": "L'accesso salvato per il Sophos Firewall su {host} può modificare tutto. A Home Assistant serve molto meno.\n\nPuò creare un proprio account con i soli diritti necessari: apri il menu dell'integrazione, scegli **Riconfigura** e poi **Fai creare a Home Assistant un proprio account**. Richiede qualche minuto; le entità e la loro cronologia vengono mantenute.\n\nPer mantenere l'amministratore, ignora questo messaggio."
+    },
+    "account_leftover": {
+      "title": "Sul Sophos Firewall c'è ancora un account che Home Assistant non usa più",
+      "description": "Home Assistant ha creato questi oggetti sul Sophos Firewall su {host} e non ne ha più bisogno:\n\n{objects}\n\nRimuovili nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Rimuovi l'account prima del suo profilo. Poi ignora questo messaggio."
     }
   },
   "services": {
