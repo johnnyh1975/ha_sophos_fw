@@ -164,9 +164,10 @@
       },
       "preview_syslog": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
         "menu_options": {
           "write": "Write this to the firewall",
+          "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
           "syslog_missing": "Back to the choices"
@@ -174,9 +175,10 @@
       },
       "preview_syslog_tls": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. A server from an earlier setup of this integration is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
         "menu_options": {
           "write": "Write this to the firewall",
+          "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
           "syslog_missing": "Back to the choices"
@@ -319,7 +321,8 @@
       "syslog_port_in_use": "Another program already uses this port.",
       "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
-      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name."
+      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
+      "servers_unreadable": "The firewall answers, but its list of syslog or NetFlow servers could not be read without doubt, so nothing was written. Try again, or go on without them. The Home Assistant log has the details."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",

@@ -164,9 +164,10 @@
       },
       "preview_syslog": {
         "title": "Deze syslogserver toevoegen?",
-        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Een server van een eerdere installatie van deze integratie wordt vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
+          "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
           "syslog_missing": "Terug naar de keuzes"
@@ -174,9 +175,10 @@
       },
       "preview_syslog_tls": {
         "title": "Deze syslogserver toevoegen?",
-        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Een server van een eerdere installatie van deze integratie wordt vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
+          "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
           "syslog_missing": "Terug naar de keuzes"
@@ -319,7 +321,8 @@
       "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
-      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam."
+      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
+      "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",

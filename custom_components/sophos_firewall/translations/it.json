@@ -164,9 +164,10 @@
       },
       "preview_syslog": {
         "title": "Aggiungere questo server syslog?",
-        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite UDP (non cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n\nGli altri tuoi server syslog restano come sono. Un server di una configurazione precedente di questa integrazione viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite UDP (non cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n\nGli altri tuoi server syslog restano come sono. Se modifichi un account esistente, il suo server precedente viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
         "menu_options": {
           "write": "Scrivi sul firewall",
+          "preview_netflow": "Continua con NetFlow",
           "scope": "Torna alle scelte",
           "scope_existing": "Torna alle scelte",
           "syslog_missing": "Torna alle scelte"
@@ -174,9 +175,10 @@
       },
       "preview_syslog_tls": {
         "title": "Aggiungere questo server syslog?",
-        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite TLS (cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n- Autorità di certificazione `HomeAssistant_syslog_…` in **Certificates > Certificate authorities**, creata solo per questo server\n\nGli altri tuoi server syslog restano come sono. Un server di una configurazione precedente di questa integrazione viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite TLS (cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n- Autorità di certificazione `HomeAssistant_syslog_…` in **Certificates > Certificate authorities**, creata solo per questo server\n\nGli altri tuoi server syslog restano come sono. Se modifichi un account esistente, il suo server precedente viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
         "menu_options": {
           "write": "Scrivi sul firewall",
+          "preview_netflow": "Continua con NetFlow",
           "scope": "Torna alle scelte",
           "scope_existing": "Torna alle scelte",
           "syslog_missing": "Torna alle scelte"
@@ -319,7 +321,8 @@
       "syslog_port_in_use": "Un altro programma usa già questa porta.",
       "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",
       "syslog_port_used_by_other": "Un'altra integrazione è già in ascolto su questa porta con altre impostazioni.",
-      "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host."
+      "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host.",
+      "servers_unreadable": "Il firewall risponde, ma il suo elenco di server syslog o NetFlow non si è potuto leggere senza dubbi, quindi non è stato scritto nulla. Riprova o continua senza. I dettagli sono nel registro di Home Assistant."
     },
     "abort": {
       "already_configured": "Questo firewall è già configurato.",

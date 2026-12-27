@@ -108,7 +108,7 @@ from .setup_journal import (
     async_raise_leftovers,
 )
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient, SophosError
+from .sophos_client import SophosClient, SophosConnectionError, SophosError
 from .syslog_receiver import (
     FirstLine,
     async_end_keeping,
@@ -652,8 +652,13 @@ class AccountSetupFlow(ConfigFlow):
                     syslog, kept = await self._async_syslog_plan(address, details)
                 except SophosError as err:
                     _LOGGER.warning("The syslog servers could not be read: %s", err)
-                    errors["base"] = "cannot_connect"
+                    errors["base"] = (
+                        "cannot_connect" if isinstance(err, SophosConnectionError)
+                        else "servers_unreadable"
+                    )
                 else:
+                    if (page := self._gone_on()) is not None:
+                        return await page
                     self._plan = replace(plan, syslog=syslog)
                     if kept:  # nothing to write for it
                         return await self.async_step_write()
@@ -683,6 +688,15 @@ class AccountSetupFlow(ConfigFlow):
     def _scope_step(self) -> str:
         return "scope" if self._existing_entry() is None else "scope_existing"
 
+    def _gone_on(self) -> Coroutine[Any, Any, ConfigFlowResult] | None:
+        """The page to show instead, if the dialog was sent twice and the other
+        one is already creating things."""
+        if self._waiter is not None:
+            return self.async_step_create()
+        if self._finished() is not None:
+            return self.async_step_result()
+        return None
+
     async def _async_syslog_plan(
         self, address: str, entered: Mapping[str, Any]
     ) -> tuple[SyslogPlan, bool]:
@@ -697,7 +711,8 @@ class AccountSetupFlow(ConfigFlow):
             syslog_server_name(servers),
             replaces=account.get(CONF_ACCOUNT_SYSLOG_SERVER),
         )
-        return plan, kept_server(plan, address, servers) is not None
+        keeps = kept_server(plan, address, servers) is not None
+        return replace(plan, keeps=keeps), keeps
 
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
@@ -759,6 +774,8 @@ class AccountSetupFlow(ConfigFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The preview is confirmed, or there is nothing it would add."""
+        if self._waiter is not None:  # sent twice
+            return await self.async_step_create()
         plan, self._plan = self._plan, None
         if plan is None or self._work is None:
             return self.async_abort(reason="setup_expired")
@@ -939,6 +956,8 @@ class AccountSetupFlow(ConfigFlow):
                 _LOGGER.warning("The syslog servers could not be read: %s", err)
                 provisioner.outcome.syslog_error = str(err)
             else:
+                if self._waiter is not None:  # sent twice
+                    return await self.async_step_create()
                 self._plan = replace(provisioner.plan, syslog=syslog)
                 if kept or syslog == provisioner.plan.syslog:  # already seen
                     return await self.async_step_write()

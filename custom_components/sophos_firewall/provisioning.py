@@ -215,6 +215,8 @@ class SyslogPlan:
     name: str
     #: The server of an earlier setup: it goes once the new one is in use.
     replaces: str | None = None
+    #: Or it stays, because it is just what is wanted; then nothing is written.
+    keeps: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1078,6 +1080,10 @@ class Provisioner:
             # The line that has to come is this one's.
             outcome.syslog_server = kept.name
             return
+        if plan.keeps:
+            raise SophosAPIError(
+                f"the syslog server {plan.replaces!r} on the firewall is not as it was"
+            )
         for server in servers:
             if server.name != plan.replaces and (server.address, server.port) == (
                 self.plan.address, str(plan.port)
