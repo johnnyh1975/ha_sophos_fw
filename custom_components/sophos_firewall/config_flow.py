@@ -663,6 +663,8 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             return await super()._async_keep_login()
         async with self._slot(self._connection):
             errors, hostname = await async_connect_and_read_hostname(self.hass, self._connection)
+        if self._gone:
+            return self.async_abort(reason="setup_expired")
         if errors:
             return self._async_show_user(self._without_password(), errors)
         self._title = hostname or self._connection[CONF_HOST]
