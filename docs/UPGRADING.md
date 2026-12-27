@@ -32,10 +32,9 @@ Release notes, with everything that changed in each version:
 **An account of its own.** *Applies to:* a full administrator as the stored
 login.
 
-- A repair notice says that Home Assistant needs far less. It can create its own
-  account, with only the needed rights: *⋮ → Reconfigure → Let Home Assistant
-  create its own account*. Or ignore the notice and keep the administrator.
-  Entities, history and automations stay the same either way
+- Home Assistant can create its own account with only the needed rights:
+  *⋮ → Reconfigure → Let Home Assistant create its own account*. Or keep the
+  administrator. Entities, history and automations stay the same either way
   ([#233](https://github.com/johnnyh1975/ha_sophos_fw/issues/233)).
 - Afterwards, change the password of the old administrator if it was used only
   by you and Home Assistant: a Home Assistant backup may still hold it.
@@ -51,6 +50,14 @@ firewall's device. It starts a backup with the settings stored on the firewall.
 
 **NetFlow.** Nothing to do; off until you turn it on. So far it only shows whether
 it arrives ([NetFlow](USER_GUIDE.md#netflow)).
+
+**Going back to 1.5.0.** *Applies to:* an account Home Assistant created.
+
+- Use *⋮ → Reconfigure → Remove the integration and its account* first, while 1.6.0
+  still runs. 1.5.0 works with that account, but can't remove it, its profile, its
+  SNMP user or the syslog and NetFlow servers from the firewall.
+- 1.5.0 doesn't know the new secrets: with syslog over TLS, a diagnostics file made
+  with it contains the private key of Home Assistant's syslog port. Don't share one.
 
 ---
 

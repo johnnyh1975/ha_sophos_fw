@@ -152,7 +152,8 @@ what it will create:
   need the SNMPv3 user.
 - **Details:** for *View and switch*, what Home Assistant may change, one by one,
   and the only IPv4 address the account may log in from. In a container or behind
-  another router, enter the address the firewall sees.
+  another router, enter the address the firewall sees. Starting a backup of the
+  firewall is not ticked: it takes a tick of its own.
 - **Report failed sign-ins of administrators (syslog)** adds a syslog server on
   the firewall that sends its admin events to Home Assistant. Off by default.
   UDP or TLS and the port are under *Details*. What it brings:
@@ -937,11 +938,6 @@ entities that need them are unavailable, everything else works. Set these areas
 to **Read-only** under **Profiles > Device access** (**Read-write** to switch
 things), or switch off their polling in the options. The notice disappears once
 every poll has succeeded; reloading the integration checks at once.
-
-**Repair notice "Home Assistant uses a full administrator"**
-The stored login may change everything on the firewall. Home Assistant can create
-its own account with far less: *⋮ → Reconfigure → Let Home Assistant create its
-own account*. To keep the administrator, ignore the notice.
 
 **"The new account cannot log in" during the setup**
 The firewall created the account but refused its login. Most likely it sees Home
