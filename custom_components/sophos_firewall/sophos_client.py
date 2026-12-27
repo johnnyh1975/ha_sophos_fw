@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -47,7 +48,6 @@ from .const import (
     WRITE_READBACK_ATTEMPTS,
     WRITE_READBACK_INTERVAL,
     XML_WRITE_TIMEOUT,
-    PROFILE_AREAS,
     XML_API_PATH,
     XML_MAX_CONCURRENT_REQUESTS,
     XML_TAG_ADMIN,
@@ -76,6 +76,7 @@ from .models import (
     WirelessNetwork,
 )
 from .nat import classify_nat_rule
+from .rights import READ_AREA_OF_TAG, read_label, write_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -170,7 +171,7 @@ class SophosPermissionError(SophosAPIError):
     """
 
     def __init__(self, tag: str, code: str) -> None:
-        self.area = PROFILE_AREAS.get(tag, tag)
+        self.area = read_label(tag)
         super().__init__(
             f"The account may not read {tag} (code {code}); its admin profile on the"
             f" firewall needs at least read-only for {self.area!r}"
@@ -187,11 +188,17 @@ class SophosWriteError(SophosAPIError):
     Codes (SFOS API documentation, "Status Code and Description"): 502 same
     name exists, 522-525 maximum limit reached, 526 record does not exist,
     528 default entity not editable, 599 no privilege.
+
+    ``area`` is set for 599: the area of the admin profile that has to be
+    "Read-write" for this change (#233).
     """
 
-    def __init__(self, message: str, code: str | None = None) -> None:
+    def __init__(
+        self, message: str, code: str | None = None, area: str | None = None
+    ) -> None:
         super().__init__(message)
         self.code = code
+        self.area = area
 
 
 # ── XML → dict helpers ────────────────────────────────────────────────────────
@@ -620,7 +627,7 @@ class SophosClient:
         (XML_MAX_CONCURRENT_REQUESTS) and how long the firewall took.
         ``slot_held``: the caller already holds the request slot (a read and
         the write that depends on it must not let other requests in between).
-        ``write``: a <Set>; it gets the longer XML_WRITE_TIMEOUT.
+        ``write``: a <Set>, or the setup's big reads: XML_WRITE_TIMEOUT.
         """
         queued = time.monotonic()
         started: float | None = None
@@ -753,6 +760,28 @@ class SophosClient:
         root = await self._post(self._request(), label="login")
         return root.get("APIVersion", "unknown")
 
+    async def check_rights(self) -> tuple[dict[str, int], tuple[str, ...]]:
+        """(records per readable type, labels of the areas that are closed).
+
+        Asks for every type the integration reads that needs a right. Up to
+        seven types per request were measured (SFOS 22.0.3 and 22.0.1 MR-1).
+        """
+        found: dict[str, int] = {}
+        closed: dict[str, None] = {}
+        for tags in itertools.batched(READ_AREA_OF_TAG, 7):
+            root = await self._post(
+                self._request(f"<Get>{''.join(f'<{tag}/>' for tag in tags)}</Get>"),
+                label="Get of all types", write=True,
+            )
+            for tag in tags:
+                try:
+                    _check_permission(root, tag)
+                except SophosPermissionError as err:
+                    closed[err.area] = None
+                    continue
+                found[tag] = sum(not _is_status_only(elem) for elem in root.findall(tag))
+        return found, tuple(closed)
+
     # ── Data fetch methods ────────────────────────────────────────────────────
 
     async def get_interfaces(self) -> dict[str, Interface]:
@@ -821,6 +850,13 @@ class SophosClient:
         if not _is_success(code):
             params = " ".join(p.text or "" for p in root.iter("Params")).strip()
             detail = f"{status_el.text or ''} {params}".strip()
+            if code == _NO_PRIVILEGE_CODE:
+                # "Not having privilege to add/modify configuration.", sent in
+                # the place of any other status (SFOS 22.0.3, #151).
+                raise SophosWriteError(
+                    f"{what} failed (code {code}): {detail}",
+                    code=code, area=write_label(paths[0].partition("/")[0]),
+                )
             raise SophosWriteError(f"{what} failed (code {code or '?'}): {detail}", code=code)
 
     async def _modify_record(
@@ -1329,6 +1365,7 @@ class SophosClient:
             self._request(f"<Get><{XML_TAG_MAC_HOST}/></Get>"),
             label=f"Get {XML_TAG_MAC_HOST}", slot_held=True,
         )
+        _check_permission(root, XML_TAG_MAC_HOST)  # refused is not "none there"
         return [
             (name, mac)
             for elem in root.iter(XML_TAG_MAC_HOST)
