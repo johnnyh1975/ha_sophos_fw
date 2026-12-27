@@ -18,7 +18,7 @@ SLOTS: HassKey[dict[str, asyncio.Semaphore]] = HassKey(f"{DOMAIN}_request_slots"
 def setup_slot(hass: HomeAssistant, host: str, port: int) -> asyncio.Semaphore:
     """The slot of a firewall by its address, with or without an entry."""
     return hass.data.setdefault(SLOTS, {}).setdefault(
-        f"{host}:{port}", asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        f"{host.lower()}:{port}", asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
     )
 
 

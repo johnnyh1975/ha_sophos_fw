@@ -257,6 +257,10 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
     hass.data.setdefault(_LAST, {})[entry.entry_id] = check
     if not check.problems:
         async_clear_issue(hass, entry, ISSUE_AFTER_UPDATE)
+        # The same problem after a later update is a new one then.
+        known = await _store(hass).async_load() or {}
+        if known.get(entry.entry_id, {}).pop(_FOUND, None) is not None:
+            await _store(hass).async_save(known)
     return check
 
 
@@ -288,6 +292,10 @@ async def _async_check_snmp(hass: HomeAssistant, entry: ConfigEntry) -> str:
 _VERSIONS: HassKey[Store[dict[str, dict[str, str]]]] = HassKey(f"{DOMAIN}_versions")
 
 
+#: Beside the versions: the problems after the last update.
+_FOUND = "found"
+
+
 def _store(hass: HomeAssistant) -> Store[dict[str, dict[str, str]]]:
     if _VERSIONS not in hass.data:
         hass.data[_VERSIONS] = Store(hass, 1, f"{DOMAIN}.versions")
@@ -312,7 +320,7 @@ async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> 
     """
     runtime = entry.runtime_data
     known = await _store(hass).async_load() or {}
-    seen = dict(known.get(entry.entry_id, {}))
+    seen = {k: v for k, v in known.get(entry.entry_id, {}).items() if k != _FOUND}
     checking = False
 
     def current() -> dict[str, str]:
@@ -325,6 +333,7 @@ async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> 
 
     async def updated(versions: dict[str, str], changed: bool) -> None:
         nonlocal checking
+        found: dict[str, str] = {}
         try:
             if changed:
                 firmware = versions.get("firmware")
@@ -333,15 +342,19 @@ async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> 
                 check = await async_check(hass, entry)
                 # A firewall that is not there yet, or refuses the login, is
                 # reported by the polls.
-                if check.error is None:
-                    found = ", ".join((*check.areas, *check.unread, f"SNMP {check.snmp}"))
-                    # The same as after the update before it is nothing new.
-                    if check.problems and found != seen.get("found"):
+                if check.error is None and check.problems:
+                    found = {_FOUND: ", ".join(
+                        (*check.areas, *check.unread, f"SNMP {check.snmp}")
+                    )}
+                    # The same as after the update before is nothing new.
+                    before = (await _store(hass).async_load() or {}).get(entry.entry_id, {})
+                    if before.get(_FOUND) != found[_FOUND]:
                         async_raise_issue(hass, entry, ISSUE_AFTER_UPDATE, version=version)
-                    seen["found"] = found
             seen.update(versions)
             stored = await _store(hass).async_load() or {}
-            await _store(hass).async_save({**stored, entry.entry_id: dict(seen)})
+            await _store(hass).async_save({
+                **stored, entry.entry_id: {**stored.get(entry.entry_id, {}), **seen, **found},
+            })
         finally:
             checking = False
 
