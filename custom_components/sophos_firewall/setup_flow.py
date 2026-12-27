@@ -714,7 +714,13 @@ class AccountSetupFlow(ConfigFlow):
 
     def _preselected(self, seen: Survey) -> tuple[str, dict[WriteFunction, bool], bool]:
         """View or switch, the functions, and whether to set up SNMP."""
-        there = {WriteFunction.WIRELESS: seen.has_wireless, WriteFunction.VPN: seen.has_vpn}
+        there = {
+            WriteFunction.WIRELESS: seen.has_wireless,
+            WriteFunction.VPN: seen.has_vpn,
+            # Nobody needs it to watch or switch the firewall, so it takes a
+            # tick of its own (review of #251).
+            WriteFunction.BACKUP: False,
+        }
         return MODE_VIEW, {f: there.get(f, True) for f in WriteFunction}, True
 
     def _preselected_syslog(self) -> tuple[bool, str, int]:
