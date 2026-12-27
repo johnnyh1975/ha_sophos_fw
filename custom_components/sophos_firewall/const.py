@@ -38,6 +38,9 @@ CONF_ACCOUNT_NAME = "account_name"
 CONF_ACCOUNT_PROFILE = "account_profile"
 CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
 CONF_ACCOUNT_FUNCTIONS = "functions"
+# In a new entry only: options the setup generated that are secret. Options in
+# the setup's answer would reach the browser; async_setup_entry moves them.
+CONF_SETUP_SECRETS = "setup_secrets"
 # The firewall's name, read once with the admin login: the account itself may
 # not read it.
 CONF_FIREWALL_NAME = "firewall_name"
@@ -229,11 +232,16 @@ XML_API_PATH = "/webconsole/APIController"
 # running — the admin settings timed out that way (20.03 s in a debug log,
 # timeouts in the first 1.1 field test). Sequential requests take no longer.
 XML_MAX_CONCURRENT_REQUESTS = 1
+#: The API versions the integration was run against on real firewalls: SFOS
+#: 22.0.1 MR-1 and 22.0.3 both report 2200.1 (field data, README). Another one
+#: only adds a hint to the setup and to the check; nothing is blocked.
+TESTED_API_VERSIONS = frozenset({"2200.1"})
 XML_TAG_INTERFACE      = "Interface"
 XML_TAG_FIREWALL_RULE  = "FirewallRule"
 XML_TAG_WEB_FILTER     = "WebFilterPolicy"
 XML_TAG_DHCP_SERVER    = "DHCPServer"
 XML_TAG_BACKUP         = "BackupRestore"
+XML_TAG_BACKUP_NOW     = "BackupRestore_Now"
 XML_TAG_ADMIN          = "AdminSettings"
 XML_TAG_URL_GROUP      = "WebFilterURLGroup"
 XML_TAG_IP_HOST        = "IPHost"

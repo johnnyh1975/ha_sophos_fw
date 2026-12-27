@@ -37,6 +37,10 @@ unavailable and are logged once:
   a full administrator, far more than the integration needs (#233). A
   warning, looked at once after every start. Cleared once the entry uses
   another account.
+* ``after_update`` — the firewall reports another version than before, and
+  the check that runs once then found something that does not work (#233).
+  A warning that points to *Check the connection* in the options. Cleared by
+  the next check without a finding.
 * ``deprecated_typed_fields_<action>`` — an automation or script called
   *Add to rule* or *Remove from rule* with a typed rule or host name (#165).
   They still work for one release. One issue per action, so each names its
@@ -61,6 +65,8 @@ called ``repairs.py``: Home Assistant loads a module of that name as a
 repair-flow platform.
 """
 from __future__ import annotations
+
+from collections.abc import Collection
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
@@ -87,6 +93,7 @@ _DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYP
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_FULL_ADMIN = "full_admin"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
+ISSUE_AFTER_UPDATE = "after_update"
 ISSUE_PARENTAL_RULE_MISSING = "parental_rule_missing"
 ISSUE_PARENTAL_RULE_OFF = "parental_rule_off"
 ISSUE_PARENTAL_NOT_BLOCKING = "parental_not_blocking"
@@ -108,6 +115,7 @@ ISSUES = (
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_CERTIFICATE_CHANGED,
     ISSUE_FULL_ADMIN,
+    ISSUE_AFTER_UPDATE,
     *_DEPRECATED,
     *PARENTAL_ISSUES,
 )
@@ -119,6 +127,7 @@ _WARNINGS = (
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
     ISSUE_FULL_ADMIN,
+    ISSUE_AFTER_UPDATE,
     *_DEPRECATED,
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_FOREIGN_SOURCE,
@@ -211,7 +220,10 @@ def async_clear_issue(hass: HomeAssistant, entry: ConfigEntry, kind: str) -> Non
 
 
 @callback
-def async_clear_all_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def async_clear_all_issues(
+    hass: HomeAssistant, entry: ConfigEntry, *, keep: Collection[str] = ()
+) -> None:
     """Delete every issue of the entry (when it is disabled or removed)."""
     for kind in (*ISSUES, *LICENSE_ISSUES):
-        async_clear_issue(hass, entry, kind)
+        if kind not in keep:
+            async_clear_issue(hass, entry, kind)

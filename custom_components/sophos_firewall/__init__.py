@@ -51,6 +51,7 @@ from .const import (
     CONF_ACCOUNT,
     CONF_FIREWALL_NAME,
     CONF_CERTIFICATE_SHA256,
+    CONF_SETUP_SECRETS,
     CONF_SNMP_ENABLED,
     CONF_VERIFY_SSL,
     CONFIG_ENTRY_VERSION,
@@ -64,6 +65,7 @@ from .const import (
 )
 from . import certificate
 from . import session as xml_session
+from .connection_check import async_forget, async_watch_version
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .issues import (
     ISSUE_CERTIFICATE_PINNED,
@@ -80,7 +82,13 @@ from .request_slot import SLOTS, request_slot
 from .services import async_setup_services
 from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
-from .setup_flow import async_report_account_left
+from .rights import own_account
+from .setup_journal import (
+    LEFT_OLD,
+    account_objects,
+    async_raise_leftovers,
+    async_report_left,
+)
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
 
 if TYPE_CHECKING:
@@ -114,6 +122,7 @@ type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the integration's actions (block/unblock site or device)."""
     async_setup_services(hass)
+    await async_raise_leftovers(hass)
     return True
 
 
@@ -121,6 +130,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     """Set up Sophos Firewall from a config entry."""
     started = time.monotonic()
     _async_clear_issues_when_disabled(hass, entry)
+    if secrets := entry.data.get(CONF_SETUP_SECRETS):
+        hass.config_entries.async_update_entry(
+            entry, data={k: v for k, v in entry.data.items() if k != CONF_SETUP_SECRETS},
+            options={**entry.options, **secrets},
+        )
     host: str = entry.data[CONF_HOST]
     await _async_pin_first_certificate(hass, entry)
     session = xml_session.create_xml_session(
@@ -179,6 +193,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
         async_check_licenses(hass, entry, None)
     entry.runtime_data = SophosRuntimeData(xml=xml, snmp=snmp, settings=_settings(entry))
 
+    # Before the first refreshes: they tell the version.
+    await async_watch_version(hass, entry)
     _async_update_device(hass, entry)
     entry.async_on_unload(xml.async_add_listener(lambda: _async_update_device(hass, entry)))
     entry.async_create_background_task(
@@ -206,6 +222,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
     return True
 
 
+#: Whether to suggest an account of our own to those who set up with a full
+#: administrator. Off until creating, changing and removing one was tried on a
+#: real firewall: it would send every existing installation there (#249).
+SUGGEST_OWN_ACCOUNT = False
+
+
 async def _async_first_reads(
     hass: HomeAssistant, entry: SophosConfigEntry, xml: SophosXmlCoordinator
 ) -> None:
@@ -213,13 +235,14 @@ async def _async_first_reads(
 
     A full administrator's password in Home Assistant opens the whole
     firewall. The notice says how to get an account with only the needed
-    rights (#233). Once ignored, it stays ignored.
+    rights (#233). Once ignored, it stays ignored. A profile made by hand that
+    may read the accounts gets it too, so it doesn't speak of an administrator.
     """
     await xml.async_refresh()
     if xml.stopped:
         return  # unloaded meanwhile: the coordinator ends a cancelled refresh normally
     full_admin = False
-    if CONF_ACCOUNT not in entry.data:
+    if SUGGEST_OWN_ACCOUNT and own_account(entry) is None:
         try:
             full_admin = await xml.async_ask(xml.client.may_read_accounts())
         except SophosError as err:
@@ -360,8 +383,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     async_clear_all_issues(hass, entry)
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
     hass.data.get(SLOTS, {}).pop(entry.entry_id, None)
+    await async_forget(hass, entry)
     if account := entry.data.get(CONF_ACCOUNT):
-        async_report_account_left(hass, entry.data[CONF_HOST], account)
+        await async_report_left(
+            hass, entry.data[CONF_HOST], account_objects(account), LEFT_OLD
+        )
 
 
 async def _async_close_when_free(
@@ -457,7 +483,9 @@ def _async_clear_issues_when_disabled(hass: HomeAssistant, entry: SophosConfigEn
     @callback
     def _state_changed() -> None:
         if entry.disabled_by is not None:
-            async_clear_all_issues(hass, entry)
+            # Whether the user saw the certificate stays open: without this
+            # notice it counts as confirmed (config_flow.py).
+            async_clear_all_issues(hass, entry, keep=(ISSUE_CERTIFICATE_PINNED,))
 
     entry.async_on_state_change(_state_changed)
 

@@ -17,17 +17,20 @@ from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
 
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
+    CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_SNMP_PROTOCOL,
+    CONF_SNMP_V3_USER,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     DEFAULT_PORT,
@@ -36,19 +39,21 @@ from .const import (
     XML_TAG_SNMP_USER,
 )
 from .provisioning import Survey
-from .rights import WriteFunction
+from .rights import WriteFunction, own_account
 from .setup_flow import (
-    LEFT_OLD,
     MODE_SWITCH,
     MODE_VIEW,
+    REMOVED_AFTER,
     AccountSetupFlow,
     SetupWork,
-    account_objects,
-    async_report_leftover,
-    async_retire,
+    async_clean_up,
 )
+from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
 
 _LOGGER = logging.getLogger(__name__)
+
+#: The pages that ask for an administrator.
+ADMIN_LOGIN_STEPS = ("admin_login", "reauth_account", "remove_account")
 
 _LOGIN = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
 
@@ -66,6 +71,22 @@ class ExistingAccountFlow(AccountSetupFlow):
 
     async def _async_test_admin(self, connection: Mapping[str, Any]) -> dict[str, str]:
         """Errors unless this login is a full administrator."""
+        raise NotImplementedError
+
+    def _certificate_confirmed(self) -> bool:
+        """Whether the user confirmed the certificate the entry is pinned to."""
+        raise NotImplementedError
+
+    async def _async_start_certificate_step(
+        self, back_to: str, entered: Mapping[str, Any], connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Show the firewall's certificate; then ``_async_admin_login``."""
+        raise NotImplementedError
+
+    async def _async_certificate_changed(
+        self, back_to: str, connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Show the certificate the firewall presents now."""
         raise NotImplementedError
 
     @callback
@@ -116,8 +137,9 @@ class ExistingAccountFlow(AccountSetupFlow):
     ) -> ConfigFlowResult:
         self._login_step = step_id
         entry = self._entry
+        shown = {k: v for k, v in (entered or {}).items() if k != CONF_PASSWORD}
         return self.async_show_form(
-            step_id=step_id, data_schema=self.add_suggested_values_to_schema(_LOGIN, entered),
+            step_id=step_id, data_schema=self.add_suggested_values_to_schema(_LOGIN, shown),
             errors=errors,
             description_placeholders={
                 "host": entry.data[CONF_HOST], "account": entry.data[CONF_USERNAME],
@@ -136,10 +158,27 @@ class ExistingAccountFlow(AccountSetupFlow):
             **{k: data[k] for k in (CONF_CERTIFICATE_SHA256,) if k in data},
             **user_input,
         }
-        async with self._slot():
+        if not connection[CONF_VERIFY_SSL] and not self._certificate_confirmed():
+            # An administrator's password only goes to a firewall whose
+            # certificate the user has seen (#151).
+            connection.pop(CONF_CERTIFICATE_SHA256, None)
+            return await self._async_start_certificate_step(step_id, user_input, connection)
+        return await self._async_admin_login(step_id, connection)
+
+    async def _async_admin_login(
+        self, step_id: str, connection: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Log in with a certificate that is confirmed or verified."""
+        async with self._slot(connection):
+            if self._gone:
+                return self.async_abort(reason="setup_expired")
             errors = await self._async_test_admin(connection)
+        if self._gone:  # closed meanwhile: nothing may start any more
+            return self.async_abort(reason="setup_expired")
+        if errors == {"base": "certificate_changed"}:
+            return await self._async_certificate_changed(step_id, connection)
         if errors:
-            return self._show_login(step_id, errors, user_input)
+            return self._show_login(step_id, errors, connection)
         if step_id == "remove_account":
             self._connection = connection
             return await self.async_step_removing()
@@ -165,7 +204,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         if (entry := self._existing_entry()) is None:
             return super()._preselected(seen)
         _mode, functions, _snmp = super()._preselected(seen)
-        account = entry.data.get(CONF_ACCOUNT)
+        account = own_account(entry)
         if account is not None and account[CONF_ACCOUNT_FUNCTIONS]:
             functions = {f: f in account[CONF_ACCOUNT_FUNCTIONS] for f in WriteFunction}
         options = entry.options
@@ -190,9 +229,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         old_snmp = None if old is None else old[CONF_ACCOUNT_SNMP_USER]
         new_snmp = account[CONF_ACCOUNT_SNMP_USER]
         changed = {**entry.options, CONF_WRITE_ACCESS: options[CONF_WRITE_ACCESS]}
-        if new_snmp is not None and (
-            options[CONF_SNMP_ENABLED] or not entry.options.get(CONF_SNMP_ENABLED, False)
-        ):
+        if new_snmp is not None:
             changed.update({
                 k: options[k]
                 for k in (CONF_SNMP_ENABLED, CONF_SNMP_PROTOCOL, *SNMP_V3_KEYS) if k in options
@@ -201,18 +238,21 @@ class ExistingAccountFlow(AccountSetupFlow):
             # SNMP stays as it is, and with it the user it needs.
             account[CONF_ACCOUNT_SNMP_USER] = old_snmp
             retired = [item for item in retired if item[0] != XML_TAG_SNMP_USER]
-            if new_snmp is not None:
-                retired.append((XML_TAG_SNMP_USER, new_snmp))
         # An old name that was free again, because someone deleted the object on
         # the firewall, now belongs to the new account.
         retired = [item for item in retired if item not in account_objects(account)]
-        result = self._async_update_and_finish(
-            entry, data={**entry.data, **data, CONF_ACCOUNT: account}, options=changed
-        )
-        self.hass.async_create_background_task(
-            async_retire(self.hass, work, retired), "sophos_firewall remove old account"
-        )
-        return result
+        stored = {**entry.data, **data, CONF_ACCOUNT: account}
+        if CONF_CERTIFICATE_SHA256 not in data:  # verification was turned on
+            stored.pop(CONF_CERTIFICATE_SHA256, None)
+
+        async def replaced() -> None:
+            # Noted first: nothing else names them if Home Assistant stops now.
+            record = await work.note_retired(retired)
+            await work.settle()
+            await work.retire(retired, record)
+
+        async_clean_up(self.hass, work, replaced())
+        return self._async_update_and_finish(entry, data=stored, options=changed)
 
     # ── Removing ──────────────────────────────────────────────────────────────
 
@@ -221,24 +261,39 @@ class ExistingAccountFlow(AccountSetupFlow):
     ) -> ConfigFlowResult:
         """Remove the account while the dialog waits; the entry goes last."""
         if self._waiter is None:
+            entry = self._entry
+            account = own_account(entry)
+            if account is None:
+                return self.async_abort(reason="setup_expired")
+            work = SetupWork(self.hass, self._connection, slot=self._slot(self._connection))
             self._remove_entry = True
-            self._waiter = self._start(self._async_remove_account())
+            self._waiter = self._start(
+                self._async_remove_account(entry.entry_id, work, account_objects(account))
+            )
         if not self._waiter.done():
             return self.async_show_progress(
                 step_id="removing", progress_action="remove_account", progress_task=self._waiter
             )
         return self.async_show_progress_done(next_step_id="removed")
 
-    async def _async_remove_account(self) -> None:
-        entry = self._entry
-        objects = account_objects(entry.data[CONF_ACCOUNT])
-        work = SetupWork(self.hass, self._connection, slot=self._slot())
-        # Stop polling first: with the account gone it would ask for a login.
-        await self.hass.config_entries.async_unload(entry.entry_id)
-        self.hass.config_entries.async_update_entry(
-            entry, data={k: v for k, v in entry.data.items() if k != CONF_ACCOUNT}
-        )
-        await async_retire(self.hass, work, objects)
+    async def _async_remove_account(
+        self, entry_id: str, work: SetupWork, objects: Objects
+    ) -> None:
+        entries = self.hass.config_entries
+        try:
+            # Stop polling first: with the account gone it would ask for a login.
+            try:
+                await entries.async_unload(entry_id)
+            except Exception as err:  # noqa: BLE001  (it goes in a moment anyway)
+                _LOGGER.debug("Could not stop polling before removing the account: %s", err)
+            if (entry := entries.async_get_entry(entry_id)) is not None:
+                # What stays is named here, not once more when the entry goes.
+                entries.async_update_entry(
+                    entry, data={k: v for k, v in entry.data.items() if k != CONF_ACCOUNT}
+                )
+            await work.retire(objects)
+        finally:
+            await work.close()
 
     async def async_step_removed(
         self, user_input: dict[str, Any] | None = None
@@ -257,21 +312,51 @@ class ExistingAccountFlow(AccountSetupFlow):
         if not self._remove_entry:
             return
         self._remove_entry = False
-        task, entry_id = self._task, self._entry.entry_id
+        task, entry_id = self._task, self.context["entry_id"]
 
         async def remove() -> None:
             if task is not None:
                 await self._wait(task)
-            await self.hass.config_entries.async_remove(entry_id)
+            if self.hass.config_entries.async_get_entry(entry_id) is not None:
+                await self.hass.config_entries.async_remove(entry_id)
 
         self.hass.async_create_background_task(remove(), "sophos_firewall remove entry")
 
     # ── An account typed in by hand ───────────────────────────────────────────
 
-    def _without_foreign_account(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Forget our account when the user entered another one."""
-        account = data.get(CONF_ACCOUNT)
-        if account is None or data[CONF_USERNAME] == self._entry.data[CONF_USERNAME]:
+    async def _async_without_foreign_account(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Let go of our account when the user entered another one.
+
+        An SNMP user that is still in use stays ours, so it is removed or
+        named later.
+        """
+        entry = self._entry
+        account = own_account(entry)
+        if account is None or data[CONF_USERNAME] == entry.data[CONF_USERNAME]:
             return data
-        async_report_leftover(self.hass, data[CONF_HOST], account_objects(account), LEFT_OLD)
-        return {k: v for k, v in data.items() if k != CONF_ACCOUNT}
+        snmp_user = account[CONF_ACCOUNT_SNMP_USER]
+        if (
+            not entry.options.get(CONF_SNMP_ENABLED, False)
+            or entry.options.get(CONF_SNMP_V3_USER) != snmp_user
+        ):
+            snmp_user = None
+        kept = {
+            **account, CONF_ACCOUNT_NAME: None, CONF_ACCOUNT_PROFILE: None,
+            CONF_ACCOUNT_SNMP_USER: snmp_user, CONF_ACCOUNT_FUNCTIONS: [],
+        }
+        left = [item for item in account_objects(account) if item not in account_objects(kept)]
+        await async_report_left(self.hass, entry.data[CONF_HOST], left, LEFT_OLD)
+        rest = {k: v for k, v in data.items() if k != CONF_ACCOUNT}
+        return {**rest, CONF_ACCOUNT: kept} if account_objects(kept) else rest
+
+    def _forgotten_after(self) -> float:
+        # With the account gone, the entry has to go soon.
+        return REMOVED_AFTER if self._remove_entry else super()._forgotten_after()
+
+    @callback
+    def _async_give_up(self) -> None:
+        """Without a working account Home Assistant has to keep asking."""
+        entry = self._existing_entry() if self.source == SOURCE_REAUTH else None
+        super()._async_give_up()
+        if entry is not None:
+            entry.async_start_reauth(self.hass)

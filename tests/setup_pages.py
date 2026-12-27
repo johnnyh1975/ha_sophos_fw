@@ -1,6 +1,8 @@
 """Walk through the pages that create an account on the firewall (#233)."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
 from pathlib import Path
@@ -8,7 +10,7 @@ from typing import Any
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType, section
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow, section
 
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.rights import WriteFunction
@@ -37,9 +39,9 @@ def scope(**changes: Any) -> dict[str, Any]:
             "other_ways": {"way": way}, **changes}
 
 
-def check_texts(result: Any) -> None:
+def check_texts(result: Any, flow: str = "config") -> None:
     """Every page has its texts, every field a label, every placeholder a value."""
-    config = STRINGS["config"]
+    config = STRINGS[flow]
     if result["type"] is FlowResultType.SHOW_PROGRESS:
         assert result["progress_action"] in config["progress"]
     if result["type"] is FlowResultType.ABORT:
@@ -86,6 +88,18 @@ async def login(hass: HomeAssistant, **changes: Any) -> Any:
     result = await next_page(hass, result, {**CONNECTION, **changes})
     assert result["step_id"] == "certificate"
     return await next_page(hass, result, {})
+
+
+async def close_during(hass: HomeAssistant, result: Any, data: dict[str, Any]) -> None:
+    """Close the dialog while the step after Submit still waits for the firewall."""
+    step = hass.async_create_task(
+        hass.config_entries.flow.async_configure(result["flow_id"], data)
+    )
+    await asyncio.sleep(0.03)
+    assert not step.done()
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    with contextlib.suppress(UnknownFlow):
+        assert (await step)["type"] is FlowResultType.ABORT
 
 
 async def close(hass: HomeAssistant, result: Any) -> None:
