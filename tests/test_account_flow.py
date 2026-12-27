@@ -45,6 +45,12 @@ from .setup_pages import (
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
+@pytest.fixture
+def suggested(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notice for a full administrator, held back for now (#249)."""
+    monkeypatch.setattr("custom_components.sophos_firewall.SUGGEST_OWN_ACCOUNT", True)
+
+
 ADMIN = {"username": USERNAME, "password": PASSWORD}
 SNMP_KEYS = {
     "snmp_protocol": "v3", "snmp_v3_user": "homeassistant",
@@ -129,6 +135,7 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
 # ── A first account of our own ───────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("suggested")
 async def test_existing_entry_gets_its_own_account(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -423,6 +430,7 @@ async def test_deleted_entry_names_its_account(hass: HomeAssistant, xml_api: Fak
 # ── Around it ────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("suggested")
 async def test_other_login_by_hand_forgets_our_account(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -449,6 +457,7 @@ async def test_allow_changes_needs_the_rights(hass: HomeAssistant, xml_api: Fake
     assert result["type"] is FlowResultType.MENU
 
 
+@pytest.mark.usefixtures("suggested")
 async def test_unreadable_rights_raise_no_notice(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -460,6 +469,16 @@ async def test_unreadable_rights_raise_no_notice(
         await setup_entry(hass, entry)
         await _settle(hass)
     assert entry.state is ConfigEntryState.LOADED
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id(ISSUE_FULL_ADMIN, entry)) is None
+
+
+async def test_nobody_is_sent_to_the_new_pages_yet(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """They have not run on a real firewall (#249)."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await _settle(hass)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id(ISSUE_FULL_ADMIN, entry)) is None
 
 
