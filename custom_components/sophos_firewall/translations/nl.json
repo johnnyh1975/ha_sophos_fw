@@ -218,7 +218,7 @@
       },
       "syslog_missing": {
         "title": "Geen syslog van de firewall",
-        "description": "Het account werkt, syslog niet:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
+        "description": "Het account werkt, syslog niet:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
         "data": {
           "next": "Hoe verder",
           "syslog_transport": "Transport",
@@ -272,7 +272,7 @@
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
           "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
-          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details."
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details. Zonder dit blijft syslog zoals het is."
         },
         "sections": {
           "details": {
@@ -1195,7 +1195,7 @@
     },
     "syslog_silent": {
       "title": "Geen syslog van {title}",
-      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Draait Home Assistant in een container, dan moet poort {port} gepubliceerd zijn. Verzendt de firewall vanaf een ander adres dan ingesteld, vul dat dan in bij de opties van de integratie onder **Syslog**. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
     },
     "syslog_silent_tls": {
       "title": "Geen syslog van {title}",

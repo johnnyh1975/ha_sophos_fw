@@ -281,7 +281,9 @@ class SetupWork:
         certificate = None
         if plan.transport == SYSLOG_TLS:
             certificate = await self._hass.async_add_executor_job(make_certificate, address)
-        source = await async_source(self._hass, self.connection[CONF_HOST])
+        # The entry may know that the firewall sends from another address.
+        stored = None if self._entry is None else self._entry.options.get(CONF_SYSLOG_SOURCE)
+        source = stored or await async_source(self._hass, self.connection[CONF_HOST])
         # An entry made a moment ago has the port itself by now, with another
         # certificate than the one that comes next.
         await async_end_keeping(self._hass, plan.port)
@@ -948,6 +950,7 @@ class AccountSetupFlow(ConfigFlow):
             if user_input["next"] == NEXT_FINISH:
                 provisioner.change_syslog(None)
                 return await self.async_step_done()
+            provisioner.outcome.syslog_port_error = None  # of the port before
             try:
                 syslog, kept = await self._async_syslog_plan(
                     provisioner.plan.address, user_input

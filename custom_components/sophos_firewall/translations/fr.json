@@ -218,7 +218,7 @@
       },
       "syslog_missing": {
         "title": "Pas de syslog du pare-feu",
-        "description": "Le compte fonctionne, le syslog non :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
+        "description": "Le compte fonctionne, le syslog non :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
         "data": {
           "next": "Comment continuer",
           "syslog_transport": "Transport",
@@ -272,7 +272,7 @@
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
           "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
-          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails."
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails. Sans cela, syslog reste tel quel."
         },
         "sections": {
           "details": {
@@ -1195,7 +1195,7 @@
     },
     "syslog_silent": {
       "title": "Pas de syslog de {title}",
-      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration."
+      "description": "Le pare-feu n'a envoyé aucune ligne de journal au port {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si Home Assistant s'exécute dans un conteneur, le port {port} doit être publié. Si le pare-feu envoie depuis une autre adresse que celle configurée, saisissez-la dans les options de l'intégration, sous **Syslog**. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration."
     },
     "syslog_silent_tls": {
       "title": "Pas de syslog de {title}",

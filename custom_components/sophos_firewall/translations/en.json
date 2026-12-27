@@ -218,7 +218,7 @@
       },
       "syslog_missing": {
         "title": "No syslog from the firewall",
-        "description": "The account works, syslog does not:\n\n{error}\n\nHome Assistant has taken back what it added for it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",
+        "description": "The account works, syslog does not:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",
         "data": {
           "next": "How to go on",
           "syslog_transport": "Transport",
@@ -272,7 +272,7 @@
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
           "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is.",
-          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant, which listens on the port under Details."
+          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant, which listens on the port under Details. Without this, syslog stays as it is."
         },
         "sections": {
           "details": {
@@ -1195,7 +1195,7 @@
     },
     "syslog_silent": {
       "title": "No syslog from {title}",
-      "description": "The firewall has sent no log lines to port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options."
+      "description": "The firewall has sent no log lines to port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If Home Assistant runs in a container, port {port} must be published. If the firewall sends from another address than the one set up, enter that in the integration's options under **Syslog**. If you no longer want syslog, turn it off in the integration's options."
     },
     "syslog_silent_tls": {
       "title": "No syslog from {title}",

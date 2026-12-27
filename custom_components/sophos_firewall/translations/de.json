@@ -218,7 +218,7 @@
       },
       "syslog_missing": {
         "title": "Kein Syslog von der Firewall",
-        "description": "Das Konto funktioniert, Syslog nicht:\n\n{error}\n\nHome Assistant hat das dafür Angelegte zurückgenommen. Läuft Home Assistant in einem Container, muss dessen Port freigegeben sein; die Firewall muss ihn unter {address} erreichen. Erneut versuchen oder ohne Syslog abschließen. Es lässt sich später ergänzen.",
+        "description": "Das Konto funktioniert, Syslog nicht:\n\n{error}\n\nHome Assistant hat das dafür Angelegte zurückgenommen. Ließ sich etwas nicht entfernen, nennt es eine Meldung unter **Einstellungen > Reparaturen**. Läuft Home Assistant in einem Container, muss dessen Port freigegeben sein; die Firewall muss ihn unter {address} erreichen. Erneut versuchen oder ohne Syslog abschließen. Es lässt sich später ergänzen.",
         "data": {
           "next": "Wie es weitergeht",
           "syslog_transport": "Übertragung",
@@ -272,7 +272,7 @@
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
           "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist.",
-          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten."
+          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Home Assistant lauscht dafür auf dem Port unter Einzelheiten. Ohne diesen Haken bleibt Syslog, wie es ist."
         },
         "sections": {
           "details": {
@@ -1195,7 +1195,7 @@
     },
     "syslog_silent": {
       "title": "Kein Syslog von {title}",
-      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
+      "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Läuft Home Assistant in einem Container, muss der Port {port} freigegeben sein. Sendet die Firewall von einer anderen Adresse als der eingerichteten, gehört diese in die Optionen der Integration unter **Syslog**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten."
     },
     "syslog_silent_tls": {
       "title": "Kein Syslog von {title}",

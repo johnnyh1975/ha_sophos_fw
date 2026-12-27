@@ -218,7 +218,7 @@
       },
       "syslog_missing": {
         "title": "Nessun syslog dal firewall",
-        "description": "L'account funziona, il syslog no:\n\n{error}\n\nHome Assistant ha rimosso ciò che aveva aggiunto. Se Home Assistant gira in un container, la sua porta deve essere pubblicata; il firewall deve raggiungerlo a {address}. Riprova o termina senza syslog. Puoi aggiungerlo in seguito.",
+        "description": "L'account funziona, il syslog no:\n\n{error}\n\nHome Assistant ha rimosso ciò che aveva aggiunto. Se qualcosa non è stato rimosso, lo indica un messaggio in **Impostazioni > Riparazioni**. Se Home Assistant gira in un container, la sua porta deve essere pubblicata; il firewall deve raggiungerlo a {address}. Riprova o termina senza syslog. Puoi aggiungerlo in seguito.",
         "data": {
           "next": "Come proseguire",
           "syslog_transport": "Trasporto",
@@ -272,7 +272,7 @@
         "data_description": {
           "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
           "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è.",
-          "syslog": "Aggiunge sul firewall un server syslog che invia i suoi eventi di amministrazione a Home Assistant, in ascolto sulla porta indicata nei dettagli."
+          "syslog": "Aggiunge sul firewall un server syslog che invia i suoi eventi di amministrazione a Home Assistant, in ascolto sulla porta indicata nei dettagli. Senza, syslog resta com'è."
         },
         "sections": {
           "details": {
@@ -1195,7 +1195,7 @@
     },
     "syslog_silent": {
       "title": "Nessun syslog da {title}",
-      "description": "Il firewall non invia righe di log alla porta {port} da più di {minutes} minuti, quindi gli accessi non riusciti non vengono segnalati.\n\nSul firewall controlla il server syslog in **System services > Log settings**: servono l'indirizzo IP di Home Assistant, la porta {port} e **Admin events** selezionato. Se non vuoi più il syslog, disattivalo nelle opzioni dell'integrazione."
+      "description": "Il firewall non invia righe di log alla porta {port} da più di {minutes} minuti, quindi gli accessi non riusciti non vengono segnalati.\n\nSul firewall controlla il server syslog in **System services > Log settings**: servono l'indirizzo IP di Home Assistant, la porta {port} e **Admin events** selezionato. Se Home Assistant gira in un container, la porta {port} deve essere pubblicata. Se il firewall invia da un indirizzo diverso da quello configurato, inseriscilo nelle opzioni dell'integrazione, in **Syslog**. Se non vuoi più il syslog, disattivalo nelle opzioni dell'integrazione."
     },
     "syslog_silent_tls": {
       "title": "Nessun syslog da {title}",
