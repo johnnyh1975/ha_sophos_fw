@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Détails",
-            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "description": "Ces cases ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
             "data": {
               "rules": "Règles de pare-feu et NAT, contrôle parental",
               "objects": "Groupes d'hôtes IP et listes MAC",
@@ -271,12 +271,12 @@
         }
       },
       "done": {
-        "title": "Terminé",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
+        "title": "Confirmer pour terminer",
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Terminé, avec des lacunes",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
+        "title": "Confirmer pour terminer, avec des lacunes",
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}"
       },
       "admin_login": {
         "title": "Identifiant administrateur",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Détails",
-            "description": "Les interrupteurs ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "description": "Ces cases ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
             "data": {
               "rules": "Règles de pare-feu et NAT, contrôle parental",
               "objects": "Groupes d'hôtes IP et listes MAC",
@@ -357,6 +357,7 @@
       "already_configured": "Ce pare-feu est déjà configuré.",
       "reauth_successful": "La réauthentification a réussi.",
       "reconfigure_successful": "Connexion mise à jour.",
+      "account_changed": "Terminé. Home Assistant utilise maintenant son nouveau compte, et les réglages sont enregistrés.",
       "setup_expired": "Cette boîte de dialogue n'est plus active. Si elle avait créé quelque chose sur le pare-feu, Home Assistant l'annule. Recommencez.",
       "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique.",
       "already_in_progress": "La configuration de ce pare-feu est déjà ouverte dans une autre boîte de dialogue. Terminez-la ou fermez-la d'abord.",
@@ -421,7 +422,7 @@
           "data": "Ce qui est lu sur le pare-feu, et à quelle fréquence.",
           "snmp": "Version et identifiants, ou sans SNMP.",
           "syslog": "Recevoir le syslog du pare-feu : signale les échecs de connexion des administrateurs.",
-          "check": "Indique ce qui fonctionne et ce qui manque sur le pare-feu. Ne modifie rien.",
+          "check": "Vérifie les réglages enregistrés, sans les modifications faites ici. Ne modifie rien.",
           "save": "Applique toutes les modifications faites ici ; l'intégration se recharge une seule fois."
         }
       },
