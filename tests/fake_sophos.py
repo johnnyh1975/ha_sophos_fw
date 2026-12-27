@@ -337,7 +337,14 @@ class FakeSophosApi:
             closing.set()
             await close()
 
+        request = session._request  # noqa: SLF001
+
+        async def request_from_here(*args: Any, **kwargs: Any) -> Any:
+            self.session = session  # several are open while a dialog works
+            return await request(*args, **kwargs)
+
         object.__setattr__(session, "close", close_and_abort)
+        object.__setattr__(session, "_request", request_from_here)
         self._pins[id(session)] = fingerprint
         self.session = session
         return session

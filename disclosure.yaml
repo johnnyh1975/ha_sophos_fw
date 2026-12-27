@@ -96,8 +96,10 @@ credentials:
     sent_to: [setup_address]
     note: >-
       Not stored: held in memory while the dialog is open, to create the
-      account below, and forgotten afterwards. It is stored only if the user
-      chooses to go on with this administrator instead.
+      account below, and forgotten afterwards, at the latest when a page has
+      waited 15 minutes for the user. It is only sent after the certificate
+      was confirmed or verified. It is stored only if the user chooses to go
+      on with this administrator instead.
     x-privilege: full_admin
   - what: >-
       User name and password of the firewall account the setup creates for Home
@@ -107,9 +109,13 @@ credentials:
     sent_to: [setup_address]
     note: >-
       Nobody enters them: the setup generates the passwords, sends them to the
-      firewall and does not show them. The account may read, change only what
-      the user allows, and log in only from Home Assistant's address.
-    x-privilege: read_only
+      firewall and does not show them or send them to the browser. The account
+      may read, change only what the user allows, and log in only from Home
+      Assistant's address. SFOS does not limit an SNMPv3 user to an address.
+      Until a setup is finished or taken back, the names of what it created
+      (no passwords) are also kept in Home Assistant's storage folder, so that
+      a restart in between does not leave them unnoticed.
+    x-privilege: read_only, or write in the areas the user ticks
   - what: >-
       User name and password of a firewall administrator for the XML API, if
       the user made an account for Home Assistant
@@ -158,8 +164,9 @@ x-changes:
       SNMPv3 user, and turns the SNMP agent on. It allows SNMP in Home
       Assistant's zone if the user ticks that. With the syslog tick it adds a
       syslog server that sends the admin events to Home Assistant and, for TLS,
-      imports a certificate authority made only for that. If it fails or is cancelled, it
-      takes these changes back. Under Reconfigure the user can have the
+      imports a certificate authority made only for that. If it fails or is
+      cancelled, it takes these changes back; a repair notice names what it
+      could not. Under Reconfigure the user can have the
       account created, replaced or removed later.
     "on": device
     setting: The page "What may Home Assistant do?" during setup

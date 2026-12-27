@@ -15,7 +15,9 @@ RSA 2048 because that is what was measured.
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
+import os
 import shutil
 import tempfile
 from collections.abc import AsyncIterator, Mapping
@@ -114,18 +116,48 @@ def usable_for(stored: Mapping[str, Any] | None, address: str) -> bool:
     return ends - datetime.now(UTC) > RENEW_BEFORE
 
 
+_FOLDER: Final = "sophos_firewall_syslog_"
+
+
+def _remove_stale_folders() -> None:
+    """Delete what a killed Home Assistant left, with its key (blocking).
+
+    The process id is part of the name: a second Home Assistant on the same
+    machine keeps its files. Our own id can only be an old one's, because
+    this runs before the first folder is made.
+    """
+    for folder in Path(tempfile.gettempdir()).glob(f"{_FOLDER}*"):
+        process = folder.name.removeprefix(_FOLDER).partition("_")[0]
+        try:
+            if process.isdecimal() and int(process) != os.getpid():
+                os.kill(int(process), 0)  # sends nothing, only asks
+                continue
+        except ProcessLookupError:
+            pass
+        except (OSError, OverflowError):
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 class _CertificateFiles:
     """The stored certificate as files, which the library asks for.
 
-    In a folder only this user can read (``mkdtemp``).
+    In a folder only this user can read (``mkdtemp``), and the key is written
+    so that only this user can read it wherever it ends up.
     """
 
     def __init__(self, stored: Mapping[str, Any]) -> None:
         """Write the files (blocking)."""
-        self._folder = Path(tempfile.mkdtemp(prefix="sophos_firewall_syslog_"))
+        content, secret = stored[CERTIFICATE] + stored[AUTHORITY], stored[KEY]
+        self._folder = Path(tempfile.mkdtemp(prefix=f"{_FOLDER}{os.getpid()}_"))
         chain, key = self._folder / "chain.pem", self._folder / "key.pem"
-        chain.write_text(stored[CERTIFICATE] + stored[AUTHORITY], encoding="ascii")
-        key.write_text(stored[KEY], encoding="ascii")
+        try:
+            chain.write_text(content, encoding="ascii")
+            key.touch(mode=0o600)
+            key.write_text(secret, encoding="ascii")
+        except BaseException:
+            self.remove()
+            raise
         self.settings = asnf.TlsSettings(chain, key)
         self.users = 0
 
@@ -134,7 +166,16 @@ class _CertificateFiles:
         shutil.rmtree(self._folder, ignore_errors=True)
 
 
-_FILES: HassKey[dict[str, _CertificateFiles]] = HassKey("sophos_firewall_syslog_tls")
+class _Shared:
+    """The files in use, by certificate."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, _CertificateFiles] = {}
+        self.making = asyncio.Lock()
+        self.cleaned = False
+
+
+_SHARED: HassKey[_Shared] = HassKey("sophos_firewall_syslog_tls")
 
 
 @asynccontextmanager
@@ -148,18 +189,24 @@ async def certificate_files(
     the library share the port, and the setup can hand its connection with
     the firewall over to the new entry.
     """
-    shared = hass.data.setdefault(_FILES, {})
+    if _SHARED not in hass.data:
+        hass.data[_SHARED] = _Shared()
+    shared = hass.data[_SHARED]
     certificate = stored[CERTIFICATE]
-    if certificate not in shared:
-        made = await hass.async_add_executor_job(_CertificateFiles, stored)
-        if shared.setdefault(certificate, made) is not made:  # somebody was faster
-            await hass.async_add_executor_job(made.remove)
-    files = shared[certificate]
-    files.users += 1
+    async with shared.making:
+        if not shared.cleaned:
+            await hass.async_add_executor_job(_remove_stale_folders)
+            shared.cleaned = True
+        if certificate not in shared.files:
+            shared.files[certificate] = await hass.async_add_executor_job(
+                _CertificateFiles, stored
+            )
+        files = shared.files[certificate]
+        files.users += 1
     try:
         yield files.settings
     finally:
         files.users -= 1
         if not files.users:
-            del shared[certificate]
+            del shared.files[certificate]
             await hass.async_add_executor_job(files.remove)

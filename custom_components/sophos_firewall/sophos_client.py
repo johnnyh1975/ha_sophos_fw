@@ -811,15 +811,12 @@ class SophosClient:
     async def may_read_accounts(self) -> bool:
         """Whether this login sees the admin accounts, as only a full
         administrator does: with the profile for this integration the
-        answer is 599 (measured, SFOS 22.0.3 and 22.0.1 MR-1)."""
+        answer is 599 (measured, SFOS 22.0.3 and 22.0.1 MR-1). Any other
+        failure is raised: taken for "no", it would store a full
+        administrator without asking."""
         try:
             await self._get_records(XML_TAG_USER)
         except SophosPermissionError:
-            return False
-        except SophosAPIError as err:
-            # Only this read failed: the login decides, nothing is created.
-            _LOGGER.debug("Admin accounts not readable: %s", err)
-            await self.test_connection()
             return False
         return True
 
@@ -1003,7 +1000,7 @@ class SophosClient:
         return True
 
     async def _read_back_after_timeout(
-        self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosTimeoutError
+        self, what: str, probe: Callable[[], Awaitable[bool]], err: SophosError
     ) -> None:
         """After a write timed out: wait for the change to show up, or re-raise.
 

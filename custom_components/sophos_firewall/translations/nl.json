@@ -148,13 +148,14 @@
               "syslog_port": "Syslog: poort"
             },
             "data_description": {
-              "address": "Het account en de SNMP-gebruiker accepteren alleen dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
               "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
               "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten."
             }
           },
           "other_ways": {
             "name": "Andere manieren",
+            "description": "Bij de laatste twee geldt geen van de keuzes hierboven.",
             "data": {
               "way": "Hoe verder"
             }
@@ -187,7 +188,7 @@
       },
       "snmp_missing": {
         "title": "SNMP antwoordt nog niet",
-        "description": "Het account werkt, SNMP niet:\n\n{error}\n\nMeestal is SNMP niet toegestaan in de zone waarin Home Assistant ({address}) zit. Kies die zone om SNMP daar toe te staan, of rond af zonder SNMP. De SNMP-gebruiker blijft, dus je kunt SNMP later inschakelen in de opties van de integratie.",
+        "description": "Het account werkt, SNMP niet:\n\n{error}\n\nMeestal is SNMP niet toegestaan in de zone waarin Home Assistant ({address}) zit. Kies die zone om SNMP daar toe te staan, of rond af zonder SNMP. Home Assistant maakt dan de SNMP-gebruiker en zijn andere wijzigingen voor SNMP ongedaan; later kun je het instellen met \"Opnieuw configureren\" in het menu van de integratie.",
         "data": {
           "next": "Hoe verder",
           "zone": "SNMP toestaan in deze zone"
@@ -208,11 +209,11 @@
       },
       "done": {
         "title": "Klaar",
-        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
+        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan of laat je het 15 minuten open, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
       },
       "done_rights": {
         "title": "Klaar, met hiaten",
-        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
+        "description": "Home Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}\n\nVerstuur om af te ronden. Sluit je het venster in plaats daarvan of laat je het 15 minuten open, dan verwijdert Home Assistant alles wat het heeft aangemaakt."
       },
       "admin_login": {
         "title": "Beheerderslogin",
@@ -267,7 +268,7 @@
               "syslog_port": "Syslog: poort"
             },
             "data_description": {
-              "address": "Het account en de SNMP-gebruiker accepteren alleen dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
               "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
               "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten."
             }
@@ -304,8 +305,10 @@
       "already_configured": "Deze firewall is al geconfigureerd.",
       "reauth_successful": "Herauthenticatie geslaagd.",
       "reconfigure_successful": "Verbinding bijgewerkt.",
-      "setup_expired": "De installatie stond te lang open, daarom heeft Home Assistant het aangemaakte account verwijderd. Begin opnieuw.",
-      "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het."
+      "setup_expired": "Dit venster is niet meer actief. Had het iets op de firewall aangemaakt, dan maakt Home Assistant dat ongedaan. Begin opnieuw.",
+      "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het.",
+      "already_in_progress": "De installatie van deze firewall is al geopend in een ander venster. Rond dat eerst af of sluit het.",
+      "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt."
     },
     "create_entry": {
       "with_snmp": "Verbonden met {name} via {snmp}.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
@@ -319,7 +322,8 @@
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
       "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
       "remove_account": "Het account wordt van de firewall verwijderd.",
-      "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren."
+      "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren.",
+      "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt."
     }
   },
   "options": {
@@ -1152,7 +1156,7 @@
     },
     "setup_leftover": {
       "title": "Overblijfsel van de installatie van de Sophos Firewall",
-      "description": "De installatie van de Sophos Firewall op {host} is niet afgerond. Home Assistant kon deze wijzigingen niet ongedaan maken:\n\n{objects}\n\nVerwijder of herstel ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."
+      "description": "Tijdens een installatie heeft Home Assistant op de Sophos Firewall op {host} wijzigingen gemaakt die het niet nodig heeft. Deze kon het niet ongedaan maken, bijvoorbeeld omdat het werd gestopt of de firewall niet antwoordde:\n\n{objects}\n\nSommige bestaan misschien niet. Verwijder of herstel de andere in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."
     },
     "full_admin": {
       "title": "{title}: Home Assistant gebruikt een volledige beheerder",

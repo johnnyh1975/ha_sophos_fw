@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import string
 from typing import Any
+from xml.etree import ElementTree as ET
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -11,6 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from custom_components.sophos_firewall import provisioning, sophos_client
 from custom_components.sophos_firewall.provisioning import (
     AccountLoginError,
+    AddressNotStoredError,
     NameTakenError,
     Plan,
     ProfileNotStoredError,
@@ -23,6 +25,7 @@ from custom_components.sophos_firewall.provisioning import (
 from custom_components.sophos_firewall.rights import WriteFunction
 from custom_components.sophos_firewall.sophos_client import (
     SophosClient,
+    SophosConnectionError,
     SophosError,
     SophosTimeoutError,
     SophosWriteError,
@@ -111,6 +114,7 @@ async def test_survey(admin: SophosAdminClient, xml_api: FakeSophosApi) -> None:
     assert not seen.agent_on
     assert seen.zone == "LAN"
     assert seen.zone_needs_snmp
+    assert "WAN" not in seen.zones_without_snmp  # never offered
     assert not seen.has_wireless
     assert not seen.has_vpn
     assert seen.hostname == "MyFirewall"
@@ -310,7 +314,101 @@ async def test_a_lost_write_may_have_happened(
     provisioner = _provisioner(hass, admin, xml_api)
     with pytest.raises(SophosTimeoutError):
         await provisioner.create_account()
-    assert provisioner.created == [("AdministrationProfile", "Home Assistant")]
+    assert provisioner.touched == [("AdministrationProfile", "Home Assistant")]
+    # Not there now, but nobody knows: it is named, not forgotten.
+    assert await provisioner.undo() == [("AdministrationProfile", "Home Assistant")]
+
+
+@pytest.mark.parametrize(
+    "lost", [SophosTimeoutError("no answer"), SophosConnectionError("cut off")]
+)
+async def test_an_account_that_appears_during_the_undo(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch, lost: SophosError,
+) -> None:
+    before = _names(xml_api)
+    post, late, undoing, reads = admin._post, [], False, 0  # noqa: SLF001
+
+    async def slow(xml: str, label: str = "request", **kwargs: Any) -> Any:
+        nonlocal reads
+        if label == "Add User":
+            late.append(xml)
+            raise lost
+        if label == "Get User" and undoing:
+            reads += 1
+            if reads == 3:
+                await post(late[0], **kwargs)
+        return await post(xml, label, **kwargs)
+
+    monkeypatch.setattr(admin, "_post", slow)
+    provisioner = _provisioner(hass, admin, xml_api)
+    with pytest.raises(SophosConnectionError):
+        await provisioner.create_account()
+    undoing = True
+    assert await provisioner.undo() == []
+    assert reads > 3
+    assert _names(xml_api) == before
+
+
+async def test_undo_goes_on_after_a_surprise(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    remove = admin.remove
+
+    async def surprise(tag: str, name: str) -> None:
+        if tag == "SNMPv3User":
+            raise RuntimeError("not one of ours")
+        await remove(tag, name)
+
+    monkeypatch.setattr(admin, "remove", surprise)
+    assert await provisioner.undo() == [("SNMPv3User", "homeassistant")]
+
+
+async def test_everything_is_noted_before_it_is_sent(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """So a stop of Home Assistant in between loses nothing."""
+    noted: list[list[tuple[str, str]]] = []
+
+    async def note(objects: list[tuple[str, str]]) -> None:
+        noted.append(objects)
+        for tag, name in objects[:1]:  # the newest is not there yet, or gone
+            if name and len(noted) <= 3:
+                assert name not in [r["Name"] for r in xml_api.records[tag]]
+
+    provisioner = _provisioner(hass, admin, xml_api)
+    provisioner._note = note  # noqa: SLF001
+    await _run(provisioner)
+    assert noted[-1] == provisioner.touched == [
+        ("SNMPv3User", "homeassistant"), ("User", "homeassistant"),
+        ("AdministrationProfile", "Home Assistant"), ("SNMPAgentConfiguration", ""),
+        ("Zone", "LAN"),
+    ]
+
+
+async def test_an_account_open_to_every_address_is_refused(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = provisioning._user_body  # noqa: SLF001
+    monkeypatch.setattr(
+        provisioning, "_user_body",
+        lambda *args: body(*args).replace("SelectedNodes", "AnyNode"),
+    )
+    provisioner = _provisioner(hass, admin, xml_api)
+    with pytest.raises(AddressNotStoredError):
+        await provisioner.create_account()
+    assert await provisioner.undo() == []
+
+
+def test_a_type_missing_in_the_answer_is_no_free_name() -> None:
+    root = ET.fromstring("<Response><Login/></Response>")
+    with pytest.raises(SophosError):
+        SophosAdminClient._strict(root, "User")  # noqa: SLF001
+    assert SophosAdminClient._strict(root, "WirelessNetworks") == []  # noqa: SLF001
 
 
 async def test_account_seen_from_another_address(
@@ -372,12 +470,135 @@ async def test_agent_that_never_answers(
 async def test_snmp_name_taken(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
-    plan = Plan("homeassistant", "Home Assistant", HERE, snmp_user="nagios")
+    """Somebody else's SNMP user is never taken for ours, nor removed."""
+    plan = Plan("homeassistant", "Home Assistant", HERE, snmp_user="nagios", snmp_zone="LAN")
     provisioner = _provisioner(hass, admin, xml_api, plan)
     await _run(provisioner)
-    assert provisioner.outcome.snmp_error == "nagios"
+    assert provisioner.outcome.snmp_works
+    assert provisioner.plan.snmp_user == "nagios-2"
     await provisioner.undo()
     assert [rec["Name"] for rec in xml_api.records["SNMPv3User"]] == ["nagios"]
+
+
+async def test_snmp_name_taken_at_the_last_moment(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """502 whatever the name is: a few names, then the reason."""
+    xml_api.set_codes["SNMPv3User"] = "502"
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_error == "homeassistant-3"
+    assert xml_api.count("set", "SNMPv3User") == provisioning.NAME_ATTEMPTS
+    assert ("SNMPv3User", "homeassistant") not in provisioner.touched
+    xml_api.set_codes.clear()
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_works
+
+
+async def test_refused_snmp_user_is_tried_again(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.reject_sets.add("SNMPv3User")
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_error
+    xml_api.reject_sets.clear()
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_works
+
+
+def _snmp_in(api: FakeSophosApi, zone: str) -> str | None:
+    access = _record(api, "Zone", zone).get("ApplianceAccess", {})
+    value: str | None = access.get("OtherServices", {}).get("SNMP")
+    return value
+
+
+async def test_the_wrong_zone_is_closed_again(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    plan = Plan(
+        "homeassistant", "Home Assistant", HERE, snmp_user="homeassistant", snmp_zone="IoT"
+    )
+    provisioner = _provisioner(hass, admin, xml_api, plan)
+    await _run(provisioner)
+    assert not provisioner.outcome.snmp_works
+    assert _snmp_in(xml_api, "IoT") == "Enable"
+    provisioner.allow_zone("LAN")
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_works
+    assert (_snmp_in(xml_api, "IoT"), _snmp_in(xml_api, "LAN")) == ("Disable", "Enable")
+    assert await provisioner.undo() == []
+    assert _snmp_in(xml_api, "LAN") == "Disable"
+
+
+async def test_two_zones_that_stay_are_both_named(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    xml_api.reject_sets.add("Zone")
+    provisioner.allow_zone("IoT")
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_error  # LAN could not be closed
+    assert ("Zone", "LAN") in await provisioner.undo()
+
+
+async def test_going_on_without_snmp_leaves_nothing_of_it(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    xml_api.reject_removes.add("SNMPv3User")
+    await provisioner.take_back_snmp()
+    assert provisioner.plan.snmp_user is None
+    assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "false"
+    assert _snmp_in(xml_api, "LAN") == "Disable"
+    assert "homeassistant" in _names(xml_api)["User"]
+    # It is not the account's, so somebody has to be told.
+    assert provisioner.leftovers == [("SNMPv3User", "homeassistant")]
+
+
+async def test_an_agent_switched_on_by_hand_stays_on(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """Our write was refused, so what is on afterwards isn't ours."""
+    xml_api.reject_sets = {"SNMPAgentConfiguration"}
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    xml_api.reject_sets = {"Zone"}
+    xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] = "true"
+    await provisioner.set_up_snmp()
+    xml_api.reject_sets = set()
+    _record(xml_api, "Zone", "LAN")["ApplianceAccess"] = {"OtherServices": {"SNMP": "Enable"}}
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_works
+    assert await provisioner.undo() == []
+    assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "true"
+    assert _snmp_in(xml_api, "LAN") == "Enable"
+
+
+async def test_an_agent_that_switches_late(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After a timeout the change shows up a few reads later (#46)."""
+    post, late, reads = admin._post, [], 0  # noqa: SLF001
+
+    async def slow(xml: str, label: str = "request", **kwargs: Any) -> Any:
+        nonlocal reads
+        if label == "Set SNMPAgentConfiguration" and not late:
+            late.append(xml)
+            raise SophosTimeoutError("no answer")
+        if label == "Get SNMPAgentConfiguration" and late:
+            reads += 1
+            if reads == 3:
+                await post(late[0], **kwargs)
+        return await post(xml, label, **kwargs)
+
+    monkeypatch.setattr(admin, "_post", slow)
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_works, provisioner.outcome.snmp_error
 
 
 async def test_undo_takes_back_only_what_was_changed(

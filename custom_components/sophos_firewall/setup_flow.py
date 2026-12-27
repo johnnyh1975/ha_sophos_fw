@@ -13,6 +13,7 @@ only waits for it, and ``async_remove`` hands over to ``_async_abandon``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import logging
 import socket
@@ -24,8 +25,7 @@ from aio_syslog_netflow import AioSyslogNetflowError
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
-from homeassistant.data_entry_flow import section
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.data_entry_flow import AbortFlow, UnknownFlow, section
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.selector import (
     NumberSelector,
@@ -35,7 +35,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
-from homeassistant.util.ulid import ulid_now
+from homeassistant.util.hass_dict import HassKey
 
 from . import session as xml_session
 from .const import (
@@ -69,16 +69,8 @@ from .const import (
     SYSLOG_TLS,
     SYSLOG_UDP,
     TESTED_API_VERSIONS,
-    XML_MAX_CONCURRENT_REQUESTS,
-    XML_TAG_ADMIN_PROFILE,
-    XML_TAG_CA,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
-    XML_TAG_SNMP_AGENT,
-    XML_TAG_SNMP_USER,
-    XML_TAG_SYSLOG_SERVER,
-    XML_TAG_USER,
-    XML_TAG_ZONE,
 )
 from .provisioning import (
     ACCOUNT_NAME,
@@ -97,25 +89,30 @@ from .provisioning import (
     free_name,
     survey,
 )
-from .request_slot import request_slot
+from .request_slot import request_slot, setup_slot
 from .rights import WriteFunction
+from .setup_journal import LEFT_OLD, LEFT_SETUP, JournalRecord, Objects
 from .snmp_client import snmp_client_from_options
 from .sophos_client import SophosClient, SophosError
-from .syslog_receiver import FirstLine, port_errors
+from .syslog_receiver import (
+    FirstLine,
+    async_end_keeping,
+    async_keep_open,
+    async_source,
+    port_errors,
+)
 from .syslog_tls import make_certificate
 
 _LOGGER = logging.getLogger(__name__)
 
-#: After this long on the result page everything is taken back: the browser
-#: may be closed for good, and the admin password is still in memory.
-FORGOTTEN_AFTER = 30 * 60
+#: A page that waits this long for the user is given up: the browser may be
+#: closed for good, and an administrator's password is still in memory. What
+#: was created is taken back.
+FORGOTTEN_AFTER = 15 * 60
 
-#: How long the setup keeps the syslog port open for the entry to take over.
-SYSLOG_HANDOVER = 120
-
-#: Texts of the notices about what is still on the firewall: from a setup
-#: that was given up, or from an account that is no longer used.
-LEFT_SETUP, LEFT_OLD = "setup_leftover", "account_leftover"
+#: Clean-ups under way, by host:port. A new look waits for them, or it would
+#: take names for used that are about to go.
+_CLEANUPS: HassKey[dict[str, set[asyncio.Task[None]]]] = HassKey(f"{DOMAIN}_setup_cleanups")
 
 MODE_VIEW, MODE_SWITCH = "view", "switch"
 WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN = "create", "no_snmp", "own_account", "admin"
@@ -140,14 +137,6 @@ def own_ipv4(host: str, port: int) -> str | None:
         return None
 
 
-def address_of(host: str) -> str | None:
-    """The IPv4 address of the firewall, whose syslog is accepted (blocking)."""
-    try:
-        return socket.gethostbyname(host)
-    except OSError:
-        return None
-
-
 class SetupWork:
     """The admin login of one dialog: its sessions, and what it created."""
 
@@ -159,13 +148,19 @@ class SetupWork:
         #: The entry that is changed, and whether its syslog had to stop.
         self._entry = entry
         self._syslog_paused = False
-        self.syslog_source: str | None = None
+        self._first_line: FirstLine | None = None
         self.connection = dict(connection)
         self._sessions = [self._session()]
         self.admin = SophosAdminClient(self._sessions[0], *self._login(
             connection[CONF_USERNAME], connection[CONF_PASSWORD]
         ), slot=slot)
         self.provisioner: Provisioner | None = None
+        self._record: JournalRecord | None = None
+
+    @property
+    def firewall(self) -> str:
+        """The key of what is per firewall."""
+        return f"{self.connection[CONF_HOST]}:{self.connection[CONF_PORT]}"
 
     def _session(self) -> Any:
         return xml_session.create_xml_session(
@@ -178,11 +173,43 @@ class SetupWork:
 
     def plan(self, plan: Plan) -> Provisioner:
         """A provisioner for ``plan`` on this login."""
+        self._record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_SETUP)
         self.provisioner = Provisioner(
             self.admin, plan, login=self._new_account, ask_snmp=self._ask_snmp,
             open_syslog=self._open_syslog,
+            note=self._record.note,
         )
         return self.provisioner
+
+    async def undo(self) -> None:
+        """Take back what was created; a notice names what stays."""
+        if self.provisioner is not None and self._record is not None:
+            await self._record.finish(await self.provisioner.undo())
+            self.provisioner = None
+
+    async def settle(self) -> None:
+        """The account is stored; a notice names what it doesn't need."""
+        if self.provisioner is not None and self._record is not None:
+            await self._record.finish(self.provisioner.leftovers)
+            self.provisioner = None
+
+    async def retire(self, objects: Objects) -> None:
+        """Remove an account that is no longer used; name what stays.
+
+        The SNMP agent and the zones stay as they are: other tools may use
+        SNMP by now.
+        """
+        record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_OLD)
+        await record.note(objects)
+        for item in objects[:]:
+            try:
+                await self.admin.remove(*item)
+            except Exception as err:  # noqa: BLE001  (the others must go all the same)
+                _LOGGER.warning("Could not remove %s from the firewall: %s", item[0], err)
+            else:
+                objects = [other for other in objects if other != item]
+                await record.note(objects)
+        await record.finish(objects)
 
     def _new_account(self, username: str, password: str) -> SophosClient:
         # The same request slot: one request at a time, whoever asks.
@@ -205,47 +232,42 @@ class SetupWork:
         certificate = None
         if plan.transport == SYSLOG_TLS:
             certificate = await self._hass.async_add_executor_job(make_certificate, address)
-        self.syslog_source = await self._hass.async_add_executor_job(
-            address_of, self.connection[CONF_HOST]
-        )
+        source = await async_source(self._hass, self.connection[CONF_HOST])
+        # An entry made a moment ago has the port itself by now, with another
+        # certificate than the one that comes next.
+        await async_end_keeping(self._hass, plan.port)
         await self._pause_syslog(plan.port)
         port = FirstLine()
         try:
-            await port.async_open(
-                self._hass, plan.port, self.syslog_source or self.connection[CONF_HOST], certificate
-            )
-        except AioSyslogNetflowError as err:
+            await port.async_open(self._hass, plan.port, source, certificate)
+        except (AioSyslogNetflowError, OSError) as err:
             _LOGGER.warning("Port %s for syslog could not be opened: %s", plan.port, err)
-            raise SyslogPortError(next(iter(port_errors(err).values()))) from err
+            key = "unknown"  # the files for the certificate could not be written
+            if isinstance(err, AioSyslogNetflowError):
+                key = next(iter(port_errors(err).values()))
+            raise SyslogPortError(key) from err
+        self._first_line = port
         return port, certificate
 
     async def _pause_syslog(self, port: int) -> None:
         """Close the entry's own port: with another certificate it can't be shared."""
-        if self._entry is None or self._entry.state is not ConfigEntryState.LOADED:
+        if self._entry is None or not self._entry.options.get(CONF_SYSLOG_ENABLED, False):
+            return
+        self._syslog_paused = True  # also for an entry that starts meanwhile
+        if self._entry.state is not ConfigEntryState.LOADED:
             return
         receiver = self._entry.runtime_data.syslog
         if receiver is not None and receiver.port == port:
-            self._syslog_paused = True
             await receiver.async_close()
 
     @callback
     def hand_over_syslog(self) -> None:
-        """Keep the port open until the entry has it too.
-
-        The firewall's TLS connection lasts only while somebody listens, and
-        the firewall would come back only after up to 45 minutes.
-        """
-        self._syslog_paused = False  # the entry reloads for its new account
-        if self.provisioner is None or (port := self.provisioner.syslog_port) is None:
-            return
-        self.provisioner.syslog_port = None
-
-        async def close(_now: object) -> None:
-            await port.async_close()
-
-        async_call_later(
-            self._hass, SYSLOG_HANDOVER, HassJob(close, cancel_on_shutdown=True)
-        )
+        """The entry that is stored next takes the open port over."""
+        self._syslog_paused = False  # it reloads for its new account
+        if self._first_line is not None and self.provisioner is not None:
+            if self.provisioner.syslog_port is self._first_line:
+                async_keep_open(self._hass, self._first_line)
+            self.provisioner.syslog_port = None
 
     async def close(self) -> None:
         """Close the sessions; the admin password goes with this object."""
@@ -271,100 +293,51 @@ def snmp_settings(user: str, auth: str, priv: str) -> dict[str, Any]:
     }
 
 
-async def async_abandon(
-    hass: HomeAssistant, work: SetupWork, running: asyncio.Task[Any] | None
-) -> None:
+@callback
+def async_clean_up(
+    hass: HomeAssistant, work: SetupWork, what: Coroutine[Any, Any, None]
+) -> asyncio.Task[None]:
+    """Run ``what`` apart from any dialog, then close the admin's sessions."""
+
+    async def run() -> None:
+        try:
+            await what
+        finally:
+            await work.close()
+
+    task = hass.async_create_background_task(run(), "sophos_firewall setup clean-up")
+    running = hass.data.setdefault(_CLEANUPS, {}).setdefault(work.firewall, set())
+    running.add(task)
+    task.add_done_callback(running.discard)
+    return task
+
+
+async def async_abandon(work: SetupWork, running: asyncio.Task[Any] | None) -> None:
     """Take back what a dialog created that is gone; name what stays.
 
     ``running`` is waited for, not cancelled: a write cut off halfway may be
     applied all the same (#46), and then nobody would know about it.
     """
-    try:
-        if running is not None:
-            await asyncio.wait({running})
-        if work.provisioner is not None:
-            async_report_leftover(
-                hass, work.connection[CONF_HOST], await work.provisioner.undo()
-            )
-    finally:
-        await work.close()
+    if running is not None:
+        await asyncio.wait({running})
+    await work.undo()
 
 
-def account_objects(account: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """What the setup made for this account, in the order it can be removed:
-    a profile in use stays on the firewall."""
-    objects = [
-        (XML_TAG_SYSLOG_SERVER, account.get(CONF_ACCOUNT_SYSLOG_SERVER)),
-        (XML_TAG_CA, account.get(CONF_ACCOUNT_SYSLOG_CA)),  # used by the server
-        (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
-        (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
-        (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),
-    ]
-    return [(tag, name) for tag, name in objects if name]
-
-
-async def async_retire(
-    hass: HomeAssistant, work: SetupWork, objects: list[tuple[str, str]]
-) -> None:
-    """Remove an account that is no longer used; name what stays.
-
-    The SNMP agent and the zones stay as they are: other tools may use SNMP
-    by now.
-    """
-    left = []
-    try:
-        for tag, name in objects:
-            try:
-                await work.admin.remove(tag, name)
-            except SophosError as err:
-                _LOGGER.warning("Could not remove %s from the firewall: %s", tag, err)
-                left.append((tag, name))
-    finally:
-        await work.close()
-    async_report_leftover(hass, work.connection[CONF_HOST], left, LEFT_OLD)
-
-
-@callback
-def async_report_account_left(
-    hass: HomeAssistant, host: str, account: Mapping[str, Any]
-) -> None:
-    """The entry is deleted, its account is still on the firewall."""
-    async_report_leftover(hass, host, account_objects(account), LEFT_OLD)
-
-
-@callback
-def async_report_leftover(
-    hass: HomeAssistant, host: str, left: list[tuple[str, str]], text: str = LEFT_SETUP
-) -> None:
-    """A repair notice naming what could not be removed, or none."""
-    if not left:
-        return
-    what = {
-        XML_TAG_SNMP_AGENT: "Administration > SNMP",
-        XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
-        XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
-        XML_TAG_CA: "Certificates > Certificate authorities: {name}",
-    }
-    ir.async_create_issue(
-        # Neither persistent nor named after the host: Home Assistant puts
-        # both into every diagnostics download (see issues.py).
-        hass, DOMAIN, f"{text}_{ulid_now()}",
-        is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
-        translation_key=text,
-        translation_placeholders={
-            "host": host,
-            "objects": "\n".join(
-                f"- {what.get(tag, tag + ': {name}').format(name=name)}" for tag, name in left
-            ),
-        },
-    )
+async def _survey_when_clean(hass: HomeAssistant, work: SetupWork, address: str | None) -> Survey:
+    if cleanups := set(hass.data.get(_CLEANUPS, {}).get(work.firewall, ())):
+        await asyncio.wait(cleanups)
+    return await survey(work.admin, address)
 
 
 class AccountSetupFlow(ConfigFlow):
     """The pages from the admin login to the new account."""
 
     def __init__(self) -> None:
+        # All three may hold a password; see _async_forget.
         self._connection: dict[str, Any] = {}
+        self._entered: dict[str, Any] = {}
+        self._pending: dict[str, Any] = {}
+        self._gone = False
         self._work: SetupWork | None = None
         self._survey: Survey | None = None
         self._address: str | None = None
@@ -380,7 +353,6 @@ class AccountSetupFlow(ConfigFlow):
         self._after_undo = "refused"
         self._error = ""
         self._forgotten: CALLBACK_TYPE | None = None
-        self._expired = False
         self._said_untested = False
 
     # ── What the flow has to add ──────────────────────────────────────────────
@@ -398,7 +370,10 @@ class AccountSetupFlow(ConfigFlow):
     async def _async_account_ready(
         self, data: dict[str, Any], options: dict[str, Any]
     ) -> ConfigFlowResult:
-        """Store the new account: connection data and options."""
+        """Store the new account: connection data and options.
+
+        Must not wait for anything: nobody would take the account back if the
+        dialog were closed meanwhile."""
         raise NotImplementedError
 
     async def _async_keep_login(self) -> ConfigFlowResult:
@@ -413,6 +388,10 @@ class AccountSetupFlow(ConfigFlow):
 
     def _start(self, work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
         """Run ``work`` on its own; return the task the dialog waits with."""
+        if self._gone:  # closed while a request before this one was running
+            work.close()
+            raise AbortFlow("setup_expired")
+        self._stop_waiting()
         self._task = self.hass.async_create_background_task(work, "sophos_firewall setup")
 
         return self.hass.async_create_task(
@@ -423,22 +402,31 @@ class AccountSetupFlow(ConfigFlow):
     async def _wait(task: asyncio.Task[Any]) -> None:
         await asyncio.wait({task})
 
-    def _slot(self) -> asyncio.Semaphore:
+    def _slot(self, connection: Mapping[str, Any]) -> asyncio.Semaphore:
         """One request at a time, also while the existing entry polls."""
         if (entry := self._existing_entry()) is not None:
             return request_slot(self.hass, entry)
-        return asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        return setup_slot(self.hass, connection[CONF_HOST], connection[CONF_PORT])
 
     @callback
     def async_remove(self) -> None:
         """The dialog is gone; without a stored account, so is its work."""
+        self._gone = True
         self._stop_waiting()
-        if (work := self._work) is None:
-            return
-        self._work = None
-        self.hass.async_create_background_task(
-            async_abandon(self.hass, work, self._task), "sophos_firewall setup clean-up"
-        )
+        self._connection, self._entered, self._pending = {}, {}, {}
+        if (work := self._work) is not None:
+            self._work = None
+            async_clean_up(self.hass, work, async_abandon(work, self._task))
+
+    def async_show_form(self, *args: Any, **kwargs: Any) -> ConfigFlowResult:
+        """As usual, but a page with a password behind it doesn't wait forever."""
+        self._limit_waiting()
+        return super().async_show_form(*args, **kwargs)
+
+    def async_show_menu(self, *args: Any, **kwargs: Any) -> ConfigFlowResult:
+        """See ``async_show_form``."""
+        self._limit_waiting()
+        return super().async_show_menu(*args, **kwargs)
 
     @callback
     def _stop_waiting(self) -> None:
@@ -447,36 +435,52 @@ class AccountSetupFlow(ConfigFlow):
             self._forgotten = None
 
     @callback
-    def _wait_for_user(self) -> None:
-        """From here on something is on the firewall and nobody may come back."""
+    def _limit_waiting(self) -> None:
+        self._stop_waiting()
+        if self._gone or not (
+            self._work or self._connection or self._entered or self._pending
+        ):
+            return
 
         @callback
         def forgotten(_now: object) -> None:
             self._forgotten = None
-            self._expired = True
-            self.async_remove()
+            self._async_give_up()
 
-        self._stop_waiting()
-        self._forgotten = async_call_later(self.hass, FORGOTTEN_AFTER, forgotten)
+        self._forgotten = async_call_later(
+            self.hass, FORGOTTEN_AFTER, HassJob(forgotten, cancel_on_shutdown=True)
+        )
 
-    async def _async_discard_work(self) -> None:
+    @callback
+    def _async_give_up(self) -> None:
+        """End the dialog, as if the user had closed it."""
+        _LOGGER.info("The setup was left open too long; giving it up")
+        with contextlib.suppress(UnknownFlow):
+            self.hass.config_entries.flow.async_abort(self.flow_id)
+
+    @callback
+    def _async_discard_work(self) -> None:
         """Close the admin login without taking anything back."""
-        self._stop_waiting()
         if (work := self._work) is not None:
             self._work = None
-            await work.close()
+            self.hass.async_create_background_task(
+                work.close(), "sophos_firewall close administrator sessions"
+            )
 
     # ── Page: look at the firewall ────────────────────────────────────────────
 
     async def _async_look(self, connection: dict[str, Any]) -> ConfigFlowResult:
         """Start with a login that turned out to be a full administrator."""
-        await self._async_discard_work()
+        self._async_discard_work()
+        if self._address is None:  # else it is the one the user entered
+            self._address = await self.hass.async_add_executor_job(
+                own_ipv4, connection[CONF_HOST], connection[CONF_PORT]
+            )
+        if self._gone:  # nobody would close the work any more
+            return self.async_abort(reason="setup_expired")
         self._connection = connection
         self._work = SetupWork(
-            self.hass, connection, slot=self._slot(), entry=self._existing_entry()
-        )
-        self._address = await self.hass.async_add_executor_job(
-            own_ipv4, connection[CONF_HOST], connection[CONF_PORT]
+            self.hass, connection, slot=self._slot(connection), entry=self._existing_entry()
         )
         return await self.async_step_look()
 
@@ -487,7 +491,9 @@ class AccountSetupFlow(ConfigFlow):
         if self._work is None:
             return await self._async_look(self._connection)
         if self._waiter is None:
-            self._waiter = self._start(survey(self._work.admin, self._address))
+            self._waiter = self._start(
+                _survey_when_clean(self.hass, self._work, self._address)
+            )
         if not self._waiter.done():
             return self.async_show_progress(
                 step_id="look", progress_action="look", progress_task=self._waiter
@@ -496,8 +502,11 @@ class AccountSetupFlow(ConfigFlow):
         assert self._task is not None
         try:
             self._survey = self._task.result()
-        except SophosError as err:
-            _LOGGER.warning("The firewall could not be looked at: %s", err)
+        except Exception as err:
+            if isinstance(err, SophosError):
+                _LOGGER.warning("The firewall could not be looked at: %s", err)
+            else:
+                _LOGGER.exception("Unexpected error while looking at the firewall")
             return self.async_show_progress_done(next_step_id="look_failed")
         return self.async_show_progress_done(
             next_step_id="keep_login" if self._survey.restricted else "scope"
@@ -507,14 +516,14 @@ class AccountSetupFlow(ConfigFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Back to where the connection was entered."""
-        await self._async_discard_work()
+        self._async_discard_work()
         return await self._async_look_failed()
 
     async def async_step_keep_login(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Use the entered login itself."""
-        await self._async_discard_work()
+        self._async_discard_work()
         return await self._async_keep_login()
 
     # ── Page: how much, and what will be created ──────────────────────────────
@@ -545,6 +554,7 @@ class AccountSetupFlow(ConfigFlow):
             except ValueError:
                 errors["base"] = "address_needed"
             else:
+                self._address = address  # also for another try
                 switching = user_input["mode"] == MODE_SWITCH
                 functions = frozenset(
                     f for f in WriteFunction if switching and details[f.value]
@@ -646,7 +656,6 @@ class AccountSetupFlow(ConfigFlow):
                 return await self._async_refused(err)
             self.async_update_progress(self._reached)
             if not self._phases:
-                self._wait_for_user()
                 return self.async_show_progress_done(next_step_id="result")
 
     async def _async_refused(self, err: BaseException) -> ConfigFlowResult:
@@ -670,18 +679,15 @@ class AccountSetupFlow(ConfigFlow):
     ) -> ConfigFlowResult:
         """Take back what was created; also a page with progress."""
         work = self._work
-        if work is None or work.provisioner is None:
+        if work is None:
             return self.async_abort(reason="setup_expired")
         if self._waiter is None:
-            self._waiter = self._start(work.provisioner.undo())
+            self._waiter = self._start(work.undo())
         if not self._waiter.done():
             return self.async_show_progress(
                 step_id="undo", progress_action="undo", progress_task=self._waiter
             )
         self._waiter = None
-        assert self._task is not None
-        async_report_leftover(self.hass, work.connection[CONF_HOST], self._task.result())
-        work.provisioner = None
         return self.async_show_progress_done(next_step_id=self._after_undo)
 
     async def async_step_look_again(
@@ -778,7 +784,6 @@ class AccountSetupFlow(ConfigFlow):
                 provisioner.change_syslog(None)
                 return await self.async_step_done()
             provisioner.change_syslog(self._syslog_plan(user_input))
-            self._stop_waiting()
             self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
             return await self.async_step_create()
         plan, outcome = provisioner.plan.syslog, provisioner.outcome
@@ -803,7 +808,7 @@ class AccountSetupFlow(ConfigFlow):
         return await self.async_step_result()
 
     def _finished(self) -> Provisioner | None:
-        return None if self._expired or self._work is None else self._work.provisioner
+        return None if self._work is None else self._work.provisioner
 
     async def async_step_snmp_missing(
         self, user_input: dict[str, Any] | None = None
@@ -814,10 +819,10 @@ class AccountSetupFlow(ConfigFlow):
             return self.async_abort(reason="setup_expired")
         if user_input is not None:
             if user_input["next"] == NEXT_FINISH:
-                return await self._async_after_snmp()
+                self._phases = [("take_back_snmp", 1.0, provisioner.take_back_snmp)]
+                return await self.async_step_create()
             zone = user_input.get("zone", KEEP_ZONES)
             provisioner.allow_zone(None if zone == KEEP_ZONES else zone)
-            self._stop_waiting()
             self._phases = [("set_up_snmp", 1.0, provisioner.set_up_snmp)]
             return await self.async_step_create()
         fields: dict[vol.Marker, Any] = {
@@ -826,7 +831,11 @@ class AccountSetupFlow(ConfigFlow):
             ),
         }
         if self._survey.zones_without_snmp:
-            fields[vol.Required("zone", default=KEEP_ZONES)] = SelectSelector(
+            # The one that is open by now stays open unless another is picked.
+            zone = provisioner.plan.snmp_zone
+            if zone not in self._survey.zones_without_snmp:
+                zone = KEEP_ZONES
+            fields[vol.Required("zone", default=zone)] = SelectSelector(
                 SelectSelectorConfig(
                     options=[KEEP_ZONES, *self._survey.zones_without_snmp],
                     translation_key="setup_zone", mode=SelectSelectorMode.DROPDOWN,
@@ -849,6 +858,7 @@ class AccountSetupFlow(ConfigFlow):
             return self.async_abort(reason="setup_expired")
         plan, outcome = provisioner.plan, provisioner.outcome
         if user_input is not None:
+            existing = self._existing_entry()  # may end the dialog: before the rest
             data = {
                 **self._connection,
                 CONF_USERNAME: plan.account,
@@ -869,21 +879,12 @@ class AccountSetupFlow(ConfigFlow):
                 data[CONF_FIREWALL_NAME] = self._survey.hostname
             # From here on it is not taken back any more.
             options = _options(plan, outcome)
-            if self._work is not None:
-                self._work.hand_over_syslog()
-                if outcome.syslog_works:
-                    options[CONF_SYSLOG_SOURCE] = self._work.syslog_source or ""
-                else:
-                    # Only what the syslog step could not take back.
-                    async_report_leftover(self.hass, self._connection[CONF_HOST], [
-                        item for item in provisioner.created
-                        if item[0] in (XML_TAG_SYSLOG_SERVER, XML_TAG_CA)
-                    ])
-            if self._existing_entry() is not None and self._work is not None:
-                self._stop_waiting()
-                work, self._work = self._work, None
+            work, self._work = self._work, None
+            assert work is not None
+            work.hand_over_syslog()
+            if existing is not None:
                 return await self._async_switch_account(data, options, work)
-            await self._async_discard_work()
+            async_clean_up(self.hass, work, work.settle())
             return await self._async_account_ready(data, options)
         return self.async_show_form(
             step_id="done_rights" if outcome.missing else "done", data_schema=vol.Schema({}),
@@ -905,10 +906,9 @@ class AccountSetupFlow(ConfigFlow):
 
 
 def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
-    """SNMP and write access as set up. SNMP that never answered is off, but
-    its user stays stored, so the options can turn it on later."""
+    """SNMP and write access as set up."""
     options: dict[str, Any] = {
-        CONF_SNMP_ENABLED: outcome.snmp_works,
+        CONF_SNMP_ENABLED: plan.snmp_user is not None,
         CONF_SNMP_PROTOCOL: DEFAULT_SNMP_PROTOCOL_NEW,
         CONF_WRITE_ACCESS: bool(plan.functions),
     }
@@ -919,6 +919,7 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
             CONF_SYSLOG_ENABLED: True,
             CONF_SYSLOG_TRANSPORT: plan.syslog.transport,
             CONF_SYSLOG_PORT: plan.syslog.port,
+            CONF_SYSLOG_SOURCE: "",  # the firewall's own address
         })
         if outcome.syslog_certificate is not None:
             options[CONF_SYSLOG_TLS] = outcome.syslog_certificate

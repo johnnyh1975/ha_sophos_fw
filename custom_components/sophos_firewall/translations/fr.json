@@ -148,13 +148,14 @@
               "syslog_port": "Syslog : port"
             },
             "data_description": {
-              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
               "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
               "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
             }
           },
           "other_ways": {
             "name": "Autres possibilités",
+            "description": "Avec les deux dernières, aucun des choix ci-dessus ne s'applique.",
             "data": {
               "way": "Comment continuer"
             }
@@ -187,7 +188,7 @@
       },
       "snmp_missing": {
         "title": "SNMP ne répond pas encore",
-        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nEn général, SNMP n'est pas autorisé dans la zone où se trouve Home Assistant ({address}). Choisissez cette zone pour y autoriser SNMP, ou terminez sans SNMP. L'utilisateur SNMP est conservé : vous pourrez activer SNMP plus tard dans les options de l'intégration.",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nEn général, SNMP n'est pas autorisé dans la zone où se trouve Home Assistant ({address}). Choisissez cette zone pour y autoriser SNMP, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
         "data": {
           "next": "Comment continuer",
           "zone": "Autoriser SNMP dans cette zone"
@@ -208,11 +209,11 @@
       },
       "done": {
         "title": "Terminé",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
       },
       "done_rights": {
         "title": "Terminé, avec des lacunes",
-        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue, Home Assistant supprime tout ce qu'il a créé."
+        "description": "Home Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}\n\nValidez pour terminer. Si vous fermez plutôt la boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime tout ce qu'il a créé."
       },
       "admin_login": {
         "title": "Identifiant administrateur",
@@ -267,7 +268,7 @@
               "syslog_port": "Syslog : port"
             },
             "data_description": {
-              "address": "Le compte et l'utilisateur SNMP n'acceptent que cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
               "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
               "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
             }
@@ -304,8 +305,10 @@
       "already_configured": "Ce pare-feu est déjà configuré.",
       "reauth_successful": "La réauthentification a réussi.",
       "reconfigure_successful": "Connexion mise à jour.",
-      "setup_expired": "La configuration est restée ouverte trop longtemps ; Home Assistant a supprimé le compte qu'il avait créé. Recommencez.",
-      "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique."
+      "setup_expired": "Cette boîte de dialogue n'est plus active. Si elle avait créé quelque chose sur le pare-feu, Home Assistant l'annule. Recommencez.",
+      "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique.",
+      "already_in_progress": "La configuration de ce pare-feu est déjà ouverte dans une autre boîte de dialogue. Terminez-la ou fermez-la d'abord.",
+      "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
     },
     "create_entry": {
       "with_snmp": "Connecté à {name} avec {snmp}.\n\nLes modifications du pare-feu sont désactivées. Pour les autoriser, ou pour choisir quelles données sont lues et à quelle fréquence, ouvrez les options de l'intégration.",
@@ -319,7 +322,8 @@
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
       "undo": "Une étape a échoué. Annulation de ce qui a été créé.",
       "remove_account": "Suppression du compte du pare-feu.",
-      "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes."
+      "set_up_syslog": "Configuration du syslog et attente de sa première ligne. Cela peut prendre deux minutes.",
+      "take_back_snmp": "Annulation de l'utilisateur SNMP et des modifications pour SNMP."
     }
   },
   "options": {
@@ -1152,7 +1156,7 @@
     },
     "setup_leftover": {
       "title": "Restes de la configuration du Sophos Firewall",
-      "description": "La configuration du Sophos Firewall à {host} n'a pas été terminée. Home Assistant n'a pas pu annuler ces modifications :\n\n{objects}\n\nSupprimez-les ou rétablissez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Ignorez ensuite ce message."
+      "description": "Lors d'une configuration, Home Assistant a fait sur le Sophos Firewall à {host} des modifications dont il n'a pas besoin. Il n'a pas pu annuler celles-ci, par exemple parce qu'il a été arrêté ou que le pare-feu n'a pas répondu :\n\n{objects}\n\nCertaines n'existent peut-être pas. Supprimez ou rétablissez les autres dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Ignorez ensuite ce message."
     },
     "full_admin": {
       "title": "{title} : Home Assistant utilise un administrateur complet",

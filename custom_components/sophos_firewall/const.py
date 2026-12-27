@@ -42,6 +42,9 @@ CONF_ACCOUNT_FUNCTIONS = "functions"
 # Only there if the setup added a syslog server, and a CA for TLS (#125).
 CONF_ACCOUNT_SYSLOG_SERVER = "syslog_server"
 CONF_ACCOUNT_SYSLOG_CA = "syslog_ca"
+# In a new entry only: options the setup generated that are secret. Options in
+# the setup's answer would reach the browser; async_setup_entry moves them.
+CONF_SETUP_SECRETS = "setup_secrets"
 # The firewall's name, read once with the admin login: the account itself may
 # not read it.
 CONF_FIREWALL_NAME = "firewall_name"
