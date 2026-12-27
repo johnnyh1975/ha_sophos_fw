@@ -1037,7 +1037,9 @@ class SophosClient:
         of them: hdcoffeeboy's test on SFOS 22.0.1 MR-1 with FTP, where the
         file arrived, 200 came only after the upload, and a failed upload was
         541. The block is needed: without it SFOS 22.0.3 answered 200 too,
-        but no mail came. Mail with the block and local are not tested.
+        but no mail came. With it the mail came (22.0.3, #251). 200 doesn't
+        prove that: with a mail server that didn't deliver it was 200 as well.
+        Local is not tested.
         Without the right System/Backup it is 599 (SFOS 22.0.3, #233).
 
         After a timeout there is nothing to read back, and sending it again
