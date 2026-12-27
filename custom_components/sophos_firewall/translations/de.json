@@ -89,12 +89,16 @@
           "reconfigure_connection": "Verbindung ändern",
           "new_account": "Home Assistant ein eigenes Konto anlegen lassen",
           "change_account": "Ändern, was Home Assistant darf",
+          "syslog_off": "Syslog ausschalten, auch auf der Firewall",
+          "netflow_off": "NetFlow ausschalten, auch auf der Firewall",
           "remove_account": "Integration und ihr Konto entfernen"
         },
         "menu_option_descriptions": {
           "reconfigure_connection": "Adresse, Port, Zertifikat oder ein anderer Login.",
-          "new_account": "Nur mit den nötigen Rechten. Fragt einmal nach einem Administrator.",
-          "change_account": "Gibt dem Konto auch ein neues Passwort. Fragt einmal nach einem Administrator.",
+          "new_account": "Nur mit den nötigen Rechten; richtet auf Wunsch auch Syslog und NetFlow ein. Fragt einmal nach einem Administrator.",
+          "change_account": "Rechte, SNMP, Syslog und NetFlow auf der Firewall. Das Konto wird neu angelegt. Fragt einmal nach einem Administrator.",
+          "syslog_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
+          "netflow_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "remove_account": "Löscht diese Firewall aus Home Assistant und das Konto von der Firewall."
         }
       },
@@ -368,6 +372,22 @@
           "password": "Passwort"
         }
       },
+      "syslog_off": {
+        "title": "Syslog ausschalten, auch auf der Firewall",
+        "description": "OK entfernt den Syslog-Server `{server}`, den Home Assistant angelegt hat, und seine Zertifizierungsstelle, falls er eine hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein Syslog mehr; alles andere bleibt, wie es ist.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
+      "netflow_off": {
+        "title": "NetFlow ausschalten, auch auf der Firewall",
+        "description": "OK entfernt den NetFlow-Server `{server}`, den Home Assistant angelegt hat, von der Firewall unter {host}. Danach empfängt Home Assistant kein NetFlow mehr; alles andere bleibt, wie es ist. Ändere bis dahin die Liste der NetFlow-Server nicht in der Web-Oberfläche der Firewall.\n\nGib einen vollen Administrator ein; der Login wird nicht gespeichert.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
       "scope_existing": {
         "title": "Was darf Home Assistant?",
         "data": {
@@ -445,14 +465,17 @@
       "account_changed": "Erledigt. Home Assistant benutzt jetzt sein neues Konto, und die Einstellungen sind gespeichert.",
       "setup_expired": "Dieser Dialog ist nicht mehr aktiv. Hatte er auf der Firewall etwas angelegt, nimmt Home Assistant es zurück. Bitte neu beginnen.",
       "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen.",
+      "syslog_off_done": "Syslog ist aus, und der Server dafür ist von der Firewall entfernt.",
+      "netflow_off_done": "NetFlow ist aus, und der Server dafür ist von der Firewall entfernt.",
+      "server_left": "Home Assistant empfängt nichts mehr davon, aber etwas ließ sich nicht von der Firewall entfernen. Eine Meldung unter Einstellungen > Reparaturen nennt es.",
       "already_in_progress": "Die Einrichtung dieser Firewall ist schon in einem anderen Dialog offen. Zuerst diesen abschließen oder schließen.",
       "entry_removed": "Diese Firewall wurde aus Home Assistant entfernt, während der Dialog offen war. Home Assistant nimmt zurück, was der Dialog auf der Firewall angelegt hatte."
     },
     "create_entry": {
-      "kept_login": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; die Server dafür trägst du selbst auf der Firewall ein.",
-      "kept_login_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; die Server dafür trägst du selbst auf der Firewall ein.",
-      "kept_login_partial": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; die Server dafür trägst du selbst auf der Firewall ein.",
-      "kept_login_partial_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; die Server dafür trägst du selbst auf der Firewall ein.",
+      "kept_login": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; mit einem Administrator-Login richtet Home Assistant die Server dafür auf der Firewall ein.",
+      "kept_login_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; mit einem Administrator-Login richtet Home Assistant die Server dafür auf der Firewall ein.",
+      "kept_login_partial": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs zeigt nur an. Zum Schalten wähle in den Optionen der Integration **Änderungen erlauben**; das Konto braucht dann auf der Firewall auch **Lesen + Schreiben**.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; mit einem Administrator-Login richtet Home Assistant die Server dafür auf der Firewall ein.",
+      "kept_login_partial_switching": "Home Assistant ist mit {name} verbunden und benutzt das Konto `{account}`. Auf der Firewall wurde nichts angelegt.\n\nEs darf schalten, wo das Konto **Lesen + Schreiben** hat.\n\nWas das Konto nicht lesen darf, fehlt. Um es später zu ergänzen, stelle es auf der Firewall im Profil des Kontos auf **Nur Lesen** und schalte dann seine Daten in den Optionen unter **Daten und Intervalle** ein.\n\nIn den Optionen gibt es außerdem Syslog (fehlgeschlagene Admin-Anmeldungen) und NetFlow; mit einem Administrator-Login richtet Home Assistant die Server dafür auf der Firewall ein.",
       "own_account": "Mit {name} über das Konto {account} verbunden. Der Administrator-Login wurde nicht gespeichert.\n\nUm festzulegen, welche Daten wie oft gelesen werden, die Optionen der Integration öffnen."
     },
     "progress": {
@@ -465,7 +488,8 @@
       "remove_account": "Das Konto wird von der Firewall entfernt. Das kann ein bis zwei Minuten dauern.",
       "set_up_syslog": "Syslog wird eingerichtet, Home Assistant wartet auf die erste Zeile. Das kann zwei Minuten dauern.",
       "set_up_netflow": "Der NetFlow-Server wird angelegt. Das kann einige Minuten dauern.",
-      "take_back_snmp": "SNMP-Benutzer und Änderungen für SNMP werden zurückgenommen."
+      "take_back_snmp": "SNMP-Benutzer und Änderungen für SNMP werden zurückgenommen.",
+      "switch_off": "Der Server wird von der Firewall entfernt. Das kann ein bis zwei Minuten dauern."
     }
   },
   "options": {
@@ -806,19 +830,21 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Auf der Firewall und in Home Assistant",
+          "syslog_firewall": "Auf der Firewall und in Home Assistant einrichten",
+          "syslog_off": "Ausschalten, auch auf der Firewall",
           "syslog_here": "Nur in Home Assistant",
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt. Dieselben Seiten stehen unter „Neu konfigurieren“ im Menü ⋮ der Integration.",
-          "syslog_here": "Hier ein- und ausschalten oder den Port ändern. Die Firewall änderst du selbst.",
+          "syslog_firewall": "Legt den Server an oder ändert unseren, nach einer Vorschau. Home Assistant bekommt dabei ein neues eigenes Konto statt des bisherigen Logins. Fragt einmal nach einem Administrator. Auch unter „Neu konfigurieren“ im Menü ⋮.",
+          "syslog_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
+          "syslog_here": "Ein- und ausschalten oder den Port ändern. Der Server auf der Firewall bleibt, wie er ist.",
           "back": "Zum Optionsmenü; nichts wird geändert."
         }
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nHat Home Assistant den Syslog-Server bei der Einrichtung angelegt, muss er bei Änderungen hier auch auf der Firewall geändert werden.",
+        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
         "data": {
           "syslog_enabled": "Syslog empfangen",
           "syslog_transport": "Übertragung",
@@ -849,19 +875,21 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Auf der Firewall und in Home Assistant",
+          "netflow_firewall": "Auf der Firewall und in Home Assistant einrichten",
+          "netflow_off": "Ausschalten, auch auf der Firewall",
           "netflow_here": "Nur in Home Assistant",
           "back": "Zurück"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Legt den Server auf der Firewall an oder ersetzt ihn, nach einer Vorschau. Fragt einmal nach einem Administrator, und das Konto von Home Assistant wird neu angelegt. Dieselben Seiten stehen unter „Neu konfigurieren“ im Menü ⋮ der Integration.",
-          "netflow_here": "Hier ein- und ausschalten oder den Port ändern. Die Firewall änderst du selbst.",
+          "netflow_firewall": "Legt den Server an oder ändert unseren, nach einer Vorschau. Home Assistant bekommt dabei ein neues eigenes Konto statt des bisherigen Logins. Fragt einmal nach einem Administrator. Auch unter „Neu konfigurieren“ im Menü ⋮.",
+          "netflow_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
+          "netflow_here": "Ein- und ausschalten oder den Port ändern. Der Server auf der Firewall bleibt, wie er ist.",
           "back": "Zum Optionsmenü; nichts wird geändert."
         }
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow configuration** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.\n\nHat Home Assistant den NetFlow-Server bei der Einrichtung angelegt, diesen auf der Firewall ändern, statt einen weiteren anzulegen.",
+        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow configuration** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
         "data": {
           "netflow_enabled": "NetFlow empfangen",
           "netflow_port": "Port",
@@ -874,8 +902,20 @@
         }
       },
       "use_reconfigure": {
-        "title": "Auf der Firewall und in Home Assistant",
-        "description": "Schließe diesen Dialog. Wähle dann im Menü ⋮ der Integration **Neu konfigurieren** und dort den Eintrag zum Konto."
+        "title": "Weiter unter „Neu konfigurieren“",
+        "description": "Dieses Home Assistant kann diese Seiten nicht von hier aus öffnen. OK führt zurück zum Menü; wähle dort **Speichern und schließen**. Öffne dann das Menü ⋮ neben dem Zahnrad dieser Firewall, wähle **Neu konfigurieren** und dort **{entry}**."
+      },
+      "save_first": {
+        "title": "Zuerst deine Änderungen speichern?",
+        "description": "Die nächsten Seiten gehören zu einem anderen Dialog. Deine Änderungen bei **{pages}** werden jetzt gespeichert und bleiben, auch wenn du dort abbrichst.",
+        "menu_options": {
+          "save_and_go_on": "Speichern und weiter",
+          "back": "Zurück"
+        },
+        "menu_option_descriptions": {
+          "save_and_go_on": "Speichert und öffnet dann die nächsten Seiten.",
+          "back": "Zum Optionsmenü; noch wird nichts gespeichert."
+        }
       }
     },
     "abort": {

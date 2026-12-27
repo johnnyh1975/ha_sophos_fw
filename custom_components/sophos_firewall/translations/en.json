@@ -89,12 +89,16 @@
           "reconfigure_connection": "Change the connection",
           "new_account": "Let Home Assistant create its own account",
           "change_account": "Change what Home Assistant may do",
+          "syslog_off": "Turn syslog off, also on the firewall",
+          "netflow_off": "Turn NetFlow off, also on the firewall",
           "remove_account": "Remove the integration and its account"
         },
         "menu_option_descriptions": {
           "reconfigure_connection": "Address, port, certificate, or another login.",
-          "new_account": "With only the rights it needs. Asks once for an administrator.",
-          "change_account": "Also gives the account a new password. Asks once for an administrator.",
+          "new_account": "With only the rights it needs; also sets up syslog and NetFlow if you like. Asks once for an administrator.",
+          "change_account": "Rights, SNMP, syslog and NetFlow on the firewall. The account is made anew. Asks once for an administrator.",
+          "syslog_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
+          "netflow_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "remove_account": "Deletes this firewall from Home Assistant and the account from the firewall."
         }
       },
@@ -368,6 +372,22 @@
           "password": "Password"
         }
       },
+      "syslog_off": {
+        "title": "Turn syslog off, also on the firewall",
+        "description": "Submit removes the syslog server `{server}` that Home Assistant added, with its certificate authority if it has one, from the firewall at {host}. Home Assistant then stops receiving syslog; everything else stays as it is.\n\nEnter a full administrator; the login is not stored.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "netflow_off": {
+        "title": "Turn NetFlow off, also on the firewall",
+        "description": "Submit removes the NetFlow server `{server}` that Home Assistant added from the firewall at {host}. Home Assistant then stops receiving NetFlow; everything else stays as it is. Do not change the list of NetFlow servers in the web admin console until this is done.\n\nEnter a full administrator; the login is not stored.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
       "scope_existing": {
         "title": "What may Home Assistant do?",
         "data": {
@@ -445,14 +465,17 @@
       "account_changed": "Done. Home Assistant now uses its new account, and the settings are saved.",
       "setup_expired": "This dialog is no longer active. If it had created something on the firewall, Home Assistant takes it back. Start again.",
       "account_removed": "The firewall is being removed from Home Assistant. If something could not be removed from the firewall, a message under Settings > Repairs names it.",
+      "syslog_off_done": "Syslog is off, and its server is removed from the firewall.",
+      "netflow_off_done": "NetFlow is off, and its server is removed from the firewall.",
+      "server_left": "Home Assistant no longer receives it, but something could not be removed from the firewall. A message under Settings > Repairs names it.",
       "already_in_progress": "The setup of this firewall is already open in another dialog. Finish or close that one first.",
       "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall."
     },
     "create_entry": {
-      "kept_login": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; you add their servers on the firewall yourself.",
-      "kept_login_switching": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; you add their servers on the firewall yourself.",
-      "kept_login_partial": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nWhat the account can't read is left out. To add it later, set it to **Read-only** in the account's profile on the firewall, then turn on its data in the options under **Data and intervals**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; you add their servers on the firewall yourself.",
-      "kept_login_partial_switching": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.\n\nWhat the account can't read is left out. To add it later, set it to **Read-only** in the account's profile on the firewall, then turn on its data in the options under **Data and intervals**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; you add their servers on the firewall yourself.",
+      "kept_login": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; with an administrator login Home Assistant sets up their servers on the firewall.",
+      "kept_login_switching": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; with an administrator login Home Assistant sets up their servers on the firewall.",
+      "kept_login_partial": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nWhat the account can't read is left out. To add it later, set it to **Read-only** in the account's profile on the firewall, then turn on its data in the options under **Data and intervals**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; with an administrator login Home Assistant sets up their servers on the firewall.",
+      "kept_login_partial_switching": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.\n\nWhat the account can't read is left out. To add it later, set it to **Read-only** in the account's profile on the firewall, then turn on its data in the options under **Data and intervals**.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; with an administrator login Home Assistant sets up their servers on the firewall.",
       "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options."
     },
     "progress": {
@@ -465,7 +488,8 @@
       "remove_account": "Removing the account from the firewall. This can take a minute or two.",
       "set_up_syslog": "Setting up syslog and waiting for its first line. This can take two minutes.",
       "set_up_netflow": "Adding the NetFlow server. This can take a few minutes.",
-      "take_back_snmp": "Taking back the SNMP user and the changes for SNMP."
+      "take_back_snmp": "Taking back the SNMP user and the changes for SNMP.",
+      "switch_off": "Removing the server from the firewall. This can take a minute or two."
     }
   },
   "options": {
@@ -806,19 +830,21 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "On the firewall and in Home Assistant",
+          "syslog_firewall": "Set up on the firewall and in Home Assistant",
+          "syslog_off": "Turn off, also on the firewall",
           "syslog_here": "Only in Home Assistant",
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew. The same pages are under Reconfigure in the menu ⋮ of the integration.",
-          "syslog_here": "Switch it on or off, or change the port here. You change the firewall yourself.",
+          "syslog_firewall": "Adds the server or changes ours, after a preview. Home Assistant gets a new account of its own instead of the login it uses now. Asks once for an administrator. Also under Reconfigure in the menu ⋮.",
+          "syslog_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
+          "syslog_here": "Switch it on or off, or change the port. The server on the firewall stays as it is.",
           "back": "To the options menu; nothing changes."
         }
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant listens for the firewall's log lines on a port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nIf Home Assistant added the syslog server during the setup, change it on the firewall as well when you change something here.",
+        "description": "Home Assistant listens for the firewall's log lines on a port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nChanges here do not reach the firewall. If Home Assistant added the server there, use the other entries of the page before to change or remove it.",
         "data": {
           "syslog_enabled": "Receive syslog",
           "syslog_transport": "Transport",
@@ -849,19 +875,21 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "On the firewall and in Home Assistant",
+          "netflow_firewall": "Set up on the firewall and in Home Assistant",
+          "netflow_off": "Turn off, also on the firewall",
           "netflow_here": "Only in Home Assistant",
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Adds or replaces the server on the firewall, after a preview. Asks once for an administrator, and Home Assistant's account is made anew. The same pages are under Reconfigure in the menu ⋮ of the integration.",
-          "netflow_here": "Switch it on or off, or change the port here. You change the firewall yourself.",
+          "netflow_firewall": "Adds the server or changes ours, after a preview. Home Assistant gets a new account of its own instead of the login it uses now. Asks once for an administrator. Also under Reconfigure in the menu ⋮.",
+          "netflow_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
+          "netflow_here": "Switch it on or off, or change the port. The server on the firewall stays as it is.",
           "back": "To the options menu; nothing changes."
         }
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant listens for the firewall's NetFlow on a UDP port. So far it only shows whether NetFlow arrives, in the sensor **NetFlow reception**; it does not evaluate or store the connections.\n\nOn the firewall, add a server under **Administration > NetFlow configuration** with Home Assistant's IP address and this port. Only firewall rules with **Log firewall traffic** ticked send NetFlow.\n\nIf Home Assistant added the NetFlow server during the setup, change that one on the firewall instead of adding another.",
+        "description": "Home Assistant listens for the firewall's NetFlow on a UDP port. So far it only shows whether NetFlow arrives, in the sensor **NetFlow reception**; it does not evaluate or store the connections.\n\nOn the firewall, add a server under **Administration > NetFlow configuration** with Home Assistant's IP address and this port. Only firewall rules with **Log firewall traffic** ticked send NetFlow.\n\nChanges here do not reach the firewall. If Home Assistant added the server there, use the other entries of the page before to change or remove it.",
         "data": {
           "netflow_enabled": "Receive NetFlow",
           "netflow_port": "Port",
@@ -874,8 +902,20 @@
         }
       },
       "use_reconfigure": {
-        "title": "On the firewall and in Home Assistant",
-        "description": "Close this dialog. Then, in the menu ⋮ of the integration, choose **Reconfigure** and there the entry about the account."
+        "title": "Go on under Reconfigure",
+        "description": "This Home Assistant can't open these pages from here. Submit returns to the menu; choose **Save and close** there. Then open the menu ⋮ next to the gear of this firewall, choose **Reconfigure** and there **{entry}**."
+      },
+      "save_first": {
+        "title": "Save your changes first?",
+        "description": "The next pages belong to another dialog. Your changes to **{pages}** are saved now and stay, even if you cancel there.",
+        "menu_options": {
+          "save_and_go_on": "Save and continue",
+          "back": "Back"
+        },
+        "menu_option_descriptions": {
+          "save_and_go_on": "Saves, then opens the next pages.",
+          "back": "To the options menu; nothing is saved yet."
+        }
       }
     },
     "abort": {

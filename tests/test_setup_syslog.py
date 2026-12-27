@@ -518,6 +518,7 @@ async def test_a_new_account_keeps_syslog(
     entry = await own_entry(hass)
     options, server = dict(entry.options), made(xml_api)
     result = await change(hass, entry)
+    assert result["description_placeholders"]["syslog_server"] == server[0]
     await next_page(hass, result, {})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.data["username"] == "homeassistant-2"
@@ -534,11 +535,13 @@ def next_flow(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config_entries, "FlowType", object(), raising=False)
 
 
-async def from_the_options(hass: HomeAssistant, entry: ConfigEntry, page: str) -> Any:
-    """Options > page > "On the firewall and in Home Assistant"."""
+async def from_the_options(
+    hass: HomeAssistant, entry: ConfigEntry, page: str, way: str = "firewall"
+) -> Any:
+    """Options > page > "Set up on the firewall and in Home Assistant"."""
     options = hass.config_entries.options
     result = await options.async_init(entry.entry_id)
-    for step in ("write_access", page, f"{page}_firewall"):
+    for step in ("write_access", page, f"{page}_{way}"):
         result = await options.async_configure(result["flow_id"], {"next_step_id": step})
         if step == "write_access":
             result = await options.async_configure(result["flow_id"], {"write_access": False})
@@ -566,6 +569,9 @@ async def test_the_options_lead_to_the_pages_that_change_the_firewall(
     schema = shown["data_schema"].schema
     ticks = {k: k.default() for k in schema if k in ("syslog", "netflow")}
     assert ticks == {"syslog": page == "syslog", "netflow": page == "netflow"}
+    # SNMP is off here, and nobody asked for it.
+    [snmp] = [k for k in schema if k == "snmp"]
+    assert snmp.default() is False
     assert schema["details"].options == {"collapsed": False}
     flows.async_abort(flow_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -584,6 +590,13 @@ async def test_without_an_own_account_the_options_lead_to_a_new_one(
         result = await options.async_configure(
             result["flow_id"], {"next_step_id": step} if isinstance(step, str) else step
         )
+    # Not without asking: cancelling the next pages would not take it back.
+    assert result["step_id"] == "save_first"
+    assert result["description_placeholders"] == {"pages": "Allow changes"}
+    assert not entry.options.get("write_access")
+    result = await options.async_configure(result["flow_id"], {"next_step_id": "back"})
+    for step in ("syslog", "syslog_firewall", "save_and_go_on"):
+        result = await options.async_configure(result["flow_id"], {"next_step_id": step})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.options["write_access"] is True
     shown = await hass.config_entries.flow.async_configure(result["next_flow"][1])
@@ -603,6 +616,9 @@ async def test_an_older_home_assistant_names_the_way(
     for step in ("syslog", "syslog_firewall"):
         result = await options.async_configure(result["flow_id"], {"next_step_id": step})
     assert result["step_id"] == "use_reconfigure"
+    assert result["description_placeholders"] == {
+        "entry": "Let Home Assistant create its own account"
+    }
     assert not hass.config_entries.flow.async_progress()
     result = await options.async_configure(result["flow_id"], {})
     assert result["step_id"] == "init"
@@ -622,7 +638,8 @@ async def test_a_reconfigure_that_does_not_start_loses_no_change(
     monkeypatch.setattr(config_flow.SophosFirewallConfigFlow, "async_step_reconfigure", refused)
     options = hass.config_entries.options
     result = await options.async_init(entry.entry_id)
-    for step in ("write_access", {"write_access": True}, "syslog", "syslog_firewall"):
+    for step in ("write_access", {"write_access": True}, "syslog", "syslog_firewall",
+                 "save_and_go_on"):
         result = await options.async_configure(
             result["flow_id"], {"next_step_id": step} if isinstance(step, str) else step
         )
@@ -648,6 +665,116 @@ async def test_an_entry_deleted_meanwhile_ends_the_options_with_a_text(
     assert result["type"] is FlowResultType.ABORT
     strings = json.loads(Path(config_flow.__file__).with_name("strings.json").read_text("utf-8"))
     assert result["reason"] in strings["options"]["abort"]
+
+
+async def test_pages_nobody_goes_on_with_end(
+    hass: HomeAssistant, xml_api: FakeSophosApi, next_flow: None
+) -> None:
+    """The browser is closed before it shows what the options started."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await from_the_options(hass, entry, "syslog")
+    assert hass.config_entries.flow.async_progress()
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1)
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not hass.config_entries.flow.async_progress()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("transport", ["udp", "tls"])
+async def test_the_options_switch_syslog_off_on_the_firewall_too(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, next_flow: None, transport: str
+) -> None:
+    """Only the server and its certificate go; the account stays."""
+    entry = await own_entry(hass, transport)
+    server = made(xml_api)
+    account = {
+        k: v for k, v in entry.data["account"].items() if k not in ("syslog_server", "syslog_ca")
+    }
+    result = await from_the_options(hass, entry, "syslog", "off")
+    flows = hass.config_entries.flow
+    shown = await flows.async_configure(result["next_flow"][1])
+    assert shown["step_id"] == "syslog_off"
+    assert shown["description_placeholders"]["server"] == server[0]
+    shown = await next_page(hass, shown, {"username": "admin", "password": PASSWORD})
+    assert (shown["type"], shown["reason"]) == (FlowResultType.ABORT, "syslog_off_done")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not made(xml_api)
+    assert not leftovers(hass)
+    assert entry.data["account"] == account
+    assert entry.options["syslog_enabled"] is False
+    assert "syslog_tls" not in entry.options
+    assert entry.state is ConfigEntryState.LOADED
+    assert tcp_port_is_free()
+    # Nothing of ours is left to switch off.
+    options = hass.config_entries.options
+    menu = await options.async_init(entry.entry_id)
+    menu = await options.async_configure(menu["flow_id"], {"next_step_id": "syslog"})
+    assert menu["menu_options"] == ["syslog_firewall", "syslog_here", "back"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_server_that_can_not_be_removed_is_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """Home Assistant stops receiving all the same."""
+    entry = await own_entry(hass, "udp")
+    xml_api.reject_removes = {"SyslogServers"}
+    result = await start_reconfigure(hass, entry, "syslog_off")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "server_left"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert leftovers(hass) == ["- System services > Log settings: HomeAssistant"]
+    assert entry.options["syslog_enabled"] is False
+    assert "syslog_server" not in entry.data["account"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_wrong_login_switches_nothing_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    entry = await own_entry(hass)
+    data, options, server = dict(entry.data), dict(entry.options), made(xml_api)
+    result = await start_reconfigure(hass, entry, "syslog_off")
+    result = await next_page(hass, result, {"username": "admin", "password": "wrong"})
+    assert result["step_id"] == "syslog_off"
+    assert result["errors"]
+    await close(hass, result)
+    assert (dict(entry.data), dict(entry.options), made(xml_api)) == (data, options, server)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+async def test_the_entry_changes_while_the_server_goes(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender,
+    monkeypatch: pytest.MonkeyPatch, deleted: bool,
+) -> None:
+    """Another dialog stored a new server, or the entry is gone."""
+    entry = await own_entry(hass)
+    retire = setup_flow.SetupWork.retire
+
+    async def meanwhile(self: Any, *args: Any) -> Any:
+        left = await retire(self, *args)
+        if deleted:
+            await hass.config_entries.async_remove(entry.entry_id)
+        else:
+            hass.config_entries.async_update_entry(entry, data={
+                **entry.data, "account": {**entry.data["account"], "syslog_server": "Newer"}
+            })
+        return left
+
+    monkeypatch.setattr(setup_flow.SetupWork, "retire", meanwhile)
+    result = await start_reconfigure(hass, entry, "syslog_off")
+    await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    if deleted:
+        assert not hass.config_entries.async_entries(DOMAIN)
+        return
+    assert entry.options["syslog_enabled"] is True
+    assert entry.data["account"]["syslog_server"] == "Newer"
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("transport", ["udp", "tls"])

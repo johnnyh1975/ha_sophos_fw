@@ -12,7 +12,12 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
@@ -797,6 +802,58 @@ async def test_removing_the_account_removes_the_server(
     assert xml_api.netflow == OTHERS
     assert not leftovers(hass)
     assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.parametrize("other_login", [False, True])
+async def test_switching_netflow_off_removes_only_our_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi, other_login: bool
+) -> None:
+    """Also when Home Assistant uses another login by now; then nothing on the
+    firewall is ours any more."""
+    entry = await own_entry(hass)
+    if other_login:
+        result = await start_reconfigure(hass, entry, "reconfigure_connection")
+        await next_page(hass, result, {
+            "host": HOST, "port": 4444, "verify_ssl": False,
+            "username": "admin", "password": PASSWORD,
+        })
+        await hass.async_block_till_done(wait_background_tasks=True)
+    before = leftovers(hass)
+    menu = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert "netflow_off" in menu["menu_options"]
+    assert "syslog_off" not in menu["menu_options"]
+    result = await hass.config_entries.flow.async_configure(
+        menu["flow_id"], {"next_step_id": "netflow_off"}
+    )
+    assert result["description_placeholders"]["server"] == LABEL
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "netflow_off_done"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == OTHERS
+    assert leftovers(hass) == before
+    assert entry.options["netflow_enabled"] is False
+    assert "netflow_server" not in entry.data.get("account", {})
+    assert ("account" in entry.data) is not other_login
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_closing_the_dialog_does_not_stop_switching_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    result = await start_reconfigure(hass, entry, "netflow_off")
+    flows = hass.config_entries.flow
+    result = await flows.async_configure(
+        result["flow_id"], {"username": "admin", "password": PASSWORD}
+    )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    flows.async_abort(result["flow_id"])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == OTHERS
+    assert entry.options["netflow_enabled"] is False
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("enabled", [True, False])

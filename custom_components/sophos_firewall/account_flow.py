@@ -72,13 +72,25 @@ from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
 _LOGGER = logging.getLogger(__name__)
 
 #: The pages that ask for an administrator.
-ADMIN_LOGIN_STEPS = ("admin_login", "reauth_account", "remove_account")
+ADMIN_LOGIN_STEPS = (
+    "admin_login", "reauth_account", "remove_account", "syslog_off", "netflow_off"
+)
 
-#: What the options ask *Reconfigure* to choose beforehand.
+#: What the options ask *Reconfigure* to choose beforehand, or to switch off.
 CONF_TICK = "tick"
 TICK_SWITCH, TICK_SYSLOG, TICK_NETFLOW = "switch", "syslog", "netflow"
+SYSLOG_OFF, NETFLOW_OFF = "syslog_off", "netflow_off"
 
 LOGIN_FIELDS = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
+
+
+def own_server(entry: ConfigEntry, kind: str) -> str | None:
+    """The syslog or NetFlow server the setup made on the firewall.
+
+    Also after a change to another login: the server is still ours then.
+    """
+    key = {"syslog": CONF_ACCOUNT_SYSLOG_SERVER, "netflow": CONF_ACCOUNT_NETFLOW_SERVER}.get(kind)
+    return None if key is None else (entry.data.get(CONF_ACCOUNT) or {}).get(key)
 
 
 class ExistingAccountFlow(AccountSetupFlow):
@@ -88,7 +100,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         super().__init__()
         self._login_step = "admin_login"
         self._remove_entry = False
-        self._tick: str | None = None
+        self._left: Objects = []
 
     def _existing_entry(self) -> ConfigEntry | None:
         raise NotImplementedError
@@ -157,6 +169,18 @@ class ExistingAccountFlow(AccountSetupFlow):
         """Remove the account from the firewall and the entry with it."""
         return await self._async_login("remove_account", user_input)
 
+    async def async_step_syslog_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Switch syslog off and remove our server from the firewall."""
+        return await self._async_login(SYSLOG_OFF, user_input)
+
+    async def async_step_netflow_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """As for syslog."""
+        return await self._async_login(NETFLOW_OFF, user_input)
+
     def _show_login(
         self, step_id: str, errors: dict[str, str] | None = None,
         entered: Mapping[str, Any] | None = None,
@@ -169,6 +193,7 @@ class ExistingAccountFlow(AccountSetupFlow):
             errors=errors,
             description_placeholders={
                 "host": entry.data[CONF_HOST], "account": entry.data[CONF_USERNAME],
+                "server": own_server(entry, step_id.removesuffix("_off")) or "–",
             },
         )
 
@@ -208,6 +233,9 @@ class ExistingAccountFlow(AccountSetupFlow):
         if step_id == "remove_account":
             self._connection = connection
             return await self.async_step_removing()
+        if step_id in (SYSLOG_OFF, NETFLOW_OFF):
+            self._connection = connection
+            return await self.async_step_switching_off()
         return await self._async_look(connection)
 
     async def _async_keep_login(self) -> ConfigFlowResult:
@@ -240,9 +268,12 @@ class ExistingAccountFlow(AccountSetupFlow):
             functions,
             # Working SNMPv3 stays as it is, unless the account is refused:
             # then the address may have changed, which the SNMP user has too.
+            # Who comes from the options for something else gets no SNMP on top.
             self._login_step == "reauth_account"
-            or not options.get(CONF_SNMP_ENABLED, False)
-            or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3,
+            or self._tick is None and (
+                not options.get(CONF_SNMP_ENABLED, False)
+                or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3
+            ),
         )
 
     def _preselected_syslog(self) -> tuple[bool, str, int | None]:
@@ -357,6 +388,67 @@ class ExistingAccountFlow(AccountSetupFlow):
         if not options.get(CONF_SNMP_ENABLED) or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3:
             return None
         return options.get(CONF_SNMP_V3_USER)
+
+    def _kept_server(self, kind: str) -> str | None:
+        """The syslog or NetFlow server that stays when no new one is made."""
+        if (entry := self._existing_entry()) is None:
+            return super()._kept_server(kind)
+        return own_server(entry, kind)
+
+    # ── Switching syslog or NetFlow off ───────────────────────────────────────
+
+    async def async_step_switching_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Remove our server while the dialog waits, then stop receiving."""
+        if self._waiter is None:
+            work = SetupWork(self.hass, self._connection, slot=self._slot(self._connection))
+            self._waiter = self._start(
+                self._async_switch_off(self._entry.entry_id, work, self._login_step)
+            )
+        if not self._waiter.done():
+            return self.async_show_progress(
+                step_id="switching_off", progress_action="switch_off", progress_task=self._waiter
+            )
+        return self.async_show_progress_done(next_step_id="switched_off")
+
+    async def _async_switch_off(self, entry_id: str, work: SetupWork, what: str) -> None:
+        """Only what the setup made goes. What the firewall keeps is named under
+        Repairs, and Home Assistant stops receiving all the same."""
+        tags = (XML_TAG_SYSLOG_SERVER, XML_TAG_CA) if what == SYSLOG_OFF else (XML_TAG_NETFLOW,)
+        entries = self.hass.config_entries
+        try:
+            if (entry := entries.async_get_entry(entry_id)) is None:
+                return
+            ours = [i for i in account_objects(entry.data[CONF_ACCOUNT]) if i[0] in tags]
+            self._left = await work.retire(ours)
+            if (entry := entries.async_get_entry(entry_id)) is None:
+                return
+            # Another dialog may have made a new server meanwhile: that one stays.
+            account = dict(entry.data[CONF_ACCOUNT])
+            if [i for i in account_objects(account) if i[0] in tags] != ours:
+                return
+            options = dict(entry.options)
+            if what == SYSLOG_OFF:
+                for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
+                    account.pop(key, None)
+                options[CONF_SYSLOG_ENABLED] = False
+                options.pop(CONF_SYSLOG_TLS, None)  # nobody trusts the key any more
+            else:
+                account.pop(CONF_ACCOUNT_NETFLOW_SERVER, None)
+                options[CONF_NETFLOW_ENABLED] = False
+            data = {**entry.data, CONF_ACCOUNT: account}
+            if not account_objects(account):  # another login since; this was the last of it
+                del data[CONF_ACCOUNT]
+            entries.async_update_entry(entry, data=data, options=options)
+        finally:
+            await work.close()
+
+    async def async_step_switched_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The end."""
+        return self.async_abort(reason="server_left" if self._left else f"{self._login_step}_done")
 
     # ── Removing ──────────────────────────────────────────────────────────────
 

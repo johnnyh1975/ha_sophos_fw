@@ -66,7 +66,16 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account_flow import ADMIN_LOGIN_STEPS, CONF_TICK, TICK_NETFLOW, TICK_SWITCH, TICK_SYSLOG
+from .account_flow import (
+    ADMIN_LOGIN_STEPS,
+    CONF_TICK,
+    NETFLOW_OFF,
+    SYSLOG_OFF,
+    TICK_NETFLOW,
+    TICK_SWITCH,
+    TICK_SYSLOG,
+    own_server,
+)
 from .connection_check import (
     ConnectionCheck,
     async_check,
@@ -915,11 +924,16 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         own = own_account(self._entry) is not None
         if user_input is not None and CONF_TICK in user_input:
             self._tick = user_input[CONF_TICK]
+            if self._tick == SYSLOG_OFF:
+                return await self.async_step_syslog_off()
+            if self._tick == NETFLOW_OFF:
+                return await self.async_step_netflow_off()
             return await (self.async_step_change_account() if own else self.async_step_new_account())
-        account = ["change_account", "remove_account"] if own else ["new_account"]
-        return self.async_show_menu(
-            step_id="reconfigure", menu_options=["reconfigure_connection", *account]
-        )
+        off = [f"{kind}_off" for kind in ("syslog", "netflow") if own_server(self._entry, kind)]
+        return self.async_show_menu(step_id="reconfigure", menu_options=[
+            "reconfigure_connection", "change_account" if own else "new_account", *off,
+            *(["remove_account"] if own else []),
+        ])
 
     async def async_step_reconfigure_connection(
         self, user_input: dict[str, Any] | None = None
@@ -1095,6 +1109,8 @@ class SophosOptionsFlow(OptionsFlow):
         self._checking: asyncio.Task[ConnectionCheck] | None = None
         self._found: ConnectionCheck | None = None
         self._pages: list[str] = []
+        # What to go on with in *Reconfigure*.
+        self._tick = TICK_SWITCH
 
     @property
     def _options(self) -> dict[str, Any]:
@@ -1781,17 +1797,20 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Change syslog on the firewall too, or only here."""
+        return self._show_server_menu("syslog")
+
+    def _show_server_menu(self, kind: str) -> ConfigFlowResult:
+        entry = self.hass.config_entries.async_get_entry(self._config_entry_id)
+        off = [f"{kind}_off"] if entry is not None and own_server(entry, kind) else []
         return self.async_show_menu(
-            step_id="syslog", menu_options=["syslog_firewall", "syslog_here", "back"]
+            step_id=kind, menu_options=[f"{kind}_firewall", *off, f"{kind}_here", "back"]
         )
 
     async def async_step_netflow(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """As for syslog."""
-        return self.async_show_menu(
-            step_id="netflow", menu_options=["netflow_firewall", "netflow_here", "back"]
-        )
+        return self._show_server_menu("netflow")
 
     async def async_step_syslog_firewall(
         self, user_input: dict[str, Any] | None = None
@@ -1803,7 +1822,43 @@ class SophosOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         return await self._async_go_on_in_reconfigure(TICK_NETFLOW)
 
+    async def async_step_syslog_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(SYSLOG_OFF)
+
+    async def async_step_netflow_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(NETFLOW_OFF)
+
     async def _async_go_on_in_reconfigure(self, tick: str) -> ConfigFlowResult:
+        """Go on in *Reconfigure*; ask first if that saves other changes.
+
+        Cancelling there does not take them back, so it must not come as a
+        surprise (independent usability review).
+        """
+        self._tick = tick
+        if self.hass.config_entries.async_get_entry(self._config_entry_id) is None:
+            return self.async_abort(reason="entry_removed")  # deleted while the dialog was open
+        if not hasattr(config_entries, "FlowType"):
+            return await self.async_step_use_reconfigure()
+        if self._changed():
+            return await self.async_step_save_first()
+        return await self.async_step_save_and_go_on()
+
+    async def async_step_save_first(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name the pages that would be saved."""
+        return self.async_show_menu(
+            step_id="save_first", menu_options=["save_and_go_on", "back"],
+            description_placeholders={"pages": await self._async_changed_pages()},
+        )
+
+    async def async_step_save_and_go_on(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Save, and go on in the same dialog with the pages of *Reconfigure*.
 
         Only an administrator may change these settings on the firewall, and
@@ -1818,14 +1873,12 @@ class SophosOptionsFlow(OptionsFlow):
         """
         try:
             entry_id = self.config_entry.entry_id
-        except UnknownEntry:  # deleted while the dialog was open
+        except UnknownEntry:  # deleted on the page before
             return self.async_abort(reason="entry_removed")
-        if not hasattr(config_entries, "FlowType"):
-            return await self.async_step_use_reconfigure()
         flow = await self.hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_RECONFIGURE, "entry_id": entry_id},
-            data={CONF_TICK: tick},
+            data={CONF_TICK: self._tick},
         )
         if flow["type"] is FlowResultType.ABORT:
             return await self.async_step_use_reconfigure()
@@ -1836,10 +1889,22 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_use_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Where to change it, then back to the menu."""
+        """Where to change it, then back to the menu, which still has the changes."""
         if user_input is not None:
             return await self.async_step_init()
-        return self.async_show_form(step_id="use_reconfigure", data_schema=vol.Schema({}))
+        if self._tick in (SYSLOG_OFF, NETFLOW_OFF):
+            step = self._tick
+        else:
+            step = "new_account" if own_account(self.config_entry) is None else "change_account"
+        # In the language of the installation, like the titles in the menu.
+        texts = await async_get_translations(
+            self.hass, self.hass.config.language, "config", {DOMAIN}
+        )
+        key = f"component.{DOMAIN}.config.step.reconfigure.menu_options.{step}"
+        return self.async_show_form(
+            step_id="use_reconfigure", data_schema=vol.Schema({}),
+            description_placeholders={"entry": texts.get(key, step)},
+        )
 
     async def async_step_syslog_here(
         self, user_input: dict[str, Any] | None = None
