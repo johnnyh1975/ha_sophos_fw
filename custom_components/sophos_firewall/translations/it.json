@@ -89,8 +89,8 @@
           "reconfigure_connection": "Modifica la connessione",
           "new_account": "Fai creare a Home Assistant un proprio account",
           "change_account": "Modifica ciò che Home Assistant può fare",
-          "syslog_off": "Disattivare syslog, anche sul firewall",
-          "netflow_off": "Disattivare NetFlow, anche sul firewall",
+          "syslog_off": "Disattiva syslog, anche sul firewall",
+          "netflow_off": "Disattiva NetFlow, anche sul firewall",
           "remove_account": "Rimuovi l'integrazione e il suo account"
         },
         "menu_option_descriptions": {
@@ -373,16 +373,16 @@
         }
       },
       "syslog_off": {
-        "title": "Disattivare syslog, anche sul firewall",
-        "description": "Invia rimuove dal firewall su {host} il server syslog `{server}` aggiunto da Home Assistant, con la sua autorità di certificazione se ne ha una. Poi Home Assistant smette di ricevere syslog; tutto il resto rimane com'è.\n\nInserisci un amministratore completo; l'accesso non viene salvato.",
+        "title": "Disattiva syslog, anche sul firewall",
+        "description": "**Invia** rimuove dal firewall su {host} il server syslog `{server}` aggiunto da Home Assistant, con la sua autorità di certificazione se ne ha una. Poi Home Assistant smette di ricevere syslog; tutto il resto rimane com'è.\n\nInserisci un amministratore completo; l'accesso non viene salvato.",
         "data": {
           "username": "Nome utente",
           "password": "Password"
         }
       },
       "netflow_off": {
-        "title": "Disattivare NetFlow, anche sul firewall",
-        "description": "Invia rimuove dal firewall su {host} il server NetFlow `{server}` aggiunto da Home Assistant. Poi Home Assistant smette di ricevere NetFlow; tutto il resto rimane com'è. Fino ad allora non modificare l'elenco dei server NetFlow nella console web.\n\nInserisci un amministratore completo; l'accesso non viene salvato.",
+        "title": "Disattiva NetFlow, anche sul firewall",
+        "description": "**Invia** rimuove dal firewall su {host} il server NetFlow `{server}` aggiunto da Home Assistant. Poi Home Assistant smette di ricevere NetFlow; tutto il resto rimane com'è. Fino ad allora non modificare l'elenco dei server NetFlow nella console web.\n\nInserisci un amministratore completo; l'accesso non viene salvato.",
         "data": {
           "username": "Nome utente",
           "password": "Password"
@@ -468,6 +468,7 @@
       "syslog_off_done": "Syslog è disattivato e il suo server è stato rimosso dal firewall.",
       "netflow_off_done": "NetFlow è disattivato e il suo server è stato rimosso dal firewall.",
       "server_left": "Home Assistant non lo riceve più, ma qualcosa non è stato rimosso dal firewall. Un messaggio in Impostazioni > Riparazioni lo indica.",
+      "nothing_switched_off": "Non è stato disattivato nulla: le impostazioni sono cambiate mentre questa finestra era aperta. Controllale di nuovo.",
       "already_in_progress": "La configurazione di questo firewall è già aperta in un'altra finestra. Prima completala o chiudila.",
       "entry_removed": "Questo firewall è stato rimosso da Home Assistant mentre la finestra era aperta. Home Assistant annulla ciò che la finestra aveva creato sul firewall."
     },
@@ -489,7 +490,7 @@
       "set_up_syslog": "Configurazione del syslog e attesa della prima riga. Può richiedere due minuti.",
       "set_up_netflow": "Aggiunta del server NetFlow. Può richiedere alcuni minuti.",
       "take_back_snmp": "Annullamento dell'utente SNMP e delle modifiche per SNMP.",
-      "switch_off": "Rimozione del server dal firewall. Può richiedere uno o due minuti."
+      "switch_off": "Rimozione del server dal firewall. Può richiedere uno o due minuti. Puoi chiudere questa finestra; la rimozione continua."
     }
   },
   "options": {
@@ -830,13 +831,13 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Configurare sul firewall e in Home Assistant",
-          "syslog_off": "Disattivare, anche sul firewall",
+          "syslog_firewall": "Configura, anche sul firewall",
+          "syslog_off": "Disattiva, anche sul firewall",
           "syslog_here": "Solo in Home Assistant",
           "back": "Indietro"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Aggiunge il server o modifica il nostro, dopo un'anteprima. Home Assistant riceve un nuovo account proprio al posto dell'accesso attuale. Chiede una volta un amministratore. Anche in Riconfigura, nel menu ⋮.",
+          "syslog_firewall": "Aggiunge il server, o modifica quello aggiunto da Home Assistant, dopo un'anteprima. Home Assistant riceve anche un nuovo account. Chiede una volta un amministratore.",
           "syslog_off": "Rimuove il server aggiunto da Home Assistant e interrompe la ricezione. Chiede una volta un amministratore.",
           "syslog_here": "Attivare, disattivare o cambiare la porta. Il server sul firewall resta com'è.",
           "back": "Al menu delle opzioni; non cambia nulla."
@@ -875,13 +876,13 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Configurare sul firewall e in Home Assistant",
-          "netflow_off": "Disattivare, anche sul firewall",
+          "netflow_firewall": "Configura, anche sul firewall",
+          "netflow_off": "Disattiva, anche sul firewall",
           "netflow_here": "Solo in Home Assistant",
           "back": "Indietro"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Aggiunge il server o modifica il nostro, dopo un'anteprima. Home Assistant riceve un nuovo account proprio al posto dell'accesso attuale. Chiede una volta un amministratore. Anche in Riconfigura, nel menu ⋮.",
+          "netflow_firewall": "Aggiunge il server, o modifica quello aggiunto da Home Assistant, dopo un'anteprima. Home Assistant riceve anche un nuovo account. Chiede una volta un amministratore.",
           "netflow_off": "Rimuove il server aggiunto da Home Assistant e interrompe la ricezione. Chiede una volta un amministratore.",
           "netflow_here": "Attivare, disattivare o cambiare la porta. Il server sul firewall resta com'è.",
           "back": "Al menu delle opzioni; non cambia nulla."
@@ -903,11 +904,11 @@
       },
       "use_reconfigure": {
         "title": "Continuare in Riconfigura",
-        "description": "Questo Home Assistant non può aprire queste pagine da qui. Invia torna al menu; lì scegli **Salva e chiudi**. Poi apri il menu ⋮ accanto all'ingranaggio di questo firewall, scegli **Riconfigura** e lì **{entry}**."
+        "description": "Queste pagine non si possono aprire da qui. **Invia** torna al menu; lì scegli **Salva e chiudi**. Poi apri il menu ⋮ accanto all'ingranaggio di questo firewall, scegli **Riconfigura** e lì **{entry}**."
       },
       "save_first": {
         "title": "Salvare prima le modifiche?",
-        "description": "Le pagine successive appartengono a un'altra finestra di dialogo. Le tue modifiche in **{pages}** vengono salvate ora e restano, anche se lì annulli.",
+        "description": "Per continuare, le tue modifiche in **{pages}** devono essere salvate. Restano salvate anche se annulli nelle pagine successive.",
         "menu_options": {
           "save_and_go_on": "Salva e continua",
           "back": "Indietro"
@@ -1411,8 +1412,8 @@
       "description": "L'accesso salvato per il Sophos Firewall su {host} ha molti più diritti di quelli che servono a Home Assistant, di solito quelli di un amministratore completo.\n\nPuò creare un proprio account con i soli diritti necessari: apri il menu dell'integrazione, scegli **Riconfigura** e poi **Fai creare a Home Assistant un proprio account**. Richiede qualche minuto; le entità e la loro cronologia vengono mantenute.\n\nPer mantenere questo account, ignora questo messaggio."
     },
     "account_leftover": {
-      "title": "Sul Sophos Firewall c'è ancora un account che Home Assistant non usa più",
-      "description": "Home Assistant ha creato questi oggetti sul Sophos Firewall su {host} e non ne ha più bisogno:\n\n{objects}\n\nRimuovili nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Rimuovi l'account prima del suo profilo. Poi ignora questo messaggio."
+      "title": "Sul Sophos Firewall c'è ancora qualcosa che Home Assistant non usa più",
+      "description": "Home Assistant ha creato questi oggetti sul Sophos Firewall su {host} e non ne ha più bisogno:\n\n{objects}\n\nRimuovili nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Se nell'elenco c'è un account, rimuovilo prima del suo profilo. Poi ignora questo messaggio."
     },
     "netflow_servers_lost": {
       "title": "Mancano server NetFlow sul Sophos Firewall",

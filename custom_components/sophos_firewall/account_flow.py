@@ -12,6 +12,7 @@ measured on real firewalls: updating an account was not.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -66,6 +67,7 @@ from .setup_flow import (
     SetupWork,
     async_clean_up,
     own_port,
+    running_clean_ups,
 )
 from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
 
@@ -100,7 +102,8 @@ class ExistingAccountFlow(AccountSetupFlow):
         super().__init__()
         self._login_step = "admin_login"
         self._remove_entry = False
-        self._left: Objects = []
+        # How switching off ended; unless told otherwise, it did nothing.
+        self._off_reason = "nothing_switched_off"
 
     def _existing_entry(self) -> ConfigEntry | None:
         raise NotImplementedError
@@ -393,14 +396,16 @@ class ExistingAccountFlow(AccountSetupFlow):
         """The syslog or NetFlow server that stays when no new one is made."""
         if (entry := self._existing_entry()) is None:
             return super()._kept_server(kind)
-        return own_server(entry, kind)
+        # NetFlow's label has address and port behind the name.
+        name = own_server(entry, kind)
+        return None if name is None else name.partition(" (")[0]
 
     # ── Switching syslog or NetFlow off ───────────────────────────────────────
 
     async def async_step_switching_off(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Remove our server while the dialog waits, then stop receiving."""
+        """Stop receiving, and remove our server while the dialog waits."""
         if self._waiter is None:
             work = SetupWork(self.hass, self._connection, slot=self._slot(self._connection))
             self._waiter = self._start(
@@ -413,42 +418,58 @@ class ExistingAccountFlow(AccountSetupFlow):
         return self.async_show_progress_done(next_step_id="switched_off")
 
     async def _async_switch_off(self, entry_id: str, work: SetupWork, what: str) -> None:
+        # A clean-up too: another dialog's look at the firewall waits for it.
+        earlier = running_clean_ups(self.hass, work)
+        await async_clean_up(
+            self.hass, work, self._async_remove_server(entry_id, work, what, earlier)
+        )
+
+    async def _async_remove_server(
+        self, entry_id: str, work: SetupWork, what: str, earlier: set[asyncio.Task[None]]
+    ) -> None:
         """Only what the setup made goes. What the firewall keeps is named under
         Repairs, and Home Assistant stops receiving all the same."""
+        if earlier:  # it may be replacing the very server
+            await asyncio.wait(earlier)
         tags = (XML_TAG_SYSLOG_SERVER, XML_TAG_CA) if what == SYSLOG_OFF else (XML_TAG_NETFLOW,)
-        entries = self.hass.config_entries
-        try:
-            if (entry := entries.async_get_entry(entry_id)) is None:
-                return
-            ours = [i for i in account_objects(entry.data[CONF_ACCOUNT]) if i[0] in tags]
-            self._left = await work.retire(ours)
-            if (entry := entries.async_get_entry(entry_id)) is None:
-                return
-            # Another dialog may have made a new server meanwhile: that one stays.
-            account = dict(entry.data[CONF_ACCOUNT])
-            if [i for i in account_objects(account) if i[0] in tags] != ours:
-                return
-            options = dict(entry.options)
-            if what == SYSLOG_OFF:
-                for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
-                    account.pop(key, None)
-                options[CONF_SYSLOG_ENABLED] = False
-                options.pop(CONF_SYSLOG_TLS, None)  # nobody trusts the key any more
-            else:
-                account.pop(CONF_ACCOUNT_NETFLOW_SERVER, None)
-                options[CONF_NETFLOW_ENABLED] = False
-            data = {**entry.data, CONF_ACCOUNT: account}
-            if not account_objects(account):  # another login since; this was the last of it
-                del data[CONF_ACCOUNT]
-            entries.async_update_entry(entry, data=data, options=options)
-        finally:
-            await work.close()
+
+        def look() -> tuple[ConfigEntry | None, dict[str, Any], Objects]:
+            entry = self.hass.config_entries.async_get_entry(entry_id)
+            account = dict((entry and entry.data.get(CONF_ACCOUNT)) or {})
+            objects = account_objects(account) if account else []
+            return entry, account, [item for item in objects if item[0] in tags]
+
+        # Another dialog may have changed the account since this one was opened.
+        _, _, ours = look()
+        if not ours:
+            return
+        # Noted first: nothing else names them if Home Assistant stops now.
+        record = await work.note_retired(ours)
+        entry, account, still_ours = look()
+        if entry is None or still_ours != ours:
+            await record.finish([])
+            return
+        options = dict(entry.options)
+        if what == SYSLOG_OFF:
+            for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
+                account.pop(key, None)
+            options[CONF_SYSLOG_ENABLED] = False
+            options.pop(CONF_SYSLOG_TLS, None)  # nobody trusts the key any more
+        else:
+            account.pop(CONF_ACCOUNT_NETFLOW_SERVER, None)
+            options[CONF_NETFLOW_ENABLED] = False
+        data = {**entry.data, CONF_ACCOUNT: account}
+        if not account_objects(account):  # another login since; this was the last of it
+            del data[CONF_ACCOUNT]
+        self.hass.config_entries.async_update_entry(entry, data=data, options=options)
+        left = await work.retire(ours, record)
+        self._off_reason = "server_left" if left else f"{what}_done"
 
     async def async_step_switched_off(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The end."""
-        return self.async_abort(reason="server_left" if self._left else f"{self._login_step}_done")
+        return self.async_abort(reason=self._off_reason)
 
     # ── Removing ──────────────────────────────────────────────────────────────
 

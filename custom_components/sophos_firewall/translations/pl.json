@@ -374,7 +374,7 @@
       },
       "syslog_off": {
         "title": "Wyłącz syslog, także na zaporze",
-        "description": "Zatwierdź usuwa z zapory pod adresem {host} serwer syslog `{server}` dodany przez Home Assistant, wraz z jego urzędem certyfikacji, jeśli go ma. Potem Home Assistant przestaje odbierać syslog; wszystko inne pozostaje bez zmian.\n\nPodaj pełnego administratora; login nie jest zapisywany.",
+        "description": "**Zatwierdź** usuwa z zapory pod adresem {host} serwer syslog `{server}` dodany przez Home Assistant, wraz z jego urzędem certyfikacji, jeśli go ma. Potem Home Assistant przestaje odbierać syslog; wszystko inne pozostaje bez zmian.\n\nPodaj pełnego administratora; login nie jest zapisywany.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"
@@ -382,7 +382,7 @@
       },
       "netflow_off": {
         "title": "Wyłącz NetFlow, także na zaporze",
-        "description": "Zatwierdź usuwa z zapory pod adresem {host} serwer NetFlow `{server}` dodany przez Home Assistant. Potem Home Assistant przestaje odbierać NetFlow; wszystko inne pozostaje bez zmian. Do tego czasu nie zmieniaj listy serwerów NetFlow w konsoli internetowej.\n\nPodaj pełnego administratora; login nie jest zapisywany.",
+        "description": "**Zatwierdź** usuwa z zapory pod adresem {host} serwer NetFlow `{server}` dodany przez Home Assistant. Potem Home Assistant przestaje odbierać NetFlow; wszystko inne pozostaje bez zmian. Do tego czasu nie zmieniaj listy serwerów NetFlow w konsoli internetowej.\n\nPodaj pełnego administratora; login nie jest zapisywany.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"
@@ -468,6 +468,7 @@
       "syslog_off_done": "Syslog jest wyłączony, a jego serwer usunięto z zapory.",
       "netflow_off_done": "NetFlow jest wyłączony, a jego serwer usunięto z zapory.",
       "server_left": "Home Assistant już tego nie odbiera, ale czegoś nie udało się usunąć z zapory. Komunikat w Ustawienia > Naprawy podaje, co to jest.",
+      "nothing_switched_off": "Niczego nie wyłączono: ustawienia zmieniły się, gdy to okno było otwarte. Sprawdź je ponownie.",
       "already_in_progress": "Konfiguracja tej zapory jest już otwarta w innym oknie. Najpierw ją dokończ lub zamknij.",
       "entry_removed": "Tę zaporę usunięto z Home Assistant, gdy okno było otwarte. Home Assistant wycofuje to, co okno utworzyło na zaporze."
     },
@@ -489,7 +490,7 @@
       "set_up_syslog": "Konfigurowanie syslog i oczekiwanie na pierwszy wiersz. Może to potrwać dwie minuty.",
       "set_up_netflow": "Dodawanie serwera NetFlow. Może to potrwać kilka minut.",
       "take_back_snmp": "Wycofywanie użytkownika SNMP i zmian dla SNMP.",
-      "switch_off": "Usuwanie serwera z zapory. Może to potrwać minutę lub dwie."
+      "switch_off": "Usuwanie serwera z zapory. Może to potrwać minutę lub dwie. Możesz zamknąć to okno; usuwanie będzie trwało dalej."
     }
   },
   "options": {
@@ -830,13 +831,13 @@
       "syslog": {
         "title": "Syslog",
         "menu_options": {
-          "syslog_firewall": "Skonfiguruj na zaporze i w Home Assistant",
+          "syslog_firewall": "Skonfiguruj, także na zaporze",
           "syslog_off": "Wyłącz, także na zaporze",
           "syslog_here": "Tylko w Home Assistant",
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Dodaje serwer albo zmienia nasz, po podglądzie. Home Assistant dostaje nowe własne konto zamiast obecnego logowania. Jednorazowo pyta o administratora. Także w Rekonfiguracja w menu ⋮.",
+          "syslog_firewall": "Dodaje serwer albo zmienia ten dodany przez Home Assistant, po podglądzie. Home Assistant dostaje też nowe konto. Jednorazowo pyta o administratora.",
           "syslog_off": "Usuwa serwer dodany przez Home Assistant i kończy odbiór. Jednorazowo pyta o administratora.",
           "syslog_here": "Włącz, wyłącz lub zmień port. Serwer na zaporze pozostaje bez zmian.",
           "back": "Do menu opcji; nic się nie zmienia."
@@ -875,13 +876,13 @@
       "netflow": {
         "title": "NetFlow",
         "menu_options": {
-          "netflow_firewall": "Skonfiguruj na zaporze i w Home Assistant",
+          "netflow_firewall": "Skonfiguruj, także na zaporze",
           "netflow_off": "Wyłącz, także na zaporze",
           "netflow_here": "Tylko w Home Assistant",
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Dodaje serwer albo zmienia nasz, po podglądzie. Home Assistant dostaje nowe własne konto zamiast obecnego logowania. Jednorazowo pyta o administratora. Także w Rekonfiguracja w menu ⋮.",
+          "netflow_firewall": "Dodaje serwer albo zmienia ten dodany przez Home Assistant, po podglądzie. Home Assistant dostaje też nowe konto. Jednorazowo pyta o administratora.",
           "netflow_off": "Usuwa serwer dodany przez Home Assistant i kończy odbiór. Jednorazowo pyta o administratora.",
           "netflow_here": "Włącz, wyłącz lub zmień port. Serwer na zaporze pozostaje bez zmian.",
           "back": "Do menu opcji; nic się nie zmienia."
@@ -903,11 +904,11 @@
       },
       "use_reconfigure": {
         "title": "Dalej w Rekonfiguracja",
-        "description": "Ten Home Assistant nie może otworzyć tych stron stąd. Zatwierdź wraca do menu; wybierz tam **Zapisz i zamknij**. Potem otwórz menu ⋮ obok koła zębatego tej zapory, wybierz **Rekonfiguracja**, a tam **{entry}**."
+        "description": "Tych stron nie można otworzyć stąd. **Zatwierdź** wraca do menu; wybierz tam **Zapisz i zamknij**. Potem otwórz menu ⋮ obok koła zębatego tej zapory, wybierz **Rekonfiguracja**, a tam **{entry}**."
       },
       "save_first": {
         "title": "Najpierw zapisać zmiany?",
-        "description": "Następne strony należą do innego okna. Twoje zmiany w **{pages}** zostaną teraz zapisane i pozostaną, nawet jeśli tam anulujesz.",
+        "description": "Aby kontynuować, trzeba zapisać twoje zmiany w **{pages}**. Pozostaną zapisane, nawet jeśli anulujesz na następnych stronach.",
         "menu_options": {
           "save_and_go_on": "Zapisz i kontynuuj",
           "back": "Wstecz"
@@ -1411,8 +1412,8 @@
       "description": "Logowanie zapisane dla Sophos Firewall pod adresem {host} ma tam dużo większe uprawnienia, niż potrzebuje Home Assistant, zwykle pełnego administratora.\n\nMoże utworzyć własne konto tylko z potrzebnymi uprawnieniami: otwórz menu integracji, wybierz **Rekonfiguracja**, a potem **Pozwól Home Assistant utworzyć własne konto**. Trwa to kilka minut; encje i ich historia zostaną zachowane.\n\nAby zachować to konto, zignoruj ten komunikat."
     },
     "account_leftover": {
-      "title": "Na Sophos Firewall nadal jest konto, którego Home Assistant już nie używa",
-      "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Usuń konto przed jego profilem. Następnie zignoruj ten komunikat."
+      "title": "Na Sophos Firewall nadal jest coś, czego Home Assistant już nie używa",
+      "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Jeśli na liście jest konto, usuń je przed jego profilem. Następnie zignoruj ten komunikat."
     },
     "netflow_servers_lost": {
       "title": "Na Sophos Firewall brakuje serwerów NetFlow",

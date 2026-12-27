@@ -856,6 +856,42 @@ async def test_closing_the_dialog_does_not_stop_switching_off(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_switching_off_waits_for_the_change_before(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The old server is still being replaced; both writes would spoil each other."""
+    entry = await own_entry(hass)
+    result = await change(hass, entry, PORT + 1000)
+    assert result["step_id"] == "done"
+    flows = hass.config_entries.flow
+    result = await flows.async_configure(result["flow_id"], {})
+    assert result["reason"] == "account_changed"
+    result = await start_reconfigure(hass, entry, "netflow_off")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "netflow_off_done"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.netflow == OTHERS
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_older_last_page_does_not_bring_netflow_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    older = await change(hass, entry)
+    assert older["description_placeholders"]["netflow_server"] == "HomeAssistant"
+    result = await start_reconfigure(hass, entry, "netflow_off")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert result["reason"] == "netflow_off_done"
+    result = await next_page(hass, older, {})
+    assert result["reason"] == "setup_expired"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["netflow_enabled"] is False
+    assert xml_api.netflow == OTHERS
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_a_foreign_login_lets_go_of_a_server_not_used(
     hass: HomeAssistant, xml_api: FakeSophosApi, enabled: bool
