@@ -29,7 +29,7 @@ from custom_components.sophos_firewall.sophos_client import (
 from .conftest import CONNECTION, ENTRY_ID, make_entry, setup_entry, start_reconfigure
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
-from .setup_pages import close, login, names, next_page, scope
+from .setup_pages import close, login, names, next_page, scope, through_progress, to_snmp
 from .test_account_flow import ADMIN, _open, _own_account, _scope, _settle
 from .test_connection_check import _issue, _pages, _update_firmware
 from .test_provisioning import _provisioner, _run, admin
@@ -89,8 +89,7 @@ async def test_browser_gone_while_removing(hass: HomeAssistant, xml_api: FakeSop
 async def test_a_login_that_stays_has_no_limit(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     """The user may be setting up SNMP on the firewall."""
     xml_api.fail_tags["User"] = "599"
-    result = await login(hass)
-    assert result["step_id"] == "snmp"
+    result = await to_snmp(hass, await login(hass))
     await _later(hass)
     assert hass.config_entries.flow.async_progress()
     await close(hass, result)
@@ -269,7 +268,7 @@ async def test_one_request_at_a_time_after_a_closed_dialog(
     hass.config_entries.flow.async_abort(first["flow_id"])
     second = await hass.config_entries.flow.async_configure(second["flow_id"], CONNECTION)
     second = await hass.config_entries.flow.async_configure(second["flow_id"], {})
-    assert second["step_id"] == "snmp"
+    second = await to_snmp(hass, second)
     second = await hass.config_entries.flow.async_configure(
         second["flow_id"], {"next_step_id": "no_snmp"}
     )
@@ -386,11 +385,11 @@ async def test_own_login_forgets_the_administrator(hass: HomeAssistant, xml_api:
     with patch(
         "custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}
     ), patch(
-        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
-        return_value=({}, "fw"),
+        "custom_components.sophos_firewall.own_login.async_try_xml",
+        return_value=(None, ("fw", {})),
     ):
         result = await next_page(hass, result, {"username": "byhand", "password": "hand-pass1"})
-    assert result["step_id"] == "snmp"
+    assert result["step_id"] == "login_scope_unknown"  # no answer about any type
     await _later(hass)
     flow = _flow(hass, result)
     held = str((flow._connection, flow._entered, flow._pending))
@@ -405,8 +404,8 @@ async def test_own_login_failure_does_not_send_admin_password(
     with patch(
         "custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}
     ), patch(
-        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
-        return_value=({"base": "cannot_connect"}, None),
+        "custom_components.sophos_firewall.own_login.async_try_xml",
+        return_value=("cannot_connect", None),
     ):
         result = await next_page(hass, result, {"username": "byhand", "password": "hand-pass1"})
     assert result["step_id"] == "user"
@@ -418,8 +417,8 @@ async def test_own_login_failure_does_not_send_admin_password(
 async def test_limit_is_back_after_a_failed_kept_login(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     xml_api.fail_tags["User"] = "599"
     with patch(
-        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname",
-        return_value=({"base": "cannot_connect"}, None),
+        "custom_components.sophos_firewall.own_login.async_try_xml",
+        return_value=("cannot_connect", None),
     ):
         result = await login(hass)
     assert result["step_id"] == "user"
@@ -633,16 +632,17 @@ async def test_new_look_waits_with_host_in_other_case(
 
 async def test_limit_does_not_fire_during_a_kept_login(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     result = await next_page(hass, await login(hass), scope(way="own_account"))
-    async def slow(*_: Any) -> Any:
+    async def slow(*_: Any, **__: Any) -> Any:
         await asyncio.sleep(0.2)
-        return {}, None
+        return None, (None, {})
     with patch("custom_components.sophos_firewall.config_flow.async_test_xml_connection", return_value={}), patch(
-        "custom_components.sophos_firewall.config_flow.async_connect_and_read_hostname", side_effect=slow
+        "custom_components.sophos_firewall.own_login.async_try_xml", side_effect=slow
     ):
         step = hass.async_create_task(hass.config_entries.flow.async_configure(
             result["flow_id"], {"username": "byhand", "password": "x"}))
         await asyncio.sleep(0.05)
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1))
         res = await step
-    assert res["step_id"] == "snmp"
+    res = await through_progress(hass, res)
+    assert res["step_id"] == "login_scope_unknown"
     await close(hass, res)

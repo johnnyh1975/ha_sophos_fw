@@ -25,6 +25,7 @@ from custom_components.sophos_firewall.issues import ISSUE_CERTIFICATE_PINNED, i
 
 from .conftest import CONNECTION, make_entry, setup_entry, start_reconfigure
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, FakeSophosApi
+from .setup_pages import to_snmp
 
 
 PIN = "certificate_sha256"
@@ -43,7 +44,7 @@ async def _configure(hass: HomeAssistant, result: dict[str, Any], data: dict[str
 
 
 async def _no_snmp(hass: HomeAssistant, result: dict[str, Any]) -> dict[str, Any]:
-    assert result["step_id"] == "snmp", result
+    result = await to_snmp(hass, result)
     return await _configure(hass, result, {"next_step_id": "no_snmp"})
 
 
@@ -124,7 +125,7 @@ async def test_retry_after_a_wrong_password_does_not_ask_again(
     result = await _configure(hass, result, {})
     assert result["errors"] == {"base": "invalid_auth"}
     result = await _configure(hass, result, CONNECTION)
-    assert result["step_id"] == "snmp"  # same certificate: no second confirmation
+    assert result["step_id"] == "check_login"  # same certificate: no second confirmation
     assert xml_api.certificate_reads == 2  # but it was read again
 
 

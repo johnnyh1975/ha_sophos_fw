@@ -306,6 +306,8 @@ class AccountSetupFlow(ConfigFlow):
         # The entered login is the one Home Assistant will use: no hurry then,
         # the user may be setting up SNMP on the firewall.
         self._keeps_login = False
+        # That login is a full administrator, by the user's choice.
+        self._keeps_admin = False
         self._work: SetupWork | None = None
         self._survey: Survey | None = None
         self._address: str | None = None
@@ -456,7 +458,7 @@ class AccountSetupFlow(ConfigFlow):
         """Start with a login that turned out to be a full administrator."""
         if self._waiter is not None:  # sent twice
             return await self.async_step_look()
-        self._keeps_login = False
+        self._keeps_login = self._keeps_admin = False
         self._async_discard_work()
         if self._address is None:  # else it is the one the user entered
             self._address = await self.hass.async_add_executor_job(
@@ -529,6 +531,7 @@ class AccountSetupFlow(ConfigFlow):
                 WAY_CREATE if user_input["snmp"] else WAY_NO_SNMP
             )
             if way == WAY_ADMIN:
+                self._keeps_admin = True
                 return await self.async_step_keep_login()
             if way == WAY_OWN:
                 return await self.async_step_own_account()
@@ -568,7 +571,7 @@ class AccountSetupFlow(ConfigFlow):
         mode, functions, snmp = self._preselected(seen)
         existing = self._existing_entry() is not None
         fields: dict[vol.Marker, Any] = {
-            vol.Required("mode", default=mode): _choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
+            vol.Required("mode", default=mode): choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
         }
         if existing:
             fields[vol.Required("snmp", default=snmp)] = bool
@@ -582,7 +585,7 @@ class AccountSetupFlow(ConfigFlow):
         if existing:
             return vol.Schema(fields)
         fields[vol.Required("other_ways")] = section(vol.Schema({
-            vol.Required("way", default=WAY_CREATE): _choice(
+            vol.Required("way", default=WAY_CREATE): choice(
                 (WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN), "setup_way"
             ),
         }), {"collapsed": True})
@@ -754,7 +757,7 @@ class AccountSetupFlow(ConfigFlow):
             self._phases = [("set_up_snmp", 1.0, provisioner.set_up_snmp)]
             return await self.async_step_create()
         fields: dict[vol.Marker, Any] = {
-            vol.Required("next", default=NEXT_RETRY): _choice(
+            vol.Required("next", default=NEXT_RETRY): choice(
                 (NEXT_RETRY, NEXT_FINISH), "setup_next"
             ),
         }
@@ -844,7 +847,8 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
     return options
 
 
-def _choice(options: tuple[str, ...], translation_key: str) -> SelectSelector:
+def choice(options: tuple[str, ...], translation_key: str) -> SelectSelector:
+    """One of a few, all in sight."""
     return SelectSelector(SelectSelectorConfig(
         options=list(options), translation_key=translation_key, mode=SelectSelectorMode.LIST,
     ))
