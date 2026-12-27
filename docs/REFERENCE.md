@@ -43,7 +43,7 @@ created when the firewall delivers data.
 | DHCP | XML | Status of each DHCP server with its static leases |
 | Web filter | XML | Default action (Allow/Deny) |
 | Firewall rules | XML | Active/inactive state of each rule, switchable with *Allow changes* |
-| Backup | XML | Backup frequency |
+| Backup | XML | Backup frequency; with *Allow changes*, a button that starts a backup ⚗️ |
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
@@ -51,7 +51,7 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the account may not read some areas, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login is a full administrator, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -61,7 +61,7 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with four pages and *Save and close*, which
+with five pages and *Save and close*, which
 saves all changes at once. Creating a block rule or a MAC list saves and
 closes by itself.
 Pictures and what to choose:
@@ -74,6 +74,7 @@ Pictures and what to choose:
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
 | Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. With *Allow changes* saved, the page is a menu that can also create the block rule and a child's MAC list on the firewall ([creating](#parental-control)); without a rule it starts with that. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
+| Check the connection | Tests the login, the rights of the account, SNMP and the API version, and says what to do. Reads only. |
 
 ### Data sources
 
@@ -139,6 +140,7 @@ entities; existing ones keep their state. **Diagnostic** or
 | `switch.myfirewall_switch_fwrule_<rule>` | Rule … | on, Configuration | only with *Allow changes* |
 | `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with *Allow changes*; on = Allow |
 | `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
+| `button.myfirewall_backup_now` | Backup now | on, Configuration | ⚗️ only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
 | `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
@@ -540,7 +542,8 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 
 - **Left out:** password, user name, the SNMPv2c community, the SNMPv3 user
   and passwords, the host, the fingerprint of the remembered certificate,
-  the firewall's hostname and serial number. Of the
+  the firewall's hostname and serial number, and the names of the account, the
+  profile and the SNMPv3 user the setup created. Of the
   static DHCP leases, only the count and the field names are included.
 - **NAT rules:** a list without names; the server is left out too, because
   the firewall's NAT wizard names a rule after its server's address and name.
@@ -558,6 +561,8 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   one it was built on (SFOS 22.0.3). Sending one from another version helps.
 - **Parental control:** the block rule and the chosen MAC lists and hosts
   are left out of the options.
+- **Connection check:** what the last check found, with the areas the account
+  can't read and the API version, but no names.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
   because a report needs them. Check the file before posting it, in case a
   name gives away more than you want to share.
@@ -665,7 +670,8 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
 
 ## Firewall APIs used
 
-The integration uses 14 of the objects of the Sophos Firewall XML API. The
+The integration itself uses 15 of the objects of the Sophos Firewall XML API, the
+setup a few more. The
 names below are the XML tags it sends. Everything not in this list is left
 untouched; SNMP covers the live values (services, licences, VPN state, high
 availability, traffic, hardware).
@@ -685,9 +691,20 @@ availability, traffic, hardware).
 | `WirelessNetworkStatus` | — | enable/disable | Wireless network switches ⚗️ |
 | `VPNIPSecConnection` | — | activate/deactivate | IPsec switches ⚗️ |
 | `BackupRestore` | yes | — | Backup frequency |
+| `BackupRestore_Now` | — | start | *Backup now* ⚗️ |
 | `AdminSettings` | yes | — | Hostname for the device name |
 
 Writes need *Allow changes*.
+
+**Only with an administrator login you enter**, in the setup and under
+*Reconfigure*. The login is not stored:
+
+| XML object | Used for |
+|---|---|
+| `AdministrationProfile`, `User` | Create, check and remove the account and its profile |
+| `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
+| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on |
+| `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |
 
 **Rights of the account.** What a profile under **Profiles > Device access**
 needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
@@ -700,6 +717,14 @@ needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
 | Objects | `IPHost`, `IPHostGroup`, `MACHost` | IP hosts and groups, MAC hosts and lists |
 | Network | `Interface`, `DHCPServer`, `Zone` | not used |
 | Web & content filter | `WebFilterPolicy`, `WebFilterURLGroup` | default action, URL groups |
+| Wireless protection > Wireless networks ¹ | not needed | wireless networks ⚗️ |
+| VPN > Connect tunnel ¹ | not needed | IPsec connections ⚗️ |
+| System > Backup ¹ | not needed | *Backup now* (measured on 22.0.3 only) |
+
+¹ Name derived from the API; the English web admin may word it differently.
+
+Set single items, not the switch of a whole group: over the API, a group switch
+overrides the items below it.
 
 The device name (`AdminSettings`) needs a right under *System*. Without it
 only the name is missing. The firewall answers a refused read or change with

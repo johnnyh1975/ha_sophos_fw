@@ -10,8 +10,9 @@ nothing beyond updating.
 
 | Your version | Read |
 |---|---|
-| A beta or release candidate of 1.5.0 | Nothing to do |
-| 1.4.0 | [1.5.0](#to-150-from-140) |
+| 1.5.0 | [1.6.0](#to-160-from-150) |
+| A beta or release candidate of 1.5.0 | 1.6.0 |
+| 1.4.0 | [1.5.0](#to-150-from-140), then 1.6.0 |
 | 1.4.0rc1 | Nothing to do: [1.4.0](#to-140-from-140rc1) is the same code, then 1.5.0 |
 | 1.4.0b3 | [1.4.0rc1](#to-140rc1-from-140b3) |
 | 1.4.0b2 | [1.4.0b3](#to-140b3-from-140b2), then 1.4.0rc1 |
@@ -23,6 +24,27 @@ nothing beyond updating.
 
 Release notes, with everything that changed in each version:
 [GitHub Releases](https://github.com/johnnyh1975/ha_sophos_fw/releases).
+
+---
+
+## To 1.6.0 (from 1.5.0)
+
+**An account of its own.** *Applies to:* a full administrator as the stored
+login.
+
+- A repair notice says that Home Assistant needs far less. It can create its own
+  account, with only the needed rights: *⋮ → Reconfigure → Let Home Assistant
+  create its own account*. Or ignore the notice and keep the administrator.
+  Entities, history and automations stay the same either way
+  ([#233](https://github.com/johnnyh1975/ha_sophos_fw/issues/233)).
+- Afterwards, change the password of the old administrator if it was used only
+  by you and Home Assistant: a Home Assistant backup may still hold it.
+
+**Reconfigure is a menu now.** The former page is its first entry, *Change the
+connection*.
+
+**A new button.** *Applies to:* *Allow changes*. *Backup now* appears on the
+firewall's device. It starts a backup with the settings stored on the firewall.
 
 ---
 
