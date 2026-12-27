@@ -67,6 +67,8 @@ SNMP_V3_KEYS: Final = (
 SNMP_AUTH_PROTOCOLS: Final = ("sha256", "sha512", "md5")
 SNMP_PRIV_PROTOCOLS: Final = ("aes", "des", "none")
 SNMP_PRIV_NONE = "none"
+# Areas of the admin profile the user chose to do without (rights.Area.key).
+CONF_LEFT_OUT       = "left_out_areas"
 CONF_WRITE_ACCESS   = "write_access"
 # Users without admin rights who may still use the write switches and
 # actions (#104): a list of Home Assistant user IDs.
