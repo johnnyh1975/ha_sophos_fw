@@ -166,7 +166,7 @@ async def test_full_flow_without_snmp(hass: HomeAssistant, xml_api: FakeSophosAp
     assert entry.unique_id == f"{HOST}:{PORT}"
     assert entry.version == 2
     assert dict(entry.data) == PINNED  # only connection settings in data
-    assert result["description"] == "without_snmp"
+    assert result["description"] == "kept_login"
     assert result["description_placeholders"] == {"name": "MyFirewall", "account": USERNAME}
     assert entry.options["write_access"] is False
     assert entry.options["snmp_enabled"] is False
@@ -239,10 +239,8 @@ async def test_full_flow_with_snmp_v3(
     assert result["step_id"] == "snmp_v3"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], V3_USER)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["description"] == "with_snmp"
-    assert result["description_placeholders"] == {
-        "name": "MyFirewall", "account": USERNAME, "snmp": "SNMPv3",
-    }
+    assert result["description"] == "kept_login"
+    assert result["description_placeholders"] == {"name": "MyFirewall", "account": USERNAME}
     entry = result["result"]
     assert {k: entry.options[k] for k in V3_USER} == V3_USER
     assert entry.options["snmp_enabled"] is True
@@ -310,9 +308,7 @@ async def test_full_flow_with_snmp(
         result["flow_id"], {"snmp_community": "public"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["description_placeholders"] == {
-        "name": "MyFirewall", "account": USERNAME, "snmp": "SNMPv2c",
-    }
+    assert result["description_placeholders"] == {"name": "MyFirewall", "account": USERNAME}
     assert result["result"].options["snmp_protocol"] == "v2c"
     await hass.async_block_till_done(wait_background_tasks=True)
     assert result["result"].state is ConfigEntryState.LOADED

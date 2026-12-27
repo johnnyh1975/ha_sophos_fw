@@ -12,7 +12,7 @@
           "verify_ssl": "Verify TLS certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the firewall. A pasted address such as https://firewall:4444 also sets the port.",
+          "host": "IP address or hostname of the firewall. A pasted address such as `https://firewall:4444` also sets the port.",
           "port": "Port of the web admin console / XML API, usually 4444.",
           "username": "A firewall administrator. With a full administrator, Home Assistant creates its own restricted account and forgets this one. With an account you made for Home Assistant, it uses that one.",
           "password": "Password of that administrator.",
@@ -182,79 +182,66 @@
       },
       "login_scope": {
         "title": "What may Home Assistant do?",
-        "description": "The account `{account}` may read everything Home Assistant needs. Home Assistant uses it as it is and creates nothing on the firewall.",
-        "data": {
-          "mode": "Home Assistant may"
-        },
-        "data_description": {
-          "mode": "To switch, the account needs Read-write on the firewall. That can't be checked in advance: if a right is missing, Home Assistant names the area at the first switch."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Other ways",
-            "description": "It gets only the rights it needs. Asks once for an administrator.",
-            "data": {
-              "create_account": "Let Home Assistant create its own account instead"
-            }
-          }
+        "description": "The account `{account}` can read everything Home Assistant needs. Home Assistant uses it as it is and creates nothing on the firewall.\n\nTo switch, the account needs **Read-write** for the area. Home Assistant can't check that without changing something: if the right is missing, the first attempt fails and the message names the area. You can change this choice later in the options.",
+        "menu_options": {
+          "view_only": "View only",
+          "view_and_switch": "View and switch",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)"
         }
       },
       "login_scope_partial": {
         "title": "What may Home Assistant do?",
-        "description": "Home Assistant uses the account `{account}` as it is and creates nothing on the firewall. What the account may not read is missing in Home Assistant.",
-        "data": {
-          "mode": "Home Assistant may"
-        },
-        "data_description": {
-          "mode": "To switch, the account needs Read-write on the firewall. That can't be checked in advance: if a right is missing, Home Assistant names the area at the first switch."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Other ways",
-            "description": "It gets only the rights it needs. Asks once for an administrator.",
-            "data": {
-              "create_account": "Let Home Assistant create its own account instead"
-            }
-          }
+        "description": "Home Assistant uses the account `{account}` as it is and creates nothing on the firewall. The areas it can't read are left out. To add one later, open it on the firewall first, then turn on its data in the integration's options under **Data and intervals**.\n\nTo switch, the account needs **Read-write** for the area. Home Assistant can't check that without changing something: if the right is missing, the first attempt fails and the message names the area. You can change this choice later in the options.",
+        "menu_options": {
+          "view_only": "View only",
+          "view_and_switch": "View and switch",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)"
+        }
+      },
+      "login_scope_unknown": {
+        "title": "What may Home Assistant do?",
+        "description": "Home Assistant could not fully check what the account `{account}` can read. You can continue: if a right is missing, a message under **Settings > Repairs** names the area. Home Assistant uses the account as it is and creates nothing on the firewall.\n\nTo switch, the account needs **Read-write** for the area. Home Assistant can't check that without changing something: if the right is missing, the first attempt fails and the message names the area. You can change this choice later in the options.",
+        "menu_options": {
+          "view_only": "View only",
+          "view_and_switch": "View and switch",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)"
+        }
+      },
+      "login_scope_admin": {
+        "title": "What may Home Assistant do?",
+        "description": "Home Assistant uses the administrator `{account}` and stores its password. This login may change everything on the firewall.\n\nYou can change this choice later in the options.",
+        "menu_options": {
+          "view_only": "View only",
+          "view_and_switch": "View and switch"
         }
       },
       "login_rights": {
-        "title": "This account lacks rights",
-        "description": "The login with `{account}` works, but Home Assistant would lack the data below.\n\nTo add it, open **Profiles > Device access** on the firewall, edit the profile of this account and set the areas named here to **Read-only**. Then check again.",
-        "data": {
-          "next": "What next?"
-        },
-        "sections": {
-          "firewall": {
-            "name": "Rules and policies",
-            "description": "Missing: firewall rules, port forwards and parental control."
-          },
-          "objects": {
-            "name": "Objects",
-            "description": "Missing: devices from MAC hosts, and actions with IP host groups."
-          },
-          "network": {
-            "name": "Network",
-            "description": "Missing: interfaces and DHCP servers."
-          },
-          "webfilter": {
-            "name": "Web & content filter",
-            "description": "Missing: web filter policies, and actions with URL groups."
-          },
-          "other_ways": {
-            "name": "Other ways",
-            "description": "It gets only the rights it needs. Asks once for an administrator.",
-            "data": {
-              "create_account": "Let Home Assistant create its own account instead"
-            }
-          }
+        "title": "This account can't read everything",
+        "description": "The login with `{account}` works. ✅ marks what the account can read, ❌ what it can't:\n\n- {firewall} **Rules and policies**: firewall rules; port forwards (optional)\n- {network} **Network**: interfaces, DHCP servers\n- {webfilter} **Web & content filter**: web filter policies\n- {objects} **Objects**: devices from MAC hosts (optional); parental control needs it too\n\nTo open an area:\n\n1. On the firewall, open **Profiles > Device access** and edit the profile of this account.\n2. Set the area to **Read-only**, or to **Read-write** if Home Assistant should also switch things there.\n3. Save the profile, then select **Check again** here. This dialog can stay open.",
+        "menu_options": {
+          "check_again": "Check again",
+          "go_without": "Continue without the areas marked ❌",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)",
+          "other_login": "Log in with another account"
         }
       },
       "login_blind": {
         "title": "This account can't read anything",
-        "description": "The login with `{account}` works, but the firewall gives this account no data. Home Assistant would stay empty.\n\nOn the firewall, open **Profiles > Device access**, edit the profile of this account and set these areas to **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
-        "data": {
-          "next": "What next?"
+        "description": "The login with `{account}` works, but the account can't read anything Home Assistant shows. Without at least one of these areas, Home Assistant would stay empty:\n\n- {firewall} **Rules and policies**: firewall rules; port forwards (optional)\n- {network} **Network**: interfaces, DHCP servers\n- {webfilter} **Web & content filter**: web filter policies\n- {objects} **Objects**: devices from MAC hosts (optional); parental control needs it too\n\nTo open an area:\n\n1. On the firewall, open **Profiles > Device access** and edit the profile of this account.\n2. Set the area to **Read-only**, or to **Read-write** if Home Assistant should also switch things there.\n3. Save the profile, then select **Check again** here. This dialog can stay open.",
+        "menu_options": {
+          "check_again": "Check again",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)",
+          "other_login": "Log in with another account"
+        }
+      },
+      "login_still_closed": {
+        "title": "Some areas are still closed",
+        "description": "Checked again: the firewall still refuses the areas marked ❌. Make sure you edited the profile that is assigned to `{account}`, and saved it.\n\n- {firewall} **Rules and policies**: firewall rules; port forwards (optional)\n- {network} **Network**: interfaces, DHCP servers\n- {webfilter} **Web & content filter**: web filter policies\n- {objects} **Objects**: devices from MAC hosts (optional); parental control needs it too\n\nTo open an area:\n\n1. On the firewall, open **Profiles > Device access** and edit the profile of this account.\n2. Set the area to **Read-only**, or to **Read-write** if Home Assistant should also switch things there.\n3. Save the profile, then select **Check again** here. This dialog can stay open.",
+        "menu_options": {
+          "check_again": "Check again",
+          "go_without": "Continue without the areas marked ❌",
+          "admin_login": "Let Home Assistant create its own account (needs a full administrator)",
+          "other_login": "Log in with another account"
         }
       },
       "snmp_missing": {
@@ -346,8 +333,7 @@
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "invalid_host": "Not a valid host: enter an IP address or hostname, optionally with :port.",
       "address_needed": "Enter an IPv4 address under Details, for example 192.0.2.10.",
-      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one.",
-      "still_closed": "Checked again: the firewall still refuses this. Check that you edited the profile of this account and saved it."
+      "admin_needed": "This login is not a full administrator. Creating or removing accounts needs one."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -359,11 +345,11 @@
       "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall."
     },
     "create_entry": {
-      "with_snmp": "Connected to {name} with {snmp}, using the account {account}. Nothing was created on the firewall.\n\nChanges to the firewall are off. To allow them, or to choose which data is read and how often, open the integration's options.",
-      "without_snmp": "Connected to {name} without SNMP, using the account {account}. Nothing was created on the firewall.\n\nChanges to the firewall are off. To allow them, to add SNMP, or to choose which data is read and how often, open the integration's options.",
-      "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options.",
-      "with_snmp_switching": "Connected to {name} with {snmp}, using the account {account}. Nothing was created on the firewall.\n\nHome Assistant may switch what the account has Read-write for. To choose which data is read and how often, open the integration's options.",
-      "without_snmp_switching": "Connected to {name} without SNMP, using the account {account}. Nothing was created on the firewall.\n\nHome Assistant may switch what the account has Read-write for. To add SNMP, or to choose which data is read and how often, open the integration's options."
+      "kept_login": "Home Assistant is connected to {name} with the account {account}. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.",
+      "kept_login_switching": "Home Assistant is connected to {name} with the account {account}. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.",
+      "kept_login_partial": "Home Assistant is connected to {name} with the account {account}. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nAreas the account can't read are left out. To add one, open it on the firewall, then turn on its data in the options.",
+      "kept_login_partial_switching": "Home Assistant is connected to {name} with the account {account}. Nothing was created on the firewall.\n\nIt may switch where the account has **Read-write**.\n\nAreas the account can't read are left out. To add one, open it on the firewall, then turn on its data in the options.",
+      "own_account": "Connected to {name} with the account {account}. The administrator login was not stored.\n\nTo choose which data is read and how often, open the integration's options."
     },
     "progress": {
       "look": "Looking at the firewall. This can take a minute.",
@@ -1364,18 +1350,6 @@
         "no_snmp": "Create the account, without SNMP",
         "own_account": "Use an account I created myself",
         "admin": "Go on with this administrator (its password is stored)"
-      }
-    },
-    "setup_login_rights": {
-      "options": {
-        "again": "Check again: I have given the rights",
-        "without": "Go on without this data; it can be turned on later in the options"
-      }
-    },
-    "setup_login_blind": {
-      "options": {
-        "again": "Check again: I have given the rights",
-        "other": "Log in with another account"
       }
     },
     "setup_next": {

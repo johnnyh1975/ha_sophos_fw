@@ -306,6 +306,8 @@ class AccountSetupFlow(ConfigFlow):
         # The entered login is the one Home Assistant will use: no hurry then,
         # the user may be setting up SNMP on the firewall.
         self._keeps_login = False
+        # That login is a full administrator, by the user's choice.
+        self._keeps_admin = False
         self._work: SetupWork | None = None
         self._survey: Survey | None = None
         self._address: str | None = None
@@ -456,7 +458,7 @@ class AccountSetupFlow(ConfigFlow):
         """Start with a login that turned out to be a full administrator."""
         if self._waiter is not None:  # sent twice
             return await self.async_step_look()
-        self._keeps_login = False
+        self._keeps_login = self._keeps_admin = False
         self._async_discard_work()
         if self._address is None:  # else it is the one the user entered
             self._address = await self.hass.async_add_executor_job(
@@ -529,6 +531,7 @@ class AccountSetupFlow(ConfigFlow):
                 WAY_CREATE if user_input["snmp"] else WAY_NO_SNMP
             )
             if way == WAY_ADMIN:
+                self._keeps_admin = True
                 return await self.async_step_keep_login()
             if way == WAY_OWN:
                 return await self.async_step_own_account()

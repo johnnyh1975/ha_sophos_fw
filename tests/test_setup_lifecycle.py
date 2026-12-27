@@ -389,7 +389,7 @@ async def test_own_login_forgets_the_administrator(hass: HomeAssistant, xml_api:
         return_value=(None, ("fw", {})),
     ):
         result = await next_page(hass, result, {"username": "byhand", "password": "hand-pass1"})
-    assert result["step_id"] == "login_scope"
+    assert result["step_id"] == "login_scope_unknown"  # no answer about any type
     await _later(hass)
     flow = _flow(hass, result)
     held = str((flow._connection, flow._entered, flow._pending))
@@ -644,5 +644,5 @@ async def test_limit_does_not_fire_during_a_kept_login(hass: HomeAssistant, xml_
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=setup_flow.FORGOTTEN_AFTER + 1))
         res = await step
     res = await through_progress(hass, res)
-    assert res["step_id"] == "login_scope"
+    assert res["step_id"] == "login_scope_unknown"
     await close(hass, res)

@@ -61,7 +61,13 @@ from homeassistant.helpers.selector import (
 )
 
 from .account_flow import ADMIN_LOGIN_STEPS
-from .connection_check import ConnectionCheck, async_check, async_try_xml
+from .connection_check import (
+    ConnectionCheck,
+    async_check,
+    async_try_xml,
+    with_all_areas,
+    without_wanted_areas,
+)
 from .const import (
     CONF_SETUP_SECRETS,
     CONF_ACCOUNT,
@@ -73,6 +79,7 @@ from .const import (
     CONF_INTERVAL_OPERATIVE,
     CONF_INTERVAL_REALTIME,
     CONF_INTERVAL_STATIC,
+    CONF_LEFT_OUT,
     CONF_PARENTAL_DEVICES,
     CONF_PARENTAL_PAUSE_MINUTES,
     CONF_PARENTAL_RULE,
@@ -729,9 +736,9 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         if self._back_to == "reconfigure":
             return await self._async_reconfigure_login(connection)
         if self._back_to in ADMIN_LOGIN_STEPS:
-            entry = self._entry
+            entry = self._existing_entry()  # none during the setup
             pinned = connection.get(CONF_CERTIFICATE_SHA256)
-            if pinned is not None and pinned == entry.data.get(CONF_CERTIFICATE_SHA256):
+            if entry is not None and pinned is not None and pinned == entry.data.get(CONF_CERTIFICATE_SHA256):
                 async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
             return await self._async_admin_login(self._back_to, connection)
         return await self._async_setup_login(connection)
@@ -832,15 +839,14 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             }
             if secret:
                 data = {**data, CONF_SETUP_SECRETS: secret}
-        if snmp_enabled:
-            placeholders["snmp"] = "SNMPv3" if options[CONF_SNMP_PROTOCOL] == SNMP_V3 else "SNMPv2c"
         return self.async_create_entry(
             title=self._title,
             data=data,
             options=options,
             description=(
                 "own_account" if CONF_ACCOUNT in self._connection
-                else ("with_snmp" if snmp_enabled else "without_snmp")
+                else "kept_login"
+                + ("_partial" if CONF_LEFT_OUT in options else "")
                 + ("_switching" if options[CONF_WRITE_ACCESS] else "")
             ),
             description_placeholders=placeholders,
@@ -959,8 +965,10 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         data = await self._async_without_foreign_account({**entry.data, **connection})
         if CONF_CERTIFICATE_SHA256 not in connection:
             data.pop(CONF_CERTIFICATE_SHA256, None)
+        same_login = data[CONF_USERNAME] == entry.data[CONF_USERNAME]
         return self._async_update_and_finish(
             entry,
+            options=dict(entry.options) if same_login else with_all_areas(entry.options),
             unique_id=f"{host}:{connection[CONF_PORT]}",
             title=host if entry.title == entry.data[CONF_HOST] else entry.title,
             data=data,
@@ -1105,7 +1113,7 @@ class SophosOptionsFlow(OptionsFlow):
         gone = before.keys() - working.keys()
         changed = {k: v for k, v in working.items() if k not in before or before[k] != v}
         kept = {k: v for k, v in self.config_entry.options.items() if k not in gone}
-        return {**kept, **changed}
+        return without_wanted_areas({**kept, **changed})
 
     async def _async_save_created(self, **changes: Any) -> ConfigFlowResult:
         """Save and close right after creating an object on the firewall.

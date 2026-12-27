@@ -12,7 +12,7 @@
           "verify_ssl": "TLS-certificaat verifiëren"
         },
         "data_description": {
-          "host": "IP-adres of hostnaam van de firewall. Een geplakt adres zoals https://firewall:4444 zet ook de poort.",
+          "host": "IP-adres of hostnaam van de firewall. Een geplakt adres zoals `https://firewall:4444` zet ook de poort.",
           "port": "Poort van de webbeheerconsole / XML API, meestal 4444.",
           "username": "Een firewallbeheerder. Met een volledige beheerder maakt Home Assistant een eigen, beperkt account aan en vergeet het deze. Een account dat je voor Home Assistant hebt gemaakt, gebruikt het zelf.",
           "password": "Wachtwoord van die beheerder.",
@@ -182,79 +182,66 @@
       },
       "login_scope": {
         "title": "Wat mag Home Assistant doen?",
-        "description": "Het account `{account}` mag alles lezen wat Home Assistant nodig heeft. Home Assistant gebruikt het zoals het is en maakt niets aan op de firewall.",
-        "data": {
-          "mode": "Home Assistant mag"
-        },
-        "data_description": {
-          "mode": "Om te schakelen heeft het account Read-write nodig op de firewall. Dat is niet vooraf te controleren: ontbreekt een recht, dan noemt Home Assistant het onderdeel bij de eerste keer schakelen."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Andere manieren",
-            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
-            "data": {
-              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
-            }
-          }
+        "description": "Het account `{account}` mag alles lezen wat Home Assistant nodig heeft. Home Assistant gebruikt het zoals het is en maakt niets aan op de firewall.\n\nOm te schakelen heeft het account **Read-write** nodig voor het onderdeel. Home Assistant kan dat niet controleren zonder iets te wijzigen: ontbreekt het recht, dan mislukt de eerste poging en noemt de melding het onderdeel. Je kunt deze keuze later wijzigen in de opties.",
+        "menu_options": {
+          "view_only": "Alleen bekijken",
+          "view_and_switch": "Bekijken en schakelen",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
         }
       },
       "login_scope_partial": {
         "title": "Wat mag Home Assistant doen?",
-        "description": "Home Assistant gebruikt het account `{account}` zoals het is en maakt niets aan op de firewall. Wat het account niet mag lezen, ontbreekt in Home Assistant.",
-        "data": {
-          "mode": "Home Assistant mag"
-        },
-        "data_description": {
-          "mode": "Om te schakelen heeft het account Read-write nodig op de firewall. Dat is niet vooraf te controleren: ontbreekt een recht, dan noemt Home Assistant het onderdeel bij de eerste keer schakelen."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Andere manieren",
-            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
-            "data": {
-              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
-            }
-          }
+        "description": "Home Assistant gebruikt het account `{account}` zoals het is en maakt niets aan op de firewall. Onderdelen die het niet mag lezen, worden weggelaten. Om er later een toe te voegen, open je het eerst op de firewall en schakel je daarna de gegevens in bij de opties van de integratie, onder **Gegevens en intervallen**.\n\nOm te schakelen heeft het account **Read-write** nodig voor het onderdeel. Home Assistant kan dat niet controleren zonder iets te wijzigen: ontbreekt het recht, dan mislukt de eerste poging en noemt de melding het onderdeel. Je kunt deze keuze later wijzigen in de opties.",
+        "menu_options": {
+          "view_only": "Alleen bekijken",
+          "view_and_switch": "Bekijken en schakelen",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
+        }
+      },
+      "login_scope_unknown": {
+        "title": "Wat mag Home Assistant doen?",
+        "description": "Home Assistant kon niet volledig controleren wat het account `{account}` mag lezen. Je kunt doorgaan: ontbreekt een recht, dan noemt een melding onder **Instellingen > Reparaties** het onderdeel. Home Assistant gebruikt het account zoals het is en maakt niets aan op de firewall.\n\nOm te schakelen heeft het account **Read-write** nodig voor het onderdeel. Home Assistant kan dat niet controleren zonder iets te wijzigen: ontbreekt het recht, dan mislukt de eerste poging en noemt de melding het onderdeel. Je kunt deze keuze later wijzigen in de opties.",
+        "menu_options": {
+          "view_only": "Alleen bekijken",
+          "view_and_switch": "Bekijken en schakelen",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)"
+        }
+      },
+      "login_scope_admin": {
+        "title": "Wat mag Home Assistant doen?",
+        "description": "Home Assistant gebruikt de beheerder `{account}` en slaat het wachtwoord op. Deze login mag alles op de firewall wijzigen.\n\nJe kunt deze keuze later wijzigen in de opties.",
+        "menu_options": {
+          "view_only": "Alleen bekijken",
+          "view_and_switch": "Bekijken en schakelen"
         }
       },
       "login_rights": {
-        "title": "Dit account mist rechten",
-        "description": "Inloggen met `{account}` lukt, maar in Home Assistant zouden de gegevens hieronder ontbreken.\n\nOm ze toe te voegen, open je op de firewall **Profiles > Device access**, bewerk je het profiel van dit account en zet je de onderdelen die hier staan op **Read-only**. Controleer daarna opnieuw.",
-        "data": {
-          "next": "Hoe verder?"
-        },
-        "sections": {
-          "firewall": {
-            "name": "Rules and policies",
-            "description": "Ontbreekt: firewallregels, port forwards en ouderlijk toezicht."
-          },
-          "objects": {
-            "name": "Objects",
-            "description": "Ontbreekt: apparaten uit MAC-hosts en acties met IP-hostgroepen."
-          },
-          "network": {
-            "name": "Network",
-            "description": "Ontbreekt: interfaces en DHCP-servers."
-          },
-          "webfilter": {
-            "name": "Web & content filter",
-            "description": "Ontbreekt: webfilterbeleid en acties met URL-groepen."
-          },
-          "other_ways": {
-            "name": "Andere manieren",
-            "description": "Het krijgt alleen de benodigde rechten. Vraagt één keer om een beheerder.",
-            "data": {
-              "create_account": "Laat Home Assistant in plaats daarvan een eigen account aanmaken"
-            }
-          }
+        "title": "Dit account mag niet alles lezen",
+        "description": "Inloggen met `{account}` lukt. ✅ betekent dat het account het mag lezen, ❌ dat het dat niet mag:\n\n- {firewall} **Rules and policies**: firewallregels; port forwards (optioneel)\n- {network} **Network**: interfaces, DHCP-servers\n- {webfilter} **Web & content filter**: webfilterbeleid\n- {objects} **Objects**: apparaten uit MAC-hosts (optioneel); ook ouderlijk toezicht heeft dit nodig\n\nZo open je een onderdeel:\n\n1. Open op de firewall **Profiles > Device access** en bewerk het profiel van dit account.\n2. Zet het onderdeel op **Read-only**, of op **Read-write** als Home Assistant daar ook moet schakelen.\n3. Sla het profiel op en kies hier **Opnieuw controleren**. Dit venster kan open blijven.",
+        "menu_options": {
+          "check_again": "Opnieuw controleren",
+          "go_without": "Doorgaan zonder de onderdelen met ❌",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "other_login": "Inloggen met een ander account"
         }
       },
       "login_blind": {
         "title": "Dit account mag niets lezen",
-        "description": "Inloggen met `{account}` lukt, maar de firewall geeft dit account geen gegevens. Home Assistant zou leeg blijven.\n\nOpen op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet deze onderdelen op **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
-        "data": {
-          "next": "Hoe verder?"
+        "description": "Inloggen met `{account}` lukt, maar het account mag niets lezen van wat Home Assistant toont. Zonder minstens één van deze onderdelen zou Home Assistant leeg blijven:\n\n- {firewall} **Rules and policies**: firewallregels; port forwards (optioneel)\n- {network} **Network**: interfaces, DHCP-servers\n- {webfilter} **Web & content filter**: webfilterbeleid\n- {objects} **Objects**: apparaten uit MAC-hosts (optioneel); ook ouderlijk toezicht heeft dit nodig\n\nZo open je een onderdeel:\n\n1. Open op de firewall **Profiles > Device access** en bewerk het profiel van dit account.\n2. Zet het onderdeel op **Read-only**, of op **Read-write** als Home Assistant daar ook moet schakelen.\n3. Sla het profiel op en kies hier **Opnieuw controleren**. Dit venster kan open blijven.",
+        "menu_options": {
+          "check_again": "Opnieuw controleren",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "other_login": "Inloggen met een ander account"
+        }
+      },
+      "login_still_closed": {
+        "title": "Sommige onderdelen zijn nog gesloten",
+        "description": "Opnieuw gecontroleerd: de firewall weigert de onderdelen met ❌ nog steeds. Controleer of je het profiel hebt bewerkt dat aan `{account}` is toegewezen, en of je het hebt opgeslagen.\n\n- {firewall} **Rules and policies**: firewallregels; port forwards (optioneel)\n- {network} **Network**: interfaces, DHCP-servers\n- {webfilter} **Web & content filter**: webfilterbeleid\n- {objects} **Objects**: apparaten uit MAC-hosts (optioneel); ook ouderlijk toezicht heeft dit nodig\n\nZo open je een onderdeel:\n\n1. Open op de firewall **Profiles > Device access** en bewerk het profiel van dit account.\n2. Zet het onderdeel op **Read-only**, of op **Read-write** als Home Assistant daar ook moet schakelen.\n3. Sla het profiel op en kies hier **Opnieuw controleren**. Dit venster kan open blijven.",
+        "menu_options": {
+          "check_again": "Opnieuw controleren",
+          "go_without": "Doorgaan zonder de onderdelen met ❌",
+          "admin_login": "Home Assistant een eigen account laten aanmaken (vereist een volledige beheerder)",
+          "other_login": "Inloggen met een ander account"
         }
       },
       "snmp_missing": {
@@ -346,8 +333,7 @@
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Opnieuw configureren\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
       "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
-      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen.",
-      "still_closed": "Opnieuw gecontroleerd: de firewall weigert dit nog steeds. Controleer of je het profiel van dit account hebt bewerkt en opgeslagen."
+      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig om accounts aan te maken of te verwijderen."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -359,11 +345,11 @@
       "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt."
     },
     "create_entry": {
-      "with_snmp": "Verbonden met {name} via {snmp}, met het account {account}. Op de firewall is niets aangemaakt.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, of om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "without_snmp": "Verbonden met {name} zonder SNMP, met het account {account}. Op de firewall is niets aangemaakt.\n\nWijzigingen aan de firewall staan uit. Om ze toe te staan, SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "with_snmp_switching": "Verbonden met {name} via {snmp}, met het account {account}. Op de firewall is niets aangemaakt.\n\nHome Assistant mag schakelen waarvoor het account Read-write heeft. Om te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie.",
-      "without_snmp_switching": "Verbonden met {name} zonder SNMP, met het account {account}. Op de firewall is niets aangemaakt.\n\nHome Assistant mag schakelen waarvoor het account Read-write heeft. Om SNMP toe te voegen of te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
+      "kept_login": "Home Assistant is verbonden met {name} met het account {account}. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.",
+      "kept_login_switching": "Home Assistant is verbonden met {name} met het account {account}. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.",
+      "kept_login_partial": "Home Assistant is verbonden met {name} met het account {account}. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.\n\nOnderdelen die het account niet mag lezen, worden weggelaten. Om er een toe te voegen, open je het op de firewall en schakel je daarna de gegevens in bij de opties.",
+      "kept_login_partial_switching": "Home Assistant is verbonden met {name} met het account {account}. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.\n\nOnderdelen die het account niet mag lezen, worden weggelaten. Om er een toe te voegen, open je het op de firewall en schakel je daarna de gegevens in bij de opties.",
+      "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
     },
     "progress": {
       "look": "De firewall wordt bekeken. Dit kan een minuut duren.",
@@ -1364,18 +1350,6 @@
         "no_snmp": "Het account aanmaken, zonder SNMP",
         "own_account": "Een zelf aangemaakt account gebruiken",
         "admin": "Doorgaan met deze beheerder (het wachtwoord wordt opgeslagen)"
-      }
-    },
-    "setup_login_rights": {
-      "options": {
-        "again": "Opnieuw controleren: ik heb de rechten gegeven",
-        "without": "Doorgaan zonder deze gegevens; later in te schakelen in de opties"
-      }
-    },
-    "setup_login_blind": {
-      "options": {
-        "again": "Opnieuw controleren: ik heb de rechten gegeven",
-        "other": "Inloggen met een ander account"
       }
     },
     "setup_next": {

@@ -219,6 +219,31 @@ POLLED_WITH = {
 }
 
 
+def with_all_areas(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The options for another login: what an earlier one could not read is
+    polled again as by default. A right that is still missing is reported."""
+    left_out = options.get(CONF_LEFT_OUT, ())
+    return {
+        **{k: v for k, v in options.items() if k != CONF_LEFT_OUT},
+        **{
+            option: default for tag, (option, default) in POLLED_WITH.items()
+            if READ_AREA_OF_TAG[tag].key in left_out
+        },
+    }
+
+
+def without_wanted_areas(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The options, where an area no longer counts as left out once some of
+    its data is polled."""
+    wanted = {
+        READ_AREA_OF_TAG[tag].key for tag, (option, _default) in POLLED_WITH.items()
+        if options.get(option)
+    }
+    left_out = [key for key in options.get(CONF_LEFT_OUT, ()) if key not in wanted]
+    rest = {k: v for k, v in options.items() if k != CONF_LEFT_OUT}
+    return {**rest, CONF_LEFT_OUT: left_out} if left_out else rest
+
+
 def _is_polled(entry: ConfigEntry, tag: str) -> bool:
     if (option := POLLED_WITH.get(tag)) is None:
         # Left out on purpose in the setup: nothing to remind of.

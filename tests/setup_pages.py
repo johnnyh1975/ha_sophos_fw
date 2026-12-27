@@ -52,7 +52,7 @@ def check_texts(result: Any, flow: str = "config") -> None:
     assert texts["title"]
     used = set(re.findall(r"{(\w+)}", json.dumps(texts)))
     assert used <= set(result["description_placeholders"] or ())
-    # On an entry that exists, a page may offer less than during the setup.
+    # A page may offer less than it could, on an entry that exists for example.
     assert set(result.get("menu_options") or ()) <= set(texts.get("menu_options", ()))
     assert set((result.get("errors") or {}).values()) <= set(config["error"])
     if result["type"] is FlowResultType.MENU:
@@ -73,17 +73,17 @@ async def next_page(hass: HomeAssistant, result: Any, data: dict[str, Any] | Non
     return await through_progress(hass, result)
 
 
-def login_page(**changes: Any) -> dict[str, Any]:
-    """What the page for a login that is kept sends."""
-    create = changes.pop("create_account", False)
-    return {"mode": "view", "other_ways": {"create_account": create}, **changes}
+async def pick(hass: HomeAssistant, result: Any, option: str) -> Any:
+    """Choose an entry of a menu."""
+    assert option in result["menu_options"], result
+    return await next_page(hass, result, {"next_step_id": option})
 
 
-async def to_snmp(hass: HomeAssistant, result: Any, **changes: Any) -> Any:
+async def to_snmp(hass: HomeAssistant, result: Any, option: str = "view_only") -> Any:
     """From the login that is kept to the SNMP menu."""
     result = await through_progress(hass, result)
-    assert result["step_id"] == "login_scope", result
-    result = await next_page(hass, result, login_page(**changes))
+    assert result["step_id"].startswith("login_scope"), result
+    result = await pick(hass, result, option)
     assert result["step_id"] == "snmp"
     return result
 

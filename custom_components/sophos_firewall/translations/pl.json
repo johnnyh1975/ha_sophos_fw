@@ -12,7 +12,7 @@
           "verify_ssl": "Weryfikuj certyfikat TLS"
         },
         "data_description": {
-          "host": "Adres IP lub nazwa hosta zapory. Wklejony adres, np. https://firewall:4444, ustawia też port.",
+          "host": "Adres IP lub nazwa hosta zapory. Wklejony adres, np. `https://firewall:4444`, ustawia też port.",
           "port": "Port konsoli administracyjnej WWW / XML API, zwykle 4444.",
           "username": "Administrator zapory. Przy pełnym administratorze Home Assistant tworzy własne, ograniczone konto i zapomina to. Konta utworzonego dla Home Assistant używa bezpośrednio.",
           "password": "Hasło tego administratora.",
@@ -182,79 +182,66 @@
       },
       "login_scope": {
         "title": "Co może robić Home Assistant?",
-        "description": "Konto `{account}` może odczytać wszystko, czego potrzebuje Home Assistant. Home Assistant używa go bez zmian i niczego nie tworzy na zaporze.",
-        "data": {
-          "mode": "Home Assistant może"
-        },
-        "data_description": {
-          "mode": "Do przełączania konto potrzebuje na zaporze Read-write. Nie da się tego sprawdzić z góry: jeśli brakuje uprawnienia, Home Assistant poda obszar przy pierwszym przełączeniu."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Inne sposoby",
-            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
-            "data": {
-              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
-            }
-          }
+        "description": "Konto `{account}` może odczytać wszystko, czego potrzebuje Home Assistant. Home Assistant używa go bez zmian i niczego nie tworzy na zaporze.\n\nDo przełączania konto potrzebuje **Read-write** dla danego obszaru. Home Assistant nie może tego sprawdzić bez wprowadzenia zmiany: jeśli brakuje uprawnienia, pierwsza próba się nie powiedzie, a komunikat poda obszar. Ten wybór można później zmienić w opcjach.",
+        "menu_options": {
+          "view_only": "Tylko podgląd",
+          "view_and_switch": "Podgląd i przełączanie",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
         }
       },
       "login_scope_partial": {
         "title": "Co może robić Home Assistant?",
-        "description": "Home Assistant używa konta `{account}` bez zmian i niczego nie tworzy na zaporze. Tego, czego konto nie może odczytać, brakuje w Home Assistant.",
-        "data": {
-          "mode": "Home Assistant może"
-        },
-        "data_description": {
-          "mode": "Do przełączania konto potrzebuje na zaporze Read-write. Nie da się tego sprawdzić z góry: jeśli brakuje uprawnienia, Home Assistant poda obszar przy pierwszym przełączeniu."
-        },
-        "sections": {
-          "other_ways": {
-            "name": "Inne sposoby",
-            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
-            "data": {
-              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
-            }
-          }
+        "description": "Home Assistant używa konta `{account}` bez zmian i niczego nie tworzy na zaporze. Obszary, których konto nie może odczytać, są pomijane. Aby później dodać obszar, najpierw otwórz go na zaporze, a potem włącz jego dane w opcjach integracji, w **Dane i interwały**.\n\nDo przełączania konto potrzebuje **Read-write** dla danego obszaru. Home Assistant nie może tego sprawdzić bez wprowadzenia zmiany: jeśli brakuje uprawnienia, pierwsza próba się nie powiedzie, a komunikat poda obszar. Ten wybór można później zmienić w opcjach.",
+        "menu_options": {
+          "view_only": "Tylko podgląd",
+          "view_and_switch": "Podgląd i przełączanie",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
+        }
+      },
+      "login_scope_unknown": {
+        "title": "Co może robić Home Assistant?",
+        "description": "Home Assistant nie mógł w pełni sprawdzić, co konto `{account}` może odczytać. Możesz kontynuować: jeśli brakuje uprawnienia, komunikat w **Ustawienia > Naprawy** poda obszar. Home Assistant używa konta bez zmian i niczego nie tworzy na zaporze.\n\nDo przełączania konto potrzebuje **Read-write** dla danego obszaru. Home Assistant nie może tego sprawdzić bez wprowadzenia zmiany: jeśli brakuje uprawnienia, pierwsza próba się nie powiedzie, a komunikat poda obszar. Ten wybór można później zmienić w opcjach.",
+        "menu_options": {
+          "view_only": "Tylko podgląd",
+          "view_and_switch": "Podgląd i przełączanie",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)"
+        }
+      },
+      "login_scope_admin": {
+        "title": "Co może robić Home Assistant?",
+        "description": "Home Assistant używa administratora `{account}` i zapisuje jego hasło. Ten login może zmienić wszystko na zaporze.\n\nTen wybór można później zmienić w opcjach.",
+        "menu_options": {
+          "view_only": "Tylko podgląd",
+          "view_and_switch": "Podgląd i przełączanie"
         }
       },
       "login_rights": {
-        "title": "Temu kontu brakuje uprawnień",
-        "description": "Logowanie jako `{account}` działa, ale w Home Assistant zabrakłoby danych wymienionych niżej.\n\nAby je dodać, otwórz na zaporze **Profiles > Device access**, edytuj profil tego konta i ustaw wymienione tu obszary na **Read-only**. Potem sprawdź ponownie.",
-        "data": {
-          "next": "Co dalej?"
-        },
-        "sections": {
-          "firewall": {
-            "name": "Rules and policies",
-            "description": "Brakuje: reguł zapory, przekierowań portów i kontroli rodzicielskiej."
-          },
-          "objects": {
-            "name": "Objects",
-            "description": "Brakuje: urządzeń z hostów MAC i akcji z grupami hostów IP."
-          },
-          "network": {
-            "name": "Network",
-            "description": "Brakuje: interfejsów i serwerów DHCP."
-          },
-          "webfilter": {
-            "name": "Web & content filter",
-            "description": "Brakuje: zasad filtra WWW i akcji z grupami URL."
-          },
-          "other_ways": {
-            "name": "Inne sposoby",
-            "description": "Otrzyma tylko potrzebne uprawnienia. Wymaga jednorazowego logowania administratora.",
-            "data": {
-              "create_account": "Zamiast tego pozwól Home Assistant utworzyć własne konto"
-            }
-          }
+        "title": "To konto nie może odczytać wszystkiego",
+        "description": "Logowanie jako `{account}` działa. ✅ oznacza to, co konto może odczytać, a ❌ to, czego nie może:\n\n- {firewall} **Rules and policies**: reguły zapory; przekierowania portów (opcjonalnie)\n- {network} **Network**: interfejsy, serwery DHCP\n- {webfilter} **Web & content filter**: zasady filtra sieciowego\n- {objects} **Objects**: urządzenia z hostów MAC (opcjonalnie); wymaga go też kontrola rodzicielska\n\nAby otworzyć obszar:\n\n1. Na zaporze otwórz **Profiles > Device access** i edytuj profil tego konta.\n2. Ustaw obszar na **Read-only** albo na **Read-write**, jeśli Home Assistant ma tam też przełączać.\n3. Zapisz profil i wybierz tutaj **Sprawdź ponownie**. To okno może pozostać otwarte.",
+        "menu_options": {
+          "check_again": "Sprawdź ponownie",
+          "go_without": "Kontynuuj bez obszarów oznaczonych ❌",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "other_login": "Zaloguj się na inne konto"
         }
       },
       "login_blind": {
         "title": "To konto nie może nic odczytać",
-        "description": "Logowanie jako `{account}` działa, ale zapora nie daje temu kontu żadnych danych. Home Assistant pozostałby pusty.\n\nNa zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw te obszary na **Read-only**:\n\n- Rules and policies\n- Objects\n- Web & content filter\n- Network",
-        "data": {
-          "next": "Co dalej?"
+        "description": "Logowanie jako `{account}` działa, ale konto nie może odczytać niczego, co pokazuje Home Assistant. Bez co najmniej jednego z tych obszarów Home Assistant pozostałby pusty:\n\n- {firewall} **Rules and policies**: reguły zapory; przekierowania portów (opcjonalnie)\n- {network} **Network**: interfejsy, serwery DHCP\n- {webfilter} **Web & content filter**: zasady filtra sieciowego\n- {objects} **Objects**: urządzenia z hostów MAC (opcjonalnie); wymaga go też kontrola rodzicielska\n\nAby otworzyć obszar:\n\n1. Na zaporze otwórz **Profiles > Device access** i edytuj profil tego konta.\n2. Ustaw obszar na **Read-only** albo na **Read-write**, jeśli Home Assistant ma tam też przełączać.\n3. Zapisz profil i wybierz tutaj **Sprawdź ponownie**. To okno może pozostać otwarte.",
+        "menu_options": {
+          "check_again": "Sprawdź ponownie",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "other_login": "Zaloguj się na inne konto"
+        }
+      },
+      "login_still_closed": {
+        "title": "Niektóre obszary są nadal zamknięte",
+        "description": "Sprawdzono ponownie: zapora nadal odmawia dostępu do obszarów oznaczonych ❌. Sprawdź, czy zmieniony i zapisany został profil przypisany do konta `{account}`.\n\n- {firewall} **Rules and policies**: reguły zapory; przekierowania portów (opcjonalnie)\n- {network} **Network**: interfejsy, serwery DHCP\n- {webfilter} **Web & content filter**: zasady filtra sieciowego\n- {objects} **Objects**: urządzenia z hostów MAC (opcjonalnie); wymaga go też kontrola rodzicielska\n\nAby otworzyć obszar:\n\n1. Na zaporze otwórz **Profiles > Device access** i edytuj profil tego konta.\n2. Ustaw obszar na **Read-only** albo na **Read-write**, jeśli Home Assistant ma tam też przełączać.\n3. Zapisz profil i wybierz tutaj **Sprawdź ponownie**. To okno może pozostać otwarte.",
+        "menu_options": {
+          "check_again": "Sprawdź ponownie",
+          "go_without": "Kontynuuj bez obszarów oznaczonych ❌",
+          "admin_login": "Pozwól Home Assistant utworzyć własne konto (wymaga pełnego administratora)",
+          "other_login": "Zaloguj się na inne konto"
         }
       },
       "snmp_missing": {
@@ -346,8 +333,7 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Skonfiguruj ponownie”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
-      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont.",
-      "still_closed": "Sprawdzono ponownie: zapora nadal odmawia. Sprawdź, czy profil tego konta został zmieniony i zapisany."
+      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tworzenia i usuwania kont."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -359,11 +345,11 @@
       "entry_removed": "Tę zaporę usunięto z Home Assistant, gdy okno było otwarte. Home Assistant wycofuje to, co okno utworzyło na zaporze."
     },
     "create_entry": {
-      "with_snmp": "Połączono z {name} przez {snmp}, z kontem {account}. Na zaporze niczego nie utworzono.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "without_snmp": "Połączono z {name} bez SNMP, z kontem {account}. Na zaporze niczego nie utworzono.\n\nZmiany na zaporze są wyłączone. Aby na nie zezwolić, dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "own_account": "Połączono z {name} przez konto {account}. Logowanie administratora nie zostało zapisane.\n\nAby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "with_snmp_switching": "Połączono z {name} przez {snmp}, z kontem {account}. Na zaporze niczego nie utworzono.\n\nHome Assistant może przełączać to, do czego konto ma Read-write. Aby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji.",
-      "without_snmp_switching": "Połączono z {name} bez SNMP, z kontem {account}. Na zaporze niczego nie utworzono.\n\nHome Assistant może przełączać to, do czego konto ma Read-write. Aby dodać SNMP lub wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji."
+      "kept_login": "Home Assistant jest połączony z {name} przez konto {account}. Na zaporze niczego nie utworzono.\n\nTylko pokazuje dane. Aby mógł też przełączać, wybierz **Zezwalaj na zmiany** w opcjach integracji; konto potrzebuje wtedy na zaporze także **Read-write**.",
+      "kept_login_switching": "Home Assistant jest połączony z {name} przez konto {account}. Na zaporze niczego nie utworzono.\n\nMoże przełączać tam, gdzie konto ma **Read-write**.",
+      "kept_login_partial": "Home Assistant jest połączony z {name} przez konto {account}. Na zaporze niczego nie utworzono.\n\nTylko pokazuje dane. Aby mógł też przełączać, wybierz **Zezwalaj na zmiany** w opcjach integracji; konto potrzebuje wtedy na zaporze także **Read-write**.\n\nObszary, których konto nie może odczytać, są pomijane. Aby dodać obszar, otwórz go na zaporze, a potem włącz jego dane w opcjach.",
+      "kept_login_partial_switching": "Home Assistant jest połączony z {name} przez konto {account}. Na zaporze niczego nie utworzono.\n\nMoże przełączać tam, gdzie konto ma **Read-write**.\n\nObszary, których konto nie może odczytać, są pomijane. Aby dodać obszar, otwórz go na zaporze, a potem włącz jego dane w opcjach.",
+      "own_account": "Połączono z {name} przez konto {account}. Logowanie administratora nie zostało zapisane.\n\nAby wybrać, jakie dane i jak często są odczytywane, otwórz opcje integracji."
     },
     "progress": {
       "look": "Sprawdzanie zapory. Może to potrwać minutę.",
@@ -1364,18 +1350,6 @@
         "no_snmp": "Utwórz konto, bez SNMP",
         "own_account": "Użyj konta utworzonego przeze mnie",
         "admin": "Kontynuuj z tym administratorem (jego hasło zostanie zapisane)"
-      }
-    },
-    "setup_login_rights": {
-      "options": {
-        "again": "Sprawdź ponownie: uprawnienia zostały nadane",
-        "without": "Kontynuuj bez tych danych; można je włączyć później w opcjach"
-      }
-    },
-    "setup_login_blind": {
-      "options": {
-        "again": "Sprawdź ponownie: uprawnienia zostały nadane",
-        "other": "Zaloguj się na inne konto"
       }
     },
     "setup_next": {
