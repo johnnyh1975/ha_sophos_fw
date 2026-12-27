@@ -1044,6 +1044,10 @@ class AccountSetupFlow(ConfigFlow):
             },
         )
 
+    def _kept_snmp_user(self) -> str | None:
+        """None for a new setup; account_flow.py knows the user of today."""
+        return None
+
     async def async_step_done(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -1091,7 +1095,7 @@ class AccountSetupFlow(ConfigFlow):
             step_id="done_rights" if outcome.missing else "done", data_schema=vol.Schema({}),
             description_placeholders={
                 "account": plan.account, "profile": plan.profile,
-                "snmp_user": plan.snmp_user or "–",
+                "snmp_user": plan.snmp_user or self._kept_snmp_user() or "–",
                 "syslog_server": outcome.syslog_server or "–",
                 "rules": str(outcome.found.get(XML_TAG_FIREWALL_RULE, "–")),
                 "interfaces": str(outcome.found.get(XML_TAG_INTERFACE, "–")),

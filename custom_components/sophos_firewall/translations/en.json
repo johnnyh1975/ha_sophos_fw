@@ -135,7 +135,7 @@
         "sections": {
           "details": {
             "name": "Details",
-            "description": "The switches count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "description": "These ticks count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
             "data": {
               "rules": "Firewall and NAT rules, parental control",
               "objects": "IP host groups and MAC lists",
@@ -312,12 +312,12 @@
         }
       },
       "done": {
-        "title": "Ready",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
+        "title": "Confirm to finish",
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes everything it created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Ready, with gaps",
-        "description": "Home Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}\n\nSubmit to finish. If you close the dialog instead or leave it open for 15 minutes, Home Assistant removes everything it created."
+        "title": "Confirm to finish, with gaps",
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes everything it created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
       },
       "admin_login": {
         "title": "Administrator login",
@@ -359,7 +359,7 @@
         "sections": {
           "details": {
             "name": "Details",
-            "description": "The switches count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "description": "These ticks count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
             "data": {
               "rules": "Firewall and NAT rules, parental control",
               "objects": "IP host groups and MAC lists",
@@ -410,6 +410,7 @@
       "already_configured": "This firewall is already configured.",
       "reauth_successful": "Re-authentication successful.",
       "reconfigure_successful": "Connection updated.",
+      "account_changed": "Done. Home Assistant now uses its new account, and the settings are saved.",
       "setup_expired": "This dialog is no longer active. If it had created something on the firewall, Home Assistant takes it back. Start again.",
       "account_removed": "The firewall is being removed from Home Assistant. If something could not be removed from the firewall, a message under Settings > Repairs names it.",
       "already_in_progress": "The setup of this firewall is already open in another dialog. Finish or close that one first.",
@@ -475,7 +476,7 @@
           "data": "What is read from the firewall, and how often.",
           "snmp": "Version and credentials, or without SNMP.",
           "syslog": "Receive the firewall's syslog: reports failed sign-ins of administrators.",
-          "check": "Says what works and what is missing on the firewall. Changes nothing.",
+          "check": "Checks the saved settings, without the changes made here. Changes nothing.",
           "save": "Applies every change made here; the integration reloads once."
         }
       },

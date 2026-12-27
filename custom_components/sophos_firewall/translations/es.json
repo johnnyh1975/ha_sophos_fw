@@ -135,7 +135,7 @@
         "sections": {
           "details": {
             "name": "Detalles",
-            "description": "Los interruptores solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
+            "description": "Estas casillas solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
             "data": {
               "rules": "Reglas de firewall y NAT, control parental",
               "objects": "Grupos de hosts IP y listas MAC",
@@ -312,12 +312,12 @@
         }
       },
       "done": {
-        "title": "Listo",
-        "description": "Home Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nEnvía para terminar. Si en cambio cierras el diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado."
+        "title": "Confirma para terminar",
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Listo, con lagunas",
-        "description": "Home Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}\n\nEnvía para terminar. Si en cambio cierras el diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado."
+        "title": "Confirma para terminar, con lagunas",
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Acceso de administrador",
@@ -359,7 +359,7 @@
         "sections": {
           "details": {
             "name": "Detalles",
-            "description": "Los interruptores solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
+            "description": "Estas casillas solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
             "data": {
               "rules": "Reglas de firewall y NAT, control parental",
               "objects": "Grupos de hosts IP y listas MAC",
@@ -410,6 +410,7 @@
       "already_configured": "Este firewall ya está configurado.",
       "reauth_successful": "La reautenticación se realizó correctamente.",
       "reconfigure_successful": "Conexión actualizada.",
+      "account_changed": "Hecho. Home Assistant usa ahora su nueva cuenta y los ajustes están guardados.",
       "setup_expired": "Este diálogo ya no está activo. Si había creado algo en el firewall, Home Assistant lo deshace. Empieza de nuevo.",
       "account_removed": "El firewall se está eliminando de Home Assistant. Si algo no se pudo eliminar del firewall, lo indica un mensaje en Ajustes > Reparaciones.",
       "already_in_progress": "La configuración de este firewall ya está abierta en otro diálogo. Termínalo o ciérralo primero.",
@@ -475,7 +476,7 @@
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "snmp": "Versión y credenciales, o sin SNMP.",
           "syslog": "Recibir el syslog del firewall: avisa de inicios de sesión fallidos de administradores.",
-          "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
+          "check": "Comprueba los ajustes guardados, sin los cambios hechos aquí. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
       },
