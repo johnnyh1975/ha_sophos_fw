@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.const import CONF_USERNAME
+
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
@@ -134,10 +136,13 @@ def own_account(entry: ConfigEntry) -> Mapping[str, Any] | None:
     """The account the setup created, if the entry logs in with it.
 
     After a change to another login the entry may still hold the names of
-    other objects of the setup, the SNMP user for example.
+    other objects of the setup, the SNMP user for example. Version 1.5 kept
+    the account as it was, so the login decides.
     """
     account: Mapping[str, Any] | None = entry.data.get(CONF_ACCOUNT)
-    return account if account and account[CONF_ACCOUNT_NAME] else None
+    if not account or account[CONF_ACCOUNT_NAME] != entry.data.get(CONF_USERNAME):
+        return None
+    return account
 
 
 def lacks_right(entry: ConfigEntry, function: WriteFunction) -> bool:

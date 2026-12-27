@@ -305,6 +305,8 @@ def profile_tree(records: Iterable[ET.Element]) -> dict[str, tuple[str, ...]]:
     tree = dict(PROFILE_TREE)
     for record in records:
         for area in record:
+            if area.tag == "Name":  # a profile may be called "Read-Only"
+                continue
             items = [
                 item.tag for item in area
                 if (item.text or "").strip() in values
@@ -324,6 +326,8 @@ def _stored_rights(record: ET.Element) -> dict[tuple[str, ...], str]:
     """Path → level of everything in a profile that is more than "None"."""
     stored = {}
     for area in record:
+        if area.tag == "Name":
+            continue
         for path, item in (((area.tag,), area), *(((area.tag, i.tag), i) for i in area)):
             if (level := (item.text or "").strip()) in (READ, WRITE):
                 stored[path] = level
@@ -499,7 +503,9 @@ class SophosAdminClient(SophosClient):
                     self._request(f"<Remove><{tag}>{_tag(key, name)}</{tag}></Remove>"),
                     label=f"Remove {tag}", write=True,
                 )
-            except SophosTimeoutError as err:
+            except SophosCertificateError:
+                raise  # nothing was sent
+            except SophosConnectionError as err:
                 await self._read_back_after_timeout(
                     f"Remove {tag}", lambda: self._is_gone(tag, name), err
                 )
@@ -556,8 +562,11 @@ class SophosAdminClient(SophosClient):
         """Whether the SNMP agent is switched on."""
         return _is_on(self._agent_switch(await self._agent()).text)
 
-    async def switch_snmp_agent(self, on: bool) -> None:
-        """Switch the agent, everything else stays as it is.
+    async def switch_snmp_agent(
+        self, on: bool, before: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
+        """Switch the agent, everything else stays as it is. ``before`` runs
+        right before the change is sent.
 
         The record has one instance; Name, Location and ContactPerson are
         mandatory, so it goes back whole.
@@ -575,12 +584,16 @@ class SophosAdminClient(SophosClient):
             words = ("true", "false") if switch.tag == "EnableAgent" else ("Enable", "Disable")
             switch.text = words[0 if on else 1]
             body = ET.tostring(record, encoding="unicode")
+            if before is not None:
+                await before()
             try:
                 root = await self._post(
                     self._request(f'<Set operation="update">{body}</Set>'),
                     label=f"Set {XML_TAG_SNMP_AGENT}", slot_held=True, write=True,
                 )
-            except SophosTimeoutError as err:
+            except SophosCertificateError:
+                raise  # nothing was sent
+            except SophosConnectionError as err:
                 await self._read_back_after_timeout(f"Set {XML_TAG_SNMP_AGENT}", switched, err)
                 return
             self._confirm(root, f"Set {XML_TAG_SNMP_AGENT}", f"{XML_TAG_SNMP_AGENT}/Status")
@@ -887,8 +900,6 @@ class Provisioner:
             # undo must neither forget a write whose answer got lost nor
             # switch off what was on before.
             if not await self._admin.snmp_agent_on():
-                self._agent_switched = True
-                await self._save()
                 await self._switch_agent_on()
             zone = self.plan.snmp_zone
             for other in [z for z in self._opened_zones if z != zone]:
@@ -938,8 +949,12 @@ class Provisioner:
         return name
 
     async def _switch_agent_on(self) -> None:
+        async def note() -> None:
+            self._agent_switched = True
+            await self._save()
+
         try:
-            await self._admin.switch_snmp_agent(True)
+            await self._admin.switch_snmp_agent(True, note)
         except SophosWriteError:
             # Refused, so it isn't ours if someone switches it on by hand.
             self._agent_switched = await self._admin.snmp_agent_on()
@@ -1045,14 +1060,29 @@ class Provisioner:
             await self._save()
             try:
                 await self._admin.add_authority(outcome.syslog_ca, certificate[AUTHORITY])
-            except SophosWriteError:  # refused; any other failure leaves it open
-                self.created.remove(authority)
+            except SophosWriteError as err:
+                await self._forget_refused_authority(authority, err)
                 raise
         outcome.syslog_server = free_name(SYSLOG_SERVER_NAME, taken, "_")
         await self._add(
             XML_TAG_SYSLOG_SERVER, outcome.syslog_server,
             _syslog_body(outcome.syslog_server, self.plan.address, plan),
         )
+
+    async def _forget_refused_authority(
+        self, authority: tuple[str, str], refused: SophosWriteError
+    ) -> None:
+        """Make sure of a refusal: SFOS has answered with an error for objects
+        it created all the same (see ``add``), and this one can't be read."""
+        if refused.area is None:
+            try:
+                await self._admin.remove(*authority)
+            except SophosWriteError:
+                pass  # refused as well: it isn't there
+            except SophosError as err:
+                _LOGGER.debug("Unknown whether the certificate is there: %s", err)
+                return
+        self.created.remove(authority)
 
     async def _wait_for_line(self, port: SyslogPort) -> bool:
         deadline = asyncio.get_running_loop().time() + SYSLOG_LINE_WITHIN

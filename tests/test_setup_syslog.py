@@ -31,6 +31,11 @@ from yarl import URL
 from custom_components.sophos_firewall import provisioning, syslog_receiver
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
+from custom_components.sophos_firewall.syslog_receiver import (
+    FirstLine,
+    async_end_keeping,
+    async_keep_open,
+)
 from custom_components.sophos_firewall.syslog_tls import certificate_files, make_certificate
 
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
@@ -55,7 +60,7 @@ class Sender:
         self.refused = 0
         self.connected = 0
         self._tasks: set[asyncio.Task[None]] = set()
-        self._tls: dict[tuple[str, str], asyncio.StreamWriter | None] = {}
+        self._tls: dict[int, asyncio.StreamWriter | None] = {}
 
     def __call__(self, server: dict[str, Any], trusted: str) -> None:
         line = LOGIN.format(name="ha").encode()
@@ -68,7 +73,7 @@ class Sender:
             sock.sendto(line, (HOST, int(server["Port"])))
 
     async def _send_tls(self, server: dict[str, Any], trusted: str, line: bytes) -> None:
-        name = (server["Name"], trusted)
+        name = id(server)  # the record: saved anew it is another one
         if name not in self._tls:  # just saved: the only try
             self._tls[name] = None
             try:
@@ -719,3 +724,58 @@ async def test_folders_of_a_killed_home_assistant_are_removed(hass: HomeAssistan
     async with certificate_files(hass, stored):
         assert running.exists()
         assert not any(folder.exists() for folder in old)
+
+
+async def test_two_ports_kept_open_with_one_number(hass: HomeAssistant) -> None:
+    """Two firewalls send to the same UDP port; each has its own listener."""
+    ports = FirstLine(), FirstLine()
+    for port, source in zip(ports, ("192.0.2.1", "192.0.2.2"), strict=True):
+        await port.async_open(hass, PORT, source, None)
+        async_keep_open(hass, port)
+    await async_end_keeping(hass, PORT, "192.0.2.1")
+    assert [port._open is None for port in ports] == [True, False]  # noqa: SLF001
+    await past_the_handover(hass)
+    assert ports[1]._open is None  # noqa: SLF001
+
+
+async def test_trying_another_port_keeps_the_tls_connection(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """The firewall would connect again only after up to 45 minutes."""
+    entry = await own_entry(hass)
+    receiver, connected = entry.runtime_data.syslog, sender.connected
+    details = {**ALL, "address": HERE, "syslog_transport": "tls", "syslog_port": PORT + 1000}
+    result = await change(hass, entry, syslog=True, details=details)
+    assert result["step_id"] == "done"
+    assert sender.connected == connected + 1
+    await close(hass, result)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.syslog is receiver
+    await entry.runtime_data.xml.client.test_connection()
+    await asyncio.sleep(0.4)
+    assert receiver.receiving
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_key_goes_with_a_change_to_udp(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    entry = await own_entry(hass)
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": PORT}
+    await next_page(hass, await change(hass, entry, syslog=True, details=details), {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.options["syslog_transport"] == "udp"
+    assert "syslog_tls" not in entry.options
+    assert "CertificateAuthority" not in str(entry.data)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_certificate_stored_despite_the_error_is_removed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    xml_api.lying_sets = {"CertificateAuthority"}
+    result = await next_page(hass, await login(hass), syslog_scope("tls"))
+    assert result["step_id"] == "syslog_missing"
+    assert not made(xml_api)
+    await close(hass, result)
+    assert not leftovers(hass)

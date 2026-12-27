@@ -601,7 +601,7 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             return self._async_show_user(self._entered or connection, errors)
         if full_admin:
             return await self._async_look(connection)
-        self._connection = connection
+        self._connection, self._keeps_login = connection, True
         return await self._async_keep_login()
 
     async def _async_show_blocked(self, connection: dict[str, Any]) -> ConfigFlowResult:
@@ -642,6 +642,15 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
             raise AbortFlow("entry_removed") from err
         return None
 
+    def _outdated(self) -> str | None:
+        entry = self._existing_entry()
+        host, port = self._connection[CONF_HOST], self._connection[CONF_PORT]
+        if entry is None:
+            entries = self._async_current_entries(include_ignore=False)
+            return "already_configured" if _host_in_use(entries, host, port) else None
+        here = (entry.data[CONF_HOST], entry.data.get(CONF_PORT, DEFAULT_PORT))
+        return None if here == (host, port) else "setup_expired"
+
     async def _async_test_admin(self, connection: Mapping[str, Any]) -> dict[str, str]:
         errors, full_admin = await _async_try_xml(
             connection, lambda client: client.may_read_accounts()
@@ -662,9 +671,10 @@ class SophosFirewallConfigFlow(ExistingAccountFlow, domain=DOMAIN):
     async def _async_look_failed(self) -> ConfigFlowResult:
         if self._existing_entry() is not None:
             return await super()._async_look_failed()
-        return self._async_show_user(
-            self._entered or self._connection, {"base": "cannot_connect"}
-        )
+        entered = self._entered or self._connection
+        # It was an administrator's: like the other pages that ask for one.
+        entered = {k: v for k, v in entered.items() if k != CONF_PASSWORD}
+        return self._async_show_user(entered, {"base": "cannot_connect"})
 
     async def _async_test_login(self, connection: Mapping[str, Any]) -> dict[str, str]:
         async with self._slot(connection):

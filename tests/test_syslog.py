@@ -154,18 +154,21 @@ async def test_a_made_up_address_in_the_user_name_is_not_shown(
     assert diagnostics["syslog"]["events_ambiguous"] == 3
 
 
+@pytest.mark.parametrize(
+    ("sent", "shown"), [("$(reboot)", None), ("fe80::1%{{ states }} ; rm", "fe80::1")]
+)
 async def test_attributes_hold_only_an_address_and_a_short_name(
-    hass: HomeAssistant, entry: MockConfigEntry
+    hass: HomeAssistant, entry: MockConfigEntry, sent: str, shown: str | None
 ) -> None:
     """UDP proves no sender, and automations may use the attributes in commands."""
     line = (
-        FAILED_LOGIN.format(name="x").replace('"192.0.2.7"', '"$(reboot)"')
+        FAILED_LOGIN.format(name="x").replace("192.0.2.7", sent)
         .replace('"API"', '"API; reboot"')
     )
     await send(hass, line, line, line)
     event = state(hass, LOGINS)
     assert event.attributes["event_type"] == "failed"
-    assert event.attributes["source_address"] is None
+    assert event.attributes["source_address"] == shown
     assert event.attributes["service"] is None
 
 
@@ -516,4 +519,20 @@ async def test_a_taken_tls_port(
         ))
     assert page["errors"] == {"base": "syslog_port_in_use"}
     assert temporary_folders() == before
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_files_that_can_not_be_written_are_an_error_of_the_page(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any, **__: Any) -> None:
+        raise OSError("No space left on device")
+
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    result = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
+    monkeypatch.setattr(Path, "write_text", full)
+    flow = hass.config_entries.options
+    result = dict(await flow.async_configure(result["flow_id"], {"address": HOST}))
+    assert result["errors"] == {"base": "unknown"}
     await hass.config_entries.async_unload(entry.entry_id)

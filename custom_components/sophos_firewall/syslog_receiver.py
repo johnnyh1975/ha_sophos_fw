@@ -271,7 +271,7 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
             text=SYSLOG_NO_ADDRESS_TEXT if no_address else None, port=str(port),
         )
         return None
-    await async_end_keeping(hass, port)
+    await async_end_keeping(hass, port, source)
     async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
     entry.async_on_unload(receiver.async_close)
     return receiver
@@ -310,6 +310,9 @@ async def async_test_port(
         return {} if err.owners == (owner(entry),) else port_errors(err)
     except AioSyslogNetflowError as err:
         return port_errors(err)
+    except OSError as err:  # the files for the certificate
+        _LOGGER.warning("Port %s for syslog could not be opened: %s", port, err)
+        return {CONF_SYSLOG_PORT: "unknown"}
     await open_port.close()
     return {}
 
@@ -331,7 +334,7 @@ class FirstLine:
     """The port, open during the setup until the firewall's first line."""
 
     def __init__(self) -> None:
-        self.number = 0
+        self.number, self.source = 0, ""
         self._arrived = asyncio.Event()
         self._open: _OpenPort | None = None
         self._unsub: Callable[[], None] | None = None
@@ -344,7 +347,7 @@ class FirstLine:
             f"{DOMAIN}.setup", [source], lambda batch: self._arrived.set(),
             parser=parsers.SOPHOS_SFOS,
         ))
-        self.number = port
+        self.number, self.source = port, source
 
         async def on_stop(_: Event) -> None:
             # Or the files with the key would outlive Home Assistant.
@@ -370,8 +373,8 @@ class FirstLine:
 
 #: How long the setup keeps the syslog port open for the entry to take over.
 SYSLOG_HANDOVER: Final = 120
-#: The ports kept open that way, by number.
-_KEPT: HassKey[dict[int, FirstLine]] = HassKey(f"{DOMAIN}_syslog_kept")
+#: The ports kept open that way.
+_KEPT: HassKey[set[FirstLine]] = HassKey(f"{DOMAIN}_syslog_kept")
 
 
 @callback
@@ -381,17 +384,20 @@ def async_keep_open(hass: HomeAssistant, port: FirstLine) -> None:
     The firewall's TLS connection lasts only while somebody listens, and the
     firewall would come back only after up to 45 minutes.
     """
-    kept = hass.data.setdefault(_KEPT, {})
-    kept[port.number] = port
+    kept = hass.data.setdefault(_KEPT, set())
+    kept.add(port)
 
     async def close(_now: object) -> None:
-        if kept.get(port.number) is port:
-            await async_end_keeping(hass, port.number)
+        kept.discard(port)
+        await port.async_close()
 
     async_call_later(hass, SYSLOG_HANDOVER, HassJob(close, cancel_on_shutdown=True))
 
 
-async def async_end_keeping(hass: HomeAssistant, number: int) -> None:
-    """The port has its new listener, or is needed for another certificate."""
-    if (port := hass.data.get(_KEPT, {}).pop(number, None)) is not None:
+async def async_end_keeping(hass: HomeAssistant, number: int, source: str | None = None) -> None:
+    """The port has its new listener for this firewall, or (no ``source``) is
+    needed for another certificate."""
+    kept = hass.data.get(_KEPT, set())
+    for port in [p for p in kept if p.number == number and source in (None, p.source)]:
+        kept.discard(port)
         await port.async_close()

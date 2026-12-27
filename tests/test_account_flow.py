@@ -114,7 +114,7 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
     assert result["menu_options"] == ["reconfigure_connection", "new_account"]
     await close(hass, result)
     hass.config_entries.async_update_entry(entry, data={**entry.data, "account": {
-        "account_name": "homeassistant", "account_profile": "Home Assistant",
+        "account_name": USERNAME, "account_profile": "Home Assistant",
         "account_snmp_user": None, "functions": [],
     }})
     await _settle(hass)
