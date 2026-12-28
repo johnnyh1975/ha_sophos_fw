@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "Could not change {name}: {error}"
     },
+    "login_rejected": {
+      "message": "The change was not made: the firewall rejected the login of Home Assistant. If its password was changed, enter the new one under Settings > Devices & services > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },

@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "Não foi possível alterar {name}: {error}"
     },
+    "login_rejected": {
+      "message": "A alteração não foi feita: a firewall rejeitou o início de sessão do Home Assistant. Se a palavra-passe foi alterada, introduza a nova em Definições > Dispositivos e serviços > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Não foi possível alterar {name}: a conta usada pelo Home Assistant não tem permissão. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write."
     },

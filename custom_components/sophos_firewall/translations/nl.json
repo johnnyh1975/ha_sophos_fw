@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "Kan {name} niet wijzigen: {error}"
     },
+    "login_rejected": {
+      "message": "De wijziging is niet uitgevoerd: de firewall heeft de aanmelding van Home Assistant geweigerd. Is het wachtwoord gewijzigd, voer dan het nieuwe in onder Instellingen > Apparaten & diensten > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Kan {name} niet wijzigen: het account dat Home Assistant gebruikt mag dat niet. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write."
     },
