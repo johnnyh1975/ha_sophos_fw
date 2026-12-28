@@ -11,10 +11,12 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from custom_components.sophos_firewall.const import Tier
+from custom_components.sophos_firewall.const import DOMAIN, Tier
 from custom_components.sophos_firewall.coordinator import TierScheduler
+from custom_components.sophos_firewall.sophos_client import SophosNotSentError
 
 from .conftest import make_entry, setup_entry
 from .fake_snmp import SOPHOS, FakeSnmpAgent, Integer, sophos_mib
@@ -199,6 +201,43 @@ async def test_a_changed_password_is_tried_twice_at_most(
     await _tick(hass, freezer, 3600)  # and no more until there is a new one
     assert xml_api.rejected_logins == 2
     assert len(hass.config_entries.flow.async_progress()) == 1
+
+
+async def test_actions_send_nothing_while_the_new_password_is_awaited(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi
+) -> None:
+    """An automation in a loop repeated the rejected login with every action,
+    past the five after which SFOS locks the address out (#282 review)."""
+    entry = make_entry(snmp_enabled=False, write_access=True)
+    await setup_entry(hass, entry)
+    good, xml_api.password = xml_api.password, "rotated"
+    await _tick(hass, freezer, 3600)
+    assert xml_api.rejected_logins == 2
+
+    async def block() -> None:
+        await hass.services.async_call(DOMAIN, "block_url", {
+            "config_entry_id": entry.entry_id,
+            "url_group": "HA Blocked Sites", "url": "new.example",
+        }, blocking=True)
+
+    told = []
+    for _ in range(4):
+        with pytest.raises(HomeAssistantError) as caught:
+            await block()
+        told.append(caught.value.translation_key)
+    assert xml_api.rejected_logins == 2
+    assert told == ["login_rejected"] * 4
+    # Nor does a write that reads nothing first.
+    with pytest.raises(SophosNotSentError):
+        await entry.runtime_data.xml.client.start_backup()
+    assert xml_api.rejected_logins == 2
+
+    # The new password comes with a reload, which starts afresh.
+    xml_api.password = good
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    await block()
+    assert ("set", "WebFilterURLGroup") in xml_api.requests
 
 
 async def test_one_rejected_login_loses_no_query(

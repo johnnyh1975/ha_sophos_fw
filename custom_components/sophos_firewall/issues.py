@@ -41,15 +41,14 @@ unavailable and are logged once:
   the check that runs once then found something that does not work (#233).
   A warning that points to *Check the connection* in the options. Cleared by
   the next check without a finding.
-* ``deprecated_typed_fields_<action>`` — an automation or script called
-  *Add to rule* or *Remove from rule* with a typed rule or host name (#165).
-  They still work for one release. One issue per action, so each names its
-  own; both share the text ``deprecated_typed_fields``. It is not cleared by
-  the integration: the user ignores it after changing the automation. Once
-  ignored it stays hidden, also when a typed call runs again: Home Assistant
-  keeps ``dismissed_version`` when an issue is created again
-  (``issue_registry.async_get_or_create``, HA 2026.10), so the log warning,
-  once per action and entry after each start, is what remains (#173 review).
+* ``typed_names_removed_<action>`` — an automation or script called *Add to
+  rule* or *Remove from rule* with a typed rule or host name, which 1.6.0 no
+  longer takes (#165). An error: that automation changes nothing any more.
+  One issue per action, so each names its own; both share the text
+  ``typed_names_removed``. Another name than the warning of 1.5.0 had, or
+  someone who ignored that one would never see this. The integration can't
+  tell when the automation is changed: the issue is gone after a restart, or
+  the user ignores it.
 
 * ``syslog_port_unavailable`` — syslog is switched on, but its port could not
   be opened (#125), with the text ``syslog_no_address`` if the firewall is set
@@ -87,18 +86,18 @@ from .const import DOMAIN, LICENSE_OIDS
 ISSUE_API_ACCESS_DENIED = "api_access_denied"
 ISSUE_MISSING_RIGHTS = "missing_rights"
 ISSUE_SNMP_UNREACHABLE = "snmp_unreachable"
-#: Text of the deprecated-typed-fields issues; see deprecated_typed_fields().
-ISSUE_DEPRECATED_TYPED_FIELDS = "deprecated_typed_fields"
-#: The actions that still accept typed names (#165).
-DEPRECATED_TYPED_ACTIONS = ("add_to_rule", "remove_from_rule")
+#: Text of the typed-names issues; see typed_names_removed().
+ISSUE_TYPED_NAMES_REMOVED = "typed_names_removed"
+#: The actions that took typed names until 1.5.0 (#165).
+TYPED_NAMES_ACTIONS = ("add_to_rule", "remove_from_rule")
 
 
-def deprecated_typed_fields(action: str) -> str:
+def typed_names_removed(action: str) -> str:
     """The issue kind for typed names in one action."""
-    return f"{ISSUE_DEPRECATED_TYPED_FIELDS}_{action}"
+    return f"{ISSUE_TYPED_NAMES_REMOVED}_{action}"
 
 
-_DEPRECATED = tuple(deprecated_typed_fields(action) for action in DEPRECATED_TYPED_ACTIONS)
+_TYPED_NAMES = tuple(typed_names_removed(action) for action in TYPED_NAMES_ACTIONS)
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_FULL_ADMIN = "full_admin"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
@@ -138,13 +137,13 @@ ISSUES = (
     ISSUE_SYSLOG_SILENT,
     ISSUE_NETFLOW_PORT,
     ISSUE_NETFLOW_SILENT,
-    *_DEPRECATED,
+    *_TYPED_NAMES,
     *PARENTAL_ISSUES,
 )
 #: Issues with a repair flow in repairs.py.
 FIXABLE = (ISSUE_CERTIFICATE_CHANGED,)
 #: Issues that inform rather than block: shown as warnings.
-_WARNINGS = (
+_WARNINGS: tuple[str, ...] = (
     ISSUE_MISSING_RIGHTS,
     ISSUE_SNMP_UNREACHABLE,
     ISSUE_CERTIFICATE_PINNED,
@@ -154,7 +153,6 @@ _WARNINGS = (
     ISSUE_SYSLOG_SILENT,
     ISSUE_NETFLOW_PORT,
     ISSUE_NETFLOW_SILENT,
-    *_DEPRECATED,
     ISSUE_PARENTAL_NOT_TOP,
     ISSUE_PARENTAL_FOREIGN_SOURCE,
 )

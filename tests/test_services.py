@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sophos_firewall.const import DOMAIN
-from custom_components.sophos_firewall.issues import deprecated_typed_fields, issue_id
+from custom_components.sophos_firewall.issues import issue_id, typed_names_removed
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
@@ -209,8 +209,8 @@ _EVERY_ACTION = [
     ("unblock_url", {"url_group": "HA Blocked Sites", "url": "a.example"}),
     ("block_device", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.77"}),
     ("unblock_device", {"host_group": "HA Blocked Devices", "ip_address": "192.0.2.77"}),
-    ("add_to_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
-    ("remove_from_rule", {"rule": "Block Guest", "network": "Shelly Plug"}),
+    ("add_to_rule", {"rule_entity": "switch.any", "network_device": ["any-device"]}),
+    ("remove_from_rule", {"rule_entity": "switch.any", "network_device": ["any-device"]}),
     ("create_mac_host", {"mac": "02:00:5E:10:00:09"}),
     ("create_mac_host_from_device", {"device": "any-device"}),
 ]
@@ -238,15 +238,19 @@ async def test_actions_need_an_admin(
 @pytest.mark.usefixtures("hass_owner_user")
 @pytest.mark.parametrize(("service", "data"), _EVERY_ACTION[:6])
 async def test_allowed_user_may_call_actions(
-    hass: HomeAssistant, xml_api: FakeSophosApi, service: str, data: dict[str, str]
+    hass: HomeAssistant, xml_api: FakeSophosApi, service: str, data: dict[str, Any]
 ) -> None:
     """#104: a user without admin rights whom an admin chose under
     *Allow changes → Also allowed for* gets past the check. The MAC host
     actions need a real device or MAC and are covered by the shared check."""
     user = await hass.auth.async_create_user("Sam", group_ids=[GROUP_ID_USER])
     await setup_entry(
-        hass, make_entry(snmp_enabled=False, write_access=True, allowed_users=[user.id])
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True,
+                         allowed_users=[user.id])
     )
+    if "rule_entity" in data:
+        data = {"rule_entity": _BLOCK_GUEST,
+                "network_device": [_device_id(hass, f"{ENTRY_ID}_machost_Kids Tablet")]}
     response = await hass.services.async_call(
         DOMAIN, service, {"config_entry_id": ENTRY_ID, **data},
         blocking=True, return_response=True, context=Context(user_id=user.id),
@@ -515,124 +519,8 @@ def _rule(xml_api: FakeSophosApi, name: str) -> dict[str, Any]:
     return _group(xml_api, "FirewallRule", name)
 
 
-@pytest.mark.usefixtures("writable")
-async def test_add_to_rule_keeps_the_rest_of_the_rule(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    before = copy.deepcopy(_rule(xml_api, "Block Guest"))
-    response = await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    assert response == {"changed": True, "networks": {"Shelly Plug": True}}
-    after = _rule(xml_api, "Block Guest")
-    expected = copy.deepcopy(before)
-    expected["NetworkPolicy"]["SourceNetworks"]["Network"].append("Shelly Plug")
-    assert after == expected
-
-
-@pytest.mark.usefixtures("writable")
-async def test_add_to_rule_twice_writes_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    response = await _call(hass, "add_to_rule", rule="Block Guest", network="Kids Tablet")
-    assert response == {"changed": False, "networks": {"Kids Tablet": False}}
-    assert ("set", "FirewallRule") not in xml_api.requests
-
-
-@pytest.mark.usefixtures("writable")
-async def test_add_to_a_rule_with_source_any_is_refused(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    """The rule would match only the new object afterwards."""
-    with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "add_to_rule", rule="Allow LAN to IoT", network="Kids Tablet")
-    assert err.value.translation_key == "source_any"
-    assert err.value.translation_placeholders["network"] == "Kids Tablet"
-    assert ("set", "FirewallRule") not in xml_api.requests
-
-
-@pytest.mark.usefixtures("writable")
-async def test_remove_from_rule(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    response = await _call(hass, "remove_from_rule", rule="Block Guest", network="Kids Tablet")
-    assert response == {"changed": True, "networks": {"Kids Tablet": True}}
-    assert _rule(xml_api, "Block Guest")["NetworkPolicy"]["SourceNetworks"] == {"Network": "Guest Devices"}
-    response = await _call(hass, "remove_from_rule", rule="Block Guest", network="Kids Tablet")
-    assert response["changed"] is False
-
-
-@pytest.mark.usefixtures("writable")
-async def test_removing_the_last_source_is_refused(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    """The rule would match "Any" afterwards."""
-    await _call(hass, "remove_from_rule", rule="Block Guest", network="Kids Tablet")
-    with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "remove_from_rule", rule="Block Guest", network="Guest Devices")
-    assert err.value.translation_key == "last_source"
-    assert _rule(xml_api, "Block Guest")["NetworkPolicy"]["SourceNetworks"] == {"Network": "Guest Devices"}
-
-
-@pytest.mark.usefixtures("writable")
-async def test_rule_with_user_policy(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    """User rules keep their sources in UserPolicy (ha-sophos `_policy`)."""
-    xml_api.records["FirewallRule"].append(
-        {"Name": "Kids users", "Description": "", "IPFamily": "IPv4", "Status": "Enable",
-         "Position": "Bottom", "PolicyType": "User",
-         "UserPolicy": {"Action": "Drop", "SourceZones": {"Zone": "LAN"},
-                        "Schedule": "All The Time", "SourceNetworks": {"Network": "Kids Devices"}}}
-    )
-    await _call(hass, "add_to_rule", rule="Kids users", network="Kids Tablet")
-    assert _rule(xml_api, "Kids users")["UserPolicy"]["SourceNetworks"] == {
-        "Network": ["Kids Devices", "Kids Tablet"]
-    }
-
-
-@pytest.mark.usefixtures("writable")
-async def test_unknown_rule(hass: HomeAssistant) -> None:
-    with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "add_to_rule", rule="Nope", network="Kids Tablet")
-    assert err.value.translation_key == "group_not_found"
-    assert err.value.translation_placeholders["name"] == "Nope"
-
-
-@pytest.mark.usefixtures("writable")
-async def test_rule_change_not_applied_is_an_error(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    xml_api.ignore_sets.add("FirewallRule")
-    with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    assert err.value.translation_key == "write_not_applied"
-
-
-async def test_rule_actions_need_write_access(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    await setup_entry(hass, make_entry(snmp_enabled=False))
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    assert err.value.translation_key == "write_access_disabled"
-
-
-@pytest.mark.usefixtures("writable")
-async def test_remove_from_a_rule_with_source_any_changes_nothing(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    response = await _call(hass, "remove_from_rule", rule="Allow LAN to IoT", network="Kids Tablet")
-    assert response["changed"] is False
-    assert ("set", "FirewallRule") not in xml_api.requests
-
-
-@pytest.mark.usefixtures("writable")
-async def test_rule_without_policy_block_is_refused(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    """Pre-SFOS-18 rules have no NetworkPolicy/UserPolicy; never guess a shape."""
-    xml_api.records["FirewallRule"].append(
-        {"Name": "Old", "Description": "", "IPFamily": "IPv4", "Status": "Enable",
-         "Position": "Bottom", "PolicyType": "Network", "Action": "Accept"}
-    )
-    with pytest.raises(HomeAssistantError) as err:
-        await _call(hass, "add_to_rule", rule="Old", network="Kids Tablet")
-    assert err.value.translation_key == "write_failed"
-    assert ("set", "FirewallRule") not in xml_api.requests
-
-
-# ── Rule actions with pickers (#52) ───────────────────────────────────────────
+_BLOCK_GUEST = "switch.myfirewall_switch_fwrule_block_guest"
+_LAN_TO_IOT = "switch.myfirewall_switch_fwrule_allow_lan_to_iot"
 
 
 def _entity_id(hass: HomeAssistant, unique_suffix: str) -> str:
@@ -649,6 +537,154 @@ def _device_id(hass: HomeAssistant, identifier: str) -> str:
     raise AssertionError(identifier)
 
 
+@pytest.fixture
+async def mac_hosts(hass: HomeAssistant, xml_api: FakeSophosApi) -> dict[str, str]:
+    """Write access and MAC host devices: name → device id."""
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    return {
+        name: _device_id(hass, f"{ENTRY_ID}_machost_{name}")
+        for name in ("Kids Tablet", "Shelly Plug", "Kids Devices")
+    }
+
+
+async def _rule_call(hass: HomeAssistant, service: str, rule: str, *hosts: str) -> dict[str, Any]:
+    """Pick the rule's switch and the MAC host devices by their names."""
+    return await _call(
+        hass, service, rule_entity=_entity_id(hass, f"switch_fwrule_{rule}"),
+        network_device=[_device_id(hass, f"{ENTRY_ID}_machost_{host}") for host in hosts],
+    )
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_add_to_rule_keeps_the_rest_of_the_rule(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    before = copy.deepcopy(_rule(xml_api, "Block Guest"))
+    response = await _rule_call(hass, "add_to_rule", "Block Guest", "Shelly Plug")
+    assert response == {"changed": True, "networks": {"Shelly Plug": True}}
+    after = _rule(xml_api, "Block Guest")
+    expected = copy.deepcopy(before)
+    expected["NetworkPolicy"]["SourceNetworks"]["Network"].append("Shelly Plug")
+    assert after == expected
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_add_to_rule_twice_writes_once(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    response = await _rule_call(hass, "add_to_rule", "Block Guest", "Kids Tablet")
+    assert response == {"changed": False, "networks": {"Kids Tablet": False}}
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_add_to_a_rule_with_source_any_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The rule would match only the new object afterwards."""
+    with pytest.raises(HomeAssistantError) as err:
+        await _rule_call(hass, "add_to_rule", "Allow LAN to IoT", "Kids Tablet")
+    assert err.value.translation_key == "source_any"
+    assert err.value.translation_placeholders["network"] == "Kids Tablet"
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_remove_from_rule(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    response = await _rule_call(hass, "remove_from_rule", "Block Guest", "Kids Tablet")
+    assert response == {"changed": True, "networks": {"Kids Tablet": True}}
+    assert _rule(xml_api, "Block Guest")["NetworkPolicy"]["SourceNetworks"] == {"Network": "Guest Devices"}
+    response = await _rule_call(hass, "remove_from_rule", "Block Guest", "Kids Tablet")
+    assert response["changed"] is False
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_removing_the_last_source_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The rule would match "Any" afterwards."""
+    only = {"Network": "Kids Tablet"}
+    _rule(xml_api, "Block Guest")["NetworkPolicy"]["SourceNetworks"] = only
+    with pytest.raises(HomeAssistantError) as err:
+        await _rule_call(hass, "remove_from_rule", "Block Guest", "Kids Tablet")
+    assert err.value.translation_key == "last_source"
+    assert _rule(xml_api, "Block Guest")["NetworkPolicy"]["SourceNetworks"] == only
+
+
+async def test_rule_with_user_policy(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """User rules keep their sources in UserPolicy (ha-sophos `_policy`)."""
+    xml_api.records["FirewallRule"].append(
+        {"Name": "Kids users", "Description": "", "IPFamily": "IPv4", "Status": "Enable",
+         "Position": "Bottom", "PolicyType": "User",
+         "UserPolicy": {"Action": "Drop", "SourceZones": {"Zone": "LAN"},
+                        "Schedule": "All The Time", "SourceNetworks": {"Network": "Kids Devices"}}}
+    )
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    await _rule_call(hass, "add_to_rule", "Kids users", "Kids Tablet")
+    assert _rule(xml_api, "Kids users")["UserPolicy"]["SourceNetworks"] == {
+        "Network": ["Kids Devices", "Kids Tablet"]
+    }
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_rule_deleted_since_the_last_poll(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    xml_api.records["FirewallRule"].remove(_rule(xml_api, "Block Guest"))
+    with pytest.raises(HomeAssistantError) as err:
+        await _rule_call(hass, "add_to_rule", "Block Guest", "Kids Tablet")
+    assert err.value.translation_key == "group_not_found"
+    assert err.value.translation_placeholders["name"] == "Block Guest"
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_rule_change_not_applied_is_an_error(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    xml_api.ignore_sets.add("FirewallRule")
+    with pytest.raises(HomeAssistantError) as err:
+        await _rule_call(hass, "add_to_rule", "Block Guest", "Shelly Plug")
+    assert err.value.translation_key == "write_not_applied"
+
+
+async def test_rule_actions_need_write_access(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "add_to_rule", rule_entity="switch.any", network_device=["any"])
+    assert err.value.translation_key == "write_access_disabled"
+
+
+@pytest.mark.usefixtures("mac_hosts")
+async def test_remove_from_a_rule_with_source_any_changes_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    response = await _rule_call(hass, "remove_from_rule", "Allow LAN to IoT", "Kids Tablet")
+    assert response["changed"] is False
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+async def test_rule_without_policy_block_is_refused(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Pre-SFOS-18 rules have no NetworkPolicy/UserPolicy; never guess a shape."""
+    xml_api.records["FirewallRule"].append(
+        {"Name": "Old", "Description": "", "IPFamily": "IPv4", "Status": "Enable",
+         "Position": "Bottom", "PolicyType": "Network", "Action": "Accept"}
+    )
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    with pytest.raises(HomeAssistantError) as err:
+        await _rule_call(hass, "add_to_rule", "Old", "Kids Tablet")
+    assert err.value.translation_key == "write_failed"
+    assert ("set", "FirewallRule") not in xml_api.requests
+
+
+# ── Rule actions with pickers (#52) ───────────────────────────────────────────
+
+
 async def test_picked_rule_switch_uses_the_exact_rule_name(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -656,43 +692,45 @@ async def test_picked_rule_switch_uses_the_exact_rule_name(
     rule = copy.deepcopy(_rule(xml_api, "Block Guest"))
     rule["Name"] = "Kinder Geräte"
     xml_api.records["FirewallRule"].append(rule)
-    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
-    entity_id = _entity_id(hass, "switch_fwrule_Kinder Geräte")
-    response = await _call(hass, "add_to_rule", rule_entity=entity_id, network="Shelly Plug")
+    await setup_entry(
+        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+    )
+    response = await _rule_call(hass, "add_to_rule", "Kinder Geräte", "Shelly Plug")
     assert response["changed"] is True
     assert "Shelly Plug" in _rule(xml_api, "Kinder Geräte")["NetworkPolicy"]["SourceNetworks"]["Network"]
 
 
-async def test_picked_mac_host_device(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
-    await setup_entry(
-        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
+async def test_one_device_needs_no_list(
+    hass: HomeAssistant, xml_api: FakeSophosApi, mac_hosts: dict[str, str]
+) -> None:
+    """Automations from before 1.5.0 name one device, not a list."""
+    response = await _call(
+        hass, "add_to_rule", rule_entity=_BLOCK_GUEST,
+        network_device=mac_hosts["Shelly Plug"],
     )
-    device_id = _device_id(hass, f"{ENTRY_ID}_machost_Shelly Plug")
-    response = await _call(hass, "add_to_rule", rule="Block Guest", network_device=device_id)
-    assert response == {"changed": True, "networks": {"Shelly Plug": True}}
-    response = await _call(hass, "remove_from_rule", rule="Block Guest", network_device=device_id)
     assert response == {"changed": True, "networks": {"Shelly Plug": True}}
 
 
-@pytest.mark.usefixtures("writable")
+@pytest.mark.usefixtures("mac_hosts")
 @pytest.mark.parametrize(
     "data",
     [
-        {"network": "Kids Tablet"},
-        {"rule": "Block Guest"},
-        {"rule": "Block Guest", "rule_entity": "switch.x", "network": "Kids Tablet"},
-        {"rule": "Block Guest", "network": "Kids Tablet", "network_device": "abc"},
+        {},
+        {"network_device": "abc"},
+        {"rule_entity": "switch.x"},
+        {"rule_entity": "switch.x", "network_device": []},
+        {"rule_entity": "switch.x", "network_device": "abc", "other": "x"},
     ],
 )
-async def test_rule_and_network_need_exactly_one_of_each(
-    hass: HomeAssistant, xml_api: FakeSophosApi, data: dict[str, str]
+async def test_rule_and_devices_are_both_needed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, data: dict[str, Any]
 ) -> None:
     with pytest.raises(vol.Invalid):
         await _call(hass, "add_to_rule", **data)
     assert ("set", "FirewallRule") not in xml_api.requests
 
 
-@pytest.mark.usefixtures("writable")
+@pytest.mark.usefixtures("mac_hosts")
 async def test_picked_switch_must_be_a_rule_switch(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -703,19 +741,19 @@ async def test_picked_switch_must_be_a_rule_switch(
     )
     for entity_id in (web_filter, "switch.not_registered"):
         with pytest.raises(ServiceValidationError) as err:
-            await _call(hass, "add_to_rule", rule_entity=entity_id, network="Kids Tablet")
+            await _call(hass, "add_to_rule", rule_entity=entity_id, network_device=["any"])
         assert err.value.translation_key == "not_a_rule_switch"
     assert ("set", "FirewallRule") not in xml_api.requests
 
 
-@pytest.mark.usefixtures("writable")
+@pytest.mark.usefixtures("mac_hosts")
 async def test_picked_device_must_be_a_mac_host(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
     firewall = _device_id(hass, ENTRY_ID)
     for device_id in (firewall, "no-such-device"):
         with pytest.raises(ServiceValidationError) as err:
-            await _call(hass, "add_to_rule", rule="Block Guest", network_device=device_id)
+            await _call(hass, "add_to_rule", rule_entity=_BLOCK_GUEST, network_device=device_id)
         assert err.value.translation_key == "not_a_mac_host_device"
     assert ("set", "FirewallRule") not in xml_api.requests
 
@@ -979,18 +1017,6 @@ async def test_create_mac_host_without_the_mac_hosts_option(
 # ── Several devices in one write (#165) ───────────────────────────────────────
 
 
-@pytest.fixture
-async def mac_hosts(hass: HomeAssistant, xml_api: FakeSophosApi) -> dict[str, str]:
-    """Write access and MAC host devices: name → device id."""
-    await setup_entry(
-        hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
-    )
-    return {
-        name: _device_id(hass, f"{ENTRY_ID}_machost_{name}")
-        for name in ("Kids Tablet", "Shelly Plug", "Kids Devices")
-    }
-
-
 def _sources(xml_api: FakeSophosApi, rule: str) -> list[str]:
     networks = _rule(xml_api, rule)["NetworkPolicy"].get("SourceNetworks", {}).get("Network", [])
     return [networks] if isinstance(networks, str) else list(networks)
@@ -1003,7 +1029,7 @@ async def test_several_devices_go_into_one_write(
     write, and the response says which one had to change."""
     before = xml_api.count("set", "FirewallRule")
     response = await _call(
-        hass, "add_to_rule", rule="Block Guest",
+        hass, "add_to_rule", rule_entity=_BLOCK_GUEST,
         network_device=[mac_hosts["Kids Tablet"], mac_hosts["Shelly Plug"], mac_hosts["Kids Devices"]],
     )
     assert response == {
@@ -1016,7 +1042,7 @@ async def test_several_devices_go_into_one_write(
     ]
 
     response = await _call(
-        hass, "remove_from_rule", rule="Block Guest",
+        hass, "remove_from_rule", rule_entity=_BLOCK_GUEST,
         network_device=[mac_hosts["Shelly Plug"], mac_hosts["Kids Devices"]],
     )
     assert response["networks"] == {"Shelly Plug": True, "Kids Devices": True}
@@ -1028,7 +1054,7 @@ async def test_the_same_device_twice_counts_once(
     hass: HomeAssistant, xml_api: FakeSophosApi, mac_hosts: dict[str, str]
 ) -> None:
     shelly = mac_hosts["Shelly Plug"]
-    response = await _call(hass, "add_to_rule", rule="Block Guest", network_device=[shelly, shelly])
+    response = await _call(hass, "add_to_rule", rule_entity=_BLOCK_GUEST, network_device=[shelly, shelly])
     assert response == {"changed": True, "networks": {"Shelly Plug": True}}
     assert _sources(xml_api, "Block Guest").count("Shelly Plug") == 1
 
@@ -1036,10 +1062,10 @@ async def test_the_same_device_twice_counts_once(
 async def test_all_present_writes_nothing(
     hass: HomeAssistant, xml_api: FakeSophosApi, mac_hosts: dict[str, str]
 ) -> None:
-    await _call(hass, "add_to_rule", rule="Block Guest", network_device=[mac_hosts["Shelly Plug"]])
+    await _call(hass, "add_to_rule", rule_entity=_BLOCK_GUEST, network_device=[mac_hosts["Shelly Plug"]])
     before = xml_api.count("set", "FirewallRule")
     response = await _call(
-        hass, "add_to_rule", rule="Block Guest",
+        hass, "add_to_rule", rule_entity=_BLOCK_GUEST,
         network_device=[mac_hosts["Kids Tablet"], mac_hosts["Shelly Plug"]],
     )
     assert response["changed"] is False
@@ -1051,7 +1077,7 @@ async def test_source_any_refuses_all_of_them(
 ) -> None:
     with pytest.raises(HomeAssistantError) as err:
         await _call(
-            hass, "add_to_rule", rule="Allow LAN to IoT",
+            hass, "add_to_rule", rule_entity=_LAN_TO_IOT,
             network_device=[mac_hosts["Kids Tablet"], mac_hosts["Shelly Plug"]],
         )
     assert err.value.translation_key == "source_any"
@@ -1069,7 +1095,7 @@ async def test_removing_every_remaining_source_is_refused(
     }
     with pytest.raises(HomeAssistantError) as err:
         await _call(
-            hass, "remove_from_rule", rule="Block Guest",
+            hass, "remove_from_rule", rule_entity=_BLOCK_GUEST,
             network_device=[mac_hosts["Kids Tablet"], mac_hosts["Shelly Plug"], mac_hosts["Kids Devices"]],
         )
     assert err.value.translation_key == "last_source"
@@ -1082,7 +1108,7 @@ async def test_one_unknown_device_refuses_the_call_before_any_write(
     sets = xml_api.count("set", "FirewallRule")
     with pytest.raises(ServiceValidationError) as err:
         await _call(
-            hass, "add_to_rule", rule="Block Guest",
+            hass, "add_to_rule", rule_entity=_BLOCK_GUEST,
             network_device=[mac_hosts["Shelly Plug"], "no-such-device"],
         )
     assert err.value.translation_key == "not_a_mac_host_device"
@@ -1098,7 +1124,7 @@ async def test_several_devices_after_a_write_timeout_are_read_back(
     xml_api.timeout_sets.add("FirewallRule")
     with patch("custom_components.sophos_firewall.sophos_client.WRITE_READBACK_INTERVAL", 0):
         response = await _call(
-            hass, "add_to_rule", rule="Block Guest",
+            hass, "add_to_rule", rule_entity=_BLOCK_GUEST,
             network_device=[mac_hosts["Shelly Plug"], mac_hosts["Kids Devices"]],
         )
     assert response["changed"] is True
@@ -1106,75 +1132,46 @@ async def test_several_devices_after_a_write_timeout_are_read_back(
     assert _sources(xml_api, "Block Guest")[-2:] == ["Shelly Plug", "Kids Devices"]
 
 
-# ── Typed names are deprecated (#165) ─────────────────────────────────────────
-
-
-@pytest.mark.usefixtures("writable")
-async def test_typed_names_still_work_with_a_warning(
-    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
-) -> None:
-    with caplog.at_level(logging.WARNING):
-        await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    issue = _typed_issue(hass, "add_to_rule")
-    assert issue is not None
-    assert issue.severity is ir.IssueSeverity.WARNING
-    assert issue.translation_key == "deprecated_typed_fields"
-    assert issue.translation_placeholders["action"] == "add_to_rule"
-    assert 'typed "rule" and "network" is deprecated' in caplog.text
+# ── Typed names were removed in 1.6.0 (#165) ─────────────────────────────────
 
 
 def _typed_issue(hass: HomeAssistant, action: str) -> ir.IssueEntry | None:
     entry = hass.config_entries.async_get_entry(ENTRY_ID)
     assert entry is not None
-    return ir.async_get(hass).async_get_issue(
-        DOMAIN, issue_id(deprecated_typed_fields(action), entry)
-    )
+    return ir.async_get(hass).async_get_issue(DOMAIN, issue_id(typed_names_removed(action), entry))
 
 
-@pytest.mark.usefixtures("writable")
-async def test_typed_names_get_one_notice_per_action(
-    hass: HomeAssistant, xml_api: FakeSophosApi
+@pytest.mark.usefixtures("mac_hosts")
+@pytest.mark.parametrize("action", ["add_to_rule", "remove_from_rule"])
+@pytest.mark.parametrize("fields", [
+    {"rule": "Block Guest", "network": "Kids Tablet"},
+    {"rule_entity": "switch.x", "network": "Kids Tablet"},
+    {"rule": "Block Guest", "network_device": ["abc"]},
+])
+async def test_typed_names_are_refused_and_say_what_to_change(
+    hass: HomeAssistant, xml_api: FakeSophosApi, action: str, fields: dict[str, Any]
 ) -> None:
-    """Each action names itself; one shared issue showed whichever ran last (#173 review)."""
-    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    await _call(hass, "remove_from_rule", rule="Block Guest", network="Shelly Plug")
-    added, removed = _typed_issue(hass, "add_to_rule"), _typed_issue(hass, "remove_from_rule")
-    assert added is not None and removed is not None
-    assert added.translation_placeholders["action"] == "add_to_rule"
-    assert removed.translation_placeholders["action"] == "remove_from_rule"
-
-
-@pytest.mark.usefixtures("writable")
-async def test_typed_names_are_logged_once_per_action(
-    hass: HomeAssistant, xml_api: FakeSophosApi, caplog: pytest.LogCaptureFixture
-) -> None:
-    """An automation running every few minutes must not fill the log (#173 review)."""
-    with caplog.at_level(logging.WARNING):
-        for _ in range(3):
-            await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-        await _call(hass, "remove_from_rule", rule="Block Guest", network="Shelly Plug")
-    assert caplog.text.count("add_to_rule with a typed") == 1
-    assert caplog.text.count("remove_from_rule with a typed") == 1
-
-
-@pytest.mark.usefixtures("writable")
-async def test_an_ignored_typed_names_notice_stays_ignored(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    """What the notice's text promises: HA keeps it ignored when it is raised again."""
-    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    issue = _typed_issue(hass, "add_to_rule")
+    """Without this, Home Assistant only says "extra keys not allowed"."""
+    before = copy.deepcopy(_rule(xml_api, "Block Guest"))
+    requests = len(xml_api.requests)
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, action, **fields)
+    assert err.value.translation_key == "typed_names_removed"
+    assert err.value.translation_placeholders == {"action": f"sophos_firewall.{action}"}
+    assert len(xml_api.requests) == requests
+    assert _rule(xml_api, "Block Guest") == before
+    issue = _typed_issue(hass, action)
     assert issue is not None
-    ir.async_get(hass).async_ignore(DOMAIN, issue.issue_id, True)
-    await _call(hass, "add_to_rule", rule="Block Guest", network="Shelly Plug")
-    issue = _typed_issue(hass, "add_to_rule")
-    assert issue is not None
-    assert issue.dismissed_version is not None
+    assert issue.severity is ir.IssueSeverity.ERROR
+    assert issue.translation_key == "typed_names_removed"
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["action"] == action
+    other = {"add_to_rule": "remove_from_rule", "remove_from_rule": "add_to_rule"}[action]
+    assert _typed_issue(hass, other) is None  # each action names itself (#173 review)
 
 
-async def test_picked_rule_and_devices_raise_no_warning(
+async def test_picked_rule_and_devices_raise_no_issue(
     hass: HomeAssistant, xml_api: FakeSophosApi, mac_hosts: dict[str, str]
 ) -> None:
-    entity_id = _entity_id(hass, "switch_fwrule_Block Guest")
-    await _call(hass, "add_to_rule", rule_entity=entity_id, network_device=[mac_hosts["Shelly Plug"]])
+    await _rule_call(hass, "add_to_rule", "Block Guest", "Shelly Plug")
     assert not ir.async_get(hass).issues
