@@ -190,7 +190,7 @@
       },
       "preview_netflow": {
         "title": "Ajouter ce serveur NetFlow ?",
-        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur NetFlow `{name}` sous **Administration > NetFlow configuration**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n\nServeurs déjà présents qui restent : {others}\n\nLe pare-feu les garde tous dans une seule liste ; Home Assistant écrit donc la liste entière, les autres sans changement. Comparez-les avec la console web du pare-feu. Si vous modifiez un compte existant, son serveur précédent est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci. Ne modifiez pas la liste des serveurs NetFlow dans la console web du pare-feu avant la fin.\n\nSeules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow ; Home Assistant ne modifie aucune règle. Le capteur **Réception du NetFlow** indique s'il arrive.",
+        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur NetFlow `{name}` sous **Administration > NetFlow**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n\nServeurs déjà présents qui restent : {others}\n\nLe pare-feu les garde tous dans une seule liste ; Home Assistant écrit donc la liste entière, les autres sans changement. Comparez-les avec la console web du pare-feu. Si vous modifiez un compte existant, son serveur précédent est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci. Ne modifiez pas la liste des serveurs NetFlow dans la console web du pare-feu avant la fin.\n\nSeules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow ; Home Assistant ne modifie aucune règle. Le capteur **Réception du NetFlow** indique s'il arrive.",
         "menu_options": {
           "write": "Écrire ceci sur le pare-feu",
           "scope": "Retour aux choix",
@@ -436,7 +436,7 @@
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Les ports utilisés actuellement comptent aussi.",
       "servers_unreadable": "Le pare-feu répond, mais sa liste de serveurs syslog ou NetFlow n'a pas pu être lue sans ambiguïté ; rien n'a donc été écrit. Réessayez ou continuez sans eux. Les détails sont dans le journal de Home Assistant.",
       "netflow_server_exists": "Un serveur NetFlow du pare-feu envoie déjà vers ce port de Home Assistant. Choisissez un autre port, ou configurez sans NetFlow et activez-le ensuite dans les options de l'intégration.",
-      "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow configuration ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là."
+      "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -823,7 +823,7 @@
       },
       "netflow": {
         "title": "NetFlow",
-        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow configuration** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nSi Home Assistant a ajouté le serveur NetFlow pendant la configuration, modifiez celui-ci sur le pare-feu au lieu d'en ajouter un autre.",
+        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nSi Home Assistant a ajouté le serveur NetFlow pendant la configuration, modifiez celui-ci sur le pare-feu au lieu d'en ajouter un autre.",
         "data": {
           "netflow_enabled": "Recevoir le NetFlow",
           "netflow_port": "Port",
@@ -1356,7 +1356,7 @@
     },
     "netflow_silent": {
       "title": "Pas de NetFlow de {title}",
-      "description": "Le pare-feu n'a envoyé aucun NetFlow au port {port} depuis plus de {minutes} minutes.\n\nSur le pare-feu, vérifiez le serveur sous **Administration > NetFlow configuration** : il lui faut l'adresse IP de Home Assistant et le port {port}. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow. Si Home Assistant s'exécute dans un conteneur, le port UDP {port} doit être publié. Si le pare-feu envoie depuis une autre adresse que celle configurée, saisissez-la dans les options de l'intégration, sous **NetFlow**. Si vous ne voulez plus du NetFlow, désactivez-le dans les options de l'intégration."
+      "description": "Le pare-feu n'a envoyé aucun NetFlow au port {port} depuis plus de {minutes} minutes.\n\nSur le pare-feu, vérifiez le serveur sous **Administration > NetFlow** : il lui faut l'adresse IP de Home Assistant et le port {port}. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow. Si Home Assistant s'exécute dans un conteneur, le port UDP {port} doit être publié. Si le pare-feu envoie depuis une autre adresse que celle configurée, saisissez-la dans les options de l'intégration, sous **NetFlow**. Si vous ne voulez plus du NetFlow, désactivez-le dans les options de l'intégration."
     },
     "netflow_port_unavailable": {
       "title": "NetFlow non reçu de {title}",

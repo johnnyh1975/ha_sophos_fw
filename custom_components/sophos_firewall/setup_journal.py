@@ -49,11 +49,13 @@ LOST_NETFLOW = "netflow_servers_lost"
 Objects = list[tuple[str, str]]
 
 #: Where the web admin console has it; the other types are named themselves.
+#: "NetFlow" is the menu entry (seen on SFOS 22.0.1 MR-1, #269); the online
+#: help calls the page "NetFlow configuration".
 _WHERE: Final = {
     XML_TAG_SNMP_AGENT: "Administration > SNMP",
     XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
     XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
-    XML_TAG_NETFLOW: "Administration > NetFlow configuration: {name}",
+    XML_TAG_NETFLOW: "Administration > NetFlow: {name}",
     XML_TAG_CA: "Certificates > Certificate authorities: {name}",
 }
 

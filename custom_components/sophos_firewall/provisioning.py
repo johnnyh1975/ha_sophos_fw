@@ -679,7 +679,7 @@ class SophosAdminClient(SophosClient):
                 except SophosError as err:
                     raise SophosAPIError(
                         "the list of NetFlow servers could not be read after the change, please "
-                        "check it under Administration > NetFlow configuration"
+                        "check it under Administration > NetFlow"
                     ) from err
                 lost = [s.label for s in wanted if s in today and s not in now]
                 if not lost:

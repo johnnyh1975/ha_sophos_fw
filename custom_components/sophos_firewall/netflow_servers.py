@@ -118,7 +118,7 @@ class NetflowLostError(SophosWriteError):
     def __init__(self, lost: list[str], now: NetflowServers) -> None:
         super().__init__(
             "these NetFlow servers are missing on the firewall now, please check them under "
-            f"Administration > NetFlow configuration: {', '.join(lost)}",
+            f"Administration > NetFlow: {', '.join(lost)}",
             code="not_applied",
         )
         self.lost, self.now = lost, now
