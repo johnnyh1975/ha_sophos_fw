@@ -142,12 +142,13 @@ from .sophos_client import (
     SophosClient,
     SophosConnectionError,
     SophosError,
+    SophosNotSentError,
     SophosPermissionError,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-# Delay before retrying endpoints that reported an authentication failure.
+# Delay before trying the login once more after the firewall rejected it.
 # The firewall occasionally rejects a single request with valid credentials;
 # only a failure that survives the retry starts the reauth flow.
 AUTH_RETRY_DELAY = 2.0
@@ -580,19 +581,25 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
         if auth_failed:
             _LOGGER.debug("%s: auth error for %s — retrying once", self.name, auth_failed)
             await asyncio.sleep(AUTH_RETRY_DELAY)
-            retry = [ep for ep in self._endpoints if ep.key in auth_failed]
-            retry_updates, retry_failures = await self._fetch(retry)
-            for key in auth_failed:
-                failures.pop(key)
-            updates.update(retry_updates)
-            failures.update(retry_failures)
-            if still := next(
-                (exc for exc in retry_failures.values() if isinstance(exc, SophosAuthError)),
-                None,
-            ):
-                raise ConfigEntryAuthFailed(
-                    translation_domain=DOMAIN, translation_key="auth_failed"
-                ) from still
+            # One request alone tries the login again, the one that was
+            # rejected: with a changed password every further one would count
+            # towards the firewall's lockout. The others follow if it works.
+            first = next(
+                (k for k in auth_failed if not isinstance(failures[k], SophosNotSentError)),
+                auth_failed[0],
+            )
+            for keys in ([first], [k for k in auth_failed if k != first]):
+                again = [ep for ep in self._endpoints if ep.key in keys]
+                retry_updates, retry_failures = await self._fetch(again)
+                for key in keys:
+                    failures.pop(key)
+                updates.update(retry_updates)
+                failures.update(retry_failures)
+                if isinstance(still := failures.get(first), SophosAuthError):
+                    raise ConfigEntryAuthFailed(
+                        translation_domain=DOMAIN, translation_key="auth_failed"
+                    ) from still
+            # Rejected again after the login worked: the next cycle asks.
 
         if access := next(
             (exc for exc in failures.values() if isinstance(exc, SophosAccessError)), None
