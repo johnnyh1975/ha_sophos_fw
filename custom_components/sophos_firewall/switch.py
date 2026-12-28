@@ -254,6 +254,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
     # The kind of change in the logbook event (R13).
     _change_kind: str
+    # Messages for a write of several records that went through only in part
+    # (off, on); None where a write is one record.
+    _partial_keys: tuple[str, str] | None = None
     # Means something only while a write is pending.
     _unrecorded_attributes = frozenset({"pending"})
 
@@ -350,12 +353,18 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
             key = "write_failed" if area is None else "write_not_allowed"
             if isinstance(exc, SophosAuthError):
                 key = "login_rejected"
+            placeholders = {"name": self._object_name, "error": str(exc), "area": area or ""}
+            if self._partial_keys and (partial := exc.partial) is not None and partial.changed:
+                # Say what state it is in, not only that it failed (#286 review).
+                key = self._partial_keys[on]
+                placeholders |= {
+                    "done": str(len(partial.changed)),
+                    "total": str(len(partial.changed) + len(partial.unchanged)),
+                    "refused": ", ".join(partial.unchanged),
+                }
             raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key=key,
-                translation_placeholders={
-                    "name": self._object_name, "error": str(exc), "area": area or "",
-                },
+                translation_domain=DOMAIN, translation_key=key,
+                translation_placeholders=placeholders,
             ) from exc
 
     async def _write_queued(self) -> None:
@@ -629,6 +638,7 @@ class SophosPortForwardSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreE
 
     _attr_translation_key = "port_forward"
     _change_kind = KIND_PORT_FORWARD
+    _partial_keys = ("port_forward_partly_closed", "port_forward_partly_opened")
     _unrecorded_attributes = _SophosWriteSwitch._unrecorded_attributes | {"rules"}
 
     def __init__(self, coordinator: SophosXmlCoordinator, server: ForwardedServer) -> None:

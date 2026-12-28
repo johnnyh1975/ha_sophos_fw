@@ -77,7 +77,7 @@ async def test_one_switch_per_server(hass: HomeAssistant, xml_api: FakeSophosApi
     assert states == {SERVER_A: STATE_ON, SERVER_B: STATE_OFF, "npm": STATE_ON, "HASSIO": STATE_OFF}
     state = hass.states.get(_entity_id(hass, SERVER_A) or "")
     assert state is not None
-    assert state.name == "Port forwards Port forward 192.0.2.117-SERVER_A1"
+    assert state.name == "Ports 192.0.2.117-SERVER_A1"
     assert state.attributes["services"] == ["SVC_A1", "SVC_A2"]
     assert {r["name"] for r in state.attributes["rules"]} == {A1_FORWARD, A1_LOOPBACK}
 
@@ -145,11 +145,11 @@ async def test_what_was_closed_survives_a_restart(
     _set_status(xml_api, A1_FORWARD, "Disable")
     _set_status(xml_api, A1_LOOPBACK, "Disable")
     mock_restore_cache_with_extra_data(hass, ((
-        State(f"{SWITCH_DOMAIN}.port_forwards_192_0_2_117_server_a1", STATE_OFF),
+        State(f"{SWITCH_DOMAIN}.ports_192_0_2_117_server_a1", STATE_OFF),
         {"closed": [A1_FORWARD]},
     ),))
     entity_id = await _setup(hass)
-    assert entity_id == f"{SWITCH_DOMAIN}.port_forwards_192_0_2_117_server_a1"
+    assert entity_id == f"{SWITCH_DOMAIN}.ports_192_0_2_117_server_a1"
     await _switch(hass, entity_id, True)
     assert _status(xml_api, A1_FORWARD) == "Enable"
     assert _status(xml_api, A1_LOOPBACK) == "Disable"
@@ -349,3 +349,34 @@ async def test_closing_works_on_the_rules_as_they_are_now(
     await _switch(hass, entity_id, False)
     assert _status(xml_api, A1_FORWARD) == "Disable"
     assert _status(xml_api, "Added on the firewall") == "Disable"
+
+
+@pytest.mark.parametrize(("on", "key", "done"), [
+    (False, "port_forward_partly_closed", "1"), (True, "port_forward_partly_opened", "1"),
+])
+async def test_a_partial_write_says_how_far_it_got(
+    hass: HomeAssistant, xml_api: FakeSophosApi, on: bool, key: str, done: str
+) -> None:
+    """Should 8 of the #286 review: not one code for four rule names, but
+    how many changed and which didn't."""
+    entity_id = await _setup(hass)
+    if on:
+        await _switch(hass, entity_id, False)
+    xml_api.reject_records.add(A1_LOOPBACK)
+    with pytest.raises(HomeAssistantError) as err:
+        await _switch(hass, entity_id, on)
+    assert err.value.translation_key == key
+    assert err.value.translation_placeholders == {
+        "name": SERVER_A, "error": str(err.value.__cause__), "area": "",
+        "done": done, "total": "2", "refused": A1_LOOPBACK,
+    }
+
+
+async def test_a_refused_write_that_changed_nothing_is_a_plain_failure(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entity_id = await _setup(hass)
+    xml_api.reject_records.update({A1_FORWARD, A1_LOOPBACK})
+    with pytest.raises(HomeAssistantError) as err:
+        await _switch(hass, entity_id, False)
+    assert err.value.translation_key == "write_failed"

@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Enabled/disabled state of every firewall rule.",
               "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
               "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
-              "poll_xml_nat_rules": "Servers and services that the NAT rules forward to, usually what is open to the internet; read-only, on a device \"Port forwards\". One more XML request per cycle."
+              "poll_xml_nat_rules": "Servers and services that the NAT rules forward to, usually what is open to the internet, on a device \"Ports\". With Allow changes, each server gets a switch. To protect a server before its switch appears, for example Home Assistant's own remote access: save with this on and Allow changes off, then tick the server under Allow changes > Protected port forwards. One more XML request per cycle."
             }
           },
           "vpn_wireless": {
@@ -968,7 +968,7 @@
         }
       },
       "port_forward": {
-        "name": "Port forward {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1080,6 +1080,12 @@
     },
     "backup_unconfirmed": {
       "message": "The firewall did not answer in time. The backup may be running all the same: check where your backups go before you start another one."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} is only partly closed: {done} of the {total} rules are off now. Not changed: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} is only partly opened: {done} of the {total} rules are on now. Not changed: {refused}."
     }
   },
   "issues": {
@@ -1380,7 +1386,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Port forwards"
+      "name": "Ports"
     }
   }
 }

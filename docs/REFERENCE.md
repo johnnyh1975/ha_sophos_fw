@@ -47,7 +47,7 @@ created when the firewall delivers data.
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
-| Port forwards | XML | Which servers and services the NAT rules forward to, read-only, on a device "Port forwards" |
+| Port forwards | XML | Which servers and services the NAT rules forward to, on a device "Ports"; with *Allow changes* a switch per server |
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
@@ -91,7 +91,7 @@ with SNMP on; what is stored for them stays while SNMP is off.
 | **Rules and web filter**: Firewall rules | on | Active/inactive state of each rule |
 | Web filter policies | on | Default action of each policy |
 | MAC hosts | off | each MAC host object as its own device; one more XML request per run |
-| Port forwards | off | the servers and services the NAT rules forward to, read-only, on a device "Port forwards"; one more XML request per run |
+| Port forwards | off | the servers and services the NAT rules forward to, on a device "Ports"; with *Allow changes* a switch per server; one more XML request per run. To protect a server before its switch appears, save with this on and *Allow changes* off, then tick the server under *Protected port forwards* |
 | **VPN and wireless**: IPsec VPN connections (SNMP) | on | one sensor per IPsec connection |
 | Wireless networks | off | On/off of the wireless networks; one more XML request per run ⚗️ |
 | Access points (SNMP) | on | Connection and clients of the Sophos access points ⚗️ |
@@ -143,9 +143,9 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
 | `button.myfirewall_backup_now` | Backup now | on, Configuration | ⚗️ only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
-| `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
-| `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
-| `switch.port_forwards_<server>` | Port forward <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
+| `binary_sensor.ports_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Ports" device; see [port forwards](#port-forwards). Installs from before 1.6.0 keep `port_forwards_…` |
+| `sensor.ports_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
+| `switch.ports_<server>` | <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses`, `mac_lists` (the MAC lists with this address) and, with a [parental-control](#parental-control) rule, `blocked_by` (its sources with this address: the MAC host itself or a list; empty while the rule is off, `null` while the rule is not known) |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses; without `mac_lists` and `blocked_by` |
@@ -178,10 +178,10 @@ firewall, named like the object.
 **Applies to:** with the "Port forwards" source.
 
 The integration reads the firewall's NAT rules and shows each server and
-service they forward to, read-only. They sit on a device "Port forwards"
+service they forward to. They sit on a device "Ports"
 under the firewall.
 
-- **One sensor per server and service** (e.g. `Port forwards NPM · HTTPS`).
+- **One sensor per server and service** (e.g. `Ports NPM · HTTPS`).
   It is *on* while at least one enabled forward or loopback rule translates
   the service to the server. SFOS creates a loopback rule for each forward,
   and it also forwards traffic from outside: with the forward off, the server
@@ -193,8 +193,8 @@ under the firewall.
   linked to a firewall rule (source NAT only) expose nothing.
 - **Open:** the number of server–service pairs open now, the list in the
   attribute `open`.
-- **One switch per server** (with *Allow changes*, e.g. `Port forwards Port
-  forward NPM`), all its services together. ⚗️ The write was tested on a real
+- **One switch per server** (with *Allow changes*, e.g. `Ports NPM`), all its
+  services together. ⚗️ The write was tested on a real
   firewall, the switch itself not yet.
   - *Off* disables every forward and loopback rule that translates to the
     server, the forwards first. Reflexive rules (outbound source NAT) stay as
@@ -218,6 +218,9 @@ under the firewall.
     that is already open ends too is not measured.
   - Writing NAT rules needs the same right as firewall rules (*Firewall* on
     *Read-write*, measured on SFOS 22.0.1 MR-1).
+  - When only some rules could be changed, the error says how many and
+    which were not, for example "NPM is only partly closed: 3 of the 4 rules
+    are off now".
   - Attributes: `services`, `rules` (name, kind, on/off),
     `closed_by_home_assistant`.
 - **Protected port forwards:** a server ticked under *Allow changes* gets no

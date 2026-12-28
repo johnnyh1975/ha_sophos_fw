@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Stato abilitato/disabilitato di ogni regola del firewall.",
               "poll_xml_webfilter": "Azione predefinita (consenti/nega) di ogni policy del filtro web.",
               "poll_xml_mac_hosts": "Ogni oggetto host MAC del firewall diventa un dispositivo a sé, collegato a un dispositivo di un'altra integrazione con lo stesso MAC (ad es. UniFi, Shelly). Una richiesta XML in più per ciclo.",
-              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet; in sola lettura, su un dispositivo «Inoltri di porte». Una richiesta XML in più per ciclo."
+              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet, su un dispositivo «Porte». Con Consenti modifiche, ogni server riceve un interruttore. Per proteggere un server prima che compaia il suo interruttore, per esempio l'accesso remoto a Home Assistant stesso: salva con questa opzione attiva e Consenti modifiche disattivato, poi seleziona il server in Consenti modifiche > Inoltri di porte protetti. Una richiesta XML in più per ciclo."
             }
           },
           "vpn_wireless": {
@@ -968,7 +968,7 @@
         }
       },
       "port_forward": {
-        "name": "Inoltro di porte {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1080,6 +1080,12 @@
     },
     "backup_unconfirmed": {
       "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} è chiuso solo in parte: {done} delle {total} regole ora sono disattivate. Non modificate: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} è aperto solo in parte: {done} delle {total} regole ora sono attive. Non modificate: {refused}."
     }
   },
   "issues": {
@@ -1380,7 +1386,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Inoltri di porte"
+      "name": "Porte"
     }
   }
 }

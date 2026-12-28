@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Estado ativado/desativado de cada regra da firewall.",
               "poll_xml_webfilter": "Ação predefinida (permitir/negar) de cada política do filtro web.",
               "poll_xml_mac_hosts": "Cada objeto host MAC da firewall torna-se um dispositivo próprio, associado a um dispositivo de outra integração com o mesmo MAC (p. ex. UniFi, Shelly). Mais um pedido XML por ciclo.",
-              "poll_xml_nat_rules": "Servidores e serviços para os quais as regras NAT reencaminham, normalmente o que está aberto para a Internet; só leitura, num dispositivo «Reencaminhamentos de portas». Mais um pedido XML por ciclo."
+              "poll_xml_nat_rules": "Servidores e serviços para os quais as regras NAT reencaminham, normalmente o que está aberto para a Internet, num dispositivo «Portas». Com Permitir alterações, cada servidor recebe um interruptor. Para proteger um servidor antes de aparecer o seu interruptor, por exemplo o acesso remoto ao próprio Home Assistant: guarde com esta opção ligada e Permitir alterações desligado, depois marque o servidor em Permitir alterações > Reencaminhamentos de portas protegidos. Mais um pedido XML por ciclo."
             }
           },
           "vpn_wireless": {
@@ -968,7 +968,7 @@
         }
       },
       "port_forward": {
-        "name": "Reencaminhamento de portas {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1080,6 +1080,12 @@
     },
     "backup_unconfirmed": {
       "message": "A firewall não respondeu a tempo. A cópia pode estar em curso na mesma: verifique o destino das suas cópias antes de iniciar outra."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} só está fechado em parte: {done} das {total} regras estão desligadas agora. Sem alteração: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} só está aberto em parte: {done} das {total} regras estão ligadas agora. Sem alteração: {refused}."
     }
   },
   "issues": {
@@ -1380,7 +1386,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Reencaminhamentos de portas"
+      "name": "Portas"
     }
   }
 }

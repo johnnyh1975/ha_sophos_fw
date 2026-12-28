@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
               "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu; tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu, na urządzeniu „Porty”. Z opcją Zezwalaj na zmiany każdy serwer dostaje przełącznik. Aby chronić serwer, zanim pojawi się jego przełącznik, na przykład zdalny dostęp do samego Home Assistant: zapisz z włączoną tą opcją i wyłączoną opcją Zezwalaj na zmiany, potem zaznacz serwer w Zezwalaj na zmiany > Chronione przekierowania portów. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {
@@ -968,7 +968,7 @@
         }
       },
       "port_forward": {
-        "name": "Przekierowanie portów {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1080,6 +1080,12 @@
     },
     "backup_unconfirmed": {
       "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} jest zamknięty tylko częściowo: {done} z {total} reguł jest teraz wyłączonych. Bez zmian: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} jest otwarty tylko częściowo: {done} z {total} reguł jest teraz włączonych. Bez zmian: {refused}."
     }
   },
   "issues": {
@@ -1380,7 +1386,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Przekierowania portów"
+      "name": "Porty"
     }
   }
 }
