@@ -69,7 +69,8 @@ Pictures and what to choose:
 
 | Page | What it sets |
 |---|---|
-| Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks and IPsec connections, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
+| Allow changes | Off by default. Creates switches for firewall rules, web filter policies, wireless networks, IPsec connections and port forwards, and enables the [actions](#actions). Without it, read-only sensors show the rules and wireless networks. Only administrators, the users under *Also allowed for* and automations can use them. |
+| Protected port forwards | On the *Allow changes* page, only with the "Port forwards" source; none by default. Servers whose port forwards get no switch, so no tap, scene or automation closes them by accident: typically Home Assistant's own remote access, or a reverse proxy in front of it. Offers the servers of the last read of the NAT rules, and keeps a protected server whose rules are gone. A server added later isn't protected until it is ticked. The guard prevents accidents, not deliberate closing on the firewall. Redacted in diagnostics. |
 | Also allowed for | On the *Allow changes* page; nobody by default. Users without admin rights who may use the switches and actions too, per firewall. Lists active users that are not admins or system users; missing when there are none. Deactivated or deleted users are refused even if still stored, and drop out the next time the page is saved. Redacted in diagnostics. |
 | Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. With *Allow changes* saved, the page is a menu that can also create the block rule and a child's MAC list on the firewall ([creating](#parental-control)); without a rule it starts with that. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
@@ -144,6 +145,7 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
 | `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
+| `switch.port_forwards_<server>` | Port forward <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses`, `mac_lists` (the MAC lists with this address) and, with a [parental-control](#parental-control) rule, `blocked_by` (its sources with this address: the MAC host itself or a list; empty while the rule is off, `null` while the rule is not known) |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses; without `mac_lists` and `blocked_by` |
@@ -191,6 +193,30 @@ under the firewall.
   linked to a firewall rule (source NAT only) expose nothing.
 - **Open:** the number of server–service pairs open now, the list in the
   attribute `open`.
+- **One switch per server** (with *Allow changes*, e.g. `Port forwards Port
+  forward NPM`), all its services together. ⚗️ The write was tested on a real
+  firewall, the switch itself not yet.
+  - *Off* disables every forward and loopback rule that translates to the
+    server, the forwards first. Reflexive rules (outbound source NAT) stay as
+    they are. Turning off the forward alone isn't enough: its loopback rule
+    kept the server reachable from outside (#67).
+  - *On* enables the rules Home Assistant disabled, listed in the attribute
+    `closed_by_home_assistant`, so a rule that was off on purpose stays off.
+    If Home Assistant closed nothing, or one of those rules changed on the
+    firewall since, it enables every forward and loopback rule to the server.
+    The list survives a restart.
+  - One write takes up to five rules; a server with more gets several, one
+    after the other. Each rule is read back afterwards. Measured on SFOS
+    22.0.1 MR-1: one rule 6–9 s, two rules 12–14 s.
+  - Measured only for new connections: with the forward and its loopback
+    rule off, a fresh connection from outside timed out. Whether a connection
+    that is already open ends too is not measured.
+  - Writing NAT rules needs the same right as firewall rules (*Firewall* on
+    *Read-write*, measured on SFOS 22.0.1 MR-1).
+  - Attributes: `services`, `rules` (name, kind, on/off),
+    `closed_by_home_assistant`.
+- **Protected port forwards:** a server ticked under *Allow changes* gets no
+  switch; its sensors stay.
 - **Cleanup:** sensors come and go with the forwards; turning the source off
   removes the device.
 
@@ -680,7 +706,7 @@ availability, traffic, hardware).
 |---|---|---|---|
 | `Interface` | yes | — | Interface sensors: on/off, zone, IP assignment, speed, MTU |
 | `FirewallRule` | yes | status, source networks | Rule switches; `add_to_rule` / `remove_from_rule`; blocking by MAC host |
-| `NATRule` | yes | — | Port forwards, read-only |
+| `NATRule` | yes | status | Port forwards; the switch per server |
 | `WebFilterPolicy` | yes | default action | Web filter switches and default action sensor |
 | `WebFilterURLGroup` | yes | URL list | `block_url` / `unblock_url` |
 | `IPHost` | yes | add | `block_device` creates the host object for an address |

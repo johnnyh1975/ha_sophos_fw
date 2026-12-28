@@ -31,7 +31,9 @@ from custom_components.sophos_firewall.nat import (
     KIND_SOURCE,
     ExposedService,
     exposed_services,
+    forwarded_servers,
     nat_items,
+    write_order,
 )
 from custom_components.sophos_firewall.sophos_client import parse_nat_rule
 
@@ -282,3 +284,25 @@ async def test_diagnostics_replace_service_names_consistently(
     assert {rule["translated_service"] for rule in shaped} <= {"Original", None} | {
         f"service_{i}" for i in range(1, 50)
     }
+
+
+def test_one_server_per_translated_destination() -> None:
+    """The unit of a switch (#67, step 2): all forwards and loopback rules
+    to a server, whatever their services."""
+    servers = {item.server: item for item in forwarded_servers(_rules()).values()}
+    assert sorted(servers) == sorted([SERVER_A, SERVER_B, "npm", "HASSIO"])
+    assert [(r.kind, r.enabled) for r in servers[SERVER_A].rules] == [
+        (KIND_FORWARD, True), (KIND_LOOPBACK, True),
+    ]
+    assert servers[SERVER_A].services == ("SVC_A1", "SVC_A2")
+    assert servers[SERVER_A].is_open and not servers[SERVER_B].is_open
+    assert len(servers["npm"].rules) == 4  # two forwards, two loopback rules
+
+
+def test_forwards_close_first_and_open_last() -> None:
+    npm = next(item for item in forwarded_servers(_rules()).values() if item.server == "npm")
+    closing = write_order(npm.rules, opening=False)
+    opening = write_order(npm.rules, opening=True)
+    kinds = {rule.name: rule.kind for rule in npm.rules}
+    assert [kinds[name] for name in closing] == [KIND_FORWARD] * 2 + [KIND_LOOPBACK] * 2
+    assert [kinds[name] for name in opening] == [KIND_LOOPBACK] * 2 + [KIND_FORWARD] * 2

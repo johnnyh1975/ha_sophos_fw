@@ -471,11 +471,13 @@
         "description": "Os administradores do Home Assistant podem usar estes interruptores e ações, tal como as pessoas escolhidas em *Também permitido para*. As automatizações podem, seja quem for que as iniciou.",
         "data": {
           "write_access": "Permitir alterações",
-          "allowed_users": "Também permitido para"
+          "allowed_users": "Também permitido para",
+          "protected_port_forwards": "Reencaminhamentos de portas protegidos"
         },
         "data_description": {
-          "write_access": "Cria interruptores para regras da firewall, políticas do filtro web, redes sem fios e ligações IPsec, e permite as ações que acrescentam algo a uma regra ou grupo ou o retiram. Sem esta opção, sensores mostram o estado das regras e das redes sem fios. A conta da firewall precisa de permissão de escrita.",
-          "allowed_users": "Pessoas sem direitos de administrador que também podem usar estes interruptores e ações. A permissão pertence à conta, não ao dispositivo: quem tiver sessão iniciada com essa conta pode usá-los."
+          "write_access": "Cria interruptores para regras da firewall, políticas do filtro web, redes sem fios, ligações IPsec e reencaminhamentos de portas, e permite as ações que acrescentam algo a uma regra ou grupo ou o retiram. Sem esta opção, sensores mostram o estado das regras e das redes sem fios. A conta da firewall precisa de permissão de escrita.",
+          "allowed_users": "Pessoas sem direitos de administrador que também podem usar estes interruptores e ações. A permissão pertence à conta, não ao dispositivo: quem tiver sessão iniciada com essa conta pode usá-los.",
+          "protected_port_forwards": "Servidores cujos reencaminhamentos de portas não recebem interruptor, para que nenhum toque, cena ou automatização os feche por engano. O típico: o acesso remoto ao próprio Home Assistant, ou um proxy inverso à frente dele. Um servidor acrescentado mais tarde só fica protegido depois de ser marcado aqui. O seu estado continua visível."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Dispositivos"
           }
         }
+      },
+      "port_forward": {
+        "name": "Reencaminhamento de portas {name}"
       }
     }
   },

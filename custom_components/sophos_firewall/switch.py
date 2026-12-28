@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -20,6 +20,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_utc_time
@@ -28,10 +29,12 @@ from homeassistant.util import dt as dt_util
 
 from . import SophosConfigEntry
 from .const import (
+    CONF_PROTECTED_FORWARDS,
     CONF_WRITE_ACCESS,
     DOMAIN,
     EP_FIREWALL_RULES,
     EP_MAC_HOSTS,
+    EP_NAT_RULES,
     EP_TUNNELS,
     EP_WEB_FILTER,
     EP_WIRELESS,
@@ -41,6 +44,7 @@ from .changes import (
     KIND_FIREWALL_RULE,
     KIND_INTERNET_ACCESS,
     KIND_IPSEC_CONNECTION,
+    KIND_PORT_FORWARD,
     KIND_WEB_FILTER,
     KIND_WIRELESS_NETWORK,
     async_fire_change,
@@ -52,8 +56,11 @@ from .entity import (
     async_remove_stale_entities,
     async_require_admin,
     async_setup_dynamic_entities,
+    build_unique_id,
 )
 from .mac_hosts import mac_host_device_info, rule_members
+from .nat import ForwardedServer, forwarded_servers, write_order
+from .port_forwards import port_forwards_device_info
 from .models import (
     FirewallRule,
     MacHost,
@@ -95,6 +102,7 @@ _FUNCTION_OF_FAMILY = {
     "switch_wlan_":      WriteFunction.WIRELESS,
     "switch_ipsec_":     WriteFunction.VPN,
     "internet_access_":  WriteFunction.RULES,
+    "natsrv_":           WriteFunction.RULES,  # NAT rules: same area (#67)
 }
 
 
@@ -115,10 +123,14 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
     _setup_parental_control(hass, entry, async_add_entities)
+    _remove_protected_switches(hass, entry)
     families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
         DynamicFamily("switch_fwrule_", EP_FIREWALL_RULES, _rule_items, SophosFirewallRuleSwitch),
         DynamicFamily("switch_webfilter_", EP_WEB_FILTER, _policy_items, SophosWebFilterSwitch),
         DynamicFamily("switch_wlan_", EP_WIRELESS, _wlan_items, SophosWirelessNetworkSwitch),
+        DynamicFamily(
+            "natsrv_", EP_NAT_RULES, _forward_items(entry), SophosPortForwardSwitch,
+        ),
     ]
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "switch", async_add_entities,
@@ -183,6 +195,39 @@ def _wlan_items(data: XmlData) -> dict[str, WirelessNetwork] | None:
     if data.wireless_networks is None:
         return None
     return {f"switch_wlan_{hw}": net for hw, net in data.wireless_networks.items()}
+
+
+def _remove_protected_switches(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
+    """Remove the switch of a server that was just protected (#67).
+
+    Configuration-driven, so at once: the stale-entity cleanup waits for the
+    next read of the NAT rules, and the switch would linger meanwhile.
+    """
+    registry = er.async_get(hass)
+    for server in entry.options.get(CONF_PROTECTED_FORWARDS, ()):
+        unique_id = build_unique_id(entry, ForwardedServer(server, ()).unique_suffix)
+        if entity_id := registry.async_get_entity_id("switch", DOMAIN, unique_id):
+            registry.async_remove(entity_id)
+
+
+def _forward_items(entry: SophosConfigEntry) -> Callable[[XmlData], dict[str, ForwardedServer] | None]:
+    """The servers that get a port-forward switch: all but the protected ones.
+
+    A protected server (Home Assistant's own remote access, a reverse proxy
+    in front of it) gets no switch, so no tap, scene or "turn everything
+    off" closes it by accident; its binary sensors stay (agreed in #67).
+    """
+    protected = frozenset(entry.options.get(CONF_PROTECTED_FORWARDS, ()))
+
+    def items(data: XmlData) -> dict[str, ForwardedServer] | None:
+        if data.nat_rules is None:
+            return None
+        return {
+            key: server for key, server in forwarded_servers(data.nat_rules.values()).items()
+            if server.server not in protected
+        }
+
+    return items
 
 
 def _ipsec_items(data: SnmpData) -> dict[str, VpnTunnel] | None:
@@ -561,6 +606,113 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
         await self._client.set_ipsec_connection_active(tunnel.name, on, slot_held=True)
         return True
 
+
+
+class SophosPortForwardSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
+    """The port forwards to one server (#67, step 2); on = open.
+
+    Open while at least one forward or loopback rule translates to the
+    server (nat.py). Off disables all of them, the forwards first; a
+    forward alone left the server reachable, through its loopback rule
+    (test from outside, #67). On enables what Home Assistant disabled; if
+    it disabled nothing, or a poll shows one of those rules changed on the
+    firewall since, every forward and loopback rule to the server (agreed
+    in #67). Reflexive rules stay as they are.
+
+    What Home Assistant disabled survives a restart (restore data).
+    """
+
+    _attr_translation_key = "port_forward"
+    _change_kind = KIND_PORT_FORWARD
+    _unrecorded_attributes = _SophosWriteSwitch._unrecorded_attributes | {"rules"}
+
+    def __init__(self, coordinator: SophosXmlCoordinator, server: ForwardedServer) -> None:
+        super().__init__(coordinator, server.unique_suffix, EP_NAT_RULES)
+        self._server = server.server
+        self._suffix = server.unique_suffix
+        self._attr_translation_placeholders = {"name": server.server}
+        self._attr_device_info = port_forwards_device_info(
+            coordinator.hass, coordinator.config_entry
+        )
+        # The rules Home Assistant disabled last, to enable exactly those.
+        self._closed: tuple[str, ...] = ()
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name ("Port forwards") is prepended by Home Assistant."""
+        return self._server
+
+    @property
+    def _object_name(self) -> str:
+        return self._server
+
+    @property
+    def _client(self) -> SophosClient:
+        return self.coordinator.client
+
+    def _item(self) -> ForwardedServer | None:
+        return forwarded_servers((self.coordinator.data.nat_rules or {}).values()).get(self._suffix)
+
+    def _actual(self) -> bool | None:
+        item = self._item()
+        return item.is_open if item else None
+
+    async def _write(self, on: bool) -> bool:
+        item = self._item()
+        if item is None:
+            raise SophosAPIError(f"No forward or loopback rule translates to {self._server!r}")
+        if on:
+            known = {rule.name for rule in item.rules}
+            chosen = [r for r in item.rules if r.name in self._closed] if (
+                self._closed and set(self._closed) <= known
+            ) else list(item.rules)
+            written = await self._client.set_nat_rules_status(
+                write_order(chosen, opening=True), True, slot_held=True
+            )
+            self._closed = ()
+        else:
+            written = await self._client.set_nat_rules_status(
+                write_order(item.rules, opening=False), False, slot_held=True
+            )
+            # Only what this write changed: a rule that was off already
+            # stays off when the server is opened again.
+            self._closed = tuple(written) or self._closed
+        return bool(written)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        super()._handle_coordinator_update()
+        if self._closed and not self._pending and self._written_at is None:
+            # Re-read since the write: forget the remembered rules once one
+            # of them is gone or enabled, as it no longer says what Home
+            # Assistant closed (johnnyh1975, #67).
+            rules = {rule.name: rule for rule in (self._item() or ForwardedServer("", ())).rules}
+            if any(name not in rules or rules[name].enabled for name in self._closed):
+                self._closed = ()
+                self.async_write_ha_state()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = super().extra_state_attributes
+        if (item := self._item()) is not None:
+            attrs["services"] = list(item.services)
+            attrs["rules"] = [
+                {"name": r.name, "kind": r.kind, "enabled": r.enabled} for r in item.rules
+            ]
+        attrs["closed_by_home_assistant"] = list(self._closed)
+        return attrs
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        return RestoredExtraData({"closed": list(self._closed)})
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_extra_data()
+        if last is not None:
+            closed = last.as_dict().get("closed")
+            if isinstance(closed, list) and all(isinstance(name, str) for name in closed):
+                self._closed = tuple(closed)
 
 class SophosInternetAccessSwitch(
     _SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity

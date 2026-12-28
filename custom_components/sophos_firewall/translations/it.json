@@ -471,11 +471,13 @@
         "description": "Gli amministratori di Home Assistant possono usare questi interruttori e queste azioni, e così le persone scelte in *Consentito anche a*. Le automazioni possono farlo, chiunque le abbia avviate.",
         "data": {
           "write_access": "Consenti modifiche",
-          "allowed_users": "Consentito anche a"
+          "allowed_users": "Consentito anche a",
+          "protected_port_forwards": "Inoltri di porte protetti"
         },
         "data_description": {
-          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless e le connessioni IPsec, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura.",
-          "allowed_users": "Persone senza diritti di amministratore che possono usare anch'esse questi interruttori e queste azioni. Il permesso appartiene all'account, non al dispositivo: chiunque abbia effettuato l'accesso con quell'account può usarli."
+          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless, le connessioni IPsec e gli inoltri di porte, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura.",
+          "allowed_users": "Persone senza diritti di amministratore che possono usare anch'esse questi interruttori e queste azioni. Il permesso appartiene all'account, non al dispositivo: chiunque abbia effettuato l'accesso con quell'account può usarli.",
+          "protected_port_forwards": "Server i cui inoltri di porte non ricevono un interruttore, così che nessun tocco, scena o automazione li chiuda per errore. Tipicamente: l'accesso remoto a Home Assistant stesso, o un reverse proxy davanti a esso. Un server aggiunto in seguito non è protetto finché non viene selezionato qui. Il loro stato resta visibile."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Dispositivi"
           }
         }
+      },
+      "port_forward": {
+        "name": "Inoltro di porte {name}"
       }
     }
   },

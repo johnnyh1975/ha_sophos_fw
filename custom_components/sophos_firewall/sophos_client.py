@@ -50,6 +50,7 @@ from .const import (
     WRITE_READBACK_INTERVAL,
     XML_WRITE_TIMEOUT,
     XML_API_PATH,
+    XML_MAX_RECORDS_PER_SET,
     XML_MAX_CONCURRENT_REQUESTS,
     XML_TAG_ADMIN,
     XML_TAG_IP_HOST,
@@ -99,6 +100,22 @@ NO_PRIVILEGE_CODE = "599"
 def _is_success(code: str) -> bool:
     """A write succeeded only with an explicit 2xx code (SDK: any 2xx)."""
     return len(code) == 3 and code.isdigit() and code.startswith("2")
+
+
+def _raise_unless_success(root: ET.Element, status_el: ET.Element, what: str, tag: str) -> None:
+    """Raise SophosWriteError unless ``status_el`` carries a 2xx code."""
+    code = status_el.get("code", "")
+    if _is_success(code):
+        return
+    params = " ".join(p.text or "" for p in root.iter("Params")).strip()
+    detail = f"{status_el.text or ''} {params}".strip()
+    if code == NO_PRIVILEGE_CODE:
+        # "Not having privilege to add/modify configuration.", sent in the
+        # place of any other status (SFOS 22.0.3, #151).
+        raise SophosWriteError(
+            f"{what} failed (code {code}): {detail}", code=code, area=write_label(tag),
+        )
+    raise SophosWriteError(f"{what} failed (code {code or '?'}): {detail}", code=code)
 
 
 class SophosError(Exception):
@@ -917,18 +934,25 @@ class SophosClient:
         )
         if status_el is None:
             raise SophosAPIError(f"{what}: the firewall did not confirm the change")
-        code = status_el.get("code", "")
-        if not _is_success(code):
-            params = " ".join(p.text or "" for p in root.iter("Params")).strip()
-            detail = f"{status_el.text or ''} {params}".strip()
-            if code == NO_PRIVILEGE_CODE:
-                # "Not having privilege to add/modify configuration.", sent in
-                # the place of any other status (SFOS 22.0.3, #151).
-                raise SophosWriteError(
-                    f"{what} failed (code {code}): {detail}",
-                    code=code, area=write_label(paths[0].partition("/")[0]),
-                )
-            raise SophosWriteError(f"{what} failed (code {code or '?'}): {detail}", code=code)
+        _raise_unless_success(root, status_el, what, paths[0].partition("/")[0])
+
+    def _confirm_each(self, root: ET.Element, what: str, tag: str, count: int) -> None:
+        """``_confirm`` for a <Set> with ``count`` records of ``tag``.
+
+        SFOS answers one <Tag> per record, each with its own <Status> and
+        without the record's name (two NAT rules in one <Set>, SFVH, SFOS
+        22.0.1 MR-1, #67). So every status must be a success, and there must
+        be one per record: a missing one is no confirmation.
+        """
+        statuses = [elem.find("Status") for elem in root.findall(tag)]
+        for status_el in statuses:
+            if status_el is not None:
+                _raise_unless_success(root, status_el, what, tag)
+        if len(statuses) != count or any(el is None for el in statuses):
+            raise SophosAPIError(
+                f"{what}: the firewall confirmed {sum(el is not None for el in statuses)}"
+                f" of {count} records"
+            )
 
     async def _modify_record(
         self,
@@ -1104,6 +1128,92 @@ class SophosClient:
         )
         _LOGGER.debug("FirewallRule %r → %s", name, status)
         return written
+
+    async def set_nat_rules_status(
+        self, names: Sequence[str], enable: bool, *, slot_held: bool = False
+    ) -> list[str]:
+        """Enable or disable NAT rules by name, in the order given (#67).
+
+        Returns the rules written: those that didn't have the target yet.
+
+        Each record is read and sent back whole with only <Status> changed,
+        up to XML_MAX_RECORDS_PER_SET in one <Set operation="update">. On
+        SFVH, SFOS 22.0.1 MR-1 (#67, test rules pointing at an unused
+        address): one rule answered 200 in 6-9 s, two in one <Set> 200 and
+        200 in 12-14 s; read back, only <Status> had changed and the order
+        of the rules (Position/After) was kept. A profile with only Firewall
+        on Read-write was enough.
+
+        The answer names no record, so every record is read back afterwards
+        and must have the target; a timed-out <Set> is read back the same
+        way and never sent again. If a later <Set> fails, the earlier ones
+        stay applied: the caller's re-read shows what the firewall has.
+        """
+        if slot_held:
+            return await self._set_nat_rules_status_held(names, enable)
+        async with self._semaphore:
+            return await self._set_nat_rules_status_held(names, enable)
+
+    async def _set_nat_rules_status_held(self, names: Sequence[str], enable: bool) -> list[str]:
+        tag, target = XML_TAG_NAT_RULE, "Enable" if enable else "Disable"
+
+        async def read() -> dict[str, ET.Element]:
+            root = await self._post(
+                self._request(f"<Get><{tag}/></Get>"), label=f"Get {tag}", slot_held=True
+            )
+            _check_permission(root, tag)
+            return {
+                name: elem for elem in root.iter(tag)
+                if not _is_status_only(elem) and (name := (elem.findtext("Name") or "").strip())
+            }
+
+        def done(records: Mapping[str, ET.Element], batch: Iterable[str]) -> bool:
+            return all(
+                name in records and (_child_text(records[name], "Status") or "") == target
+                for name in batch
+            )
+
+        records = await read()
+        if missing := [name for name in names if name not in records]:
+            raise SophosNotFoundError(f"{tag} {', '.join(map(repr, missing))} not found on the firewall")
+        todo = [name for name in names if not done(records, [name])]
+        for start in range(0, len(todo), XML_MAX_RECORDS_PER_SET):
+            batch = todo[start:start + XML_MAX_RECORDS_PER_SET]
+            for name in batch:
+                status = records[name].find("Status")
+                if status is None:
+                    raise SophosAPIError(f"{tag} {name!r} has no <Status> element")
+                status.text = target
+            body = "".join(ET.tostring(records[name], encoding="unicode") for name in batch)
+            what = f"Set {tag} {', '.join(map(repr, batch))}"
+            try:
+                root = await self._post(
+                    self._request(f'<Set operation="update">{body}</Set>'),
+                    label=f"Set {tag}", slot_held=True, write=True,
+                )
+            except SophosTimeoutError as err:
+                async def probe(batch: list[str] = batch) -> bool:
+                    return done(await read(), batch)
+
+                await self._read_back_after_timeout(what, probe, err)
+                continue
+            self._confirm_each(root, what, tag, len(batch))
+        if not todo:
+            return todo
+        try:
+            after = await read()
+        except SophosError as err:
+            # Confirmed record by record; the next poll shows the rest.
+            _LOGGER.warning("Could not read %s back after the change: %s", tag, err)
+            return todo
+        if not done(after, todo):
+            raise SophosWriteError(
+                f"{tag} {', '.join(map(repr, todo))}: the firewall confirmed the change, "
+                "but reading it back shows it was not applied",
+                code="not_applied",
+            )
+        _LOGGER.debug("NATRule %s → %s", todo, target)
+        return todo
 
     async def set_web_filter_default_action(
         self, name: str, allow: bool, *, slot_held: bool = False

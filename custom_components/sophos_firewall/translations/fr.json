@@ -471,11 +471,13 @@
         "description": "Les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions, ainsi que les personnes choisies sous *Également autorisé pour*. Les automatisations le peuvent, quel que soit celui qui les a lancées.",
         "data": {
           "write_access": "Autoriser les modifications",
-          "allowed_users": "Également autorisé pour"
+          "allowed_users": "Également autorisé pour",
+          "protected_port_forwards": "Redirections de ports protégées"
         },
         "data_description": {
-          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil et les connexions IPsec, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
-          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser."
+          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil, les connexions IPsec et les redirections de ports, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
+          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser.",
+          "protected_port_forwards": "Serveurs dont les redirections de ports ne reçoivent pas d'interrupteur, pour qu'aucun appui, aucune scène ni aucune automatisation ne les ferme par erreur. Typiquement : l'accès à distance à Home Assistant lui-même, ou un proxy inverse placé devant. Un serveur ajouté plus tard n'est protégé qu'une fois coché ici. Leur état reste visible."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Appareils"
           }
         }
+      },
+      "port_forward": {
+        "name": "Redirection de ports {name}"
       }
     }
   },

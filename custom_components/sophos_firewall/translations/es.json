@@ -471,11 +471,13 @@
         "description": "Los administradores de Home Assistant pueden usar estos interruptores y acciones, y también las personas elegidas en *Permitido también para*. Las automatizaciones sí pueden, las haya iniciado quien las haya iniciado.",
         "data": {
           "write_access": "Permitir cambios",
-          "allowed_users": "Permitido también para"
+          "allowed_users": "Permitido también para",
+          "protected_port_forwards": "Redirecciones de puertos protegidas"
         },
         "data_description": {
-          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas y conexiones IPsec, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura.",
-          "allowed_users": "Personas sin derechos de administrador que también pueden usar estos interruptores y acciones. El permiso es de la cuenta, no del dispositivo: cualquiera que haya iniciado sesión con esa cuenta puede usarlos."
+          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas, conexiones IPsec y redirecciones de puertos, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura.",
+          "allowed_users": "Personas sin derechos de administrador que también pueden usar estos interruptores y acciones. El permiso es de la cuenta, no del dispositivo: cualquiera que haya iniciado sesión con esa cuenta puede usarlos.",
+          "protected_port_forwards": "Servidores cuyas redirecciones de puertos no reciben interruptor, para que ningún toque, escena ni automatización las cierre por error. Lo típico: el acceso remoto al propio Home Assistant o un proxy inverso delante de él. Un servidor añadido más tarde no está protegido hasta que se marque aquí. Su estado sigue visible."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Dispositivos"
           }
         }
+      },
+      "port_forward": {
+        "name": "Redirección de puertos {name}"
       }
     }
   },

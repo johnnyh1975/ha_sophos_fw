@@ -471,11 +471,13 @@
         "description": "Beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken, en ook de personen die bij *Ook toegestaan voor* zijn gekozen. Automatiseringen kunnen het, wie ze ook heeft gestart.",
         "data": {
           "write_access": "Wijzigingen toestaan",
-          "allowed_users": "Ook toegestaan voor"
+          "allowed_users": "Ook toegestaan voor",
+          "protected_port_forwards": "Beschermde port forwards"
         },
         "data_description": {
-          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken en IPsec-verbindingen, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
-          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen."
+          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken, IPsec-verbindingen en port forwards, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
+          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen.",
+          "protected_port_forwards": "Servers waarvan de port forwards geen schakelaar krijgen, zodat geen tik, scène of automatisering ze per ongeluk sluit. Typisch: externe toegang tot Home Assistant zelf, of een reverse proxy ervoor. Een later toegevoegde server is pas beschermd als hij hier is aangevinkt. Hun status blijft zichtbaar."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Apparaten"
           }
         }
+      },
+      "port_forward": {
+        "name": "Port forward {name}"
       }
     }
   },

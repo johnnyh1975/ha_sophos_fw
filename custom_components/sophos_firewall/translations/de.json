@@ -471,11 +471,13 @@
         "description": "Administratoren von Home Assistant können diese Schalter und Aktionen nutzen, ebenso die unter *Auch erlaubt für* ausgewählten Personen. Automatisierungen können es, egal wer sie gestartet hat.",
         "data": {
           "write_access": "Änderungen erlauben",
-          "allowed_users": "Auch erlaubt für"
+          "allowed_users": "Auch erlaubt für",
+          "protected_port_forwards": "Geschützte Portweiterleitungen"
         },
         "data_description": {
-          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
-          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten."
+          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze, IPsec-Verbindungen und Portweiterleitungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
+          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten.",
+          "protected_port_forwards": "Server, deren Portweiterleitungen keinen Schalter bekommen, damit kein Tippen, keine Szene und keine Automatisierung sie versehentlich schließt. Typisch: der Fernzugriff auf Home Assistant selbst oder ein Reverse Proxy davor. Ein später hinzugekommener Server ist erst geschützt, wenn er hier angehakt ist. Ihr Zustand bleibt sichtbar."
         }
       },
       "data": {
@@ -964,6 +966,9 @@
             "name": "Geräte"
           }
         }
+      },
+      "port_forward": {
+        "name": "Portweiterleitung {name}"
       }
     }
   },
