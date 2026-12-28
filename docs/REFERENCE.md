@@ -618,6 +618,11 @@ Anything from another address than the firewall's is ignored.
 - **Syslog and NetFlow:** counters only, no addresses, names, lines or
   connections. The sender addresses, the certificate and the names of the
   servers and the certificate authority on the firewall are left out.
+- **Library:** the version of the syslog/NetFlow library that is running
+  (`loaded`) and the one on disk (`installed`), and whether it came from the
+  package index or, in a test build, from a commit. If the two versions
+  differ, restart Home Assistant. Two builds with the same version number
+  look the same here, so always restart after installing a test build.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
   because a report needs them. Check the file before posting it, in case a
   name gives away more than you want to share.
