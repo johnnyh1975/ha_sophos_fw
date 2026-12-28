@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
               "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
               "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
-              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist; nur lesend, auf einem Gerät „Portweiterleitungen“. Eine XML-Anfrage mehr pro Durchlauf."
+              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist, auf einem Gerät „Ports“. Mit Änderungen erlauben bekommt jeder Server einen Schalter. Um einen Server zu schützen, bevor sein Schalter erscheint, etwa den Fernzugriff auf Home Assistant selbst: mit dieser Option an und Änderungen erlauben aus speichern, dann den Server unter Änderungen erlauben > Geschützte Portweiterleitungen anhaken. Eine XML-Anfrage mehr pro Durchlauf."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "Die Firewall verweigert den API-Zugriff. XML-API aktivieren und die IP-Adresse dieses Home Assistant in der API-Konfiguration der Firewall erlauben.",
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
-      "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen."
+      "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen.",
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; geschützt bliebe es offen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Portweiterleitung {name} Modus",
+        "name": "{name} Zugang",
         "state": {
           "closed": "Geschlossen",
           "open": "Offen",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Portweiterleitung {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "{name} konnte nicht geändert werden: {error}"
+    },
+    "login_rejected": {
+      "message": "Die Änderung wurde nicht ausgeführt: Die Firewall hat die Anmeldung von Home Assistant abgelehnt. Wurde das Passwort geändert, das neue unter „Einstellungen > Geräte & Dienste > Sophos Firewall“ eingeben."
     },
     "write_not_allowed": {
       "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "{network} zu entfernen würde die Regel {name} ohne Quellnetzwerke lassen und für „Any“ öffnen, darum wurde nichts geändert."
+    },
+    "typed_names_removed": {
+      "message": "{action} nimmt keine getippten Namen (rule, network) mehr an, es wurde nichts geändert. Ändere die Automation oder das Skript: den Schalter der Regel (rule_entity) und die MAC-Host-Geräte (network_device) wählen."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} ist kein Schalter einer Firewall-Regel von {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} ist nur zum Teil geschlossen: {done} von {total} Regeln sind jetzt aus. Nicht geändert: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} ist nur zum Teil geöffnet: {done} von {total} Regeln sind jetzt an. Nicht geändert: {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "Der Schalter der Portweiterleitung von {name} ist deaktiviert. Aktiviere ihn, um das zu nutzen."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} ist eine geschützte Portweiterleitung. Schalte in der Aktion Geschützt ein, um sie zu ändern."
     },
-    "port_forward_unknown": {
-      "message": "Keine Weiterleitungs- oder Loopback-Regel leitet zu {name} weiter. Prüfe den Namen oder schalte die Quelle Portweiterleitungen ein."
-    },
     "port_forward_protected_timed": {
       "message": "{name} ist eine geschützte Portweiterleitung. Sie wird nur bis zur nächsten Änderung geöffnet und geschlossen, nicht für eine Weile."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} ist keine Portweiterleitung von {title}. Wähle den Schalter des Servers oder einen seiner Sensoren am Gerät Ports."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title}: Abonnement {name} ist abgelaufen",
       "description": "Die Sophos Firewall unter {host} meldet das Abonnement {name} als abgelaufen. Die Firewall erhält für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das Abonnement wieder als aktiv meldet.\n\nWurde das Abonnement absichtlich beendet, diese Meldung ignorieren."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: getippte Namen in einer Automation",
-      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
+    "typed_names_removed": {
+      "title": "Eine Automation oder ein Skript stoppt: {title}",
+      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen werden nicht mehr angenommen, die Aktion ändert deshalb nichts an der Firewall.\n\nÄndere die Automation: `rule` und `network` entfernen, die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. IP-Hosts, IP-Host-Gruppen und FQDN-Hosts lassen sich derzeit nicht auswählen. Danach diese Meldung ignorieren; nach einem Neustart ist sie ebenfalls weg."
     },
     "certificate_pinned": {
       "title": "{title}: Zertifikat gemerkt",
@@ -1281,17 +1294,9 @@
           "name": "Firewall",
           "description": "Der Eintrag der Sophos Firewall."
         },
-        "rule": {
-          "name": "Firewall-Regel",
-          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
-        },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
-        },
-        "network": {
-          "name": "Host-Objekt",
-          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
+          "description": "Der Schalter der Firewall-Regel."
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
@@ -1307,17 +1312,9 @@
           "name": "Firewall",
           "description": "Der Eintrag der Sophos Firewall."
         },
-        "rule": {
-          "name": "Firewall-Regel",
-          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
-        },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
-        },
-        "network": {
-          "name": "Host-Objekt",
-          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
+          "description": "Der Schalter der Firewall-Regel."
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
@@ -1383,9 +1380,9 @@
           "name": "Firewall",
           "description": "Der Eintrag der Sophos Firewall."
         },
-        "server": {
-          "name": "Server",
-          "description": "Der Server, wie ihn der Schalter der Portweiterleitung nennt: das Host-Objekt, zu dem die Regeln weiterleiten."
+        "port_forward": {
+          "name": "Portweiterleitung",
+          "description": "Der Schalter des Servers oder, bei einem geschützten Server, einer seiner Sensoren am Gerät Ports."
         },
         "open": {
           "name": "Offen",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Portweiterleitungen"
+      "name": "Ports"
     }
   }
 }

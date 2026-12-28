@@ -64,6 +64,14 @@ async def test_refusal_is_told(
         assert raised.value.translation_placeholders["area"] == "System > Backup"
 
 
+async def test_a_rejected_login_is_told(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    xml_api.password = "rotated"
+    with pytest.raises(HomeAssistantError) as raised:
+        await _press(hass)
+    assert raised.value.translation_key == "login_rejected"
+
+
 async def test_a_timeout_is_not_sent_again(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
     xml_api.timeout_sets.add(NOW)

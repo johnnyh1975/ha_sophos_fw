@@ -40,11 +40,39 @@ login.
 - Afterwards, change the password of the old administrator if it was used only
   by you and Home Assistant: a Home Assistant backup may still hold it.
 
+**Rule actions.** *Applies to:* automations or scripts that call *Add to
+rule* or *Remove from rule* with a typed name.
+
+- **Typed names are gone.** Such a call changes nothing any more: it stops
+  with a message, and a repair notice names the action. Remove `rule` and
+  `network`, and pick the rule's switch (`rule_entity`) and the MAC host
+  devices (`network_device`, needs the "MAC hosts" source).
+- **The automation stops at that step.** With `continue_on_error: true` it
+  goes on as if the action had worked: only the repair notice tells, and a
+  device it should block stays unblocked.
+- **IP hosts, IP host groups and FQDN hosts** can't be used in these two
+  actions for now. If a rule needs one, change the rule on the firewall, or
+  use a MAC host for the device instead
+  ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
+- The two blueprints pick both already; there is nothing to do.
+
 **Reconfigure is a menu now.** The former page is its first entry, *Change the
 connection*.
 
 **A new button.** *Applies to:* *Allow changes*. *Backup now* appears on the
 firewall's device. It starts a backup with the settings stored on the firewall.
+
+**Port forwards.** *Applies to:* the "Port forwards" source.
+
+- The device is called *Ports* now, so the server's name fits on a phone.
+  Its sensors are named "Ports <server> · <service>". Entity IDs stay as
+  they are; only new installs get `ports_…` IDs. A device you renamed
+  yourself keeps your name.
+- With *Allow changes* on, each server gets a switch ⚗️ right after the
+  update. To keep one without a switch, for example Home Assistant's own
+  remote access or a reverse proxy in front of it, tick it under
+  *Configure → Allow changes → Protected port forwards*
+  ([#67](https://github.com/johnnyh1975/ha_sophos_fw/issues/67)).
 
 ---
 

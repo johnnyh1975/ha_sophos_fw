@@ -173,7 +173,7 @@ async def test_forwards_on_a_device_of_their_own(hass: HomeAssistant, xml_api: F
         if (DOMAIN, ENTRY_ID) in d.identifiers
     )
     assert device.via_device_id == firewall.id
-    assert device.name == "Port forwards"  # from translation_key
+    assert device.name == "Ports"  # from translation_key
 
     states = {
         (server, service): hass.states.get(entity_id).state  # type: ignore[union-attr]

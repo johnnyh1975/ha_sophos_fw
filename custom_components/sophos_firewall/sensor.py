@@ -737,6 +737,9 @@ class SophosPortForwardClosesAtSensor(PortForwardFollower, SensorEntity):
 
     _attr_translation_key = "port_forward_closes_at"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
+    # Out of the way on the device page, where every server without a timer
+    # would show "Unknown"; still there for a dashboard (#287 review).
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: SophosXmlCoordinator, item: ForwardedServer) -> None:
         super().__init__(coordinator, CLOSES_AT_PREFIX, item)

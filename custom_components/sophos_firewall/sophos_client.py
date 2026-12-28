@@ -121,6 +121,21 @@ def _raise_unless_success(root: ET.Element, status_el: ET.Element, what: str, ta
 class SophosError(Exception):
     """Base class for all errors raised by the XML client."""
 
+    #: After a failed write of several records: which of them the firewall
+    #: has now, read back in the same request slot (``set_nat_rules_status``).
+    #: None when there was nothing to read back or the read failed too.
+    partial: PartialWrite | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PartialWrite:
+    """What a failed write of several records left behind (#286 review)."""
+
+    #: records that now have the target the write asked for
+    changed: tuple[str, ...]
+    #: records the write asked for that don't have it
+    unchanged: tuple[str, ...]
+
 
 class SophosConnectionError(SophosError):
     """The firewall could not be reached or did not answer in time."""
@@ -164,7 +179,7 @@ class SophosAuthError(SophosError):
 
 
 class SophosNotSentError(SophosAuthError):
-    """Not sent: the firewall rejected the login while this request waited."""
+    """Not sent, because the firewall has just rejected the login."""
 
 
 class SophosAccessError(SophosError):
@@ -648,6 +663,16 @@ class SophosClient:
         # off the new one (#143).
         self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
         self._rejections = 0  # logins the firewall rejected, see _post
+        self._login_refused = False  # see refuse_login
+
+    def refuse_login(self) -> None:
+        """Send nothing more, writes included: the password is wrong for good.
+
+        An automation in a loop would otherwise repeat the rejected login
+        until SFOS locks the address out (#125, #282). There is no way back:
+        the new password comes with a reload, which makes a new client.
+        """
+        self._login_refused = True
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.
@@ -693,7 +718,7 @@ class SophosClient:
         A read that waited while the firewall rejected the login is not sent.
         Every request carries the login, and SFOS locks an address out after
         a few rejected ones, over the XML API too: after five on 22.0.1 MR-1
-        (#125).
+        (#125). After ``refuse_login`` nothing is sent at all.
         """
         rejections = self._rejections
         queued = time.monotonic()
@@ -704,8 +729,8 @@ class SophosClient:
         )
         try:
             async with slot:
-                if self._rejections != rejections and not write:
-                    raise SophosNotSentError("Not sent, the login was just rejected")
+                if self._login_refused or (self._rejections != rejections and not write):
+                    raise SophosNotSentError("Not sent, the firewall rejected the login")
                 started = time.monotonic()
                 async with self._session.post(
                     self._url,
@@ -1130,31 +1155,43 @@ class SophosClient:
         return written
 
     async def set_nat_rules_status(
-        self, names: Sequence[str], enable: bool, *, slot_held: bool = False
+        self,
+        pick: Callable[[Mapping[str, NatRule]], Sequence[str]],
+        enable: bool,
+        *,
+        slot_held: bool = False,
     ) -> list[str]:
-        """Enable or disable NAT rules by name, in the order given (#67).
+        """Enable or disable the NAT rules that ``pick`` chooses (#67).
 
-        Returns the rules written: those that didn't have the target yet.
+        ``pick`` gets every rule as read inside the request slot, so the
+        choice follows the firewall as it is now, not a poll minutes old: a
+        rule that points to another server by now, or was deleted, or was
+        added, is seen (review of #286). It returns the names in the order
+        to write them. Returns the rules written: those that didn't have
+        the target yet.
 
-        Each record is read and sent back whole with only <Status> changed,
-        up to XML_MAX_RECORDS_PER_SET in one <Set operation="update">. On
-        SFVH, SFOS 22.0.1 MR-1 (#67, test rules pointing at an unused
-        address): one rule answered 200 in 6-9 s, two in one <Set> 200 and
-        200 in 12-14 s; read back, only <Status> had changed and the order
-        of the rules (Position/After) was kept. A profile with only Firewall
-        on Read-write was enough.
+        Each record is sent back whole with only <Status> changed, up to
+        XML_MAX_RECORDS_PER_SET in one <Set operation="update">. On SFVH,
+        SFOS 22.0.1 MR-1 (#67, test rules pointing at an unused address):
+        one rule answered 200 in 6-9 s, two in one <Set> 200 and 200 in
+        12-14 s; read back, only <Status> had changed and the order of the
+        rules (Position/After) was kept. A profile with only Firewall on
+        Read-write was enough.
 
         The answer names no record, so every record is read back afterwards
         and must have the target; a timed-out <Set> is read back the same
-        way and never sent again. If a later <Set> fails, the earlier ones
-        stay applied: the caller's re-read shows what the firewall has.
+        way and never sent again. If a write fails, the error carries what
+        the firewall has now (``SophosError.partial``), read back in the
+        same slot, so the caller knows which rules did change.
         """
         if slot_held:
-            return await self._set_nat_rules_status_held(names, enable)
+            return await self._set_nat_rules_status_held(pick, enable)
         async with self._semaphore:
-            return await self._set_nat_rules_status_held(names, enable)
+            return await self._set_nat_rules_status_held(pick, enable)
 
-    async def _set_nat_rules_status_held(self, names: Sequence[str], enable: bool) -> list[str]:
+    async def _set_nat_rules_status_held(
+        self, pick: Callable[[Mapping[str, NatRule]], Sequence[str]], enable: bool
+    ) -> list[str]:
         tag, target = XML_TAG_NAT_RULE, "Enable" if enable else "Disable"
 
         async def read() -> dict[str, ET.Element]:
@@ -1167,53 +1204,74 @@ class SophosClient:
                 if not _is_status_only(elem) and (name := (elem.findtext("Name") or "").strip())
             }
 
-        def done(records: Mapping[str, ET.Element], batch: Iterable[str]) -> bool:
-            return all(
-                name in records and (_child_text(records[name], "Status") or "") == target
-                for name in batch
-            )
+        def done(records: Mapping[str, ET.Element], name: str) -> bool:
+            return name in records and (_child_text(records[name], "Status") or "") == target
 
         records = await read()
-        if missing := [name for name in names if name not in records]:
-            raise SophosNotFoundError(f"{tag} {', '.join(map(repr, missing))} not found on the firewall")
-        todo = [name for name in names if not done(records, [name])]
-        for start in range(0, len(todo), XML_MAX_RECORDS_PER_SET):
-            batch = todo[start:start + XML_MAX_RECORDS_PER_SET]
-            for name in batch:
-                status = records[name].find("Status")
-                if status is None:
-                    raise SophosAPIError(f"{tag} {name!r} has no <Status> element")
-                status.text = target
-            body = "".join(ET.tostring(records[name], encoding="unicode") for name in batch)
-            what = f"Set {tag} {', '.join(map(repr, batch))}"
-            try:
-                root = await self._post(
-                    self._request(f'<Set operation="update">{body}</Set>'),
-                    label=f"Set {tag}", slot_held=True, write=True,
-                )
-            except SophosTimeoutError as err:
-                async def probe(batch: list[str] = batch) -> bool:
-                    return done(await read(), batch)
-
-                await self._read_back_after_timeout(what, probe, err)
-                continue
-            self._confirm_each(root, what, tag, len(batch))
+        rules = {
+            name: rule for name, elem in records.items()
+            if (rule := parse_nat_rule(_elem_to_dict(elem))) is not None
+        }
+        todo = [name for name in pick(rules) if name in records and not done(records, name)]
         if not todo:
             return todo
         try:
+            for start in range(0, len(todo), XML_MAX_RECORDS_PER_SET):
+                batch = todo[start:start + XML_MAX_RECORDS_PER_SET]
+                await self._set_nat_batch(records, batch, target, read, done)
             after = await read()
         except SophosError as err:
-            # Confirmed record by record; the next poll shows the rest.
-            _LOGGER.warning("Could not read %s back after the change: %s", tag, err)
-            return todo
-        if not done(after, todo):
-            raise SophosWriteError(
-                f"{tag} {', '.join(map(repr, todo))}: the firewall confirmed the change, "
+            try:
+                now = await read()
+            except SophosError:
+                raise err from None
+            err.partial = PartialWrite(
+                tuple(n for n in todo if done(now, n)), tuple(n for n in todo if not done(now, n))
+            )
+            raise
+        if missed := [name for name in todo if not done(after, name)]:
+            not_applied = SophosWriteError(
+                f"{tag} {', '.join(map(repr, missed))}: the firewall confirmed the change, "
                 "but reading it back shows it was not applied",
                 code="not_applied",
             )
+            not_applied.partial = PartialWrite(
+                tuple(n for n in todo if n not in missed), tuple(missed)
+            )
+            raise not_applied
         _LOGGER.debug("NATRule %s → %s", todo, target)
         return todo
+
+    async def _set_nat_batch(
+        self,
+        records: Mapping[str, ET.Element],
+        batch: list[str],
+        target: str,
+        read: Callable[[], Awaitable[dict[str, ET.Element]]],
+        done: Callable[[Mapping[str, ET.Element], str], bool],
+    ) -> None:
+        """One <Set> of ``set_nat_rules_status``; the slot is held."""
+        tag = XML_TAG_NAT_RULE
+        for name in batch:
+            status = records[name].find("Status")
+            if status is None:
+                raise SophosAPIError(f"{tag} {name!r} has no <Status> element")
+            status.text = target
+        body = "".join(ET.tostring(records[name], encoding="unicode") for name in batch)
+        what = f"Set {tag} {', '.join(map(repr, batch))}"
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="update">{body}</Set>'),
+                label=f"Set {tag}", slot_held=True, write=True,
+            )
+        except SophosTimeoutError as err:
+            async def probe() -> bool:
+                now = await read()
+                return all(done(now, name) for name in batch)
+
+            await self._read_back_after_timeout(what, probe, err)
+            return
+        self._confirm_each(root, what, tag, len(batch))
 
     async def set_web_filter_default_action(
         self, name: str, allow: bool, *, slot_held: bool = False

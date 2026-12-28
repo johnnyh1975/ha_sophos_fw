@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
               "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
               "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
-              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat; alleen-lezen, op een apparaat \"Port forwards\". Eén XML-verzoek extra per ronde."
+              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat, op een apparaat \"Poorten\". Met Wijzigingen toestaan krijgt elke server een schakelaar. Om een server te beschermen voordat zijn schakelaar verschijnt, bijvoorbeeld externe toegang tot Home Assistant zelf: sla op met deze optie aan en Wijzigingen toestaan uit, vink de server daarna aan onder Wijzigingen toestaan > Beschermde port forwards. Eén XML-verzoek extra per ronde."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
-      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort."
+      "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort.",
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; beschermd zou het open blijven."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Port forward {name} modus",
+        "name": "{name} toegang",
         "state": {
           "closed": "Gesloten",
           "open": "Open",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Port forward {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "Kan {name} niet wijzigen: {error}"
+    },
+    "login_rejected": {
+      "message": "De wijziging is niet uitgevoerd: de firewall heeft de aanmelding van Home Assistant geweigerd. Is het wachtwoord gewijzigd, voer dan het nieuwe in onder Instellingen > Apparaten & diensten > Sophos Firewall."
     },
     "write_not_allowed": {
       "message": "Kan {name} niet wijzigen: het account dat Home Assistant gebruikt mag dat niet. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "{network} verwijderen zou regel {name} zonder bronnetwerken laten en openzetten voor ‘Any’, dus er is niets gewijzigd."
+    },
+    "typed_names_removed": {
+      "message": "{action} accepteert geen getypte namen (rule, network) meer; er is niets gewijzigd. Pas de automatisering of het script aan: kies de schakelaar van de regel (rule_entity) en de MAC-hostapparaten (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is geen firewallregelschakelaar van {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} is maar deels gesloten: {done} van de {total} regels staan nu uit. Niet gewijzigd: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} is maar deels geopend: {done} van de {total} regels staan nu aan. Niet gewijzigd: {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "De schakelaar van de port forward van {name} is uitgeschakeld. Schakel hem in om dit te gebruiken."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} is een beschermde port forward. Zet Beschermd aan in de actie om hem te wijzigen."
     },
-    "port_forward_unknown": {
-      "message": "Geen forward- of loopbackregel stuurt door naar {name}. Controleer de naam of zet de bron Port forwards aan."
-    },
     "port_forward_protected_timed": {
       "message": "{name} is een beschermde port forward. Hij gaat alleen open en dicht tot de volgende wijziging, niet voor een tijdje."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} is geen port forward van {title}. Kies de schakelaar van de server, of een van zijn sensoren op het apparaat Poorten."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title}: abonnement {name} is verlopen",
       "description": "De Sophos Firewall op {host} meldt het abonnement {name} als verlopen. De firewall krijgt voor deze module geen updates meer en beschermt er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall het abonnement weer als actief meldt.\n\nAls je het abonnement bewust hebt beëindigd, negeer deze melding dan."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: getypte namen in een automatisering",
-      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen zijn verouderd en worden in de volgende release verwijderd.\n\nPas de automatisering aan: kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. Negeer daarna dit bericht. Eenmaal genegeerd blijft het verborgen, ook als er weer een getypte aanroep wordt uitgevoerd; na elke start noemt het logboek elke actie die nog getypte namen gebruikt."
+    "typed_names_removed": {
+      "title": "Een automatisering of script stopt: {title}",
+      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen worden niet meer geaccepteerd, dus de actie wijzigt niets op de firewall.\n\nPas de automatisering aan: verwijder `rule` en `network`, kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. IP-hosts, IP-hostgroepen en FQDN-hosts kunnen op dit moment niet worden gekozen. Negeer daarna dit bericht; na een herstart is het ook weg."
     },
     "certificate_pinned": {
       "title": "{title}: certificaat onthouden",
@@ -1281,17 +1294,9 @@
           "name": "Firewall",
           "description": "De Sophos Firewall-vermelding."
         },
-        "rule": {
-          "name": "Firewallregel",
-          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
-        },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
-        },
-        "network": {
-          "name": "Hostobject",
-          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
+          "description": "De schakelaar van de firewallregel."
         },
         "network_device": {
           "name": "MAC-hostapparaten",
@@ -1307,17 +1312,9 @@
           "name": "Firewall",
           "description": "De Sophos Firewall-vermelding."
         },
-        "rule": {
-          "name": "Firewallregel",
-          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
-        },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
-        },
-        "network": {
-          "name": "Hostobject",
-          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
+          "description": "De schakelaar van de firewallregel."
         },
         "network_device": {
           "name": "MAC-hostapparaten",
@@ -1383,9 +1380,9 @@
           "name": "Firewall",
           "description": "De Sophos Firewall-vermelding."
         },
-        "server": {
-          "name": "Server",
-          "description": "De server zoals de schakelaar van de port forward hem noemt: het hostobject waarnaar de regels doorsturen."
+        "port_forward": {
+          "name": "Port forward",
+          "description": "De schakelaar van de server, of bij een beschermde server een van zijn sensoren op het apparaat Poorten."
         },
         "open": {
           "name": "Open",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Port forwards"
+      "name": "Poorten"
     }
   }
 }

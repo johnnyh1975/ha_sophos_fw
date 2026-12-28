@@ -1248,6 +1248,15 @@ class SophosOptionsFlow(OptionsFlow):
                 # The switches would never appear: say where the rights are.
                 errors["base"] = "write_needs_rights"
         servers = self._forwarded_servers()
+        placeholders: dict[str, str] = {}
+        if user_input is not None and not errors and (
+            timed := self._open_for_a_while(user_input.get(CONF_PROTECTED_FORWARDS, ()))
+        ):
+            # Protecting it would take its switch, and with it the timer that
+            # closes it: it would stay open, and nothing would say so (#287
+            # review).
+            errors["base"] = "port_forward_timer_running"
+            placeholders["names"] = ", ".join(timed)
         if user_input is not None and not errors:
             chosen = user_input.get(CONF_ALLOWED_USERS, ())
             update = {
@@ -1288,7 +1297,18 @@ class SophosOptionsFlow(OptionsFlow):
                 SelectSelectorConfig(options=servers, multiple=True, mode=SelectSelectorMode.LIST)
             )
         return self.async_show_form(
-            step_id="write_access", data_schema=vol.Schema(schema), errors=errors
+            step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
+            description_placeholders=placeholders or None,
+        )
+
+    def _open_for_a_while(self, chosen: Iterable[str]) -> list[str]:
+        """The servers about to be protected whose switch has a timer running."""
+        stored = set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        switches = runtime.port_forwards if runtime is not None else {}
+        return sorted(
+            name for name in set(chosen) - stored
+            if (switch := switches.get(name)) is not None and switch.timed is not None
         )
 
     def _forwarded_servers(self) -> list[str]:

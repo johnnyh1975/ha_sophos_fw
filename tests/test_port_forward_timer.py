@@ -81,6 +81,14 @@ async def _action(hass: HomeAssistant, context: Context | None = None, **data: A
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
+def _switch_of(hass: HomeAssistant, server: str) -> str:
+    return _id(hass, SWITCH_DOMAIN, "natsrv_", server)
+
+
+def _sensor_of(hass: HomeAssistant, server: str, service: str) -> str:
+    return _id(hass, "binary_sensor", "natfwd_", f"{len(server)}:{server}_{service}")
+
+
 async def _setup(hass: HomeAssistant, **options: Any) -> None:
     await setup_entry(hass, make_entry(NAT, snmp_enabled=False, write_access=True, **options))
 
@@ -136,7 +144,7 @@ async def test_closing_through_the_select(hass: HomeAssistant, xml_api: FakeSoph
 async def test_the_end_time_survives_a_restart(
     hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
 ) -> None:
-    switch = "switch.port_forwards_192_0_2_117_server_a1"
+    switch = "switch.ports_192_0_2_117_server_a1"
     mock_restore_cache_with_extra_data(hass, ((
         State(switch, STATE_ON),
         {
@@ -191,7 +199,7 @@ async def test_the_action_opens_for_a_while_through_the_switch(
     hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
 ) -> None:
     await _setup(hass)
-    await _action(hass, server=SERVER_B, open=True, duration={"minutes": 90})
+    await _action(hass, port_forward=_switch_of(hass, SERVER_B), open=True, duration={"minutes": 90})
     assert _status(xml_api, B1_FORWARD) == "Enable"
     switch = _state(hass, _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B))
     assert switch.attributes["until"] is not None
@@ -204,40 +212,40 @@ async def test_the_action_opens_for_a_while_through_the_switch(
 async def test_a_duration_only_goes_with_opening(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await _setup(hass)
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, server=SERVER_A, open=False, duration={"minutes": 30})
+        await _action(hass, port_forward=_switch_of(hass, SERVER_A), open=False, duration={"minutes": 30})
     assert err.value.translation_key == "port_forward_duration_open_only"
 
 
 async def test_a_protected_server_needs_the_flag(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await _setup(hass, protected_port_forwards=["npm"])
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, server="npm", open=False)
+        await _action(hass, port_forward=_sensor_of(hass, "npm", "HTTP"), open=False)
     assert err.value.translation_key == "port_forward_protected"
     assert all(_status(xml_api, name) == "Enable" for name in NPM)
     events: list[dict[str, Any]] = []
     hass.bus.async_listen(f"{DOMAIN}_change", lambda event: events.append(dict(event.data)))
-    await _action(hass, server="npm", open=False, protected=True)
+    await _action(hass, port_forward=_sensor_of(hass, "npm", "HTTP"), open=False, protected=True)
     assert all(
         _status(xml_api, name) == "Disable"
         for name in (*NPM, "DNAT to HASSIO_1686373527680", "Loopback_NAT#6_DNAT to HASSIO_1686373527680")
     )
     assert [(e["kind"], e["name"], e["state"]) for e in events] == [("port_forward", "npm", "off")]
-    await _action(hass, server="npm", open=True, protected=True)
+    await _action(hass, port_forward=_sensor_of(hass, "npm", "HTTP"), open=True, protected=True)
     assert all(_status(xml_api, name) == "Enable" for name in NPM)
 
 
 async def test_a_protected_server_is_never_timed(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await _setup(hass, protected_port_forwards=["npm"])
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, server="npm", open=True, protected=True, duration={"hours": 1})
+        await _action(hass, port_forward=_sensor_of(hass, "npm", "HTTP"), open=True, protected=True, duration={"hours": 1})
     assert err.value.translation_key == "port_forward_protected_timed"
 
 
-async def test_an_unknown_server(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+async def test_only_a_port_forward_can_be_picked(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await _setup(hass)
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, server="nothing here", open=False)
-    assert err.value.translation_key == "port_forward_unknown"
+        await _action(hass, port_forward=_id(hass, SENSOR_DOMAIN, "", "nat_open_forwards"), open=False)
+    assert err.value.translation_key == "not_a_port_forward"
 
 
 async def test_a_refused_write_of_a_protected_server(
@@ -246,14 +254,14 @@ async def test_a_refused_write_of_a_protected_server(
     await _setup(hass, protected_port_forwards=["npm"])
     xml_api.reject_sets.add("NATRule")
     with pytest.raises(HomeAssistantError) as err:
-        await _action(hass, server="npm", open=False, protected=True)
+        await _action(hass, port_forward=_sensor_of(hass, "npm", "HTTP"), open=False, protected=True)
     assert err.value.translation_key == "write_failed"
 
 
 async def test_the_action_needs_allow_changes(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     await setup_entry(hass, make_entry(NAT, snmp_enabled=False))
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, server=SERVER_A, open=False)
+        await _action(hass, port_forward=_sensor_of(hass, SERVER_A, "SVC_A1"), open=False)
     assert err.value.translation_key == "write_access_disabled"
 
 
@@ -262,7 +270,7 @@ async def test_the_action_needs_an_admin(hass: HomeAssistant, xml_api: FakeSopho
     await _setup(hass)
     user = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
     with pytest.raises(ServiceValidationError) as err:
-        await _action(hass, Context(user_id=user.id), server=SERVER_A, open=False)
+        await _action(hass, Context(user_id=user.id), port_forward=_switch_of(hass, SERVER_A), open=False)
     assert err.value.translation_key == "admin_required"
     assert _status(xml_api, A1_FORWARD) == "Enable"
 
@@ -273,7 +281,45 @@ async def test_a_switch_closed_elsewhere_gets_every_rule_back(
     """The action on a server with a switch keeps its remembered rules."""
     await _setup(hass)
     _set_status(xml_api, A1_LOOPBACK, "Disable")
-    await _action(hass, server=SERVER_A, open=False)
-    await _action(hass, server=SERVER_A, open=True)
+    await _action(hass, port_forward=_switch_of(hass, SERVER_A), open=False)
+    await _action(hass, port_forward=_switch_of(hass, SERVER_A), open=True)
     assert _status(xml_api, A1_FORWARD) == "Enable"
     assert _status(xml_api, A1_LOOPBACK) == "Disable"  # it was off before
+
+
+async def test_a_sensor_picks_its_server_too(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """A server with a switch, picked by one of its sensors, goes through the switch."""
+    await _setup(hass)
+    await _action(hass, port_forward=_sensor_of(hass, SERVER_B, "SVC_B"), open=True, duration={"minutes": 30})
+    assert _status(xml_api, B1_FORWARD) == "Enable"
+    assert _state(hass, _switch_of(hass, SERVER_B)).attributes["until"] is not None
+
+
+async def test_closes_at_is_a_diagnostic_entity(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    """Out of the way on the device page (#287 review)."""
+    await _setup(hass)
+    entry = er.async_get(hass).async_get(_id(hass, SENSOR_DOMAIN, "natcloses_", SERVER_A))
+    assert entry is not None
+    assert entry.entity_category == "diagnostic"
+
+
+async def test_a_server_whose_timer_runs_cannot_be_protected(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Its switch, and the timer with it, would go, and it would stay open
+    (#287 review)."""
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
+    result = await hass.config_entries.options.async_init(ENTRY_ID)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "write_access"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True, "protected_port_forwards": [SERVER_B]},
+    )
+    assert result["errors"] == {"base": "port_forward_timer_running"}
+    assert result["description_placeholders"] == {"names": SERVER_B}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True, "protected_port_forwards": [SERVER_A]},
+    )
+    assert result["step_id"] == "unsaved"  # a server without a timer may be protected

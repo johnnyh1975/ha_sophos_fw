@@ -78,21 +78,15 @@ add_to_rule:
       selector:
         config_entry:
           integration: sophos_firewall
-    rule:
-      example: "Kids internet"
-      selector:
-        text:
     rule_entity:
+      required: true
       selector:
         entity:
           filter:
             integration: sophos_firewall
             domain: switch
-    network:
-      example: "Kids Tablet"
-      selector:
-        text:
     network_device:
+      required: true
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
@@ -110,21 +104,15 @@ remove_from_rule:
       selector:
         config_entry:
           integration: sophos_firewall
-    rule:
-      example: "Kids internet"
-      selector:
-        text:
     rule_entity:
+      required: true
       selector:
         entity:
           filter:
             integration: sophos_firewall
             domain: switch
-    network:
-      example: "Kids Tablet"
-      selector:
-        text:
     network_device:
+      required: true
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
@@ -196,13 +184,17 @@ set_port_forward:
       selector:
         config_entry:
           integration: sophos_firewall
-    server:
-      # The host object the forward and loopback rules translate to, as the
-      # port forward switch names it (#67).
+    port_forward:
+      # The server's switch, or for a protected server one of its sensors
+      # on the Ports device (#287 review); picked, not typed.
       required: true
-      example: "web-server"
       selector:
-        text:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain:
+              - switch
+              - binary_sensor
     open:
       required: true
       default: false

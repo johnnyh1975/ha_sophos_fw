@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
               "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
               "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
-              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet ; en lecture seule, sur un appareil « Redirections de ports ». Une requête XML de plus par cycle."
+              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet, sur un appareil « Ports ». Avec Autoriser les modifications, chaque serveur reçoit un interrupteur. Pour protéger un serveur avant que son interrupteur n'apparaisse, par exemple l'accès à distance à Home Assistant lui-même : enregistrez avec cette option activée et Autoriser les modifications désactivé, puis cochez le serveur sous Autoriser les modifications > Redirections de ports protégées. Une requête XML de plus par cycle."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
       "certificate_not_trusted": "Home Assistant ne fait pas confiance au certificat du pare-feu. Avec le certificat autosigné du pare-feu, désactivez « Vérifier le certificat TLS ».",
-      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port."
+      "cannot_connect": "Impossible de joindre le pare-feu. Vérifiez l'hôte et le port.",
+      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; protégé, il resterait ouvert."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Redirection de ports {name} mode",
+        "name": "Accès à {name}",
         "state": {
           "closed": "Fermée",
           "open": "Ouverte",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Redirection de ports {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "Impossible de modifier {name} : {error}"
+    },
+    "login_rejected": {
+      "message": "La modification n'a pas été faite : le pare-feu a refusé la connexion de Home Assistant. Si le mot de passe a été changé, saisissez le nouveau sous Paramètres > Appareils et services > Sophos Firewall."
     },
     "write_not_allowed": {
       "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "Retirer {network} laisserait la règle {name} sans réseau source et l'ouvrirait à « Any », donc rien n'a été modifié."
+    },
+    "typed_names_removed": {
+      "message": "{action} n'accepte plus les noms saisis (rule, network) ; rien n'a été modifié. Modifiez l'automatisation ou le script : choisissez l'interrupteur de la règle (rule_entity) et les appareils hôte MAC (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} n'est pas un interrupteur de règle de pare-feu de {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} n'est fermé qu'en partie : {done} des {total} règles sont désactivées maintenant. Non modifiées : {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} n'est ouvert qu'en partie : {done} des {total} règles sont activées maintenant. Non modifiées : {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "L'interrupteur de la redirection de ports de {name} est désactivé. Activez-le pour utiliser ceci."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} est une redirection de ports protégée. Activez Protégée dans l'action pour la modifier."
     },
-    "port_forward_unknown": {
-      "message": "Aucune règle de redirection ni de loopback ne traduit vers {name}. Vérifiez le nom ou activez la source Redirections de ports."
-    },
     "port_forward_protected_timed": {
       "message": "{name} est une redirection de ports protégée. Elle ne s'ouvre et ne se ferme que jusqu'au prochain changement, pas pour un moment."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} n'est pas une redirection de ports de {title}. Choisissez l'interrupteur du serveur ou l'un de ses capteurs sur l'appareil Ports."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title} : l'abonnement {name} a expiré",
       "description": "Le Sophos Firewall à {host} indique que l'abonnement {name} a expiré. Le pare-feu ne reçoit plus de mises à jour pour ce module et peut ne plus protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique que l'abonnement est de nouveau actif.\n\nSi vous avez résilié l'abonnement volontairement, ignorez ce message."
     },
-    "deprecated_typed_fields": {
-      "title": "{title} : noms saisis dans une automatisation",
-      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."
+    "typed_names_removed": {
+      "title": "Une automatisation ou un script s'arrête : {title}",
+      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis ne sont plus acceptés, l'action ne modifie donc rien sur le pare-feu.\n\nModifiez l'automatisation : retirez `rule` et `network`, choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Les hôtes IP, groupes d'hôtes IP et hôtes FQDN ne peuvent pas être choisis pour le moment. Ignorez ensuite ce message ; il disparaît aussi après un redémarrage."
     },
     "certificate_pinned": {
       "title": "{title} : certificat mémorisé",
@@ -1281,17 +1294,9 @@
           "name": "Pare-feu",
           "description": "L'entrée du Sophos Firewall."
         },
-        "rule": {
-          "name": "Règle de pare-feu",
-          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
-        },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
-        },
-        "network": {
-          "name": "Objet hôte",
-          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
+          "description": "L'interrupteur de la règle de pare-feu."
         },
         "network_device": {
           "name": "Appareils hôte MAC",
@@ -1307,17 +1312,9 @@
           "name": "Pare-feu",
           "description": "L'entrée du Sophos Firewall."
         },
-        "rule": {
-          "name": "Règle de pare-feu",
-          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
-        },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
-        },
-        "network": {
-          "name": "Objet hôte",
-          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
+          "description": "L'interrupteur de la règle de pare-feu."
         },
         "network_device": {
           "name": "Appareils hôte MAC",
@@ -1383,9 +1380,9 @@
           "name": "Pare-feu",
           "description": "L'entrée du Sophos Firewall."
         },
-        "server": {
-          "name": "Serveur",
-          "description": "Le serveur tel que l'interrupteur de la redirection le nomme : l'objet hôte vers lequel les règles redirigent."
+        "port_forward": {
+          "name": "Redirection de ports",
+          "description": "L'interrupteur du serveur ou, pour un serveur protégé, l'un de ses capteurs sur l'appareil Ports."
         },
         "open": {
           "name": "Ouverte",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Redirections de ports"
+      "name": "Ports"
     }
   }
 }

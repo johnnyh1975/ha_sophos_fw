@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
               "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu; tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu, na urządzeniu „Porty”. Z opcją Zezwalaj na zmiany każdy serwer dostaje przełącznik. Aby chronić serwer, zanim pojawi się jego przełącznik, na przykład zdalny dostęp do samego Home Assistant: zapisz z włączoną tą opcją i wyłączoną opcją Zezwalaj na zmiany, potem zaznacz serwer w Zezwalaj na zmiany > Chronione przekierowania portów. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
-      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port."
+      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; chronione zostałoby otwarte."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Przekierowanie portów {name} tryb",
+        "name": "Dostęp do {name}",
         "state": {
           "closed": "Zamknięte",
           "open": "Otwarte",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Przekierowanie portów {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "Nie udało się zmienić {name}: {error}"
+    },
+    "login_rejected": {
+      "message": "Zmiana nie została wykonana: zapora odrzuciła logowanie Home Assistanta. Jeśli hasło zostało zmienione, wprowadź nowe w Ustawienia > Urządzenia i usługi > Sophos Firewall."
     },
     "write_not_allowed": {
       "message": "Nie udało się zmienić {name}: konto używane przez Home Assistant nie ma do tego uprawnień. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "Usunięcie {network} zostawiłoby regułę {name} bez sieci źródłowych i otworzyło ją na „Any”, więc nic nie zmieniono."
+    },
+    "typed_names_removed": {
+      "message": "{action} nie przyjmuje już wpisanych nazw (rule, network); nic nie zostało zmienione. Zmień automatyzację lub skrypt: wybierz przełącznik reguły (rule_entity) i urządzenia hostów MAC (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} nie jest przełącznikiem reguły zapory we wpisie {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} jest zamknięty tylko częściowo: {done} z {total} reguł jest teraz wyłączonych. Bez zmian: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} jest otwarty tylko częściowo: {done} z {total} reguł jest teraz włączonych. Bez zmian: {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "Przełącznik przekierowania portów dla {name} jest wyłączony. Włącz go, aby z tego korzystać."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} to chronione przekierowanie portów. Włącz Chronione w akcji, aby je zmienić."
     },
-    "port_forward_unknown": {
-      "message": "Żadna reguła przekierowania ani loopback nie tłumaczy na {name}. Sprawdź nazwę lub włącz źródło Przekierowania portów."
-    },
     "port_forward_protected_timed": {
       "message": "{name} to chronione przekierowanie portów. Otwiera się i zamyka tylko do następnej zmiany, nie na jakiś czas."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} nie jest przekierowaniem portów {title}. Wybierz przełącznik serwera lub jeden z jego czujników na urządzeniu Porty."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title}: subskrypcja {name} wygasła",
       "description": "Zapora Sophos Firewall pod adresem {host} zgłasza, że subskrypcja {name} wygasła. Zapora nie otrzymuje już aktualizacji dla tego modułu i może już nim nie chronić.\n\nOdnów ją u partnera Sophos, a następnie zsynchronizuj licencje na zaporze w **Administration > Licensing**. Ten komunikat zniknie, gdy zapora ponownie zgłosi subskrypcję jako aktywną.\n\nJeśli celowo zrezygnowano z subskrypcji, zignoruj ten komunikat."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: wpisane nazwy w automatyzacji",
-      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy są przestarzałe i zostaną usunięte w następnym wydaniu.\n\nZmień automatyzację: wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Potem zignoruj tę wiadomość. Raz zignorowana pozostaje ukryta, nawet jeśli znów zostanie uruchomione wywołanie z wpisanymi nazwami; po każdym uruchomieniu dziennik wymienia każdą akcję, która nadal używa wpisanych nazw."
+    "typed_names_removed": {
+      "title": "Automatyzacja lub skrypt się zatrzymuje: {title}",
+      "description": "Automatyzacja lub skrypt uruchamia **{action}** z wpisaną „Regułą zapory” lub „Obiektem hosta”. Wpisane nazwy nie są już przyjmowane, więc akcja niczego nie zmienia na zaporze.\n\nZmień automatyzację: usuń `rule` i `network`, wybierz regułę w „Przełącznik reguły zapory”, a urządzenia w „Urządzenia hostów MAC”. Hostów IP, grup hostów IP i hostów FQDN na razie nie można wybrać. Potem zignoruj tę wiadomość; zniknie też po ponownym uruchomieniu."
     },
     "certificate_pinned": {
       "title": "{title}: certyfikat zapamiętany",
@@ -1281,17 +1294,9 @@
           "name": "Zapora",
           "description": "Wpis Sophos Firewall."
         },
-        "rule": {
-          "name": "Reguła zapory",
-          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
-        },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
-        },
-        "network": {
-          "name": "Obiekt hosta",
-          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
+          "description": "Przełącznik reguły zapory."
         },
         "network_device": {
           "name": "Urządzenia hostów MAC",
@@ -1307,17 +1312,9 @@
           "name": "Zapora",
           "description": "Wpis Sophos Firewall."
         },
-        "rule": {
-          "name": "Reguła zapory",
-          "description": "Przestarzałe: wybierz zamiast tego przełącznik reguły. Nazwa reguły zapory; akceptowana do następnego wydania."
-        },
         "rule_entity": {
           "name": "Przełącznik reguły zapory",
-          "description": "Wybierz regułę po jej przełączniku zamiast wpisywać nazwę."
-        },
-        "network": {
-          "name": "Obiekt hosta",
-          "description": "Przestarzałe: wybierz zamiast tego urządzenia hostów MAC. Nazwa jednego obiektu hosta, jak na zaporze; akceptowana do następnego wydania."
+          "description": "Przełącznik reguły zapory."
         },
         "network_device": {
           "name": "Urządzenia hostów MAC",
@@ -1383,9 +1380,9 @@
           "name": "Zapora",
           "description": "Wpis Sophos Firewall."
         },
-        "server": {
-          "name": "Serwer",
-          "description": "Serwer tak, jak nazywa go przełącznik przekierowania: obiekt hosta, do którego przekierowują reguły."
+        "port_forward": {
+          "name": "Przekierowanie portów",
+          "description": "Przełącznik serwera lub, dla chronionego serwera, jeden z jego czujników na urządzeniu Porty."
         },
         "open": {
           "name": "Otwarte",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Przekierowania portów"
+      "name": "Porty"
     }
   }
 }

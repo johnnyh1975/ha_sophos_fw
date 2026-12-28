@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Enabled/disabled state of every firewall rule.",
               "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
               "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
-              "poll_xml_nat_rules": "Servers and services that the NAT rules forward to, usually what is open to the internet; read-only, on a device \"Port forwards\". One more XML request per cycle."
+              "poll_xml_nat_rules": "Servers and services that the NAT rules forward to, usually what is open to the internet, on a device \"Ports\". With Allow changes, each server gets a switch. To protect a server before its switch appears, for example Home Assistant's own remote access: save with this on and Allow changes off, then tick the server under Allow changes > Protected port forwards. One more XML request per cycle."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "The firewall denies API access. Enable the XML API and allow this Home Assistant's IP address in the firewall's API configuration.",
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
       "certificate_not_trusted": "Home Assistant does not trust the firewall's certificate. With the firewall's own self-signed certificate, turn off \"Verify TLS certificate\".",
-      "cannot_connect": "Cannot reach the firewall. Check host and port."
+      "cannot_connect": "Cannot reach the firewall. Check host and port.",
+      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; protected, it would stay open."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Port forward {name} mode",
+        "name": "{name} access",
         "state": {
           "closed": "Closed",
           "open": "Open",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Port forward {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "Could not change {name}: {error}"
+    },
+    "login_rejected": {
+      "message": "The change was not made: the firewall rejected the login of Home Assistant. If its password was changed, enter the new one under Settings > Devices & services > Sophos Firewall."
     },
     "write_not_allowed": {
       "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "Removing {network} would leave rule {name} without source networks and open it to \"Any\", so nothing was changed."
+    },
+    "typed_names_removed": {
+      "message": "{action} no longer takes typed names (rule, network), so nothing was changed. Edit the automation or script: pick the rule's switch (rule_entity) and the MAC host devices (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is not a firewall rule switch of {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "The firewall did not answer in time. The backup may be running all the same: check where your backups go before you start another one."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} is only partly closed: {done} of the {total} rules are off now. Not changed: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} is only partly opened: {done} of the {total} rules are on now. Not changed: {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "The port forward switch of {name} is disabled. Enable it to use this."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} is a protected port forward. Turn on Protected in the action to change it."
     },
-    "port_forward_unknown": {
-      "message": "No forward or loopback rule translates to {name}. Check the name, or turn on the Port forwards source."
-    },
     "port_forward_protected_timed": {
       "message": "{name} is a protected port forward. It opens and closes only until changed again, not for a while."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} is not a port forward of {title}. Pick the server's switch, or one of its sensors on the Ports device."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title}: {name} subscription has expired",
       "description": "The Sophos Firewall at {host} reports the {name} subscription as expired. The firewall no longer gets updates for this module and may no longer protect with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the subscription active again.\n\nIf you dropped the subscription on purpose, ignore this message."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: typed names in an automation",
-      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."
+    "typed_names_removed": {
+      "title": "An automation or script stopped: {title}",
+      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are no longer accepted, so the action changes nothing on the firewall.\n\nEdit the automation: remove `rule` and `network`, pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". IP hosts, IP host groups and FQDN hosts can't be picked at the moment. Then ignore this message; it is also gone after a restart."
     },
     "certificate_pinned": {
       "title": "{title}: certificate remembered",
@@ -1281,17 +1294,9 @@
           "name": "Firewall",
           "description": "The Sophos Firewall entry."
         },
-        "rule": {
-          "name": "Firewall rule",
-          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
-        },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name."
-        },
-        "network": {
-          "name": "Host object",
-          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
+          "description": "The switch of the firewall rule."
         },
         "network_device": {
           "name": "MAC host devices",
@@ -1307,17 +1312,9 @@
           "name": "Firewall",
           "description": "The Sophos Firewall entry."
         },
-        "rule": {
-          "name": "Firewall rule",
-          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
-        },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name."
-        },
-        "network": {
-          "name": "Host object",
-          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
+          "description": "The switch of the firewall rule."
         },
         "network_device": {
           "name": "MAC host devices",
@@ -1383,9 +1380,9 @@
           "name": "Firewall",
           "description": "The Sophos Firewall entry."
         },
-        "server": {
-          "name": "Server",
-          "description": "The server as the port forward switch names it: the host object the rules forward to."
+        "port_forward": {
+          "name": "Port forward",
+          "description": "The server's switch, or for a protected server one of its sensors on the Ports device."
         },
         "open": {
           "name": "Open",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Port forwards"
+      "name": "Ports"
     }
   }
 }

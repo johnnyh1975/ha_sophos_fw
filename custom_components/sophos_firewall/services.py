@@ -18,7 +18,7 @@ import inspect
 import ipaddress
 import logging
 import re
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from datetime import timedelta
 from typing import Any, NoReturn
 
@@ -43,15 +43,20 @@ from .changes import (
 )
 from .const import CONF_PROTECTED_FORWARDS, CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS, EP_NAT_RULES
 from .entity import async_require_admin, build_unique_id
-from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
+from .issues import ISSUE_TYPED_NAMES_REMOVED, async_raise_issue, typed_names_removed
 from .mac_hosts import mac_host_name
+from .models import NatRule
 from .nat import forwarded_servers, write_order
 from .rights import WriteFunction, may_change
-from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
+from .sophos_client import (
+    SophosAuthError,
+    SophosClient,
+    SophosError,
+    SophosNotFoundError,
+    SophosWriteError,
+)
 
 _LOGGER = logging.getLogger(__name__)
-#: hass.data key: (entry id, action) pairs whose typed-names warning was logged.
-_TYPED_FIELDS_LOGGED = f"{DOMAIN}_typed_fields_logged"
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_URL_GROUP = "url_group"
@@ -77,7 +82,7 @@ SERVICE_CREATE_MAC_HOST = "create_mac_host"
 SERVICE_CREATE_MAC_HOST_FROM_DEVICE = "create_mac_host_from_device"
 SERVICE_SET_INTERNET_ACCESS = "set_internet_access"
 SERVICE_SET_PORT_FORWARD = "set_port_forward"
-ATTR_SERVER = "server"
+ATTR_PORT_FORWARD = "port_forward"
 ATTR_OPEN = "open"
 ATTR_PROTECTED = "protected"
 ATTR_ALLOWED = "allowed"
@@ -161,25 +166,30 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
-# The rule and the host objects can be typed (rule, network) or picked (a
-# rule switch, MAC host devices); each call names exactly one of each pair.
-# Several devices go into one write (#165). The typed fields are deprecated
-# (#165): one more release for existing automations, then removed.
-RULE_SCHEMA = vol.All(
-    vol.Schema(
-        {
-            **_ENTRY,
-            vol.Exclusive(ATTR_RULE, "rule"): cv.string,
-            vol.Exclusive(ATTR_RULE_ENTITY, "rule"): cv.entity_id,
-            vol.Exclusive(ATTR_NETWORK, "network"): cv.string,
-            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): vol.All(
-                cv.ensure_list, [cv.string], vol.Length(min=1)
-            ),
-        }
-    ),
-    cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
-    cv.has_at_least_one_key(ATTR_NETWORK, ATTR_NETWORK_DEVICE),
+# The rule and the host objects are picked: a rule switch and MAC host
+# devices, all in one write (#165). 1.5.0 still took a typed rule or host
+# name; a call with one gets past the schema only to be refused with a
+# message that says what to change (_refuse_typed_names).
+_PICKED_RULE_SCHEMA = vol.Schema(
+    {
+        **_ENTRY,
+        vol.Required(ATTR_RULE_ENTITY): cv.entity_id,
+        vol.Required(ATTR_NETWORK_DEVICE): vol.All(
+            cv.ensure_list, [cv.string], vol.Length(min=1)
+        ),
+    }
 )
+_TYPED_NAMES = (ATTR_RULE, ATTR_NETWORK)
+_TYPED_RULE_SCHEMA = vol.Schema(_ENTRY, extra=vol.ALLOW_EXTRA)
+
+
+def _rule_schema(data: dict[str, Any]) -> dict[str, Any]:
+    typed = any(field in data for field in _TYPED_NAMES)
+    checked: dict[str, Any] = (_TYPED_RULE_SCHEMA if typed else _PICKED_RULE_SCHEMA)(data)
+    return checked
+
+
+RULE_SCHEMA = vol.All(dict, _rule_schema)
 
 
 # The MAC is typed, or taken from a picked device of any integration (#52).
@@ -208,12 +218,13 @@ SET_INTERNET_ACCESS_SCHEMA = vol.Schema(
     )
 )
 
-# Port forwards (#67): a server by its host object's name, as the switch
-# shows it. "protected" must be given for a server on the protected list.
+# Port forwards (#67): the server is picked, by its switch or, for a protected
+# server, one of its sensors, not typed (#287 review, as for the rule actions,
+# #284). "protected" must be given for a server on the protected list.
 SET_PORT_FORWARD_SCHEMA = vol.Schema(
     {
         **_ENTRY,
-        vol.Required(ATTR_SERVER): cv.string,
+        vol.Required(ATTR_PORT_FORWARD): cv.entity_id,
         vol.Required(ATTR_OPEN): cv.boolean,
         vol.Optional(ATTR_DURATION): _duration,
         vol.Optional(ATTR_PROTECTED, default=False): cv.boolean,
@@ -298,6 +309,8 @@ def _raise(
     }.get(code or "", "write_failed")
     if isinstance(err, SophosNotFoundError):
         key = "group_not_found"
+    if isinstance(err, SophosAuthError):
+        key = "login_rejected"
     if code == "502" and host_name is not None:
         key, name = "host_name_taken", host_name
     raise HomeAssistantError(
@@ -362,18 +375,11 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
 async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
     entry = _entry(hass, call)
     client: SophosClient = entry.runtime_data.xml.client
-    if ATTR_RULE in call.data or ATTR_NETWORK in call.data:
-        _deprecated_typed_fields(hass, entry, call)
-    if ATTR_RULE_ENTITY in call.data:
-        rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
-    else:
-        rule = call.data[ATTR_RULE].strip()
-    if ATTR_NETWORK_DEVICE in call.data:
-        # Every device is checked before anything is written: one that is
-        # not a MAC host of this entry refuses the whole call (#165).
-        networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
-    else:
-        networks = [call.data[ATTR_NETWORK].strip()]
+    _refuse_typed_names(hass, entry, call)
+    rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
+    # Every device is checked before anything is written: one that is
+    # not a MAC host of this entry refuses the whole call (#165).
+    networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
     try:
         per_network = await client.set_rule_source(rule, networks, present)
     except SophosError as err:
@@ -387,24 +393,21 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
     return {"changed": any(per_network.values()), "networks": result}
 
 
-def _deprecated_typed_fields(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
-    """Typed rule and host names still work for one release (#165).
+def _refuse_typed_names(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
+    """Typed rule and host names went with 1.6.0 (#165).
 
-    A warning repair issue per action, and one log line per action and
-    entry after each start: an automation running every few minutes would
-    otherwise fill the log, and an ignored issue stays hidden (#173 review).
+    An automation from before stops here, with nothing written. The repair
+    issue tells about it where someone looks who doesn't read the log.
     """
-    kind = deprecated_typed_fields(call.service)
-    async_raise_issue(hass, entry, kind, text=ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
-    logged: set[tuple[str, str]] = hass.data.setdefault(_TYPED_FIELDS_LOGGED, set())
-    if (entry.entry_id, call.service) in logged:
+    if not any(field in call.data for field in _TYPED_NAMES):
         return
-    logged.add((entry.entry_id, call.service))
-    _LOGGER.warning(
-        "%s.%s with a typed %s is deprecated; pick the rule switch and MAC host "
-        "devices instead (#165). Logged once per start",
-        DOMAIN, call.service,
-        " and ".join(f'"{f}"' for f in (ATTR_RULE, ATTR_NETWORK) if f in call.data),
+    async_raise_issue(
+        hass, entry, typed_names_removed(call.service),
+        text=ISSUE_TYPED_NAMES_REMOVED, action=call.service,
+    )
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="typed_names_removed",
+        translation_placeholders={"action": f"{DOMAIN}.{call.service}"},
     )
 
 
@@ -559,7 +562,7 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
     means it stays as it is until somebody decides otherwise.
     """
     entry = _entry(hass, call)
-    server: str = call.data[ATTR_SERVER]
+    server = _picked_server(hass, entry, call.data[ATTR_PORT_FORWARD])
     is_open: bool = call.data[ATTR_OPEN]
     duration: timedelta | None = call.data.get(ATTR_DURATION)
     if not may_change(entry, WriteFunction.RULES):
@@ -580,25 +583,22 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
     if not protected and (switch := entry.runtime_data.port_forwards.get(server)) is not None:
         await switch.async_set_open(is_open, duration, call.context)
         return None
-    xml = entry.runtime_data.xml
-    item = next(
-        (s for s in forwarded_servers((xml.data.nat_rules or {}).values()).values() if s.server == server),
-        None,
-    )
-    if item is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="port_forward_unknown",
-            translation_placeholders={"name": server},
-        )
     if duration is not None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="port_forward_protected_timed",
             translation_placeholders={"name": server},
         )
-    try:
-        written = await xml.client.set_nat_rules_status(
-            write_order(item.rules, opening=is_open), is_open
+    xml = entry.runtime_data.xml
+
+    def pick(rules: Mapping[str, NatRule]) -> list[str]:
+        """The server's rules as read inside the write (#286 review)."""
+        item = next(
+            (s for s in forwarded_servers(rules.values()).values() if s.server == server), None
         )
+        return write_order(item.rules, opening=is_open) if item is not None else []
+
+    try:
+        written = await xml.client.set_nat_rules_status(pick, is_open)
     except SophosError as err:
         _raise(err, server)
     if written:
@@ -608,6 +608,28 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
         )
     xml.async_schedule_refresh_endpoints(EP_NAT_RULES)
     return None
+
+
+def _picked_server(hass: HomeAssistant, entry: ConfigEntry, entity_id: str) -> str:
+    """The server behind a port-forward switch or sensor of this entry.
+
+    Taken from the unique_id: "<entry>_natsrv_<server>" for the switch,
+    "<entry>_natfwd_<length>:<server>_<service>" for a sensor (nat.py), so
+    the server's exact name is used, whatever the entity is called.
+    """
+    entity = er.async_get(hass).async_get(entity_id)
+    unique_id = entity.unique_id if entity is not None and entity.platform == DOMAIN else ""
+    switch, sensor = build_unique_id(entry, "natsrv_"), build_unique_id(entry, "natfwd_")
+    if unique_id.startswith(switch):
+        return unique_id.removeprefix(switch)
+    if unique_id.startswith(sensor):
+        length, _, rest = unique_id.removeprefix(sensor).partition(":")
+        if length.isdigit():
+            return rest[:int(length)]
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="not_a_port_forward",
+        translation_placeholders={"entity_id": entity_id, "title": entry.title},
+    )
 
 
 def async_setup_services(hass: HomeAssistant) -> None:

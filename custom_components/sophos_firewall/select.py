@@ -188,7 +188,7 @@ class SophosPortForwardModeSelect(PortForwardFollower, SelectEntity):
     @property
     def suggested_object_id(self) -> str:
         """The device name ("Port forwards") is prepended by Home Assistant."""
-        return f"{self._server} mode"
+        return f"{self._server} access"
 
     @property
     def current_option(self) -> str | None:

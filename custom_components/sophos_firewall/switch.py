@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -64,6 +64,7 @@ from .port_forwards import forward_items, port_forwards_device_info
 from .models import (
     FirewallRule,
     MacHost,
+    NatRule,
     SnmpData,
     VpnTunnel,
     WebFilterPolicy,
@@ -80,6 +81,7 @@ from .parental import (
 from .rights import WriteFunction, may_change
 from .sophos_client import (
     SophosAPIError,
+    SophosAuthError,
     SophosClient,
     SophosError,
     SophosPermissionError,
@@ -232,6 +234,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
     # The kind of change in the logbook event (R13).
     _change_kind: str
+    # Messages for a write of several records that went through only in part
+    # (off, on); None where a write is one record.
+    _partial_keys: tuple[str, str] | None = None
     # Means something only while a write is pending.
     _unrecorded_attributes = frozenset({"pending"})
 
@@ -325,12 +330,21 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 # "None" that read is refused; asking for read-only here would
                 # only lead to the next refusal.
                 area = exc.write_area
+            key = "write_failed" if area is None else "write_not_allowed"
+            if isinstance(exc, SophosAuthError):
+                key = "login_rejected"
+            placeholders = {"name": self._object_name, "error": str(exc), "area": area or ""}
+            if self._partial_keys and (partial := exc.partial) is not None and partial.changed:
+                # Say what state it is in, not only that it failed (#286 review).
+                key = self._partial_keys[on]
+                placeholders |= {
+                    "done": str(len(partial.changed)),
+                    "total": str(len(partial.changed) + len(partial.unchanged)),
+                    "refused": ", ".join(partial.unchanged),
+                }
             raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="write_failed" if area is None else "write_not_allowed",
-                translation_placeholders={
-                    "name": self._object_name, "error": str(exc), "area": area or "",
-                },
+                translation_domain=DOMAIN, translation_key=key,
+                translation_placeholders=placeholders,
             ) from exc
 
     async def _write_queued(self) -> None:
@@ -878,6 +892,7 @@ class SophosPortForwardSwitch(_TimedSwitch):
 
     _attr_translation_key = "port_forward"
     _change_kind = KIND_PORT_FORWARD
+    _partial_keys = ("port_forward_partly_closed", "port_forward_partly_opened")
     _revert_words = ("open", "close")
     _unrecorded_attributes = _TimedSwitch._unrecorded_attributes | {"rules"}
 
@@ -913,26 +928,46 @@ class SophosPortForwardSwitch(_TimedSwitch):
         return item.is_open if item else None
 
     async def _write(self, on: bool) -> bool:
-        item = self._item()
-        if item is None:
-            raise SophosAPIError(f"No forward or loopback rule translates to {self._server!r}")
-        if on:
-            known = {rule.name for rule in item.rules}
-            chosen = [r for r in item.rules if r.name in self._closed] if (
-                self._closed and set(self._closed) <= known
-            ) else list(item.rules)
-            written = await self._client.set_nat_rules_status(
-                write_order(chosen, opening=True), True, slot_held=True
+        server, closed = self._server, frozenset(self._closed)
+
+        def pick(rules: Mapping[str, NatRule]) -> list[str]:
+            """The rules to write, from the read inside the request slot, so
+            a rule that points elsewhere by now, or is new or gone, is seen
+            (review of #286)."""
+            item = next(
+                (s for s in forwarded_servers(rules.values()).values() if s.server == server), None
             )
-            self._closed = ()
-        else:
-            written = await self._client.set_nat_rules_status(
-                write_order(item.rules, opening=False), False, slot_held=True
-            )
-            # Only what this write changed: a rule that was off already
-            # stays off when the server is opened again.
-            self._closed = tuple(written) or self._closed
+            if item is None:
+                return []  # nothing translates to the server any more
+            if not on:
+                return write_order(item.rules, opening=False)
+            chosen = [rule for rule in item.rules if rule.name in closed]
+            if not chosen:
+                if item.is_open:
+                    # Open already and nothing remembered: a rule that is
+                    # off stays off; it may be off on purpose (review of #286).
+                    return []
+                chosen = list(item.rules)
+            return write_order(chosen, opening=True)
+
+        try:
+            written = await self._client.set_nat_rules_status(pick, on, slot_held=True)
+        except SophosError as err:
+            if err.partial is not None:
+                self._track(on, err.partial.changed)
+            raise
+        self._track(on, written)
         return bool(written)
+
+    def _track(self, on: bool, changed: Sequence[str]) -> None:
+        """Keep what Home Assistant closed in step with what really changed,
+        also when only part of a write went through (review of #286):
+        closing adds the rules it disabled, opening takes out those it
+        enabled."""
+        if on:
+            self._closed = tuple(name for name in self._closed if name not in changed)
+        else:
+            self._closed = tuple(dict.fromkeys((*self._closed, *changed)))
 
     async def async_set_open(
         self, on: bool, duration: timedelta | None, context: Context | None
@@ -942,23 +977,18 @@ class SophosPortForwardSwitch(_TimedSwitch):
         await self._change(on, duration, context)
 
     @callback
-    def async_write_ha_state(self) -> None:
-        super().async_write_ha_state()
-        # The select and the "Closes at" sensor show this switch's timer.
-        async_dispatcher_send(
-            self.hass, port_forward_signal(self.coordinator.config_entry, self._server)
-        )
-
-    @callback
     def _handle_coordinator_update(self) -> None:
         super()._handle_coordinator_update()
         if self._closed and not self._pending and self._written_at is None:
-            # Re-read since the write: forget the remembered rules once one
-            # of them is gone or enabled, as it no longer says what Home
-            # Assistant closed (johnnyh1975, #67).
+            # Re-read since the write: a remembered rule that is gone, enabled
+            # or points elsewhere by now was not closed by Home Assistant any
+            # more (johnnyh1975, #67). The others still were.
             rules = {rule.name: rule for rule in (self._item() or ForwardedServer("", ())).rules}
-            if any(name not in rules or rules[name].enabled for name in self._closed):
-                self._closed = ()
+            still = tuple(
+                name for name in self._closed if name in rules and not rules[name].enabled
+            )
+            if still != self._closed:
+                self._closed = still
                 self.async_write_ha_state()
 
     @property

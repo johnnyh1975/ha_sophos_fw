@@ -10,9 +10,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import CONF_PROTECTED_FORWARDS, DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
@@ -83,8 +84,11 @@ class PortForwardFollower(SophosEntity[SophosXmlCoordinator]):
     """An entity that shows the port-forward switch of its server (#67).
 
     The switch holds the state and the timer (switch.py); this entity reads
-    them and is written again whenever the switch is.
+    them and is written again whenever the switch's state or attributes
+    change, as the children's select follows theirs (select.py).
     """
+
+    _unsub_switch: CALLBACK_TYPE | None = None
 
     def __init__(self, coordinator: SophosXmlCoordinator, prefix: str, item: ForwardedServer) -> None:
         super().__init__(coordinator, f"{prefix}{item.server}", EP_NAT_RULES)
@@ -107,5 +111,28 @@ class PortForwardFollower(SophosEntity[SophosXmlCoordinator]):
         await super().async_added_to_hass()
         self.async_on_remove(async_dispatcher_connect(
             self.hass, port_forward_signal(self.coordinator.config_entry, self._server),
-            self.async_write_ha_state,
+            self._follow_switch,
         ))
+        self.async_on_remove(self._stop_following)
+        self._follow_switch()
+
+    @callback
+    def _follow_switch(self) -> None:
+        """Follow the switch; it may be added after this entity."""
+        if (switch := self._switch()) is None:
+            return
+        self._stop_following()
+        self._unsub_switch = async_track_state_change_event(
+            self.hass, [switch.entity_id], self._switch_changed
+        )
+        self.async_write_ha_state()
+
+    @callback
+    def _switch_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self.async_write_ha_state()
+
+    @callback
+    def _stop_following(self) -> None:
+        if self._unsub_switch is not None:
+            self._unsub_switch()
+            self._unsub_switch = None

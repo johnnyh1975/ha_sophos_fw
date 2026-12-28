@@ -511,7 +511,7 @@
               "poll_xml_fw_rules": "Estado ativado/desativado de cada regra da firewall.",
               "poll_xml_webfilter": "Ação predefinida (permitir/negar) de cada política do filtro web.",
               "poll_xml_mac_hosts": "Cada objeto host MAC da firewall torna-se um dispositivo próprio, associado a um dispositivo de outra integração com o mesmo MAC (p. ex. UniFi, Shelly). Mais um pedido XML por ciclo.",
-              "poll_xml_nat_rules": "Servidores e serviços para os quais as regras NAT reencaminham, normalmente o que está aberto para a Internet; só leitura, num dispositivo «Reencaminhamentos de portas». Mais um pedido XML por ciclo."
+              "poll_xml_nat_rules": "Servidores e serviços para os quais as regras NAT reencaminham, normalmente o que está aberto para a Internet, num dispositivo «Portas». Com Permitir alterações, cada servidor recebe um interruptor. Para proteger um servidor antes de aparecer o seu interruptor, por exemplo o acesso remoto ao próprio Home Assistant: guarde com esta opção ligada e Permitir alterações desligado, depois marque o servidor em Permitir alterações > Reencaminhamentos de portas protegidos. Mais um pedido XML por ciclo."
             }
           },
           "vpn_wireless": {
@@ -722,7 +722,8 @@
       "api_access_denied": "A firewall nega o acesso à API. Ative a XML API e permita o endereço IP deste Home Assistant na configuração da API da firewall.",
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
       "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
-      "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta."
+      "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta.",
+      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; protegido, ficaria aberto."
     },
     "progress": {
       "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."
@@ -777,7 +778,7 @@
         }
       },
       "port_forward_mode": {
-        "name": "Reencaminhamento de portas {name} modo",
+        "name": "Acesso a {name}",
         "state": {
           "closed": "Fechado",
           "open": "Aberto",
@@ -982,7 +983,7 @@
         }
       },
       "port_forward": {
-        "name": "Reencaminhamento de portas {name}"
+        "name": "{name}"
       }
     }
   },
@@ -1004,6 +1005,9 @@
     },
     "write_failed": {
       "message": "Não foi possível alterar {name}: {error}"
+    },
+    "login_rejected": {
+      "message": "A alteração não foi feita: a firewall rejeitou o início de sessão do Home Assistant. Se a palavra-passe foi alterada, introduza a nova em Definições > Dispositivos e serviços > Sophos Firewall."
     },
     "write_not_allowed": {
       "message": "Não foi possível alterar {name}: a conta usada pelo Home Assistant não tem permissão. Na firewall, abra Profiles > Device access, edite o perfil desta conta e coloque {area} (nome em inglês) em Read-write."
@@ -1043,6 +1047,9 @@
     },
     "last_source": {
       "message": "Remover {network} deixaria a regra {name} sem redes de origem e abri-la-ia a «Any», por isso nada foi alterado."
+    },
+    "typed_names_removed": {
+      "message": "{action} já não aceita nomes escritos (rule, network); nada foi alterado. Edite a automação ou o script: escolha o interruptor da regra (rule_entity) e os dispositivos de host MAC (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} não é um interruptor de regra da firewall de {title}."
@@ -1089,6 +1096,12 @@
     "backup_unconfirmed": {
       "message": "A firewall não respondeu a tempo. A cópia pode estar em curso na mesma: verifique o destino das suas cópias antes de iniciar outra."
     },
+    "port_forward_partly_closed": {
+      "message": "{name} só está fechado em parte: {done} das {total} regras estão desligadas agora. Sem alteração: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} só está aberto em parte: {done} das {total} regras estão ligadas agora. Sem alteração: {refused}."
+    },
     "port_forward_switch_missing": {
       "message": "O interruptor do reencaminhamento de portas de {name} está desativado. Ative-o para usar isto."
     },
@@ -1098,11 +1111,11 @@
     "port_forward_protected": {
       "message": "{name} é um reencaminhamento de portas protegido. Ligue Protegido na ação para o alterar."
     },
-    "port_forward_unknown": {
-      "message": "Nenhuma regra de reencaminhamento ou de loopback traduz para {name}. Verifique o nome ou ligue a fonte Reencaminhamentos de portas."
-    },
     "port_forward_protected_timed": {
       "message": "{name} é um reencaminhamento de portas protegido. Só abre e fecha até à próxima alteração, não durante algum tempo."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} não é um reencaminhamento de portas de {title}. Escolha o interruptor do servidor ou um dos seus sensores no dispositivo Portas."
     }
   },
   "issues": {
@@ -1130,9 +1143,9 @@
       "title": "{title}: a subscrição {name} expirou",
       "description": "A Sophos Firewall em {host} indica que a subscrição {name} expirou. A firewall já não recebe atualizações para este módulo e pode já não proteger com ele.\n\nRenove-a com o seu parceiro Sophos e depois sincronize as licenças na firewall em **Administration > Licensing**. Esta mensagem desaparece quando a firewall indicar a subscrição novamente como ativa.\n\nSe cancelou a subscrição de propósito, ignore esta mensagem."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: nomes escritos numa automação",
-      "description": "Uma automação ou um script executa **{action}** com «Regra da firewall» ou «Objeto host» escritos. Os nomes escritos estão obsoletos e serão removidos na próxima versão.\n\nEdite a automação: escolha a regra em «Interruptor da regra da firewall» e os dispositivos em «Dispositivos de host MAC». Depois ignore esta mensagem. Depois de ignorada, fica oculta mesmo que seja executada de novo uma chamada com nomes escritos; após cada arranque, o registo indica cada ação que ainda usa nomes escritos."
+    "typed_names_removed": {
+      "title": "Uma automação ou um script para: {title}",
+      "description": "Uma automação ou um script executa **{action}** com «Regra da firewall» ou «Objeto host» escritos. Os nomes escritos já não são aceites, por isso a ação não altera nada na firewall.\n\nEdite a automação: retire `rule` e `network`, escolha a regra em «Interruptor da regra da firewall» e os dispositivos em «Dispositivos de host MAC». De momento não é possível escolher hosts IP, grupos de hosts IP nem hosts FQDN. Depois ignore esta mensagem; também desaparece após um reinício."
     },
     "certificate_pinned": {
       "title": "{title}: certificado memorizado",
@@ -1281,17 +1294,9 @@
           "name": "Firewall",
           "description": "A entrada da Sophos Firewall."
         },
-        "rule": {
-          "name": "Regra da firewall",
-          "description": "Obsoleto: escolha antes o interruptor da regra. Nome da regra da firewall; aceite até à próxima versão."
-        },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
-        },
-        "network": {
-          "name": "Objeto host",
-          "description": "Obsoleto: escolha antes dispositivos de host MAC. Nome de um objeto de host tal como aparece na firewall; aceite até à próxima versão."
+          "description": "O interruptor da regra da firewall."
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
@@ -1307,17 +1312,9 @@
           "name": "Firewall",
           "description": "A entrada da Sophos Firewall."
         },
-        "rule": {
-          "name": "Regra da firewall",
-          "description": "Obsoleto: escolha antes o interruptor da regra. Nome da regra da firewall; aceite até à próxima versão."
-        },
         "rule_entity": {
           "name": "Interruptor da regra da firewall",
-          "description": "Escolha a regra pelo seu interruptor em vez de escrever o nome."
-        },
-        "network": {
-          "name": "Objeto host",
-          "description": "Obsoleto: escolha antes dispositivos de host MAC. Nome de um objeto de host tal como aparece na firewall; aceite até à próxima versão."
+          "description": "O interruptor da regra da firewall."
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
@@ -1383,9 +1380,9 @@
           "name": "Firewall",
           "description": "A entrada da Sophos Firewall."
         },
-        "server": {
-          "name": "Servidor",
-          "description": "O servidor como o interruptor do reencaminhamento o nomeia: o objeto de host para onde as regras reencaminham."
+        "port_forward": {
+          "name": "Reencaminhamento de portas",
+          "description": "O interruptor do servidor ou, para um servidor protegido, um dos seus sensores no dispositivo Portas."
         },
         "open": {
           "name": "Aberto",
@@ -1445,7 +1442,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Reencaminhamentos de portas"
+      "name": "Portas"
     }
   }
 }

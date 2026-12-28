@@ -261,7 +261,7 @@ all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
 - **Diagnostic:** last boot, versions, and on XGS hardware temperatures, fans
   and power supplies.
 - **Port forwards** (with the "Port forwards" source, off by default): a
-  device of its own that shows which servers and services the NAT rules
+  device of its own, *Ports*, that shows which servers and services the NAT rules
   forward to, and how many are open now. With *Allow changes*, a switch per
   server ⚗️ closes and opens its forwards, and a select opens them for a
   while (30 minutes to 24 hours), with a *Closes at* sensor next to it.
@@ -661,12 +661,9 @@ data:
     - 1b2c3d4e5f60718293a4b5c6d7e8f90a   # TV
 ```
 
-Typing the rule name (`rule`) or a host object's name (`network`) still works
-in 1.5.0 but is deprecated: such a call shows a repair notice for its action
-(*Add to rule* or *Remove from rule*). Pick the rule and the devices instead;
-typed names will be removed in the next release. Once you ignore the notice,
-it stays hidden even if a typed call runs again; the log then still names the
-action once after each start.
+Names can't be typed any more. An automation from before 1.6.0 that still has
+`rule` or `network` stops with a message and changes nothing; see the
+[upgrade notes](UPGRADING.md#to-160-from-150).
 
 ### Block a device by its MAC address
 
@@ -889,8 +886,11 @@ A wrong encryption password gets no answer at all and shows up as "is not
 answering" instead.
 
 **"Password rejected" / re-authentication**
-Home Assistant asks for the new password in the *Re-authenticate* dialog. The
-XML queries pause until then; SNMP keeps running.
+Home Assistant asks for the new password in the *Re-authenticate* dialog.
+Until then the integration sends nothing over the XML API, changes included:
+actions and switches stop with a message. The firewall locks an address out
+after several rejected logins (after five on SFOS 22.0.1 MR-1). SNMP keeps
+running.
 
 **"Home Assistant does not trust the firewall's certificate"**
 "Verify TLS certificate" is on, and the firewall presents a certificate Home
