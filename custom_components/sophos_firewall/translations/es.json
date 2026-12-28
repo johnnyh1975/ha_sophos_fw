@@ -1025,6 +1025,9 @@
     "last_source": {
       "message": "Quitar {network} dejaría la regla {name} sin redes de origen y la abriría a «Any», así que no se cambió nada."
     },
+    "typed_names_removed": {
+      "message": "{action} ya no acepta nombres escritos (rule, network); no se ha cambiado nada. Edite la automatización o el script: elija el interruptor de la regla (rule_entity) y los dispositivos de host MAC (network_device)."
+    },
     "not_a_rule_switch": {
       "message": "{entity_id} no es un interruptor de regla del firewall de {title}."
     },
@@ -1096,9 +1099,9 @@
       "title": "{title}: la suscripción {name} ha vencido",
       "description": "El Sophos Firewall en {host} informa de que la suscripción {name} ha vencido. El firewall ya no recibe actualizaciones para este módulo y puede que ya no proteja con él.\n\nRenuévala con tu partner de Sophos y luego sincroniza las licencias en el firewall en **Administration > Licensing**. Este mensaje desaparece cuando el firewall informa de que la suscripción vuelve a estar activa.\n\nSi cancelaste la suscripción a propósito, ignora este mensaje."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: nombres escritos en una automatización",
-      "description": "Una automatización o un script ejecuta **{action}** con «Regla del firewall» u «Objeto host» escritos a mano. Los nombres escritos están obsoletos y se eliminarán en la próxima versión.\n\nEdite la automatización: elija la regla en «Interruptor de regla del firewall» y los dispositivos en «Dispositivos de host MAC». Después ignore este mensaje. Una vez ignorado, permanece oculto aunque se ejecute otra llamada con nombres escritos; tras cada inicio, el registro nombra cada acción que aún usa nombres escritos."
+    "typed_names_removed": {
+      "title": "Una automatización o un script se detiene: {title}",
+      "description": "Una automatización o un script ejecuta **{action}** con «Regla del firewall» u «Objeto host» escritos a mano. Los nombres escritos ya no se aceptan, así que la acción no cambia nada en el firewall.\n\nEdite la automatización: quite `rule` y `network`, elija la regla en «Interruptor de regla del firewall» y los dispositivos en «Dispositivos de host MAC». Por ahora no se pueden elegir hosts IP, grupos de hosts IP ni hosts FQDN. Después ignore este mensaje; también desaparece tras un reinicio."
     },
     "certificate_pinned": {
       "title": "{title}: certificado recordado",
@@ -1247,17 +1250,9 @@
           "name": "Firewall",
           "description": "La entrada del Sophos Firewall."
         },
-        "rule": {
-          "name": "Regla del firewall",
-          "description": "Obsoleto: elija el interruptor de la regla. Nombre de la regla del firewall; se acepta hasta la próxima versión."
-        },
         "rule_entity": {
           "name": "Interruptor de regla del firewall",
-          "description": "Elige la regla por su interruptor en lugar de escribir su nombre."
-        },
-        "network": {
-          "name": "Objeto host",
-          "description": "Obsoleto: elija dispositivos de host MAC. Nombre de un objeto de host tal como aparece en el firewall; se acepta hasta la próxima versión."
+          "description": "El interruptor de la regla del firewall."
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
@@ -1273,17 +1268,9 @@
           "name": "Firewall",
           "description": "La entrada del Sophos Firewall."
         },
-        "rule": {
-          "name": "Regla del firewall",
-          "description": "Obsoleto: elija el interruptor de la regla. Nombre de la regla del firewall; se acepta hasta la próxima versión."
-        },
         "rule_entity": {
           "name": "Interruptor de regla del firewall",
-          "description": "Elige la regla por su interruptor en lugar de escribir su nombre."
-        },
-        "network": {
-          "name": "Objeto host",
-          "description": "Obsoleto: elija dispositivos de host MAC. Nombre de un objeto de host tal como aparece en el firewall; se acepta hasta la próxima versión."
+          "description": "El interruptor de la regla del firewall."
         },
         "network_device": {
           "name": "Dispositivos de host MAC",
