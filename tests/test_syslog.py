@@ -507,9 +507,11 @@ async def test_a_taken_tls_port(
     hass: HomeAssistant, certificate: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Named on the page and at the start; no key file is left behind."""
+    # A port no other test connects to: Linux keeps a used one busy for a minute.
+    port = PORT + 1000
     before = temporary_folders()
     entry = make_entry(
-        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_transport="tls",
+        snmp_enabled=False, syslog_enabled=True, syslog_port=port, syslog_transport="tls",
         syslog_tls=certificate,
     )
     monkeypatch.setattr(config_flow, "own_ipv4", lambda *_: HOST)
@@ -519,12 +521,12 @@ async def test_a_taken_tls_port(
     with socket.socket(socket.AF_INET6 if dual else socket.AF_INET) as other:
         if dual:
             other.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
-        other.bind(("::" if dual else "0.0.0.0", PORT))
+        other.bind(("::" if dual else "0.0.0.0", port))
         other.listen()
         await setup_entry(hass, entry)
         assert entry.runtime_data.syslog is None
         assert issue(hass, "syslog_port_unavailable") is not None
-        page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
+        page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls", syslog_port=port)
         page = dict(await hass.config_entries.options.async_configure(
             page["flow_id"], {"address": HOST}
         ))
