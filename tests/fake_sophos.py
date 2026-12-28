@@ -286,6 +286,10 @@ class FakeSophosApi:
         self.ipsec_actions: list[tuple[str, str]] = []  # (Active|DeActive, name)
         self.set_codes: dict[str, str] = {}     # tag → status code answered to a <Set>
         self.auth_failures_left = 0             # transient auth failures
+        # Records refused one by one in a <Set> of several, by name: the
+        # others are applied (how SFOS answers that is not measured; the
+        # client reads every record back anyway, #286 review).
+        self.reject_records: set[str] = set()
         self.rejected_logins = 0                # SFOS counts them for its lockout (#125)
         self.requests: list[tuple[str, str]] = []  # (operation, tag)
         self.delay = 0.0                        # seconds per request
@@ -447,18 +451,22 @@ class FakeSophosApi:
         if operation == "set":
             elem = request.find(f"Set/{tag}")
             assert elem is not None
+            # One answer per record, also when every record gets the same.
+            set_elem = request.find("Set")
+            assert set_elem is not None
+            records_sent = len(set_elem)
             if not self._may(user, tag, "Read-Write"):
-                return reply(f'{login}<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>' * records_sent)
             if (code := self.set_codes.get(tag)) == "599":  # no right to write, SFOS 22.0.3 (#151)
-                return reply(f'{login}<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="599">Not having privilege to add/modify configuration.</Status></{tag}>' * records_sent)
             if code:
-                return reply(f'{login}<{tag} transactionid=""><Status code="{code}">Maximum limit reached for entity.</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="{code}">Maximum limit reached for entity.</Status></{tag}>' * records_sent)
             if tag in self.reject_sets:
-                return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>' * records_sent)
             set_op = request.find("Set").get("operation", "")  # type: ignore[union-attr]
             self.set_operations.append(set_op)
             if tag in self.ignore_sets:
-                return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>' * records_sent)
             if tag == "WirelessNetworkStatus":
                 hw = elem.findtext("Name")
                 for rec in self.records.get("WirelessNetworks", []):
@@ -475,59 +483,67 @@ class FakeSophosApi:
                 # 22.0.1 MR-1). Without it the answer is 200 too, but nothing
                 # came (mail, SFOS 22.0.3).
                 self.backups += elem.find("ScheduleBackup") is not None
-                return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
-            new = _from_xml(elem)
-            if tag == "User" and (wrong := self._unknown_policies(new)):
-                params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)
-                return reply(f'{login}<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>')
-            if tag == "CertificateAuthority":
-                # The file travels as a part of its own (Sophos' Ansible
-                # collection; accepted by SFOS 22.0.3).
-                name, content = uploads.get(tag, ("", ""))
-                if name != new.get("CACertFile") or "BEGIN CERTIFICATE" not in content:
-                    return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>')
-                new["content"] = content
-            if tag == "AdministrationProfile":
-                _apply_group_switches(new)
-            records = self.records.setdefault(tag, [])
-            index = next(
-                (i for i, rec in enumerate(records) if _name(rec) == _name(new)), None
-            )
-            # IP and MAC hosts share one name namespace: adding a MACHost with
-            # the name of an IP host or a MAC host answers the same 502
-            # (field data, SFOS 22.0.1 MR-1, #52).
-            namespace = _SHARED_NAMES.get(tag, (tag,))
-            taken = any(
-                _name(rec) == _name(new)
-                for other in namespace for rec in self.records.get(other, [])
-            )
-            if set_op == "add" and taken:
-                return reply(f'{login}<{tag} transactionid=""><Status code="502">Operation failed. Entity having same name already exists.</Status></{tag}>')
-            if missing := [f for f in MANDATORY.get(tag, ("Name",)) if f not in new]:
-                params = "".join(f"<Params>/{tag}/{f}</Params>" for f in missing)
-                return reply(f'{login}<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>')
-            if tag == "SNMPAgentConfiguration":  # one instance, whatever its name
-                index = 0
-            if index is not None and set_op == "update" and _is_default(records[index]):
-                return reply(f'{login}<{tag} transactionid=""><Status code="528">Trying to update default entities which are not editable.</Status></{tag}>')
-            if index is None and set_op == "update":
-                return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>')
-            if index is None and tag == "FirewallRule" and new.get("Position") == "Top":
-                # A rule added at the top: the old first rule now follows it,
-                # as SFOS writes the order (Position/After, field data #175).
-                # The add itself is untested on a firewall.
-                if records:
-                    records[0] |= {"Position": "After", "After": {"Name": new["Name"]}}
-                records.insert(0, new)
-            elif index is None:
-                records.append(new)
-            else:  # an update replaces the whole object
-                records[index] = new
-            if tag in self.lying_sets:
-                return reply(f'{login}<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>')
-            if tag in self.break_gets_after_set:
-                self.broken_gets.add(tag)
-            return reply(f'{login}<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>')
+                return reply(login + f'<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>' * records_sent)
+            def one(elem: ET.Element) -> str:
+                """Apply one record; its <Tag><Status/></Tag> answer."""
+                new = _from_xml(elem)
+                if _name(new) in self.reject_records:
+                    return f'<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>'
+                if tag == "User" and (wrong := self._unknown_policies(new)):
+                    params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)
+                    return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>'
+                if tag == "CertificateAuthority":
+                    # The file travels as a part of its own (Sophos' Ansible
+                    # collection; accepted by SFOS 22.0.3).
+                    name, content = uploads.get(tag, ("", ""))
+                    if name != new.get("CACertFile") or "BEGIN CERTIFICATE" not in content:
+                        return f'<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>'
+                    new["content"] = content
+                if tag == "AdministrationProfile":
+                    _apply_group_switches(new)
+                records = self.records.setdefault(tag, [])
+                index = next(
+                    (i for i, rec in enumerate(records) if _name(rec) == _name(new)), None
+                )
+                # IP and MAC hosts share one name namespace: adding a MACHost with
+                # the name of an IP host or a MAC host answers the same 502
+                # (field data, SFOS 22.0.1 MR-1, #52).
+                namespace = _SHARED_NAMES.get(tag, (tag,))
+                taken = any(
+                    _name(rec) == _name(new)
+                    for other in namespace for rec in self.records.get(other, [])
+                )
+                if set_op == "add" and taken:
+                    return f'<{tag} transactionid=""><Status code="502">Operation failed. Entity having same name already exists.</Status></{tag}>'
+                if missing := [f for f in MANDATORY.get(tag, ("Name",)) if f not in new]:
+                    params = "".join(f"<Params>/{tag}/{f}</Params>" for f in missing)
+                    return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>'
+                if tag == "SNMPAgentConfiguration":  # one instance, whatever its name
+                    index = 0
+                if index is not None and set_op == "update" and _is_default(records[index]):
+                    return f'<{tag} transactionid=""><Status code="528">Trying to update default entities which are not editable.</Status></{tag}>'
+                if index is None and set_op == "update":
+                    return f'<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>'
+                if index is None and tag == "FirewallRule" and new.get("Position") == "Top":
+                    # A rule added at the top: the old first rule now follows it,
+                    # as SFOS writes the order (Position/After, field data #175).
+                    # The add itself is untested on a firewall.
+                    if records:
+                        records[0] |= {"Position": "After", "After": {"Name": new["Name"]}}
+                    records.insert(0, new)
+                elif index is None:
+                    records.append(new)
+                else:  # an update replaces the whole object
+                    records[index] = new
+                if tag in self.lying_sets:
+                    return f'<{tag} transactionid=""><Status code="500">Operation could not be performed on Entity.</Status></{tag}>'
+                if tag in self.break_gets_after_set:
+                    self.broken_gets.add(tag)
+                return f'<{tag} transactionid=""><Status code="200">Configuration applied successfully.</Status></{tag}>'
+
+            # Several records in one <Set>: one answer per record, in order,
+            # without the record's name (two NAT rules, SFOS 22.0.1 MR-1, #67).
+            return reply(login + "".join(one(each) for each in set_elem))
 
         return reply(login)
 
