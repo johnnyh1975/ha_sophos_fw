@@ -991,6 +991,9 @@
     "write_failed": {
       "message": "Impossible de modifier {name} : {error}"
     },
+    "login_rejected": {
+      "message": "La modification n'a pas été faite : le pare-feu a refusé la connexion de Home Assistant. Si le mot de passe a été changé, saisissez le nouveau sous Paramètres > Appareils et services > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
     },
@@ -1029,6 +1032,9 @@
     },
     "last_source": {
       "message": "Retirer {network} laisserait la règle {name} sans réseau source et l'ouvrirait à « Any », donc rien n'a été modifié."
+    },
+    "typed_names_removed": {
+      "message": "{action} n'accepte plus les noms saisis (rule, network) ; rien n'a été modifié. Modifiez l'automatisation ou le script : choisissez l'interrupteur de la règle (rule_entity) et les appareils hôte MAC (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} n'est pas un interrupteur de règle de pare-feu de {title}."
@@ -1101,9 +1107,9 @@
       "title": "{title} : l'abonnement {name} a expiré",
       "description": "Le Sophos Firewall à {host} indique que l'abonnement {name} a expiré. Le pare-feu ne reçoit plus de mises à jour pour ce module et peut ne plus protéger avec lui.\n\nRenouvelez-le auprès de votre partenaire Sophos, puis synchronisez les licences sur le pare-feu sous **Administration > Licensing**. Ce message disparaît dès que le pare-feu indique que l'abonnement est de nouveau actif.\n\nSi vous avez résilié l'abonnement volontairement, ignorez ce message."
     },
-    "deprecated_typed_fields": {
-      "title": "{title} : noms saisis dans une automatisation",
-      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis sont obsolètes et seront supprimés dans la prochaine version.\n\nModifiez l'automatisation : choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Ignorez ensuite ce message. Une fois ignoré, il reste masqué même si un appel avec des noms saisis s'exécute à nouveau ; après chaque démarrage, le journal nomme chaque action qui utilise encore des noms saisis."
+    "typed_names_removed": {
+      "title": "Une automatisation ou un script s'arrête : {title}",
+      "description": "Une automatisation ou un script exécute **{action}** avec une « Règle de pare-feu » ou un « Objet hôte » saisis. Les noms saisis ne sont plus acceptés, l'action ne modifie donc rien sur le pare-feu.\n\nModifiez l'automatisation : retirez `rule` et `network`, choisissez la règle sous « Interrupteur de règle de pare-feu » et les appareils sous « Appareils hôte MAC ». Les hôtes IP, groupes d'hôtes IP et hôtes FQDN ne peuvent pas être choisis pour le moment. Ignorez ensuite ce message ; il disparaît aussi après un redémarrage."
     },
     "certificate_pinned": {
       "title": "{title} : certificat mémorisé",
@@ -1252,17 +1258,9 @@
           "name": "Pare-feu",
           "description": "L'entrée du Sophos Firewall."
         },
-        "rule": {
-          "name": "Règle de pare-feu",
-          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
-        },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
-        },
-        "network": {
-          "name": "Objet hôte",
-          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
+          "description": "L'interrupteur de la règle de pare-feu."
         },
         "network_device": {
           "name": "Appareils hôte MAC",
@@ -1278,17 +1276,9 @@
           "name": "Pare-feu",
           "description": "L'entrée du Sophos Firewall."
         },
-        "rule": {
-          "name": "Règle de pare-feu",
-          "description": "Obsolète : choisissez plutôt l'interrupteur de la règle. Nom de la règle du pare-feu ; accepté jusqu'à la prochaine version."
-        },
         "rule_entity": {
           "name": "Interrupteur de règle de pare-feu",
-          "description": "Choisissez la règle par son interrupteur au lieu de saisir son nom."
-        },
-        "network": {
-          "name": "Objet hôte",
-          "description": "Obsolète : choisissez plutôt des appareils hôte MAC. Nom d'un objet hôte tel qu'affiché sur le pare-feu ; accepté jusqu'à la prochaine version."
+          "description": "L'interrupteur de la règle de pare-feu."
         },
         "network_device": {
           "name": "Appareils hôte MAC",

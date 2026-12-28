@@ -40,6 +40,22 @@ login.
 - Afterwards, change the password of the old administrator if it was used only
   by you and Home Assistant: a Home Assistant backup may still hold it.
 
+**Rule actions.** *Applies to:* automations or scripts that call *Add to
+rule* or *Remove from rule* with a typed name.
+
+- **Typed names are gone.** Such a call changes nothing any more: it stops
+  with a message, and a repair notice names the action. Remove `rule` and
+  `network`, and pick the rule's switch (`rule_entity`) and the MAC host
+  devices (`network_device`, needs the "MAC hosts" source).
+- **The automation stops at that step.** With `continue_on_error: true` it
+  goes on as if the action had worked: only the repair notice tells, and a
+  device it should block stays unblocked.
+- **IP hosts, IP host groups and FQDN hosts** can't be used in these two
+  actions for now. If a rule needs one, change the rule on the firewall, or
+  use a MAC host for the device instead
+  ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)).
+- The two blueprints pick both already; there is nothing to do.
+
 **Reconfigure is a menu now.** The former page is its first entry, *Change the
 connection*.
 

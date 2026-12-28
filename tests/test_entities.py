@@ -540,6 +540,18 @@ async def test_a_switch_without_the_right_to_read_asks_for_read_write(
     assert ("set", "FirewallRule") not in xml_api.requests
 
 
+async def test_a_switch_names_a_rejected_login(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
+    entity_id = f"switch.{P}_switch_fwrule_block_guest"
+    xml_api.password = "rotated"
+    with pytest.raises(HomeAssistantError) as err:
+        await _call(hass, SERVICE_TURN_ON, entity_id)
+    assert err.value.translation_key == "login_rejected"
+    assert _state(hass, entity_id) == STATE_OFF
+
+
 async def test_failed_write_flips_back_and_still_raises(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

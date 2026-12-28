@@ -179,7 +179,7 @@ class SophosAuthError(SophosError):
 
 
 class SophosNotSentError(SophosAuthError):
-    """Not sent: the firewall rejected the login while this request waited."""
+    """Not sent, because the firewall has just rejected the login."""
 
 
 class SophosAccessError(SophosError):
@@ -663,6 +663,16 @@ class SophosClient:
         # off the new one (#143).
         self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
         self._rejections = 0  # logins the firewall rejected, see _post
+        self._login_refused = False  # see refuse_login
+
+    def refuse_login(self) -> None:
+        """Send nothing more, writes included: the password is wrong for good.
+
+        An automation in a loop would otherwise repeat the rejected login
+        until SFOS locks the address out (#125, #282). There is no way back:
+        the new password comes with a reload, which makes a new client.
+        """
+        self._login_refused = True
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.
@@ -708,7 +718,7 @@ class SophosClient:
         A read that waited while the firewall rejected the login is not sent.
         Every request carries the login, and SFOS locks an address out after
         a few rejected ones, over the XML API too: after five on 22.0.1 MR-1
-        (#125).
+        (#125). After ``refuse_login`` nothing is sent at all.
         """
         rejections = self._rejections
         queued = time.monotonic()
@@ -719,8 +729,8 @@ class SophosClient:
         )
         try:
             async with slot:
-                if self._rejections != rejections and not write:
-                    raise SophosNotSentError("Not sent, the login was just rejected")
+                if self._login_refused or (self._rejections != rejections and not write):
+                    raise SophosNotSentError("Not sent, the firewall rejected the login")
                 started = time.monotonic()
                 async with self._session.post(
                     self._url,
