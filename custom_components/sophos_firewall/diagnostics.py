@@ -31,6 +31,7 @@ from .const import (
     CONF_FIREWALL_NAME,
     CONF_PARENTAL_DEVICES,
     CONF_PARENTAL_RULE,
+    CONF_PROTECTED_FORWARDS,
     CONF_SETUP_SECRETS,
     CONF_SNMP_COMMUNITY,
     CONF_SNMP_V3_AUTH_KEY,
@@ -72,6 +73,9 @@ TO_REDACT = {
     # which the firewall rules show only as placeholders (#127).
     CONF_PARENTAL_DEVICES,
     CONF_PARENTAL_RULE,
+    # The protected servers (#67): host objects, which the wizard names
+    # after the server's address, as translated_destination above.
+    CONF_PROTECTED_FORWARDS,
 }
 
 

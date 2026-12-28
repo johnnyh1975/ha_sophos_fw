@@ -30,6 +30,7 @@ KIND_HOST_GROUP: Final = "host_group"
 KIND_RULE_SOURCE: Final = "rule_source"
 KIND_MAC_HOST: Final = "mac_host"
 KIND_INTERNET_ACCESS: Final = "internet_access"
+KIND_PORT_FORWARD: Final = "port_forward"
 
 
 @callback

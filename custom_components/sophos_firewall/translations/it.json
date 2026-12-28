@@ -475,11 +475,13 @@
         "description": "Gli amministratori di Home Assistant possono usare questi interruttori e queste azioni, e così le persone scelte in *Consentito anche a*. Le automazioni possono farlo, chiunque le abbia avviate.",
         "data": {
           "write_access": "Consenti modifiche",
-          "allowed_users": "Consentito anche a"
+          "allowed_users": "Consentito anche a",
+          "protected_port_forwards": "Inoltri di porte protetti"
         },
         "data_description": {
-          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless e le connessioni IPsec, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura.",
-          "allowed_users": "Persone senza diritti di amministratore che possono usare anch'esse questi interruttori e queste azioni. Il permesso appartiene all'account, non al dispositivo: chiunque abbia effettuato l'accesso con quell'account può usarli."
+          "write_access": "Crea interruttori per le regole del firewall, le policy del filtro web, le reti wireless, le connessioni IPsec e gli inoltri di porte, e consente le azioni che aggiungono qualcosa a una regola o a un gruppo o lo rimuovono. Senza, dei sensori mostrano lo stato delle regole e delle reti wireless. L'account del firewall richiede il permesso di scrittura.",
+          "allowed_users": "Persone senza diritti di amministratore che possono usare anch'esse questi interruttori e queste azioni. Il permesso appartiene all'account, non al dispositivo: chiunque abbia effettuato l'accesso con quell'account può usarli.",
+          "protected_port_forwards": "Server i cui inoltri di porte non ricevono un interruttore, così che nessun tocco, scena o automazione li chiuda per errore. Tipicamente: l'accesso remoto a Home Assistant stesso, o un reverse proxy davanti a esso. Un server aggiunto in seguito non è protetto finché non viene selezionato qui. Il loro stato resta visibile."
         }
       },
       "data": {
@@ -513,7 +515,7 @@
               "poll_xml_fw_rules": "Stato abilitato/disabilitato di ogni regola del firewall.",
               "poll_xml_webfilter": "Azione predefinita (consenti/nega) di ogni policy del filtro web.",
               "poll_xml_mac_hosts": "Ogni oggetto host MAC del firewall diventa un dispositivo a sé, collegato a un dispositivo di un'altra integrazione con lo stesso MAC (ad es. UniFi, Shelly). Una richiesta XML in più per ciclo.",
-              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet; in sola lettura, su un dispositivo «Inoltri di porte». Una richiesta XML in più per ciclo."
+              "poll_xml_nat_rules": "Server e servizi verso cui inoltrano le regole NAT, di solito ciò che è aperto verso Internet, su un dispositivo «Porte». Con Consenti modifiche, ogni server riceve un interruttore. Per proteggere un server prima che compaia il suo interruttore, per esempio l'accesso remoto a Home Assistant stesso: salva con questa opzione attiva e Consenti modifiche disattivato, poi seleziona il server in Consenti modifiche > Inoltri di porte protetti. Una richiesta XML in più per ciclo."
             }
           },
           "vpn_wireless": {
@@ -1007,6 +1009,9 @@
             "name": "Dispositivi"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1139,6 +1144,12 @@
     },
     "backup_unconfirmed": {
       "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} è chiuso solo in parte: {done} delle {total} regole ora sono disattivate. Non modificate: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} è aperto solo in parte: {done} delle {total} regole ora sono attive. Non modificate: {refused}."
     }
   },
   "issues": {
@@ -1461,7 +1472,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Inoltri di porte"
+      "name": "Porte"
     }
   }
 }
