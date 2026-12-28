@@ -648,7 +648,7 @@ console meanwhile: a change saved in between would be overwritten.
 
 1. *Configure → NetFlow → Only in Home Assistant*: turn on *Receive NetFlow* and choose the port, 2055 by
    default. It must differ from the syslog port. Then *Save and close*.
-2. On the firewall, under **Administration → NetFlow configuration**, add a
+2. On the firewall, under **Administration → NetFlow**, add a
    server with Home Assistant's IP address and that port.
 
 **Only firewall rules with *Log firewall traffic* ticked send NetFlow.** Home
@@ -990,8 +990,8 @@ Home Assistant could not open the port, usually because another program uses it,
 or it has no IP address to accept lines from. The notice says which.
 
 **Repair notice "No NetFlow from …" or "NetFlow is not received from …"**
-As for syslog. On the firewall, check the server under *Administration → NetFlow
-configuration*, and that at least one rule that is used has *Log firewall
+As for syslog. On the firewall, check the server under *Administration →
+NetFlow*, and that at least one rule that is used has *Log firewall
 traffic* ticked.
 
 **Repair notice "NetFlow servers are missing on the Sophos Firewall"**
