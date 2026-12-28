@@ -73,6 +73,7 @@ from .parental import (
 from .rights import WriteFunction, may_change
 from .sophos_client import (
     SophosAPIError,
+    SophosAuthError,
     SophosClient,
     SophosError,
     SophosPermissionError,
@@ -300,9 +301,12 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 # "None" that read is refused; asking for read-only here would
                 # only lead to the next refusal.
                 area = exc.write_area
+            key = "write_failed" if area is None else "write_not_allowed"
+            if isinstance(exc, SophosAuthError):
+                key = "login_rejected"
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="write_failed" if area is None else "write_not_allowed",
+                translation_key=key,
                 translation_placeholders={
                     "name": self._object_name, "error": str(exc), "area": area or "",
                 },
