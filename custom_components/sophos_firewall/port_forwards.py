@@ -93,7 +93,10 @@ class PortForwardFollower(SophosEntity[SophosXmlCoordinator]):
         self._attr_device_info = port_forwards_device_info(coordinator.hass, coordinator.config_entry)
 
     def _switch(self) -> SophosPortForwardSwitch | None:
-        return self.coordinator.config_entry.runtime_data.port_forwards.get(self._server)
+        switches: dict[str, SophosPortForwardSwitch] = (
+            self.coordinator.config_entry.runtime_data.port_forwards
+        )
+        return switches.get(self._server)
 
     @property
     def available(self) -> bool:
