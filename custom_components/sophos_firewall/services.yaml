@@ -78,21 +78,15 @@ add_to_rule:
       selector:
         config_entry:
           integration: sophos_firewall
-    rule:
-      example: "Kids internet"
-      selector:
-        text:
     rule_entity:
+      required: true
       selector:
         entity:
           filter:
             integration: sophos_firewall
             domain: switch
-    network:
-      example: "Kids Tablet"
-      selector:
-        text:
     network_device:
+      required: true
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);
@@ -110,21 +104,15 @@ remove_from_rule:
       selector:
         config_entry:
           integration: sophos_firewall
-    rule:
-      example: "Kids internet"
-      selector:
-        text:
     rule_entity:
+      required: true
       selector:
         entity:
           filter:
             integration: sophos_firewall
             domain: switch
-    network:
-      example: "Kids Tablet"
-      selector:
-        text:
     network_device:
+      required: true
       selector:
         device:
           # Only MAC host devices (models set in mac_hosts.mac_host_device_info);

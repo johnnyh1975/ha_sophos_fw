@@ -42,7 +42,7 @@ from .changes import (
 )
 from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
-from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
+from .issues import ISSUE_TYPED_NAMES_REMOVED, async_raise_issue, typed_names_removed
 from .mac_hosts import mac_host_name
 from .sophos_client import (
     SophosAuthError,
@@ -53,8 +53,6 @@ from .sophos_client import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-#: hass.data key: (entry id, action) pairs whose typed-names warning was logged.
-_TYPED_FIELDS_LOGGED = f"{DOMAIN}_typed_fields_logged"
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 ATTR_URL_GROUP = "url_group"
@@ -160,25 +158,30 @@ BLOCK_DEVICE_SCHEMA = vol.Schema(
 UNBLOCK_DEVICE_SCHEMA = vol.Schema(
     {**_ENTRY, vol.Required(ATTR_HOST_GROUP): cv.string, vol.Required(ATTR_IP_ADDRESS): _ipv4}
 )
-# The rule and the host objects can be typed (rule, network) or picked (a
-# rule switch, MAC host devices); each call names exactly one of each pair.
-# Several devices go into one write (#165). The typed fields are deprecated
-# (#165): one more release for existing automations, then removed.
-RULE_SCHEMA = vol.All(
-    vol.Schema(
-        {
-            **_ENTRY,
-            vol.Exclusive(ATTR_RULE, "rule"): cv.string,
-            vol.Exclusive(ATTR_RULE_ENTITY, "rule"): cv.entity_id,
-            vol.Exclusive(ATTR_NETWORK, "network"): cv.string,
-            vol.Exclusive(ATTR_NETWORK_DEVICE, "network"): vol.All(
-                cv.ensure_list, [cv.string], vol.Length(min=1)
-            ),
-        }
-    ),
-    cv.has_at_least_one_key(ATTR_RULE, ATTR_RULE_ENTITY),
-    cv.has_at_least_one_key(ATTR_NETWORK, ATTR_NETWORK_DEVICE),
+# The rule and the host objects are picked: a rule switch and MAC host
+# devices, all in one write (#165). 1.5.0 still took a typed rule or host
+# name; a call with one gets past the schema only to be refused with a
+# message that says what to change (_refuse_typed_names).
+_PICKED_RULE_SCHEMA = vol.Schema(
+    {
+        **_ENTRY,
+        vol.Required(ATTR_RULE_ENTITY): cv.entity_id,
+        vol.Required(ATTR_NETWORK_DEVICE): vol.All(
+            cv.ensure_list, [cv.string], vol.Length(min=1)
+        ),
+    }
 )
+_TYPED_NAMES = (ATTR_RULE, ATTR_NETWORK)
+_TYPED_RULE_SCHEMA = vol.Schema(_ENTRY, extra=vol.ALLOW_EXTRA)
+
+
+def _rule_schema(data: dict[str, Any]) -> dict[str, Any]:
+    typed = any(field in data for field in _TYPED_NAMES)
+    checked: dict[str, Any] = (_TYPED_RULE_SCHEMA if typed else _PICKED_RULE_SCHEMA)(data)
+    return checked
+
+
+RULE_SCHEMA = vol.All(dict, _rule_schema)
 
 
 # The MAC is typed, or taken from a picked device of any integration (#52).
@@ -351,18 +354,11 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
 async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool) -> ServiceResponse:
     entry = _entry(hass, call)
     client: SophosClient = entry.runtime_data.xml.client
-    if ATTR_RULE in call.data or ATTR_NETWORK in call.data:
-        _deprecated_typed_fields(hass, entry, call)
-    if ATTR_RULE_ENTITY in call.data:
-        rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
-    else:
-        rule = call.data[ATTR_RULE].strip()
-    if ATTR_NETWORK_DEVICE in call.data:
-        # Every device is checked before anything is written: one that is
-        # not a MAC host of this entry refuses the whole call (#165).
-        networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
-    else:
-        networks = [call.data[ATTR_NETWORK].strip()]
+    _refuse_typed_names(hass, entry, call)
+    rule = _picked_rule(hass, entry, call.data[ATTR_RULE_ENTITY])
+    # Every device is checked before anything is written: one that is
+    # not a MAC host of this entry refuses the whole call (#165).
+    networks = [_picked_network(hass, entry, d) for d in call.data[ATTR_NETWORK_DEVICE]]
     try:
         per_network = await client.set_rule_source(rule, networks, present)
     except SophosError as err:
@@ -376,24 +372,21 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
     return {"changed": any(per_network.values()), "networks": result}
 
 
-def _deprecated_typed_fields(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
-    """Typed rule and host names still work for one release (#165).
+def _refuse_typed_names(hass: HomeAssistant, entry: ConfigEntry, call: ServiceCall) -> None:
+    """Typed rule and host names went with 1.6.0 (#165).
 
-    A warning repair issue per action, and one log line per action and
-    entry after each start: an automation running every few minutes would
-    otherwise fill the log, and an ignored issue stays hidden (#173 review).
+    An automation from before stops here, with nothing written. The repair
+    issue tells about it where someone looks who doesn't read the log.
     """
-    kind = deprecated_typed_fields(call.service)
-    async_raise_issue(hass, entry, kind, text=ISSUE_DEPRECATED_TYPED_FIELDS, action=call.service)
-    logged: set[tuple[str, str]] = hass.data.setdefault(_TYPED_FIELDS_LOGGED, set())
-    if (entry.entry_id, call.service) in logged:
+    if not any(field in call.data for field in _TYPED_NAMES):
         return
-    logged.add((entry.entry_id, call.service))
-    _LOGGER.warning(
-        "%s.%s with a typed %s is deprecated; pick the rule switch and MAC host "
-        "devices instead (#165). Logged once per start",
-        DOMAIN, call.service,
-        " and ".join(f'"{f}"' for f in (ATTR_RULE, ATTR_NETWORK) if f in call.data),
+    async_raise_issue(
+        hass, entry, typed_names_removed(call.service),
+        text=ISSUE_TYPED_NAMES_REMOVED, action=call.service,
+    )
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="typed_names_removed",
+        translation_placeholders={"action": f"{DOMAIN}.{call.service}"},
     )
 
 
