@@ -744,6 +744,17 @@ async def test_our_server_is_gone_before_it_is_kept(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+def has_second_loopback() -> bool:
+    """Linux answers on all of 127.0.0.0/8, macOS only on 127.0.0.1."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.bind(("127.0.0.2", 0))
+        except OSError:
+            return False
+    return True
+
+
+@pytest.mark.skipif(not has_second_loopback(), reason="needs 127.0.0.2 to send from")
 async def test_the_stored_sender_address_is_used(
     hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
 ) -> None:
