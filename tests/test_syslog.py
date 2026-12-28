@@ -30,12 +30,12 @@ from aio_syslog_netflow.errors import (
     PermissionDeniedError,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
 from custom_components.sophos_firewall.const import DEFAULT_SYSLOG_PORT, DOMAIN
 from custom_components.sophos_firewall import config_flow, syslog_tls
@@ -486,6 +486,33 @@ def test_a_certificate_is_replaced_when_the_address_changes_or_it_ends(
     assert not usable_for(None, HOST)
     monkeypatch.setattr(syslog_tls, "RENEW_BEFORE", syslog_tls.VALID_FOR + timedelta(days=1))
     assert not usable_for(certificate, HOST)
+
+
+@pytest.mark.parametrize("name", [
+    'x" src_ip="198.51.100.1"\n',  # cuts the line before its real address
+    "x\n" + FAILED_LOGIN.format(name="y").replace("192.0.2.7", "198.51.100.1") + "\n",
+], ids=["cut line", "whole line"])
+async def test_tls_a_line_feed_in_the_user_name_brings_no_false_address(
+    hass: HomeAssistant, certificate: dict[str, str], name: str
+) -> None:
+    """SFOS 22.0.1 MR-1 writes a line feed as it is (#125), and over TLS it
+    ends a line. The library marks such lines from 1.6.0 on. Not tried with a
+    firewall over TLS."""
+    entry = make_entry(
+        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_transport="tls",
+        syslog_tls=certificate,
+    )
+    await setup_entry(hass, entry)
+    changes = async_capture_events(hass, EVENT_STATE_CHANGED)
+    lines = [FAILED_LOGIN.format(name=name)] * 3
+    await send_tls(hass, certificate["authority"], HOST, LOGIN.format(name="ha"), *lines)
+    # Every event, not only the last: the pieces of a line may give several.
+    shown = [event.data["new_state"].attributes for event in changes
+             if event.data["entity_id"] == LOGINS]
+    assert shown
+    assert {attributes["event_type"] for attributes in shown} == {"failed"}
+    assert {attributes["source_address"] for attributes in shown} == {None}
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_tls_silence_names_the_certificate(
