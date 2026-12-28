@@ -614,6 +614,7 @@ firewall, and the steps in their order.
   about every 45 minutes. After a restart of Home Assistant, or while a dialog
   uses the same port, the lines until then are lost. If Home Assistant gets
   another address, the certificate has to be made and imported again.
+  The last line of a burst can arrive up to a second later than over UDP.
 
 **In a container,** publish the port, for UDP or TCP. The firewall must reach
 Home Assistant directly, and Home Assistant must see the firewall's own address
