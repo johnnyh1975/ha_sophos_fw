@@ -220,6 +220,12 @@
         "state": {
           "off": "mdi:web-cancel"
         }
+      },
+      "port_forward": {
+        "default": "mdi:lan-connect",
+        "state": {
+          "off": "mdi:lan-disconnect"
+        }
       }
     },
     "event": {

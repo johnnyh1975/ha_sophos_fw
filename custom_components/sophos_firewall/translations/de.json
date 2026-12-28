@@ -591,11 +591,13 @@
         "description": "Administratoren von Home Assistant können diese Schalter und Aktionen nutzen, ebenso die unter *Auch erlaubt für* ausgewählten Personen. Automatisierungen können es, egal wer sie gestartet hat.",
         "data": {
           "write_access": "Änderungen erlauben",
-          "allowed_users": "Auch erlaubt für"
+          "allowed_users": "Auch erlaubt für",
+          "protected_port_forwards": "Geschützte Portweiterleitungen"
         },
         "data_description": {
-          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze und IPsec-Verbindungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
-          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten."
+          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze, IPsec-Verbindungen und Portweiterleitungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
+          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten.",
+          "protected_port_forwards": "Server, deren Portweiterleitungen keinen Schalter bekommen, damit kein Tippen, keine Szene und keine Automatisierung sie versehentlich schließt. Typisch: der Fernzugriff auf Home Assistant selbst oder ein Reverse Proxy davor. Ein später hinzugekommener Server ist erst geschützt, wenn er hier angehakt ist. Ihr Zustand bleibt sichtbar."
         }
       },
       "write_needs_rights": {
@@ -641,7 +643,7 @@
               "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
               "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
               "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
-              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist; nur lesend, auf einem Gerät „Portweiterleitungen“. Eine XML-Anfrage mehr pro Durchlauf."
+              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist, auf einem Gerät „Ports“. Mit Änderungen erlauben bekommt jeder Server einen Schalter. Um einen Server zu schützen, bevor sein Schalter erscheint, etwa den Fernzugriff auf Home Assistant selbst: mit dieser Option an und Änderungen erlauben aus speichern, dann den Server unter Änderungen erlauben > Geschützte Portweiterleitungen anhaken. Eine XML-Anfrage mehr pro Durchlauf."
             }
           },
           "vpn_wireless": {
@@ -1204,6 +1206,9 @@
             "name": "Geräte"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1336,6 +1341,12 @@
     },
     "backup_unconfirmed": {
       "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} ist nur zum Teil geschlossen: {done} von {total} Regeln sind jetzt aus. Nicht geändert: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} ist nur zum Teil geöffnet: {done} von {total} Regeln sind jetzt an. Nicht geändert: {refused}."
     }
   },
   "issues": {
@@ -1686,7 +1697,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Portweiterleitungen"
+      "name": "Ports"
     }
   }
 }

@@ -591,11 +591,13 @@
         "description": "Les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions, ainsi que les personnes choisies sous *Également autorisé pour*. Les automatisations le peuvent, quel que soit celui qui les a lancées.",
         "data": {
           "write_access": "Autoriser les modifications",
-          "allowed_users": "Également autorisé pour"
+          "allowed_users": "Également autorisé pour",
+          "protected_port_forwards": "Redirections de ports protégées"
         },
         "data_description": {
-          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil et les connexions IPsec, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
-          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser."
+          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil, les connexions IPsec et les redirections de ports, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
+          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser.",
+          "protected_port_forwards": "Serveurs dont les redirections de ports ne reçoivent pas d'interrupteur, pour qu'aucun appui, aucune scène ni aucune automatisation ne les ferme par erreur. Typiquement : l'accès à distance à Home Assistant lui-même, ou un proxy inverse placé devant. Un serveur ajouté plus tard n'est protégé qu'une fois coché ici. Leur état reste visible."
         }
       },
       "write_needs_rights": {
@@ -641,7 +643,7 @@
               "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
               "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
               "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
-              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet ; en lecture seule, sur un appareil « Redirections de ports ». Une requête XML de plus par cycle."
+              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet, sur un appareil « Ports ». Avec Autoriser les modifications, chaque serveur reçoit un interrupteur. Pour protéger un serveur avant que son interrupteur n'apparaisse, par exemple l'accès à distance à Home Assistant lui-même : enregistrez avec cette option activée et Autoriser les modifications désactivé, puis cochez le serveur sous Autoriser les modifications > Redirections de ports protégées. Une requête XML de plus par cycle."
             }
           },
           "vpn_wireless": {
@@ -1204,6 +1206,9 @@
             "name": "Appareils"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1336,6 +1341,12 @@
     },
     "backup_unconfirmed": {
       "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} n'est fermé qu'en partie : {done} des {total} règles sont désactivées maintenant. Non modifiées : {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} n'est ouvert qu'en partie : {done} des {total} règles sont activées maintenant. Non modifiées : {refused}."
     }
   },
   "issues": {
@@ -1686,7 +1697,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Redirections de ports"
+      "name": "Ports"
     }
   }
 }
