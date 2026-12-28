@@ -148,6 +148,20 @@ async def test_three_failed_logins_are_one_event(
     assert state(hass, LOGINS).state == event.state
 
 
+@pytest.mark.parametrize("name", [
+    'x" src_ip="198.51.100.1"\n',
+    "x\n" + FAILED_LOGIN.format(name="y").replace("192.0.2.7", "198.51.100.1") + "\n",
+], ids=["one field", "whole line"])
+async def test_a_line_feed_in_the_user_name_brings_no_false_address(
+    hass: HomeAssistant, entry: MockConfigEntry, name: str
+) -> None:
+    """SFOS 22.0.1 MR-1 writes a line feed as it is, inside the one datagram (#125)."""
+    await send(hass, *[FAILED_LOGIN.format(name=name)] * 3)
+    event = state(hass, LOGINS)
+    assert event.attributes["event_type"] == "failed"
+    assert event.attributes["source_address"] is None
+
+
 async def test_a_made_up_address_in_the_user_name_is_not_shown(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
