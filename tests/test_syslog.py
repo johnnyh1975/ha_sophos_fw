@@ -513,9 +513,13 @@ async def test_a_taken_tls_port(
         syslog_tls=certificate,
     )
     monkeypatch.setattr(config_flow, "own_ipv4", lambda *_: HOST)
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as other:
-        other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        other.bind((HOST, PORT))
+    # Taken the way the library takes it: every address, IPv6 too where there is
+    # one. macOS allows that next to a socket on 127.0.0.1 only, Linux does not.
+    dual = socket.has_dualstack_ipv6()
+    with socket.socket(socket.AF_INET6 if dual else socket.AF_INET) as other:
+        if dual:
+            other.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        other.bind(("::" if dual else "0.0.0.0", PORT))
         other.listen()
         await setup_entry(hass, entry)
         assert entry.runtime_data.syslog is None
