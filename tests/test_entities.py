@@ -445,9 +445,12 @@ async def test_switch_written_during_a_running_cycle_keeps_its_new_state(
     coordinator = hass.config_entries.async_entries("sophos_firewall")[0].runtime_data.xml
     xml_api.delay = 0.2
     coordinator.invalidate("interfaces", "firewall_rules")
-    xml_api.auth_failures_left = 1  # this cycle's interfaces GET is rejected once
+    coordinator.invalidate("web_filter_policies")
     cycle = hass.async_create_task(coordinator.async_refresh())
-    await asyncio.sleep(0.5)  # rules read (old state); cycle waits to retry the login
+    while xml_api.count("get", "FirewallRule") < 2:
+        await asyncio.sleep(0.01)
+    xml_api.auth_failures_left = 1  # the rules are read (old state); the next GET is rejected once
+    await asyncio.sleep(0.25)  # the cycle waits to try the login again
     await hass.services.async_call(SWITCH_DOMAIN, SERVICE_TURN_ON, {ATTR_ENTITY_ID: entity_id}, blocking=True)
     await cycle
     await hass.async_block_till_done(wait_background_tasks=True)
