@@ -566,11 +566,13 @@
         "description": "Beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken, en ook de personen die bij *Ook toegestaan voor* zijn gekozen. Automatiseringen kunnen het, wie ze ook heeft gestart.",
         "data": {
           "write_access": "Wijzigingen toestaan",
-          "allowed_users": "Ook toegestaan voor"
+          "allowed_users": "Ook toegestaan voor",
+          "protected_port_forwards": "Beschermde port forwards"
         },
         "data_description": {
-          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken en IPsec-verbindingen, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
-          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen."
+          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken, IPsec-verbindingen en port forwards, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
+          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen.",
+          "protected_port_forwards": "Servers waarvan de port forwards geen schakelaar krijgen, zodat geen tik, scène of automatisering ze per ongeluk sluit. Typisch: externe toegang tot Home Assistant zelf, of een reverse proxy ervoor. Een later toegevoegde server is pas beschermd als hij hier is aangevinkt. Hun status blijft zichtbaar."
         }
       },
       "data": {
@@ -604,7 +606,7 @@
               "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
               "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
               "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
-              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat; alleen-lezen, op een apparaat \"Port forwards\". Eén XML-verzoek extra per ronde."
+              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat, op een apparaat \"Poorten\". Met Wijzigingen toestaan krijgt elke server een schakelaar. Om een server te beschermen voordat zijn schakelaar verschijnt, bijvoorbeeld externe toegang tot Home Assistant zelf: sla op met deze optie aan en Wijzigingen toestaan uit, vink de server daarna aan onder Wijzigingen toestaan > Beschermde port forwards. Eén XML-verzoek extra per ronde."
             }
           },
           "vpn_wireless": {
@@ -1116,6 +1118,9 @@
             "name": "Apparaten"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1248,6 +1253,12 @@
     },
     "backup_unconfirmed": {
       "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} is maar deels gesloten: {done} van de {total} regels staan nu uit. Niet gewijzigd: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} is maar deels geopend: {done} van de {total} regels staan nu aan. Niet gewijzigd: {refused}."
     }
   },
   "issues": {
@@ -1598,7 +1609,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Port forwards"
+      "name": "Poorten"
     }
   }
 }
