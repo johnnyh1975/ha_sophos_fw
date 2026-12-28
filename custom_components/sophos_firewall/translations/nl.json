@@ -1159,6 +1159,9 @@
     "write_failed": {
       "message": "Kan {name} niet wijzigen: {error}"
     },
+    "login_rejected": {
+      "message": "De wijziging is niet uitgevoerd: de firewall heeft de aanmelding van Home Assistant geweigerd. Is het wachtwoord gewijzigd, voer dan het nieuwe in onder Instellingen > Apparaten & diensten > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Kan {name} niet wijzigen: het account dat Home Assistant gebruikt mag dat niet. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write."
     },
@@ -1197,6 +1200,9 @@
     },
     "last_source": {
       "message": "{network} verwijderen zou regel {name} zonder bronnetwerken laten en openzetten voor ‘Any’, dus er is niets gewijzigd."
+    },
+    "typed_names_removed": {
+      "message": "{action} accepteert geen getypte namen (rule, network) meer; er is niets gewijzigd. Pas de automatisering of het script aan: kies de schakelaar van de regel (rule_entity) en de MAC-hostapparaten (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is geen firewallregelschakelaar van {title}."
@@ -1269,9 +1275,9 @@
       "title": "{title}: abonnement {name} is verlopen",
       "description": "De Sophos Firewall op {host} meldt het abonnement {name} als verlopen. De firewall krijgt voor deze module geen updates meer en beschermt er mogelijk niet meer mee.\n\nVerleng het bij je Sophos-partner en synchroniseer daarna de licenties op de firewall onder **Administration > Licensing**. Deze melding verdwijnt zodra de firewall het abonnement weer als actief meldt.\n\nAls je het abonnement bewust hebt beëindigd, negeer deze melding dan."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: getypte namen in een automatisering",
-      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen zijn verouderd en worden in de volgende release verwijderd.\n\nPas de automatisering aan: kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. Negeer daarna dit bericht. Eenmaal genegeerd blijft het verborgen, ook als er weer een getypte aanroep wordt uitgevoerd; na elke start noemt het logboek elke actie die nog getypte namen gebruikt."
+    "typed_names_removed": {
+      "title": "Een automatisering of script stopt: {title}",
+      "description": "Een automatisering of script voert **{action}** uit met een getypte ‘Firewallregel’ of een getypt ‘Hostobject’. Getypte namen worden niet meer geaccepteerd, dus de actie wijzigt niets op de firewall.\n\nPas de automatisering aan: verwijder `rule` en `network`, kies de regel onder ‘Firewallregelschakelaar’ en de apparaten onder ‘MAC-hostapparaten’. IP-hosts, IP-hostgroepen en FQDN-hosts kunnen op dit moment niet worden gekozen. Negeer daarna dit bericht; na een herstart is het ook weg."
     },
     "certificate_pinned": {
       "title": "{title}: certificaat onthouden",
@@ -1452,17 +1458,9 @@
           "name": "Firewall",
           "description": "De Sophos Firewall-vermelding."
         },
-        "rule": {
-          "name": "Firewallregel",
-          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
-        },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
-        },
-        "network": {
-          "name": "Hostobject",
-          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
+          "description": "De schakelaar van de firewallregel."
         },
         "network_device": {
           "name": "MAC-hostapparaten",
@@ -1478,17 +1476,9 @@
           "name": "Firewall",
           "description": "De Sophos Firewall-vermelding."
         },
-        "rule": {
-          "name": "Firewallregel",
-          "description": "Verouderd: kies in plaats daarvan de schakelaar van de regel. Naam van de firewallregel; wordt nog geaccepteerd tot de volgende release."
-        },
         "rule_entity": {
           "name": "Firewallregelschakelaar",
-          "description": "Kies de regel via zijn schakelaar in plaats van de naam te typen."
-        },
-        "network": {
-          "name": "Hostobject",
-          "description": "Verouderd: kies in plaats daarvan MAC-hostapparaten. Naam van één hostobject zoals op de firewall getoond; wordt nog geaccepteerd tot de volgende release."
+          "description": "De schakelaar van de firewallregel."
         },
         "network_device": {
           "name": "MAC-hostapparaten",
