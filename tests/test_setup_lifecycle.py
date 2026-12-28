@@ -439,7 +439,7 @@ async def test_old_account_is_recorded_before_the_wait(
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
     result = await next_page(hass, result, _scope())
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-    assert result["reason"] == "reconfigure_successful"
+    assert result["reason"] == "account_changed"
     await asyncio.sleep(0.1)
     # Home Assistant stops: it cancels background work.
     for tasks in hass.data[setup_flow._CLEANUPS].values():

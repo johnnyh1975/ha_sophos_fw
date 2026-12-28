@@ -357,6 +357,7 @@
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
       "reconfigure_successful": "Verbindung aktualisiert.",
+      "account_changed": "Erledigt. Home Assistant benutzt jetzt sein neues Konto, und die Einstellungen sind gespeichert.",
       "setup_expired": "Dieser Dialog ist nicht mehr aktiv. Hatte er auf der Firewall etwas angelegt, nimmt Home Assistant es zurück. Bitte neu beginnen.",
       "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen.",
       "already_in_progress": "Die Einrichtung dieser Firewall ist schon in einem anderen Dialog offen. Zuerst diesen abschließen oder schließen.",
