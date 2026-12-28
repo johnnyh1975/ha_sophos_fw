@@ -188,3 +188,34 @@ set_internet_access:
       selector:
         duration:
           enable_day: true
+
+set_port_forward:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: sophos_firewall
+    server:
+      # The host object the forward and loopback rules translate to, as the
+      # port forward switch names it (#67).
+      required: true
+      example: "web-server"
+      selector:
+        text:
+    open:
+      required: true
+      default: false
+      selector:
+        boolean:
+    duration:
+      # Only with open: close again after this time (#67). 1 minute to 7 days.
+      example: "01:00:00"
+      selector:
+        duration:
+          enable_day: true
+    protected:
+      # Needed for a server on the protected list (#67).
+      default: false
+      selector:
+        boolean:

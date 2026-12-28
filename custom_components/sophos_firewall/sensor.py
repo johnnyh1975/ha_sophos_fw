@@ -73,7 +73,14 @@ from .mac_hosts import (
 )
 from .parental import blocked_by, lists_with, parental_devices, parental_rule
 from .nat import ExposedService, nat_items
-from .port_forwards import async_remove_port_forwards_device, port_forwards_device_info
+from .nat import ForwardedServer
+from .port_forwards import (
+    PortForwardFollower,
+    async_remove_port_forwards_device,
+    forward_items,
+    port_forwards_device_info,
+)
+from .rights import WriteFunction, may_change
 from .models import (
     AccessPoint,
     DhcpServer,
@@ -356,8 +363,16 @@ async def async_setup_entry(
         [
             DynamicFamily("dhcp_leases_", EP_DHCP_SERVERS, _dhcp_items, SophosDHCPLeaseSensor),
             DynamicFamily("machost_", EP_MAC_HOSTS, _mac_host_items, SophosMacHostSensor),
+            *(
+                [DynamicFamily(
+                    CLOSES_AT_PREFIX, EP_NAT_RULES, forward_items(entry, CLOSES_AT_PREFIX),
+                    SophosPortForwardClosesAtSensor,
+                )] if may_change(entry, WriteFunction.RULES) else []
+            ),
         ],
     )
+    if not may_change(entry, WriteFunction.RULES):
+        async_remove_stale_entities(hass, entry, "sensor", CLOSES_AT_PREFIX, (), remove_all=True)
     xml = runtime.xml
     async_remove_port_forwards_device(hass, entry, xml)
     async_remove_stale_mac_host_devices(hass, entry, xml)
@@ -708,6 +723,34 @@ class SophosOpenPortForwardsSensor(SophosXmlEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         found = self._open() or []
         return {"open": [f"{item.server} · {item.service}" for item in found]}
+
+
+CLOSES_AT_PREFIX = "natcloses_"
+
+
+class SophosPortForwardClosesAtSensor(PortForwardFollower, SensorEntity):
+    """When the port forwards of a server close by themselves (#67).
+
+    Empty while no timer runs. Next to the switch on a dashboard, it says
+    that an opening is temporary, which the switch's attribute hides.
+    """
+
+    _attr_translation_key = "port_forward_closes_at"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: SophosXmlCoordinator, item: ForwardedServer) -> None:
+        super().__init__(coordinator, CLOSES_AT_PREFIX, item)
+
+    @property
+    def suggested_object_id(self) -> str:
+        """The device name ("Port forwards") is prepended by Home Assistant."""
+        return f"{self._server} closes at"
+
+    @property
+    def native_value(self) -> datetime | None:
+        switch = self._switch()
+        timed = switch.timed if switch is not None else None
+        return timed.until if timed is not None and not timed.revert_to else None
 
 
 PARENTAL_BLOCKED = "parental_blocked"

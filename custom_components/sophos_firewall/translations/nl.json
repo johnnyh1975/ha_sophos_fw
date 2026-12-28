@@ -775,6 +775,17 @@
           "allowed_30m": "30 minuten toegestaan",
           "allowed_1h": "1 uur toegestaan"
         }
+      },
+      "port_forward_mode": {
+        "name": "Port forward {name} modus",
+        "state": {
+          "closed": "Gesloten",
+          "open": "Open",
+          "open_30m": "30 minuten open",
+          "open_1h": "1 uur open",
+          "open_4h": "4 uur open",
+          "open_24h": "24 uur open"
+        }
       }
     },
     "sensor": {
@@ -941,6 +952,9 @@
       },
       "parental_blocked": {
         "name": "Internet geblokkeerd"
+      },
+      "port_forward_closes_at": {
+        "name": "Port forward {name} sluit om"
       }
     },
     "switch": {
@@ -1074,6 +1088,21 @@
     },
     "backup_unconfirmed": {
       "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
+    },
+    "port_forward_switch_missing": {
+      "message": "De schakelaar van de port forward van {name} is uitgeschakeld. Schakel hem in om dit te gebruiken."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Een duur hoort alleen bij openen: hij zegt wanneer er weer gesloten wordt."
+    },
+    "port_forward_protected": {
+      "message": "{name} is een beschermde port forward. Zet Beschermd aan in de actie om hem te wijzigen."
+    },
+    "port_forward_unknown": {
+      "message": "Geen forward- of loopbackregel stuurt door naar {name}. Controleer de naam of zet de bron Port forwards aan."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} is een beschermde port forward. Hij gaat alleen open en dicht tot de volgende wijziging, niet voor een tijdje."
     }
   },
   "issues": {
@@ -1343,6 +1372,32 @@
         "duration": {
           "name": "Duur",
           "description": "Hoe lang, van 1 minuut tot 7 dagen. Daarna wordt het tegenovergestelde teruggeschreven. Leeg: tot de volgende wijziging."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Port forward instellen",
+      "description": "Opent of sluit de port forwards naar een server, al zijn forward- en loopbackregels; bij openen desgewenst maar een tijdje. Heeft Wijzigingen toestaan en de bron Port forwards nodig.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "server": {
+          "name": "Server",
+          "description": "De server zoals de schakelaar van de port forward hem noemt: het hostobject waarnaar de regels doorsturen."
+        },
+        "open": {
+          "name": "Open",
+          "description": "Aan opent, uit sluit."
+        },
+        "duration": {
+          "name": "Duur",
+          "description": "Bij openen: na deze tijd weer sluiten, van 1 minuut tot 7 dagen. Leeg: tot de volgende wijziging."
+        },
+        "protected": {
+          "name": "Beschermd",
+          "description": "Moet aan staan om een server op de lijst van beschermde te wijzigen."
         }
       }
     }

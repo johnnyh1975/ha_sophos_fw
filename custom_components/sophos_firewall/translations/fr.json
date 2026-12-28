@@ -775,6 +775,17 @@
           "allowed_30m": "Autorisé 30 minutes",
           "allowed_1h": "Autorisé 1 heure"
         }
+      },
+      "port_forward_mode": {
+        "name": "Redirection de ports {name} mode",
+        "state": {
+          "closed": "Fermée",
+          "open": "Ouverte",
+          "open_30m": "Ouverte 30 minutes",
+          "open_1h": "Ouverte 1 heure",
+          "open_4h": "Ouverte 4 heures",
+          "open_24h": "Ouverte 24 heures"
+        }
       }
     },
     "sensor": {
@@ -941,6 +952,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloqué"
+      },
+      "port_forward_closes_at": {
+        "name": "Redirection de ports {name} se ferme à"
       }
     },
     "switch": {
@@ -1074,6 +1088,21 @@
     },
     "backup_unconfirmed": {
       "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
+    },
+    "port_forward_switch_missing": {
+      "message": "L'interrupteur de la redirection de ports de {name} est désactivé. Activez-le pour utiliser ceci."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Une durée ne va qu'avec l'ouverture : elle indique quand refermer."
+    },
+    "port_forward_protected": {
+      "message": "{name} est une redirection de ports protégée. Activez Protégée dans l'action pour la modifier."
+    },
+    "port_forward_unknown": {
+      "message": "Aucune règle de redirection ni de loopback ne traduit vers {name}. Vérifiez le nom ou activez la source Redirections de ports."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} est une redirection de ports protégée. Elle ne s'ouvre et ne se ferme que jusqu'au prochain changement, pas pour un moment."
     }
   },
   "issues": {
@@ -1343,6 +1372,32 @@
         "duration": {
           "name": "Durée",
           "description": "Combien de temps, de 1 minute à 7 jours. Ensuite l'inverse est réécrit. Vide : jusqu'au prochain changement."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Définir la redirection de ports",
+      "description": "Ouvre ou ferme les redirections de ports vers un serveur, toutes ses règles de redirection et de loopback ; à l'ouverture, au besoin seulement pour un moment. Nécessite Autoriser les modifications et la source Redirections de ports.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "server": {
+          "name": "Serveur",
+          "description": "Le serveur tel que l'interrupteur de la redirection le nomme : l'objet hôte vers lequel les règles redirigent."
+        },
+        "open": {
+          "name": "Ouverte",
+          "description": "Activé ouvre, désactivé ferme."
+        },
+        "duration": {
+          "name": "Durée",
+          "description": "À l'ouverture : refermer après ce temps, de 1 minute à 7 jours. Vide : jusqu'au prochain changement."
+        },
+        "protected": {
+          "name": "Protégée",
+          "description": "Doit être activé pour modifier un serveur de la liste des protégés."
         }
       }
     }

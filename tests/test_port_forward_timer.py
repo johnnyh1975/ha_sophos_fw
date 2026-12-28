@@ -1,0 +1,279 @@
+"""Opening a port forward for a while: the select, the "Closes at" sensor and
+the set_port_forward action (#67, step 2).
+
+The timer is the one of the children's switches (``_TimedSwitch``), tested
+in depth in test_parental_timing.py; here what the port forwards add.
+Rules from a real firewall, as in test_port_forward_switch.py.
+"""
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.auth.const import GROUP_ID_USER
+from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
+from homeassistant.components.select import SERVICE_SELECT_OPTION
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
+from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON, STATE_UNKNOWN
+from homeassistant.core import Context, HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    async_fire_time_changed,
+    mock_restore_cache_with_extra_data,
+)
+
+from custom_components.sophos_firewall.const import DOMAIN
+
+from .conftest import ENTRY_ID, make_entry, setup_entry
+from .fake_sophos import FakeSophosApi
+from .test_port_forward_switch import (
+    A1_FORWARD,
+    A1_LOOPBACK,
+    B1_FORWARD,
+    B1_LOOPBACK,
+    NAT,
+    SERVER_A,
+    SERVER_B,
+    _set_status,
+    _status,
+    _switch,
+)
+
+NPM = ["DNAT to NPM_1690983513991", "Loopback_NAT#9_DNAT to NPM_1690983513991"]
+
+
+def _id(hass: HomeAssistant, domain: str, prefix: str, server: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{ENTRY_ID}_{prefix}{server}")
+    assert entity_id is not None, (domain, prefix, server)
+    return entity_id
+
+
+def _state(hass: HomeAssistant, entity_id: str) -> State:
+    state = hass.states.get(entity_id)
+    assert state is not None
+    return state
+
+
+async def _later(hass: HomeAssistant, freezer: FrozenDateTimeFactory, minutes: float) -> None:
+    freezer.tick(timedelta(minutes=minutes))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def _select(hass: HomeAssistant, entity_id: str, option: str) -> None:
+    await hass.services.async_call(
+        SELECT_DOMAIN, SERVICE_SELECT_OPTION, {ATTR_ENTITY_ID: entity_id, "option": option},
+        blocking=True,
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def _action(hass: HomeAssistant, context: Context | None = None, **data: Any) -> None:
+    await hass.services.async_call(
+        DOMAIN, "set_port_forward", {"config_entry_id": ENTRY_ID, **data},
+        blocking=True, context=context,
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def _setup(hass: HomeAssistant, **options: Any) -> None:
+    await setup_entry(hass, make_entry(NAT, snmp_enabled=False, write_access=True, **options))
+
+
+async def test_open_for_an_hour_closes_by_itself(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    switch = _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B)
+    select = _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B)
+    sensor = _id(hass, SENSOR_DOMAIN, "natcloses_", SERVER_B)
+    assert _state(hass, select).state == "closed"
+    assert _state(hass, sensor).state == STATE_UNKNOWN
+    await _select(hass, select, "open_1h")
+    assert _status(xml_api, B1_FORWARD) == _status(xml_api, B1_LOOPBACK) == "Enable"
+    assert _state(hass, switch).state == STATE_ON
+    assert _state(hass, select).state == "open_1h"
+    closes_at = dt_util.parse_datetime(_state(hass, sensor).state)
+    assert closes_at is not None
+    assert abs(closes_at - (dt_util.utcnow() + timedelta(hours=1))) < timedelta(seconds=5)
+    await _later(hass, freezer, 61)
+    assert _status(xml_api, B1_FORWARD) == _status(xml_api, B1_LOOPBACK) == "Disable"
+    assert _state(hass, switch).state == STATE_OFF
+    assert _state(hass, select).state == "closed"
+    assert _state(hass, sensor).state == STATE_UNKNOWN
+
+
+async def test_a_tap_opens_without_a_timer(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass)
+    await _switch(hass, _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B), True)
+    assert _state(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B)).state == "open"
+    assert _state(hass, _id(hass, SENSOR_DOMAIN, "natcloses_", SERVER_B)).state == STATE_UNKNOWN
+
+
+async def test_a_tap_ends_the_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_30m")
+    switch = _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B)
+    await _switch(hass, switch, False)
+    await _switch(hass, switch, True)  # open again, now without an end
+    await _later(hass, freezer, 31)
+    assert _status(xml_api, B1_FORWARD) == "Enable"
+
+
+async def test_closing_through_the_select(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_A), "closed")
+    assert _status(xml_api, A1_FORWARD) == _status(xml_api, A1_LOOPBACK) == "Disable"
+
+
+async def test_the_end_time_survives_a_restart(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    switch = "switch.port_forwards_192_0_2_117_server_a1"
+    mock_restore_cache_with_extra_data(hass, ((
+        State(switch, STATE_ON),
+        {
+            "until": (dt_util.utcnow() + timedelta(minutes=10)).isoformat(),
+            "duration": 1800, "revert_to": False, "closed": [],
+        },
+    ),))
+    await _setup(hass)
+    assert _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_A) == switch
+    assert _state(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_A)).state == "open_30m"
+    await _later(hass, freezer, 11)
+    assert _status(xml_api, A1_FORWARD) == _status(xml_api, A1_LOOPBACK) == "Disable"
+
+
+async def test_a_failed_close_is_tried_again_after_the_next_poll(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_30m")
+    xml_api.reject_sets.add("NATRule")
+    await _later(hass, freezer, 31)
+    assert _status(xml_api, B1_FORWARD) == "Enable"
+    assert "Could not close 192.0.2.34-SERVER_B1" in caplog.text
+    xml_api.reject_sets.clear()
+    coordinator = hass.config_entries.async_get_entry(ENTRY_ID).runtime_data.xml  # type: ignore[union-attr]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _status(xml_api, B1_FORWARD) == _status(xml_api, B1_LOOPBACK) == "Disable"
+
+
+async def test_no_select_or_sensor_without_allow_changes_or_for_a_protected_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await _setup(hass, protected_port_forwards=["npm"])
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(SELECT_DOMAIN, DOMAIN, f"{ENTRY_ID}_natmode_npm") is None
+    assert registry.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{ENTRY_ID}_natcloses_npm") is None
+    assert _id(hass, SELECT_DOMAIN, "natmode_", SERVER_A)
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "write_access": False})
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id(SELECT_DOMAIN, DOMAIN, f"{ENTRY_ID}_natmode_{SERVER_A}") is None
+    assert registry.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{ENTRY_ID}_natcloses_{SERVER_A}") is None
+
+
+# ── The action ────────────────────────────────────────────────────────────────
+
+
+async def test_the_action_opens_for_a_while_through_the_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    await _action(hass, server=SERVER_B, open=True, duration={"minutes": 90})
+    assert _status(xml_api, B1_FORWARD) == "Enable"
+    switch = _state(hass, _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B))
+    assert switch.attributes["until"] is not None
+    # A time the select doesn't offer: the select says "open".
+    assert _state(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B)).state == "open"
+    await _later(hass, freezer, 91)
+    assert _status(xml_api, B1_FORWARD) == "Disable"
+
+
+async def test_a_duration_only_goes_with_opening(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass)
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, server=SERVER_A, open=False, duration={"minutes": 30})
+    assert err.value.translation_key == "port_forward_duration_open_only"
+
+
+async def test_a_protected_server_needs_the_flag(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass, protected_port_forwards=["npm"])
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, server="npm", open=False)
+    assert err.value.translation_key == "port_forward_protected"
+    assert all(_status(xml_api, name) == "Enable" for name in NPM)
+    events: list[dict[str, Any]] = []
+    hass.bus.async_listen(f"{DOMAIN}_change", lambda event: events.append(dict(event.data)))
+    await _action(hass, server="npm", open=False, protected=True)
+    assert all(
+        _status(xml_api, name) == "Disable"
+        for name in (*NPM, "DNAT to HASSIO_1686373527680", "Loopback_NAT#6_DNAT to HASSIO_1686373527680")
+    )
+    assert [(e["kind"], e["name"], e["state"]) for e in events] == [("port_forward", "npm", "off")]
+    await _action(hass, server="npm", open=True, protected=True)
+    assert all(_status(xml_api, name) == "Enable" for name in NPM)
+
+
+async def test_a_protected_server_is_never_timed(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass, protected_port_forwards=["npm"])
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, server="npm", open=True, protected=True, duration={"hours": 1})
+    assert err.value.translation_key == "port_forward_protected_timed"
+
+
+async def test_an_unknown_server(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass)
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, server="nothing here", open=False)
+    assert err.value.translation_key == "port_forward_unknown"
+
+
+async def test_a_refused_write_of_a_protected_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    await _setup(hass, protected_port_forwards=["npm"])
+    xml_api.reject_sets.add("NATRule")
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(hass, server="npm", open=False, protected=True)
+    assert err.value.translation_key == "write_failed"
+
+
+async def test_the_action_needs_allow_changes(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(NAT, snmp_enabled=False))
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, server=SERVER_A, open=False)
+    assert err.value.translation_key == "write_access_disabled"
+
+
+@pytest.mark.usefixtures("hass_owner_user")
+async def test_the_action_needs_an_admin(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
+    await _setup(hass)
+    user = await hass.auth.async_create_user("Kid", group_ids=[GROUP_ID_USER])
+    with pytest.raises(ServiceValidationError) as err:
+        await _action(hass, Context(user_id=user.id), server=SERVER_A, open=False)
+    assert err.value.translation_key == "admin_required"
+    assert _status(xml_api, A1_FORWARD) == "Enable"
+
+
+async def test_a_switch_closed_elsewhere_gets_every_rule_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The action on a server with a switch keeps its remembered rules."""
+    await _setup(hass)
+    _set_status(xml_api, A1_LOOPBACK, "Disable")
+    await _action(hass, server=SERVER_A, open=False)
+    await _action(hass, server=SERVER_A, open=True)
+    assert _status(xml_api, A1_FORWARD) == "Enable"
+    assert _status(xml_api, A1_LOOPBACK) == "Disable"  # it was off before

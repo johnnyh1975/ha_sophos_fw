@@ -775,6 +775,17 @@
           "allowed_30m": "30 Minuten erlaubt",
           "allowed_1h": "1 Stunde erlaubt"
         }
+      },
+      "port_forward_mode": {
+        "name": "Portweiterleitung {name} Modus",
+        "state": {
+          "closed": "Geschlossen",
+          "open": "Offen",
+          "open_30m": "30 Minuten offen",
+          "open_1h": "1 Stunde offen",
+          "open_4h": "4 Stunden offen",
+          "open_24h": "24 Stunden offen"
+        }
       }
     },
     "sensor": {
@@ -941,6 +952,9 @@
       },
       "parental_blocked": {
         "name": "Internet gesperrt"
+      },
+      "port_forward_closes_at": {
+        "name": "Portweiterleitung {name} schließt um"
       }
     },
     "switch": {
@@ -1074,6 +1088,21 @@
     },
     "backup_unconfirmed": {
       "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
+    },
+    "port_forward_switch_missing": {
+      "message": "Der Schalter der Portweiterleitung von {name} ist deaktiviert. Aktiviere ihn, um das zu nutzen."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Eine Dauer gehört nur zum Öffnen: Sie sagt, wann wieder geschlossen wird."
+    },
+    "port_forward_protected": {
+      "message": "{name} ist eine geschützte Portweiterleitung. Schalte in der Aktion Geschützt ein, um sie zu ändern."
+    },
+    "port_forward_unknown": {
+      "message": "Keine Weiterleitungs- oder Loopback-Regel leitet zu {name} weiter. Prüfe den Namen oder schalte die Quelle Portweiterleitungen ein."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} ist eine geschützte Portweiterleitung. Sie wird nur bis zur nächsten Änderung geöffnet und geschlossen, nicht für eine Weile."
     }
   },
   "issues": {
@@ -1343,6 +1372,32 @@
         "duration": {
           "name": "Dauer",
           "description": "Wie lange, von 1 Minute bis 7 Tage. Danach wird das Gegenteil zurückgeschrieben. Leer: bis zur nächsten Änderung."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Portweiterleitung setzen",
+      "description": "Öffnet oder schließt die Portweiterleitungen zu einem Server, alle seine Weiterleitungs- und Loopback-Regeln; beim Öffnen auf Wunsch nur für eine Weile. Braucht Änderungen erlauben und die Quelle Portweiterleitungen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "server": {
+          "name": "Server",
+          "description": "Der Server, wie ihn der Schalter der Portweiterleitung nennt: das Host-Objekt, zu dem die Regeln weiterleiten."
+        },
+        "open": {
+          "name": "Offen",
+          "description": "An öffnet, aus schließt."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Beim Öffnen: nach dieser Zeit wieder schließen, von 1 Minute bis 7 Tage. Leer: bis zur nächsten Änderung."
+        },
+        "protected": {
+          "name": "Geschützt",
+          "description": "Muss an sein, um einen Server auf der Liste der geschützten zu ändern."
         }
       }
     }

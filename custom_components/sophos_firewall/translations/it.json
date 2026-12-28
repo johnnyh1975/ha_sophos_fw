@@ -775,6 +775,17 @@
           "allowed_30m": "Consentito 30 minuti",
           "allowed_1h": "Consentito 1 ora"
         }
+      },
+      "port_forward_mode": {
+        "name": "Inoltro di porte {name} modalità",
+        "state": {
+          "closed": "Chiuso",
+          "open": "Aperto",
+          "open_30m": "Aperto 30 minuti",
+          "open_1h": "Aperto 1 ora",
+          "open_4h": "Aperto 4 ore",
+          "open_24h": "Aperto 24 ore"
+        }
       }
     },
     "sensor": {
@@ -941,6 +952,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloccato"
+      },
+      "port_forward_closes_at": {
+        "name": "Inoltro di porte {name} si chiude alle"
       }
     },
     "switch": {
@@ -1074,6 +1088,21 @@
     },
     "backup_unconfirmed": {
       "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
+    },
+    "port_forward_switch_missing": {
+      "message": "L'interruttore dell'inoltro di porte di {name} è disattivato. Attivalo per usare questa funzione."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Una durata va solo con l'apertura: indica quando richiudere."
+    },
+    "port_forward_protected": {
+      "message": "{name} è un inoltro di porte protetto. Attiva Protetto nell'azione per modificarlo."
+    },
+    "port_forward_unknown": {
+      "message": "Nessuna regola di inoltro o di loopback traduce verso {name}. Controlla il nome o attiva la fonte Inoltri di porte."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} è un inoltro di porte protetto. Si apre e si chiude solo fino alla prossima modifica, non per un po'."
     }
   },
   "issues": {
@@ -1343,6 +1372,32 @@
         "duration": {
           "name": "Durata",
           "description": "Per quanto tempo, da 1 minuto a 7 giorni. Poi viene riscritto il contrario. Vuoto: fino alla prossima modifica."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Imposta inoltro di porte",
+      "description": "Apre o chiude gli inoltri di porte verso un server, tutte le sue regole di inoltro e di loopback; all'apertura, se si vuole, solo per un po'. Richiede Consenti modifiche e la fonte Inoltri di porte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La voce del Sophos Firewall."
+        },
+        "server": {
+          "name": "Server",
+          "description": "Il server come lo chiama l'interruttore dell'inoltro: l'oggetto host a cui inoltrano le regole."
+        },
+        "open": {
+          "name": "Aperto",
+          "description": "Attivo apre, disattivo chiude."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "All'apertura: richiudere dopo questo tempo, da 1 minuto a 7 giorni. Vuoto: fino alla prossima modifica."
+        },
+        "protected": {
+          "name": "Protetto",
+          "description": "Deve essere attivo per modificare un server dell'elenco dei protetti."
         }
       }
     }

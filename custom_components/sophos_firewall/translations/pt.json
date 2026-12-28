@@ -775,6 +775,17 @@
           "allowed_30m": "Permitido 30 minutos",
           "allowed_1h": "Permitido 1 hora"
         }
+      },
+      "port_forward_mode": {
+        "name": "Reencaminhamento de portas {name} modo",
+        "state": {
+          "closed": "Fechado",
+          "open": "Aberto",
+          "open_30m": "Aberto 30 minutos",
+          "open_1h": "Aberto 1 hora",
+          "open_4h": "Aberto 4 horas",
+          "open_24h": "Aberto 24 horas"
+        }
       }
     },
     "sensor": {
@@ -941,6 +952,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloqueada"
+      },
+      "port_forward_closes_at": {
+        "name": "Reencaminhamento de portas {name} fecha às"
       }
     },
     "switch": {
@@ -1074,6 +1088,21 @@
     },
     "backup_unconfirmed": {
       "message": "A firewall não respondeu a tempo. A cópia pode estar em curso na mesma: verifique o destino das suas cópias antes de iniciar outra."
+    },
+    "port_forward_switch_missing": {
+      "message": "O interruptor do reencaminhamento de portas de {name} está desativado. Ative-o para usar isto."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Uma duração só acompanha a abertura: diz quando voltar a fechar."
+    },
+    "port_forward_protected": {
+      "message": "{name} é um reencaminhamento de portas protegido. Ligue Protegido na ação para o alterar."
+    },
+    "port_forward_unknown": {
+      "message": "Nenhuma regra de reencaminhamento ou de loopback traduz para {name}. Verifique o nome ou ligue a fonte Reencaminhamentos de portas."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} é um reencaminhamento de portas protegido. Só abre e fecha até à próxima alteração, não durante algum tempo."
     }
   },
   "issues": {
@@ -1343,6 +1372,32 @@
         "duration": {
           "name": "Duração",
           "description": "Quanto tempo, de 1 minuto a 7 dias. Depois é escrito de volta o contrário. Vazio: até à próxima alteração."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Definir reencaminhamento de portas",
+      "description": "Abre ou fecha os reencaminhamentos de portas para um servidor, todas as suas regras de reencaminhamento e de loopback; ao abrir, se quiser, só durante algum tempo. Precisa de Permitir alterações e da fonte Reencaminhamentos de portas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "A entrada da Sophos Firewall."
+        },
+        "server": {
+          "name": "Servidor",
+          "description": "O servidor como o interruptor do reencaminhamento o nomeia: o objeto de host para onde as regras reencaminham."
+        },
+        "open": {
+          "name": "Aberto",
+          "description": "Ligado abre, desligado fecha."
+        },
+        "duration": {
+          "name": "Duração",
+          "description": "Ao abrir: voltar a fechar após este tempo, de 1 minuto a 7 dias. Vazio: até à próxima alteração."
+        },
+        "protected": {
+          "name": "Protegido",
+          "description": "Tem de estar ligado para alterar um servidor da lista de protegidos."
         }
       }
     }

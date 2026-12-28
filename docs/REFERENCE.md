@@ -146,6 +146,8 @@ entities; existing ones keep their state. **Diagnostic** or
 | `binary_sensor.port_forwards_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Port forwards" device; see [port forwards](#port-forwards) |
 | `sensor.port_forwards_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
 | `switch.port_forwards_<server>` | Port forward <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
+| `select.port_forwards_<server>_mode` | Port forward <server> mode | on, Configuration | ⚗️ as the switch: closed, open, or open for 30 minutes, 1, 4 or 24 hours |
+| `sensor.port_forwards_<server>_closes_at` | Port forward <server> closes at | on | ⚗️ as the switch: when a timed opening ends; empty without a timer |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses`, `mac_lists` (the MAC lists with this address) and, with a [parental-control](#parental-control) rule, `blocked_by` (its sources with this address: the MAC host itself or a list; empty while the rule is off, `null` while the rule is not known) |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses; without `mac_lists` and `blocked_by` |
@@ -214,7 +216,14 @@ under the firewall.
   - Writing NAT rules needs the same right as firewall rules (*Firewall* on
     *Read-write*, measured on SFOS 22.0.1 MR-1).
   - Attributes: `services`, `rules` (name, kind, on/off),
-    `closed_by_home_assistant`.
+    `closed_by_home_assistant`, `until`.
+- **Open for a while:** the select per server opens for 30 minutes, 1, 4 or
+  24 hours, and the [`set_port_forward`](#actions) action for any time up to
+  7 days. When the time is up, the switch closes the server again, unless it
+  was closed in between. The *Closes at* sensor shows when, next to the
+  switch on a dashboard. The end time survives a restart; a close that
+  fails is tried again after the next successful poll. A tap on the switch
+  ends the timer.
 - **Protected port forwards:** a server ticked under *Allow changes* gets no
   switch; its sensors stay.
 - **Cleanup:** sensors come and go with the forwards; turning the source off
@@ -314,6 +323,16 @@ entity named directly that isn't one stops the call before anything is
 written, and so does a caller missing the rights for any target (each
 entry's *Also allowed for* list). If some switches change and others fail,
 the error names the ones that changed; they keep their change and timer.
+
+**`set_port_forward`** ⚗️ opens or closes the port forwards to one server
+([port forwards](#port-forwards)). It takes `config_entry_id`, `server` (the
+host object, as the switch names it), `open`, and optionally `duration` (1
+minute to 7 days, only with `open`: close again afterwards) and `protected`.
+It returns nothing. A server with a switch is changed through the switch, so
+its timer and the rules Home Assistant closed stay one. A server on the
+*Protected port forwards* list has no switch: only a call with
+`protected: true` changes it, always all its forward and loopback rules, and
+never for a while.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
