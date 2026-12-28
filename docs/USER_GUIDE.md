@@ -233,7 +233,7 @@ like an agent that cannot be reached, so that message names both causes.
 
 ### Done
 
-<img src="images/setup-done.png" alt="Ready: the account, its profile, the SNMPv3 user, and what was read with it" width="450">
+<img src="images/setup-done.png" alt="Confirm to finish: the account, its profile, the SNMPv3 user, and what was read with it" width="450">
 
 With its own account, the page shows what was created and what could be read with
 it. Submit it to keep the account. If the firewall reports an API version nobody
@@ -836,6 +836,12 @@ entities that need them are unavailable, everything else works. Set these areas
 to **Read-only** under **Profiles > Device access** (**Read-write** to switch
 things), or switch off their polling in the options. The notice disappears once
 every poll has succeeded; reloading the integration checks at once.
+
+**Repair notice "Home Assistant uses an account with far more rights than it needs"**
+The stored login may read the firewall's administrator accounts, which usually
+means it is a full administrator. Home Assistant can create its own account with
+far less: *⋮ → Reconfigure → Let Home Assistant create its own account*. To keep
+the login, ignore the notice; it stays ignored.
 
 **"The new account cannot log in" during the setup**
 The firewall created the account but refused its login. Most likely it sees Home

@@ -133,7 +133,7 @@
         "sections": {
           "details": {
             "name": "Detalles",
-            "description": "Los interruptores solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
+            "description": "Estas casillas solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
             "data": {
               "rules": "Reglas de firewall y NAT, control parental",
               "objects": "Grupos de hosts IP y listas MAC",
@@ -271,12 +271,12 @@
         }
       },
       "done": {
-        "title": "Listo",
-        "description": "Home Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nEnvía para terminar. Si en cambio cierras el diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado."
+        "title": "Confirma para terminar",
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces"
       },
       "done_rights": {
-        "title": "Listo, con lagunas",
-        "description": "Home Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}\n\nEnvía para terminar. Si en cambio cierras el diálogo o lo dejas abierto 15 minutos, Home Assistant elimina todo lo que ha creado."
+        "title": "Confirma para terminar, con lagunas",
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Acceso de administrador",
@@ -316,7 +316,7 @@
         "sections": {
           "details": {
             "name": "Detalles",
-            "description": "Los interruptores solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
+            "description": "Estas casillas solo cuentan si Home Assistant también puede conmutar. Una función omitida se puede añadir después con un acceso de administrador.",
             "data": {
               "rules": "Reglas de firewall y NAT, control parental",
               "objects": "Grupos de hosts IP y listas MAC",
@@ -351,7 +351,7 @@
       "certificate_changed": "El firewall presenta un certificado distinto del confirmado para él. Si se sustituyó el certificado, abra el menú de la integración y elija «Reconfigurar» para confirmar el nuevo.",
       "invalid_host": "Host no válido: introduzca una dirección IP o un nombre de host, opcionalmente con :puerto.",
       "address_needed": "Introduce una dirección IPv4 en Detalles, por ejemplo 192.0.2.10.",
-      "admin_needed": "Este acceso no es de un administrador completo. Hace falta uno para crear o eliminar cuentas."
+      "admin_needed": "Este acceso no es de un administrador completo. Hace falta uno para este cambio en el firewall."
     },
     "abort": {
       "already_configured": "Este firewall ya está configurado.",
@@ -418,7 +418,7 @@
           "parental_control": "La regla de bloqueo, y los niños y dispositivos que reciben un interruptor «Acceso a internet». Requiere «Permitir cambios».",
           "data": "Qué se lee del firewall y con qué frecuencia.",
           "snmp": "Versión y credenciales, o sin SNMP.",
-          "check": "Indica qué funciona y qué falta en el firewall. No cambia nada.",
+          "check": "Comprueba los ajustes guardados, sin los cambios hechos aquí. No cambia nada.",
           "save": "Aplica todos los cambios hechos aquí; la integración se recarga una vez."
         }
       },
