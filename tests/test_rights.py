@@ -29,9 +29,11 @@ def test_every_written_type_has_an_area() -> None:
     names = {
         *re.findall(r"<Set operation=\"\w+\"><{?(\w+)", source),
         *re.findall(r"self\._(?:modify_record(?:_held)?|update_field)\(\s*(\w+),", source),
+        # Writes that build several records into one <Set> (NAT rules, #67).
+        *re.findall(r"\btag, target = (\w+),", source),
     } - {"tag"}
     written = {getattr(const, name, name) for name in names}
-    assert {"WirelessNetworkStatus", "MACHost", "WebFilterURLGroup"} <= written
+    assert {"WirelessNetworkStatus", "MACHost", "WebFilterURLGroup", "NATRule"} <= written
     assert written == set(FUNCTION_OF_TAG)
     assert set(WRITE_AREA) == set(FUNCTION_OF_TAG.values()) == set(WriteFunction)
 
