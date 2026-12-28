@@ -840,9 +840,9 @@ def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
     """A syslog server that gets the admin events and nothing else.
 
     Fields: API documentation, SFOS 22.0, "SyslogServers". Format 3 is the
-    standard syslog protocol (Sophos' Ansible collection, sfos_syslog.py). The
-    firewall stores every log type that is not named as "Disable" (measured
-    with a longer list, SFOS 22.0.3).
+    standard syslog protocol (Sophos' Ansible collection, sfos_syslog.py). Log
+    types left out of the request are switched off: the firewall stores them
+    as "Disable" (measured with four types in the request, SFOS 22.0.3).
     """
     secure = "Enable" if plan.transport == SYSLOG_TLS else "Disable"
     return (
