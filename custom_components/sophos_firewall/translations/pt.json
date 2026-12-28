@@ -955,7 +955,7 @@
         "name": "Internet bloqueada"
       },
       "port_forward_closes_at": {
-        "name": "Reencaminhamento de portas {name} fecha às"
+        "name": "{name} fecha às"
       }
     },
     "switch": {

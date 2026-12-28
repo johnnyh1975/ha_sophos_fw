@@ -303,6 +303,18 @@ async def test_closes_at_is_a_diagnostic_entity(hass: HomeAssistant, xml_api: Fa
     assert entry.entity_category == "diagnostic"
 
 
+async def test_the_select_and_sensor_are_named_after_the_server(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The device is "Ports" (#286 review): the names add only the server,
+    not "Port forward" a second time."""
+    await _setup(hass)
+    select = _state(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_A))
+    sensor = _state(hass, _id(hass, SENSOR_DOMAIN, "natcloses_", SERVER_A))
+    assert select.attributes["friendly_name"] == f"Ports {SERVER_A} access"
+    assert sensor.attributes["friendly_name"] == f"Ports {SERVER_A} closes at"
+
+
 async def test_a_server_whose_timer_runs_cannot_be_protected(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

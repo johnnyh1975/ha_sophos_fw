@@ -955,7 +955,7 @@
         "name": "Internet bloccato"
       },
       "port_forward_closes_at": {
-        "name": "Inoltro di porte {name} si chiude alle"
+        "name": "{name} si chiude alle"
       }
     },
     "switch": {

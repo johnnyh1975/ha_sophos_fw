@@ -955,7 +955,7 @@
         "name": "Internet blocked"
       },
       "port_forward_closes_at": {
-        "name": "Port forward {name} closes at"
+        "name": "{name} closes at"
       }
     },
     "switch": {
