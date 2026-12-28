@@ -44,7 +44,13 @@ from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
 from .entity import async_require_admin, build_unique_id
 from .issues import ISSUE_DEPRECATED_TYPED_FIELDS, async_raise_issue, deprecated_typed_fields
 from .mac_hosts import mac_host_name
-from .sophos_client import SophosClient, SophosError, SophosNotFoundError, SophosWriteError
+from .sophos_client import (
+    SophosAuthError,
+    SophosClient,
+    SophosError,
+    SophosNotFoundError,
+    SophosWriteError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 #: hass.data key: (entry id, action) pairs whose typed-names warning was logged.
@@ -279,6 +285,8 @@ def _raise(
     }.get(code or "", "write_failed")
     if isinstance(err, SophosNotFoundError):
         key = "group_not_found"
+    if isinstance(err, SophosAuthError):
+        key = "login_rejected"
     if code == "502" and host_name is not None:
         key, name = "host_name_taken", host_name
     raise HomeAssistantError(
