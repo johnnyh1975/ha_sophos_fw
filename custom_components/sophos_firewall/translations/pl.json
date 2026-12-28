@@ -194,7 +194,7 @@
       },
       "preview_netflow": {
         "title": "Dodać ten serwer NetFlow?",
-        "description": "Home Assistant doda na zaporze:\n\n- Serwer NetFlow `{name}` w **Administration > NetFlow configuration**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n\nIstniejące serwery, które pozostaną: {others}\n\nZapora trzyma je wszystkie na jednej liście, dlatego Home Assistant zapisuje całą listę, a pozostałe serwery bez zmian. Porównaj je z konsolą WWW zapory. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to. Do zakończenia nie zmieniaj listy serwerów NetFlow w konsoli internetowej zapory.\n\nNetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**; Home Assistant nie zmienia żadnej reguły. Czujnik **Odbiór NetFlow** pokazuje, czy dociera.",
+        "description": "Home Assistant doda na zaporze:\n\n- Serwer NetFlow `{name}` w **Administration > NetFlow**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n\nIstniejące serwery, które pozostaną: {others}\n\nZapora trzyma je wszystkie na jednej liście, dlatego Home Assistant zapisuje całą listę, a pozostałe serwery bez zmian. Porównaj je z konsolą WWW zapory. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to. Do zakończenia nie zmieniaj listy serwerów NetFlow w konsoli internetowej zapory.\n\nNetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**; Home Assistant nie zmienia żadnej reguły. Czujnik **Odbiór NetFlow** pokazuje, czy dociera.",
         "menu_options": {
           "write": "Zapisz to na zaporze",
           "scope": "Wróć do wyboru",
@@ -456,7 +456,7 @@
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Liczą się też porty używane teraz.",
       "servers_unreadable": "Zapora odpowiada, ale jej listy serwerów syslog lub NetFlow nie dało się jednoznacznie odczytać, więc nic nie zapisano. Spróbuj ponownie lub kontynuuj bez nich. Szczegóły są w dzienniku Home Assistant.",
       "netflow_server_exists": "Serwer NetFlow na zaporze wysyła już na ten port Home Assistant. Wybierz inny port albo skonfiguruj bez NetFlow i włącz go potem w opcjach integracji.",
-      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow configuration lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten."
+      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -890,7 +890,7 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow configuration** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.\n\nZmiany tutaj nie trafiają na zaporę. Jeśli Home Assistant dodał tam serwer, zmień go lub usuń innymi pozycjami z poprzedniej strony.",
+        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.\n\nZmiany tutaj nie trafiają na zaporę. Jeśli Home Assistant dodał tam serwer, zmień go lub usuń innymi pozycjami z poprzedniej strony.",
         "data": {
           "netflow_enabled": "Odbieraj NetFlow",
           "netflow_port": "Port",
@@ -1441,7 +1441,7 @@
     },
     "netflow_silent": {
       "title": "Brak NetFlow z {title}",
-      "description": "Zapora od ponad {minutes} minut nie wysłała NetFlow na port {port}.\n\nNa zaporze sprawdź serwer w **Administration > NetFlow configuration**: potrzebuje adresu IP Home Assistant i portu {port}. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**. Jeśli Home Assistant działa w kontenerze, port UDP {port} musi być opublikowany. Jeśli zapora wysyła z innego adresu niż skonfigurowany, wpisz go w opcjach integracji w **NetFlow**. Jeśli NetFlow nie jest już potrzebny, wyłącz go w opcjach integracji."
+      "description": "Zapora od ponad {minutes} minut nie wysłała NetFlow na port {port}.\n\nNa zaporze sprawdź serwer w **Administration > NetFlow**: potrzebuje adresu IP Home Assistant i portu {port}. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**. Jeśli Home Assistant działa w kontenerze, port UDP {port} musi być opublikowany. Jeśli zapora wysyła z innego adresu niż skonfigurowany, wpisz go w opcjach integracji w **NetFlow**. Jeśli NetFlow nie jest już potrzebny, wyłącz go w opcjach integracji."
     },
     "netflow_port_unavailable": {
       "title": "NetFlow nie jest odbierany z {title}",

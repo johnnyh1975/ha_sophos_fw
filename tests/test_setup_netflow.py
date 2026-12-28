@@ -340,7 +340,7 @@ async def test_the_firewall_loses_a_server(
     await close(hass, result)
     assert losing.count("set", TAG) == 1
     assert losing.netflow == [OTHERS[1], OURS]
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 async def test_a_list_that_is_whole_only_later(
@@ -418,7 +418,7 @@ async def test_a_list_that_stays_unreadable_after_the_change(
     assert "please check it" in result["description_placeholders"]["error"]
     await close(hass, result)
     assert xml_api.count("set", TAG) == 1
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 async def test_closing_does_not_write_half_a_list(
@@ -428,7 +428,7 @@ async def test_closing_does_not_write_half_a_list(
     xml_api.netflow_answers = [answer(OURS)] * 2
     await close(hass, result)
     assert xml_api.netflow == [*OTHERS, OURS]
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 @pytest.mark.parametrize("port", [PORT, PORT + 1000], ids=["same", "other"])
@@ -468,7 +468,7 @@ async def test_a_server_of_the_same_name_is_not_ours(
     await close(hass, result)
     assert xml_api.netflow == [*OTHERS, theirs]
     # The lost write may still arrive, so that one is named.
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 async def test_a_change_meanwhile_does_not_undo_ours(
@@ -559,7 +559,7 @@ async def test_what_can_not_be_removed_is_named(hass: HomeAssistant, xml_api: Fa
     result = await next_page(hass, await login(hass), netflow_scope())
     xml_api.set_codes[TAG] = "500"
     await close(hass, result)
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 # ── An existing entry ────────────────────────────────────────────────────────
@@ -671,7 +671,24 @@ async def test_removing_the_account_during_a_change(
     await remove_account(hass, entry)
     assert xml_api.count("set", TAG) == sets
     assert xml_api.netflow == [*OTHERS, OURS]
-    assert leftovers(hass) == ["- Administration > NetFlow configuration: " + LABEL]
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
+
+
+async def test_removing_the_account_and_no_readable_list_after_it(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nobody knows whether ours is gone, so *Repairs* names it."""
+    entry = await own_entry(hass)
+    store = xml_api._set_netflow  # noqa: SLF001
+
+    def unclear(elem: ET.Element) -> str:
+        reply = store(elem)
+        xml_api.netflow_answers = ["<NetFlowConfiguration/>"] * 50
+        return reply
+
+    monkeypatch.setattr(xml_api, "_set_netflow", unclear)
+    await remove_account(hass, entry)
+    assert leftovers(hass) == ["- Administration > NetFlow: " + LABEL]
 
 
 async def test_removing_the_account_loses_a_server(

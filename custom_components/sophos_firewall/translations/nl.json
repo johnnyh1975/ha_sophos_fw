@@ -194,7 +194,7 @@
       },
       "preview_netflow": {
         "title": "Deze NetFlow-server toevoegen?",
-        "description": "Home Assistant voegt dit toe op de firewall:\n\n- NetFlow-server `{name}` onder **Administration > NetFlow configuration**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n\nServers die er nu zijn en blijven: {others}\n\nDe firewall bewaart ze allemaal in één lijst, dus Home Assistant schrijft de hele lijst, met de andere ongewijzigd. Vergelijk ze met de webconsole van de firewall. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit. Wijzig de lijst met NetFlow-servers niet in de webconsole van de firewall tot dit klaar is.\n\nAlleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow; Home Assistant wijzigt geen regels. De sensor **NetFlow-ontvangst** toont of die aankomt.",
+        "description": "Home Assistant voegt dit toe op de firewall:\n\n- NetFlow-server `{name}` onder **Administration > NetFlow**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n\nServers die er nu zijn en blijven: {others}\n\nDe firewall bewaart ze allemaal in één lijst, dus Home Assistant schrijft de hele lijst, met de andere ongewijzigd. Vergelijk ze met de webconsole van de firewall. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit. Wijzig de lijst met NetFlow-servers niet in de webconsole van de firewall tot dit klaar is.\n\nAlleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow; Home Assistant wijzigt geen regels. De sensor **NetFlow-ontvangst** toont of die aankomt.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
           "scope": "Terug naar de keuzes",
@@ -456,7 +456,7 @@
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. De poorten die nu in gebruik zijn tellen ook mee.",
       "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant.",
       "netflow_server_exists": "Een NetFlow-server op de firewall verzendt al naar deze poort van Home Assistant. Kies een andere poort, of stel in zonder NetFlow en zet het daarna aan in de opties van de integratie.",
-      "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow configuration of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die."
+      "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -890,7 +890,7 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow configuration** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
+        "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
         "data": {
           "netflow_enabled": "NetFlow ontvangen",
           "netflow_port": "Poort",
@@ -1441,7 +1441,7 @@
     },
     "netflow_silent": {
       "title": "Geen NetFlow van {title}",
-      "description": "De firewall heeft al meer dan {minutes} minuten geen NetFlow naar poort {port} gestuurd.\n\nControleer op de firewall de server onder **Administration > NetFlow configuration**: die heeft het IP-adres van Home Assistant en poort {port} nodig. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow. Draait Home Assistant in een container, dan moet UDP-poort {port} gepubliceerd zijn. Verzendt de firewall vanaf een ander adres dan ingesteld, vul dat dan in bij de opties van de integratie onder **NetFlow**. Wil je geen NetFlow meer, zet het dan uit in de opties van de integratie."
+      "description": "De firewall heeft al meer dan {minutes} minuten geen NetFlow naar poort {port} gestuurd.\n\nControleer op de firewall de server onder **Administration > NetFlow**: die heeft het IP-adres van Home Assistant en poort {port} nodig. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow. Draait Home Assistant in een container, dan moet UDP-poort {port} gepubliceerd zijn. Verzendt de firewall vanaf een ander adres dan ingesteld, vul dat dan in bij de opties van de integratie onder **NetFlow**. Wil je geen NetFlow meer, zet het dan uit in de opties van de integratie."
     },
     "netflow_port_unavailable": {
       "title": "Geen NetFlow ontvangen van {title}",

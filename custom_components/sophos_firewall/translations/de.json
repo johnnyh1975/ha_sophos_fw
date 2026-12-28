@@ -194,7 +194,7 @@
       },
       "preview_netflow": {
         "title": "Diesen NetFlow-Server anlegen?",
-        "description": "Home Assistant legt auf der Firewall an:\n\n- NetFlow-Server `{name}` unter **Administration > NetFlow configuration**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n\nHeute vorhandene Server, die bleiben: {others}\n\nDie Firewall führt alle in einer Liste. Home Assistant schreibt deshalb die ganze Liste, die anderen unverändert. Bitte mit der Web-Oberfläche der Firewall vergleichen. Wird ein bestehendes Konto geändert, ersetzt der neue Server dessen bisherigen. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder. Die Liste der NetFlow-Server bis zum Abschluss nicht in der Weboberfläche der Firewall ändern.\n\nNur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow; Home Assistant ändert keine Regel. Der Sensor **NetFlow-Empfang** zeigt, ob er ankommt.",
+        "description": "Home Assistant legt auf der Firewall an:\n\n- NetFlow-Server `{name}` unter **Administration > NetFlow**\n- Er sendet an `{address}`, Port {port}, über UDP (nicht verschlüsselt)\n\nHeute vorhandene Server, die bleiben: {others}\n\nDie Firewall führt alle in einer Liste. Home Assistant schreibt deshalb die ganze Liste, die anderen unverändert. Bitte mit der Web-Oberfläche der Firewall vergleichen. Wird ein bestehendes Konto geändert, ersetzt der neue Server dessen bisherigen. Wird die Integration zusammen mit ihrem Konto entfernt, entfernt Home Assistant auch das wieder. Die Liste der NetFlow-Server bis zum Abschluss nicht in der Weboberfläche der Firewall ändern.\n\nNur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow; Home Assistant ändert keine Regel. Der Sensor **NetFlow-Empfang** zeigt, ob er ankommt.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
           "scope": "Zurück zur Auswahl",
@@ -456,7 +456,7 @@
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Auch die jetzt benutzten Ports zählen.",
       "servers_unreadable": "Die Firewall antwortet, aber ihre Liste der Syslog- oder NetFlow-Server ließ sich nicht zweifelsfrei lesen. Deshalb wurde nichts geschrieben. Bitte erneut versuchen oder ohne sie fortfahren. Einzelheiten stehen im Protokoll von Home Assistant.",
       "netflow_server_exists": "Ein NetFlow-Server auf der Firewall sendet bereits an diesen Port von Home Assistant. Bitte einen anderen Port wählen oder ohne NetFlow einrichten und es danach in den Optionen der Integration einschalten.",
-      "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow configuration einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen."
+      "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -890,7 +890,7 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow configuration** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
+        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
         "data": {
           "netflow_enabled": "NetFlow empfangen",
           "netflow_port": "Port",
@@ -1441,7 +1441,7 @@
     },
     "netflow_silent": {
       "title": "Kein NetFlow von {title}",
-      "description": "Die Firewall hat seit über {minutes} Minuten keinen NetFlow an Port {port} gesendet.\n\nAuf der Firewall unter **Administration > NetFlow configuration** den Server prüfen: Er braucht die IP-Adresse von Home Assistant und Port {port}. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Läuft Home Assistant in einem Container, muss der UDP-Port {port} freigegeben sein. Sendet die Firewall von einer anderen Adresse als der eingerichteten, gehört diese in die Optionen der Integration unter **NetFlow**. Wird NetFlow nicht mehr gebraucht, lässt er sich in den Optionen der Integration ausschalten."
+      "description": "Die Firewall hat seit über {minutes} Minuten keinen NetFlow an Port {port} gesendet.\n\nAuf der Firewall unter **Administration > NetFlow** den Server prüfen: Er braucht die IP-Adresse von Home Assistant und Port {port}. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Läuft Home Assistant in einem Container, muss der UDP-Port {port} freigegeben sein. Sendet die Firewall von einer anderen Adresse als der eingerichteten, gehört diese in die Optionen der Integration unter **NetFlow**. Wird NetFlow nicht mehr gebraucht, lässt er sich in den Optionen der Integration ausschalten."
     },
     "netflow_port_unavailable": {
       "title": "Kein NetFlow-Empfang von {title}",
