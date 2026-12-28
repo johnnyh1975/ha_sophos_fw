@@ -61,9 +61,8 @@ def datagram(records: int = 1) -> bytes:
     return header + record * records
 
 
-async def send(hass: HomeAssistant, data: bytes, source: str = HOST) -> None:
+async def send(hass: HomeAssistant, data: bytes) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind((source, 0))
         sock.sendto(data, (HOST, PORT))
     await asyncio.sleep(0.4)  # the library delivers in batches
     await hass.async_block_till_done()
@@ -73,7 +72,6 @@ async def test_the_sensor_shows_whether_netflow_arrives(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
     assert state(hass, RECEPTION).state == "unknown"
-    await send(hass, datagram(), "127.0.0.2")  # not the firewall
     await send(hass, b"\x00\x05 not NetFlow")
     assert state(hass, RECEPTION).state == "unknown"
     await send(hass, datagram(2))
@@ -84,6 +82,17 @@ async def test_the_sensor_shows_whether_netflow_arrives(
     assert shown["netflow"]["health"]["status"]
     assert "192.0.2.7" not in repr(shown["netflow"])
     assert "198.51.100.7" not in repr(shown["netflow"])
+
+
+async def test_datagrams_from_elsewhere_do_not_count(hass: HomeAssistant) -> None:
+    entry = make_entry(
+        snmp_enabled=False, netflow_enabled=True, netflow_port=PORT,
+        netflow_source="192.0.2.1",  # the firewall; the test sends from 127.0.0.1
+    )
+    await setup_entry(hass, entry)
+    await send(hass, datagram())
+    assert state(hass, RECEPTION).state == "unknown"
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_silence_and_back(hass: HomeAssistant, entry: MockConfigEntry) -> None:
