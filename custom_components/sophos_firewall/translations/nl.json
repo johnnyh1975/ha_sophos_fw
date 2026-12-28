@@ -1176,6 +1176,9 @@
       },
       "parental_blocked": {
         "name": "Internet geblokkeerd"
+      },
+      "last_failed_admin_login": {
+        "name": "Laatste mislukte beheerdersaanmelding van"
       }
     },
     "switch": {

@@ -31,11 +31,15 @@ from aio_syslog_netflow.errors import (
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+    mock_restore_cache_with_extra_data,
+)
 
 from custom_components.sophos_firewall.const import DEFAULT_SYSLOG_PORT, DOMAIN
 from custom_components.sophos_firewall import config_flow, syslog_tls
@@ -57,6 +61,7 @@ from .fake_sophos import HOST, FakeSophosApi
 PORT = 25140 + 100 * (sys.version_info.minor % 10) + int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw") or 0)
 RECEPTION = "binary_sensor.myfirewall_syslog_reception"
 LOGINS = "event.myfirewall_failed_admin_logins"
+LAST_FROM = "sensor.myfirewall_last_failed_admin_login"
 
 FAILED_LOGIN = (
     '<29>device_name="fw1" timestamp="2026-12-26T23:54:10+0100" device_model="SFVH" '
@@ -128,6 +133,7 @@ async def test_three_failed_logins_are_one_event(
     line = FAILED_LOGIN.format(name="somebody")
     await send(hass, line, LOGIN.format(name="ha"), line)
     assert state(hass, LOGINS).state == "unknown"  # two typing errors
+    assert state(hass, LAST_FROM).state == "unknown"
 
     await send(hass, line)
     event = state(hass, LOGINS)
@@ -136,6 +142,7 @@ async def test_three_failed_logins_are_one_event(
     assert event.attributes["attempts"] == 3
     assert event.attributes["service"] == "API"
     assert "somebody" not in repr(event.attributes)
+    assert state(hass, LAST_FROM).state == "192.0.2.7"
 
     await send(hass, line, line, line)  # the pause after an event
     assert state(hass, LOGINS).state == event.state
@@ -155,6 +162,33 @@ async def test_a_made_up_address_in_the_user_name_is_not_shown(
     assert diagnostics["syslog"]["events_ambiguous"] == 3
 
 
+async def test_a_doubtful_address_does_not_leave_the_older_one(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """The older address would look like the one of the latest event."""
+    await send(hass, *[FAILED_LOGIN.format(name="x")] * 3)
+    assert state(hass, LAST_FROM).state == "192.0.2.7"
+    await send(hass, *[FAILED_LOGIN.format(name='x" src_ip="198.51.100.1')] * 3)
+    assert state(hass, LOGINS).attributes["source_address"] is None
+    assert state(hass, LAST_FROM).state == "unknown"
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"), [("192.0.2.7", "192.0.2.7"), (None, "unknown"), ("$(reboot)", "unknown")]
+)
+async def test_the_last_address_survives_a_restart(
+    hass: HomeAssistant, stored: str | None, shown: str
+) -> None:
+    mock_restore_cache_with_extra_data(hass, [(
+        State(LAST_FROM, stored or "unknown"),
+        {"native_value": stored, "native_unit_of_measurement": None},
+    )])
+    entry = make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT)
+    await setup_entry(hass, entry)
+    assert state(hass, LAST_FROM).state == shown
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("sent", "shown"), [("$(reboot)", None), ("fe80::1%{{ states }} ; rm", "fe80::1")]
 )
@@ -170,6 +204,7 @@ async def test_attributes_hold_only_an_address_and_a_short_name(
     event = state(hass, LOGINS)
     assert event.attributes["event_type"] == "failed"
     assert event.attributes["source_address"] == shown
+    assert state(hass, LAST_FROM).state == (shown or "unknown")
     assert event.attributes["service"] is None
 
 
@@ -353,6 +388,7 @@ async def test_off_by_default_then_on_and_off_again(hass: HomeAssistant) -> None
     registry = er.async_get(hass)
     assert registry.async_get(RECEPTION) is None
     assert registry.async_get(LOGINS) is None
+    assert registry.async_get(LAST_FROM) is None
     await hass.config_entries.async_unload(entry.entry_id)
 
 

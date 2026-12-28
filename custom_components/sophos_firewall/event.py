@@ -1,7 +1,6 @@
 """Event platform: failed sign-ins of administrators, from syslog (#125)."""
 from __future__ import annotations
 
-import ipaddress
 from typing import Any, Final
 
 from aio_syslog_netflow import Event
@@ -13,7 +12,7 @@ from . import SophosConfigEntry
 from .const import CONF_SYSLOG_ENABLED
 from .coordinator import SophosXmlCoordinator
 from .entity import SophosEntity, async_remove_entities
-from .syslog_receiver import SyslogReceiver
+from .syslog_receiver import SyslogReceiver, source_address
 
 PARALLEL_UPDATES = 0
 
@@ -65,7 +64,7 @@ class SophosFailedLoginsEvent(SophosEntity[SophosXmlCoordinator], EventEntity):
         # made-up src_ip. The library marks such lines; their address is not
         # shown.
         attributes: dict[str, Any] = {
-            "source_address": None if event.ambiguous else _address(event.key),
+            "source_address": source_address(event),
             "attempts": event.count,
             "service": (
                 None if event.ambiguous else _service(event.sample.fields.get("log_component"))
@@ -73,18 +72,6 @@ class SophosFailedLoginsEvent(SophosEntity[SophosXmlCoordinator], EventEntity):
         }
         self._trigger_event(EVENT_FAILED, attributes)
         self.async_write_ha_state()
-
-
-def _address(value: object) -> str | None:
-    """The address, or None. UDP has no proof of the sender: whoever is in the
-    network can send lines in the firewall's name, and automations may put the
-    attributes into messages and commands."""
-    try:
-        address = ipaddress.ip_address(str(value))
-    except ValueError:
-        return None
-    # The scope of an IPv6 address ("fe80::1%…") may be any text.
-    return str(ipaddress.ip_address(address.packed))
 
 
 def _service(value: object) -> str | None:

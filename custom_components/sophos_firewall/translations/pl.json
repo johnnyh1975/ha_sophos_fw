@@ -1176,6 +1176,9 @@
       },
       "parental_blocked": {
         "name": "Internet zablokowany"
+      },
+      "last_failed_admin_login": {
+        "name": "Ostatnie nieudane logowanie administratora z"
       }
     },
     "switch": {

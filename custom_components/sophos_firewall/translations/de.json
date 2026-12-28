@@ -1176,6 +1176,9 @@
       },
       "parental_blocked": {
         "name": "Internet gesperrt"
+      },
+      "last_failed_admin_login": {
+        "name": "Letzte fehlgeschlagene Admin-Anmeldung von"
       }
     },
     "switch": {

@@ -1176,6 +1176,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloqueado"
+      },
+      "last_failed_admin_login": {
+        "name": "Último inicio de sesión de administrador fallido desde"
       }
     },
     "switch": {

@@ -89,6 +89,27 @@ def owner(entry: ConfigEntry) -> str:
     return f"{DOMAIN}.{entry.entry_id}"
 
 
+def source_address(event: asnf.Event) -> str | None:
+    """The address an event names, or None.
+
+    None too when the line repeats a field (``ambiguous``): whoever signs in
+    chooses the user name, and SFOS does not escape quotes in it.
+    """
+    return None if event.ambiguous else valid_address(event.key)
+
+
+def valid_address(value: object) -> str | None:
+    """The address, or None. UDP has no proof of the sender: whoever is in the
+    network can send lines in the firewall's name, and automations may put the
+    attributes into messages and commands."""
+    try:
+        address = ipaddress.ip_address(str(value))
+    except ValueError:
+        return None
+    # The scope of an IPv6 address ("fe80::1%…") may be any text.
+    return str(ipaddress.ip_address(address.packed))
+
+
 class Receiver:
     """One subscription of an entry, and whether anything arrives on it."""
 

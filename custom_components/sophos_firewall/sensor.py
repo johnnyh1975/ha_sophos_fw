@@ -8,7 +8,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from aio_syslog_netflow import Event
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -31,6 +33,7 @@ from homeassistant.util import dt as dt_util
 from . import SophosConfigEntry
 from .const import (
     CONF_SNMP_ENABLED,
+    CONF_SYSLOG_ENABLED,
     EP_BACKUP,
     EP_ACCESS_POINTS,
     EP_CPU,
@@ -58,6 +61,7 @@ from .const import (
 from .coordinator import SophosSnmpCoordinator, SophosXmlCoordinator
 from .entity import (
     DynamicFamily,
+    SophosEntity,
     SophosSnmpEntity,
     SophosXmlEntity,
     async_add_static_entities,
@@ -74,6 +78,7 @@ from .mac_hosts import (
 from .parental import blocked_by, lists_with, parental_devices, parental_rule
 from .nat import ExposedService, nat_items
 from .port_forwards import async_remove_port_forwards_device, port_forwards_device_info
+from .syslog_receiver import SyslogReceiver, source_address, valid_address
 from .models import (
     AccessPoint,
     DhcpServer,
@@ -351,6 +356,10 @@ async def async_setup_entry(
         )
     else:  # parental control off: no "Blocked" sensor
         async_remove_entities(hass, entry, "sensor", [PARENTAL_BLOCKED])
+    if not entry.options.get(CONF_SYSLOG_ENABLED, False):
+        async_remove_entities(hass, entry, "sensor", [LAST_FAILED_LOGIN])
+    elif runtime.syslog is not None:
+        async_add_entities([SophosLastFailedLoginSensor(runtime.xml, runtime.syslog)])
     async_setup_dynamic_entities(
         hass, entry, runtime.xml, "sensor", async_add_entities,
         [
@@ -755,6 +764,40 @@ class SophosParentalBlockedSensor(SophosXmlEntity, SensorEntity):
 
 
 # ── SNMP sensors ──────────────────────────────────────────────────────────────
+
+
+LAST_FAILED_LOGIN = "last_failed_admin_login"
+
+
+class SophosLastFailedLoginSensor(SophosEntity[SophosXmlCoordinator], RestoreSensor):
+    """The address of the last event "Failed admin sign-ins" (event.py).
+
+    The event's own dialog shows the address only among its attributes.
+    "Unknown" until the first event, and when the line may carry a made-up
+    address: an older address would then look like the latest one.
+    """
+
+    _attr_translation_key = LAST_FAILED_LOGIN
+
+    def __init__(self, coordinator: SophosXmlCoordinator, syslog: SyslogReceiver) -> None:
+        super().__init__(coordinator, LAST_FAILED_LOGIN, None)
+        self._syslog = syslog
+
+    @property
+    def available(self) -> bool:
+        """Syslog arrives whether or not the XML API answers."""
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) is not None:
+            self._attr_native_value = valid_address(last.native_value)
+        self.async_on_remove(self._syslog.async_on_failed_logins(self._async_failed))
+
+    @callback
+    def _async_failed(self, event: Event) -> None:
+        self._attr_native_value = source_address(event)
+        self.async_write_ha_state()
 
 
 class SophosFanSensor(SophosSnmpEntity, SensorEntity):
