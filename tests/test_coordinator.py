@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import timedelta
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -184,6 +185,65 @@ async def test_rejected_credentials_during_operation_start_reauth(
     await _tick(hass, freezer, 30)
     flows = hass.config_entries.flow.async_progress()
     assert [f["context"]["source"] for f in flows] == [SOURCE_REAUTH]
+
+
+async def test_a_changed_password_is_tried_twice_at_most(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi
+) -> None:
+    """Every due query was rejected twice, more than the five rejected logins
+    after which SFOS 22.0.1 locks the address out (#125)."""
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    xml_api.password = "rotated"
+    await _tick(hass, freezer, 3600)  # everything is due
+    assert xml_api.rejected_logins == 2
+    await _tick(hass, freezer, 3600)  # and no more until there is a new one
+    assert xml_api.rejected_logins == 2
+    assert len(hass.config_entries.flow.async_progress()) == 1
+
+
+async def test_one_rejected_login_loses_no_query(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    before = len(xml_api.requests)
+    await _tick(hass, freezer, 3600)
+    whole_cycle = len(xml_api.requests) - before
+    assert whole_cycle >= 5
+    xml_api.auth_failures_left = 1
+    await _tick(hass, freezer, 3600)
+    assert xml_api.rejected_logins == 1
+    assert len(xml_api.requests) - before == 2 * whole_cycle + 1
+    assert entry.runtime_data.xml.last_update_success
+    assert not hass.config_entries.flow.async_progress()
+
+
+async def test_a_second_rejection_after_a_good_login_waits_for_the_next_cycle(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    coordinator = entry.runtime_data.xml
+    xml_api.auth_failures_left = 1
+    answer = xml_api._answer  # noqa: SLF001
+    logins: list[int] = []
+
+    def flaky(url: Any, data: Any) -> Any:
+        logins.append(xml_api.rejected_logins)
+        if len(logins) == 3:  # rejected, good, rejected again
+            xml_api.auth_failures_left = 1
+        return answer(url, data)
+
+    monkeypatch.setattr(xml_api, "_answer", flaky)
+    await _tick(hass, freezer, 3600)
+    assert xml_api.rejected_logins == 2
+    assert not coordinator.endpoint_available("firewall_rules")
+    assert not hass.config_entries.flow.async_progress()
+    await _tick(hass, freezer, 30)
+    assert xml_api.rejected_logins == 2
+    assert coordinator.endpoint_available("firewall_rules")
+    assert not hass.config_entries.flow.async_progress()
 
 
 async def test_api_access_denied_is_reported(

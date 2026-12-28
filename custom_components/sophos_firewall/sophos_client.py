@@ -146,6 +146,10 @@ class SophosAuthError(SophosError):
     """The firewall rejected the credentials."""
 
 
+class SophosNotSentError(SophosAuthError):
+    """Not sent: the firewall rejected the login while this request waited."""
+
+
 class SophosAccessError(SophosError):
     """API access is denied by firewall configuration.
 
@@ -626,6 +630,7 @@ class SophosClient:
         # outlives a reload, so a write of the old client still running holds
         # off the new one (#143).
         self._semaphore = slot or asyncio.Semaphore(XML_MAX_CONCURRENT_REQUESTS)
+        self._rejections = 0  # logins the firewall rejected, see _post
 
     def request_slot(self) -> asyncio.Semaphore:
         """The request slot, for a caller that must know when its write is sent.
@@ -667,7 +672,13 @@ class SophosClient:
         ``slot_held``: the caller already holds the request slot (a read and
         the write that depends on it must not let other requests in between).
         ``write``: a <Set>, or the setup's big reads: XML_WRITE_TIMEOUT.
+
+        A read that waited while the firewall rejected the login is not sent.
+        Every request carries the login, and SFOS locks an address out after
+        a few rejected ones, over the XML API too: after five on 22.0.1 MR-1
+        (#125).
         """
+        rejections = self._rejections
         queued = time.monotonic()
         started: float | None = None
         outcome = "failed"
@@ -676,6 +687,8 @@ class SophosClient:
         )
         try:
             async with slot:
+                if self._rejections != rejections and not write:
+                    raise SophosNotSentError("Not sent, the login was just rejected")
                 started = time.monotonic()
                 async with self._session.post(
                     self._url,
@@ -732,6 +745,7 @@ class SophosClient:
         if login_el is not None:
             status_text = (login_el.text or "").lower()
             if "fail" in status_text or "invalid" in status_text:
+                self._rejections += 1
                 raise SophosAuthError(f"Authentication failed: {login_el.text}")
 
         # Response-level status (direct child only — nested record-level
@@ -743,6 +757,7 @@ class SophosClient:
             if code in _ACCESS_DENIED_CODES:
                 raise SophosAccessError(f"API access denied {message}", code=code)
             if code in _AUTH_FAILED_CODES:
+                self._rejections += 1
                 raise SophosAuthError(f"Authentication failed {message}")
             if code not in _RESPONSE_OK_CODES:
                 raise SophosAPIError(f"API request failed {message}")
