@@ -566,8 +566,10 @@ the firewall's device:
   address, the number of attempts and the service, never the user name: people
   type a password there by mistake.
   With a made-up user name somebody can put a false address into the log line:
-  the firewall writes the name down as typed. Home Assistant then shows no
-  address and no service instead of a false one.
+  the firewall writes the name down as typed. Home Assistant shows no address
+  and no service where it can tell. It can't always tell, least of all over
+  TLS, so don't let an automation act on such an event alone, for example by
+  blocking the address.
 - **Syslog reception** shows whether lines arrive. After an hour without one it
   turns off, and a repair notice says what to check.
 
@@ -606,7 +608,7 @@ firewall, and the steps in their order.
 **UDP or TLS?**
 
 - **UDP** is simple but not encrypted, and anyone in the network can send a line
-  in the firewall's name. Don't let an automation act on such an event alone.
+  in the firewall's name.
 - **TLS** is encrypted, and the firewall checks Home Assistant's certificate.
   But the firewall connects only when its syslog server is saved, and otherwise
   about every 45 minutes. After a restart of Home Assistant, or while a dialog
