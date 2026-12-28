@@ -558,7 +558,7 @@ runs by itself once, and a repair notice tells you if something no longer works.
 ### Syslog
 
 ⚗️ The firewall can send its log lines to Home Assistant, which then reports
-**failed sign-ins of administrators**. Off by default. Two entities appear on
+**failed sign-ins of administrators**. Off by default. Three entities appear on
 the firewall's device:
 
 - **Failed admin sign-ins** fires after three failed sign-ins from one address
@@ -570,6 +570,9 @@ the firewall's device:
   and no service where it can tell. It can't always tell, least of all over
   TLS, so don't let an automation act on such an event alone, for example by
   blocking the address.
+- **Last failed admin sign-in from** shows the address of the latest such event,
+  also after a restart. *Unknown* until the first event, and when the address of
+  the latest one is in doubt.
 - **Syslog reception** shows whether lines arrive. After an hour without one it
   turns off, and a repair notice says what to check.
 
@@ -581,6 +584,14 @@ for an administrator, shows what it will write and changes both sides together:
 a new server replaces the one Home Assistant made before. With it, Home
 Assistant's account is made anew, as under *⋮ → Reconfigure*. Log types you
 ticked yourself on the replaced server are gone then.
+
+**A message on your phone:** the blueprint
+[Message about failed admin sign-ins](../blueprints/automation/sophos_firewall/failed_admin_login_notify.yaml)
+⚗️ sends the address, the number of attempts and the service, in your own words
+if you like. Pick the event entity and, for the phone, a notify action. *Run* in
+the automation's menu shows what the message looks like.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Ffailed_admin_login_notify.yaml)
 
 **Turning it off:** *Configure → Syslog → Turn off, also on the firewall* asks
 once for an administrator, removes the server Home Assistant added and its
@@ -629,7 +640,9 @@ well, and turning syslog off there leaves the server on the firewall.
 script. The setup itself has added it over TLS on one firewall (22.0.3); over
 UDP, and changing it or turning it off from the options, only on the simulated
 one. Of the
-failed sign-ins only one over the API has been seen as a real line.
+failed sign-ins, one over the API has been seen as a real line, and three wrong
+ones at the web admin console gave the event with the right address (22.0.3,
+over TLS).
 
 ### NetFlow
 

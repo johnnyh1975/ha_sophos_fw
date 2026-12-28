@@ -1,0 +1,91 @@
+blueprint:
+  name: Sophos Firewall – message about failed admin sign-ins
+  description: >
+    Sends a message when somebody fails to sign in to the firewall as an
+    administrator three times within five minutes: from which address, how
+    often and where. A notification in Home Assistant always appears; name a
+    notify action to get it on a phone too.
+
+
+    **In Home Assistant:** the integration with "Syslog" set up
+    (version 1.6.0 or later). It makes the event entity "Failed admin
+    sign-ins".
+
+
+    **It only tells you, on purpose.** The address can be made up by whoever
+    tries to sign in, so don't add an action that blocks it.
+  domain: automation
+  author: johnnyh1975
+  source_url: https://github.com/johnnyh1975/ha_sophos_fw/blob/main/blueprints/automation/sophos_firewall/failed_admin_login_notify.yaml
+  homeassistant:
+    min_version: "2025.8.0"
+  input:
+    event:
+      name: Failed admin sign-ins
+      description: The firewall's event entity.
+      selector:
+        entity:
+          filter:
+            integration: sophos_firewall
+            domain: event
+    notify_action:
+      name: Also notify (optional)
+      description: >-
+        A notify action, e.g. notify.mobile_app_your_phone. A notification in
+        Home Assistant is always shown.
+      default: ""
+      selector:
+        text:
+    title:
+      name: Title
+      default: Sophos Firewall
+      selector:
+        text:
+    message:
+      name: Message
+      description: >-
+        In your own words and language. {address}, {attempts} and {service} are
+        filled in; "?" stands for what the firewall's line doesn't say for sure.
+      default: "{attempts} failed admin sign-ins from {address} ({service})"
+      selector:
+        text:
+          multiline: true
+# Events from several addresses can come at the same moment.
+mode: queued
+
+triggers:
+  # An event entity's state is the time of its last event. "unavailable" to a
+  # time is Home Assistant starting or the integration reloading, with the old
+  # event; "unknown" to a time is the very first event.
+  - trigger: state
+    entity_id: !input event
+    not_from: "unavailable"
+    not_to: ["unavailable", "unknown"]
+
+variables:
+  entity: !input event
+  notify_action: !input notify_action
+  title: !input title
+  text: !input message
+  # Run by hand (to try it), there is no trigger: then the last event counts.
+  message: >-
+    {% set event = (trigger.to_state if trigger.to_state is defined else states[entity]).attributes %}
+    {{ text
+       | replace('{address}', event.source_address or '?')
+       | replace('{attempts}', (event.attempts or '?') | string)
+       | replace('{service}', event.service or '?') }}
+
+actions:
+  - action: persistent_notification.create
+    data:
+      # One notice per automation: the latest event replaces the one before.
+      notification_id: "{{ this.entity_id }}"
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - if: "{{ notify_action | trim != '' }}"
+    then:
+      - action: "{{ notify_action | trim }}"
+        continue_on_error: true
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
