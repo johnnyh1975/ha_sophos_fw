@@ -1050,6 +1050,9 @@
     "write_failed": {
       "message": "Could not change {name}: {error}"
     },
+    "login_rejected": {
+      "message": "The change was not made: the firewall rejected the login of Home Assistant. If its password was changed, enter the new one under Settings > Devices & services > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
@@ -1088,6 +1091,9 @@
     },
     "last_source": {
       "message": "Removing {network} would leave rule {name} without source networks and open it to \"Any\", so nothing was changed."
+    },
+    "typed_names_removed": {
+      "message": "{action} no longer takes typed names (rule, network), so nothing was changed. Edit the automation or script: pick the rule's switch (rule_entity) and the MAC host devices (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} is not a firewall rule switch of {title}."
@@ -1160,9 +1166,9 @@
       "title": "{title}: {name} subscription has expired",
       "description": "The Sophos Firewall at {host} reports the {name} subscription as expired. The firewall no longer gets updates for this module and may no longer protect with it.\n\nRenew it with your Sophos partner, then synchronise the licences on the firewall under **Administration > Licensing**. This message disappears once the firewall reports the subscription active again.\n\nIf you dropped the subscription on purpose, ignore this message."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: typed names in an automation",
-      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are deprecated and will be removed in the next release.\n\nEdit the automation: pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". Then ignore this message. Once ignored, it stays hidden even if a typed call runs again; after each start, the log names every action that still uses typed names."
+    "typed_names_removed": {
+      "title": "An automation or script stopped: {title}",
+      "description": "An automation or script runs **{action}** with a typed \"Firewall rule\" or \"Host object\". Typed names are no longer accepted, so the action changes nothing on the firewall.\n\nEdit the automation: remove `rule` and `network`, pick the rule under \"Firewall rule switch\" and the devices under \"MAC host devices\". IP hosts, IP host groups and FQDN hosts can't be picked at the moment. Then ignore this message; it is also gone after a restart."
     },
     "certificate_pinned": {
       "title": "{title}: certificate remembered",
@@ -1327,17 +1333,9 @@
           "name": "Firewall",
           "description": "The Sophos Firewall entry."
         },
-        "rule": {
-          "name": "Firewall rule",
-          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
-        },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name."
-        },
-        "network": {
-          "name": "Host object",
-          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
+          "description": "The switch of the firewall rule."
         },
         "network_device": {
           "name": "MAC host devices",
@@ -1353,17 +1351,9 @@
           "name": "Firewall",
           "description": "The Sophos Firewall entry."
         },
-        "rule": {
-          "name": "Firewall rule",
-          "description": "Deprecated: pick the rule's switch instead. Name of the firewall rule; still accepted until the next release."
-        },
         "rule_entity": {
           "name": "Firewall rule switch",
-          "description": "Pick the rule by its switch instead of typing its name."
-        },
-        "network": {
-          "name": "Host object",
-          "description": "Deprecated: pick MAC host devices instead. Name of one host object as shown on the firewall; still accepted until the next release."
+          "description": "The switch of the firewall rule."
         },
         "network_device": {
           "name": "MAC host devices",

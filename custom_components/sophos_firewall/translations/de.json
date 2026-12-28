@@ -1050,6 +1050,9 @@
     "write_failed": {
       "message": "{name} konnte nicht geändert werden: {error}"
     },
+    "login_rejected": {
+      "message": "Die Änderung wurde nicht ausgeführt: Die Firewall hat die Anmeldung von Home Assistant abgelehnt. Wurde das Passwort geändert, das neue unter „Einstellungen > Geräte & Dienste > Sophos Firewall“ eingeben."
+    },
     "write_not_allowed": {
       "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
     },
@@ -1088,6 +1091,9 @@
     },
     "last_source": {
       "message": "{network} zu entfernen würde die Regel {name} ohne Quellnetzwerke lassen und für „Any“ öffnen, darum wurde nichts geändert."
+    },
+    "typed_names_removed": {
+      "message": "{action} nimmt keine getippten Namen (rule, network) mehr an, es wurde nichts geändert. Ändere die Automation oder das Skript: den Schalter der Regel (rule_entity) und die MAC-Host-Geräte (network_device) wählen."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} ist kein Schalter einer Firewall-Regel von {title}."
@@ -1160,9 +1166,9 @@
       "title": "{title}: Abonnement {name} ist abgelaufen",
       "description": "Die Sophos Firewall unter {host} meldet das Abonnement {name} als abgelaufen. Die Firewall erhält für dieses Modul keine Updates mehr und schützt damit unter Umständen nicht mehr.\n\nBeim Sophos-Partner verlängern und danach auf der Firewall unter **Administration > Licensing** die Lizenzen synchronisieren. Diese Meldung verschwindet, sobald die Firewall das Abonnement wieder als aktiv meldet.\n\nWurde das Abonnement absichtlich beendet, diese Meldung ignorieren."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: getippte Namen in einer Automation",
-      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen sind veraltet und werden im nächsten Release entfernt.\n\nÄndere die Automation: die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. Danach diese Meldung ignorieren. Einmal ignoriert, bleibt sie verborgen, auch wenn wieder ein getippter Aufruf läuft; nach jedem Start nennt das Log jede Aktion, die noch getippte Namen verwendet."
+    "typed_names_removed": {
+      "title": "Eine Automation oder ein Skript stoppt: {title}",
+      "description": "Eine Automation oder ein Skript führt **{action}** mit getippter „Firewall-Regel“ oder getipptem „Host-Objekt“ aus. Getippte Namen werden nicht mehr angenommen, die Aktion ändert deshalb nichts an der Firewall.\n\nÄndere die Automation: `rule` und `network` entfernen, die Regel unter „Schalter der Firewall-Regel“ und die Geräte unter „MAC-Host-Geräte“ wählen. IP-Hosts, IP-Host-Gruppen und FQDN-Hosts lassen sich derzeit nicht auswählen. Danach diese Meldung ignorieren; nach einem Neustart ist sie ebenfalls weg."
     },
     "certificate_pinned": {
       "title": "{title}: Zertifikat gemerkt",
@@ -1327,17 +1333,9 @@
           "name": "Firewall",
           "description": "Der Eintrag der Sophos Firewall."
         },
-        "rule": {
-          "name": "Firewall-Regel",
-          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
-        },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
-        },
-        "network": {
-          "name": "Host-Objekt",
-          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
+          "description": "Der Schalter der Firewall-Regel."
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
@@ -1353,17 +1351,9 @@
           "name": "Firewall",
           "description": "Der Eintrag der Sophos Firewall."
         },
-        "rule": {
-          "name": "Firewall-Regel",
-          "description": "Veraltet: stattdessen den Schalter der Regel wählen. Name der Firewall-Regel; wird noch bis zum nächsten Release angenommen."
-        },
         "rule_entity": {
           "name": "Schalter der Firewall-Regel",
-          "description": "Die Regel über ihren Schalter wählen, statt den Namen einzugeben."
-        },
-        "network": {
-          "name": "Host-Objekt",
-          "description": "Veraltet: stattdessen MAC-Host-Geräte wählen. Name eines Host-Objekts wie auf der Firewall angezeigt; wird noch bis zum nächsten Release angenommen."
+          "description": "Der Schalter der Firewall-Regel."
         },
         "network_device": {
           "name": "MAC-Host-Geräte",
