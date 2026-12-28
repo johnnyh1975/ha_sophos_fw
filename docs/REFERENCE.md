@@ -542,14 +542,16 @@ the firewall:
 
 Allow both for Home Assistant's zone under *Administration → Device access*.
 
-From the firewall to Home Assistant, only with *Syslog* on, and only one of them:
+From the firewall to Home Assistant, only with *Syslog* or *NetFlow*
+on. For syslog it is one of the two ports:
 
 | Port | Protocol | Purpose |
 |---|---|---|
 | 5140 (can be changed) | UDP | Syslog; not encrypted |
 | 6514 from the setup, 5140 from the options (can be changed) | TCP with TLS | Syslog, encrypted |
+| 2055 (can be changed) | UDP | NetFlow; not encrypted |
 
-Lines from any other address than the firewall's are ignored.
+Anything from another address than the firewall's is ignored.
 
 ---
 
