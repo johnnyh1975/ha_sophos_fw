@@ -112,3 +112,51 @@ def exposed_services(rules: Iterable[NatRule]) -> dict[str, ExposedService]:
 def nat_items(data_rules: Mapping[str, NatRule] | None) -> dict[str, ExposedService] | None:
     """For DynamicFamily: None while the rules were never fetched."""
     return None if data_rules is None else exposed_services(data_rules.values())
+
+
+@dataclass(frozen=True, slots=True)
+class ForwardedServer:
+    """A server with every forward and loopback rule that translates to it.
+
+    The unit of a port-forward switch: one per server, all its services
+    together (agreed in #67), because a rule can carry several services and
+    closing one service alone would mean editing ``OriginalServices``.
+    """
+
+    server: str
+    rules: tuple[NatRule, ...]
+
+    @property
+    def is_open(self) -> bool:
+        return any(rule.enabled for rule in self.rules)
+
+    @property
+    def services(self) -> tuple[str, ...]:
+        return tuple(sorted({s for rule in self.rules for s in (rule.services or (ANY_SERVICE,))}))
+
+    @property
+    def unique_suffix(self) -> str:
+        return f"natsrv_{self.server}"
+
+
+def forwarded_servers(rules: Iterable[NatRule]) -> dict[str, ForwardedServer]:
+    """Every server a forward or loopback rule translates to, by unique suffix."""
+    grouped: dict[str, list[NatRule]] = {}
+    for rule in rules:
+        if rule.kind in _EXPOSING and rule.translated_destination:
+            grouped.setdefault(rule.translated_destination, []).append(rule)
+    servers = (ForwardedServer(server, tuple(found)) for server, found in sorted(grouped.items()))
+    return {item.unique_suffix: item for item in servers}
+
+
+def write_order(rules: Iterable[NatRule], *, opening: bool) -> list[str]:
+    """The rule names in the order to write them: forwards first when
+    closing, last when opening (#67).
+
+    Only matters if SFOS applies the records of one <Set> in order, or when
+    they need more than one <Set> (XML_MAX_RECORDS_PER_SET). Either way the
+    read-back after the write decides what the switch shows.
+    """
+    forwards = sorted(r.name for r in rules if r.kind == KIND_FORWARD)
+    loopbacks = sorted(r.name for r in rules if r.kind == KIND_LOOPBACK)
+    return loopbacks + forwards if opening else forwards + loopbacks

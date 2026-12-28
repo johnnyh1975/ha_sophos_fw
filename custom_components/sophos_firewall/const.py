@@ -88,6 +88,10 @@ CONF_PARENTAL_DEVICES = "parental_devices"
 CONF_PARENTAL_PAUSE_MINUTES = "parental_pause_minutes"
 CONF_PARENTAL_SELECT        = "parental_select"
 DEFAULT_PARENTAL_PAUSE_MINUTES: Final = 60
+# Servers whose port forwards get no switch and are closed only on purpose:
+# Home Assistant's own remote access, or a reverse proxy in front of it
+# (agreed in #67).
+CONF_PROTECTED_FORWARDS     = "protected_port_forwards"
 
 # Polling tier intervals (seconds)
 CONF_INTERVAL_REALTIME  = "interval_realtime"
@@ -142,6 +146,10 @@ XML_WRITE_TIMEOUT      = 60   # seconds for one XML API write
 # back this many times, this far apart, before reporting a failure (same
 # field data as above; ha-sophos uses 6 x 5 s).
 WRITE_READBACK_ATTEMPTS = 6
+# Records in one <Set>. Two NAT rules in one <Set> took 12-14 s, one alone
+# 6-9 s (SFVH, SFOS 22.0.1 MR-1, #67), so the time grows with the records;
+# five stay well inside XML_WRITE_TIMEOUT (suggested by johnnyh1975, #67).
+XML_MAX_RECORDS_PER_SET = 5
 WRITE_READBACK_INTERVAL = 5.0  # seconds
 # How long the session of an unloaded entry stays open for a write still
 # running (#143): the record read, the write and every read-back, each with
