@@ -591,11 +591,13 @@
         "description": "Los administradores de Home Assistant pueden usar estos interruptores y acciones, y también las personas elegidas en *Permitido también para*. Las automatizaciones sí pueden, las haya iniciado quien las haya iniciado.",
         "data": {
           "write_access": "Permitir cambios",
-          "allowed_users": "Permitido también para"
+          "allowed_users": "Permitido también para",
+          "protected_port_forwards": "Redirecciones de puertos protegidas"
         },
         "data_description": {
-          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas y conexiones IPsec, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura.",
-          "allowed_users": "Personas sin derechos de administrador que también pueden usar estos interruptores y acciones. El permiso es de la cuenta, no del dispositivo: cualquiera que haya iniciado sesión con esa cuenta puede usarlos."
+          "write_access": "Crea interruptores para reglas del firewall, políticas del filtro web, redes inalámbricas, conexiones IPsec y redirecciones de puertos, y permite las acciones que añaden algo a una regla o grupo o lo quitan. Sin ella, unos sensores muestran el estado de las reglas y de las redes inalámbricas. La cuenta del firewall necesita permiso de escritura.",
+          "allowed_users": "Personas sin derechos de administrador que también pueden usar estos interruptores y acciones. El permiso es de la cuenta, no del dispositivo: cualquiera que haya iniciado sesión con esa cuenta puede usarlos.",
+          "protected_port_forwards": "Servidores cuyas redirecciones de puertos no reciben interruptor, para que ningún toque, escena ni automatización las cierre por error. Lo típico: el acceso remoto al propio Home Assistant o un proxy inverso delante de él. Un servidor añadido más tarde no está protegido hasta que se marque aquí. Su estado sigue visible."
         }
       },
       "write_needs_rights": {
@@ -641,7 +643,7 @@
               "poll_xml_fw_rules": "Estado activado/desactivado de cada regla del firewall.",
               "poll_xml_webfilter": "Acción predeterminada (permitir/denegar) de cada política del filtro web.",
               "poll_xml_mac_hosts": "Cada objeto host MAC del firewall se convierte en un dispositivo propio, vinculado a un dispositivo de otra integración con la misma MAC (p. ej., UniFi, Shelly). Una petición XML más por ciclo.",
-              "poll_xml_nat_rules": "Servidores y servicios a los que redirigen las reglas NAT, normalmente lo que está abierto a Internet; solo lectura, en un dispositivo «Redirecciones de puertos». Una petición XML más por ciclo."
+              "poll_xml_nat_rules": "Servidores y servicios a los que redirigen las reglas NAT, normalmente lo que está abierto a Internet, en un dispositivo «Puertos». Con Permitir cambios, cada servidor recibe un interruptor. Para proteger un servidor antes de que aparezca su interruptor, por ejemplo el acceso remoto al propio Home Assistant: guarda con esta opción activada y Permitir cambios desactivado, luego marca el servidor en Permitir cambios > Redirecciones de puertos protegidas. Una petición XML más por ciclo."
             }
           },
           "vpn_wireless": {
@@ -1201,6 +1203,9 @@
             "name": "Dispositivos"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1333,6 +1338,12 @@
     },
     "backup_unconfirmed": {
       "message": "El firewall no respondió a tiempo. La copia puede estar en curso: comprueba el destino de tus copias antes de iniciar otra."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} solo está cerrado en parte: {done} de las {total} reglas están desactivadas ahora. Sin cambiar: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} solo está abierto en parte: {done} de las {total} reglas están activadas ahora. Sin cambiar: {refused}."
     }
   },
   "issues": {
@@ -1683,7 +1694,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Redirecciones de puertos"
+      "name": "Puertos"
     }
   }
 }

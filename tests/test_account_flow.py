@@ -453,6 +453,28 @@ async def test_allow_changes_needs_the_rights(hass: HomeAssistant, xml_api: Fake
     assert result["step_id"] == "init"  # nothing was changed
 
 
+async def test_the_other_fields_of_the_page_are_kept(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Protected port forwards chosen on the page that leads to the rights."""
+    entry = await _own_account(hass, xml_api)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "protected_port_forwards": ["npm", "old"]}
+    )
+    await _settle(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    for page in (
+        {"next_step_id": "write_access"},
+        {"write_access": True, "protected_port_forwards": ["npm"]},
+        {"next_step_id": "back"}, {"next_step_id": "save"},
+    ):
+        result = await flow.async_configure(result["flow_id"], page)
+    await _settle(hass)
+    assert not entry.options["write_access"]
+    assert entry.options["protected_port_forwards"] == ["npm"]
+
+
 async def test_allow_changes_goes_on_where_the_rights_are(
     hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:

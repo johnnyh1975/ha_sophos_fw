@@ -275,8 +275,10 @@ all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
 - **Diagnostic:** last boot, versions, and on XGS hardware temperatures, fans
   and power supplies.
 - **Port forwards** (with the "Port forwards" source, off by default): a
-  device of its own that shows which servers and services the NAT rules
-  forward to, and how many are open now. Read-only. What counts as open:
+  device of its own, *Ports*, that shows which servers and services the NAT rules
+  forward to, and how many are open now. With *Allow changes*, a switch per
+  server ⚗️ closes and opens its forwards; servers ticked as *Protected port
+  forwards* get none. What counts as open, and what a switch changes:
   [port forwards](REFERENCE.md#port-forwards).
 - **Disabled entities:** each service and each license on its own, CPU cores,
   traffic totals, counters and more start disabled. Turn on what you need:

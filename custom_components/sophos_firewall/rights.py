@@ -117,6 +117,10 @@ WRITE_AREA = {
 #: Type sent in a <Set> → function it belongs to.
 FUNCTION_OF_TAG = {
     XML_TAG_FIREWALL_RULE:   WriteFunction.RULES,
+    # Measured with a profile that had only Firewall on Read-write and
+    # everything else on None: NAT rules were read and written (SFVH,
+    # SFOS 22.0.1 MR-1, #67).
+    XML_TAG_NAT_RULE:        WriteFunction.RULES,
     XML_TAG_IP_HOST:         WriteFunction.OBJECTS,
     XML_TAG_IP_HOST_GROUP:   WriteFunction.OBJECTS,
     XML_TAG_MAC_HOST:        WriteFunction.OBJECTS,
