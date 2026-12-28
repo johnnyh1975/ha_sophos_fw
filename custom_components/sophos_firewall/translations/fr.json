@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "Impossible de modifier {name} : {error}"
     },
+    "login_rejected": {
+      "message": "La modification n'a pas été faite : le pare-feu a refusé la connexion de Home Assistant. Si le mot de passe a été changé, saisissez le nouveau sous Paramètres > Appareils et services > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
     },

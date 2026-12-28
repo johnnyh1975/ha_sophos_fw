@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "Nie udało się zmienić {name}: {error}"
     },
+    "login_rejected": {
+      "message": "Zmiana nie została wykonana: zapora odrzuciła logowanie Home Assistanta. Jeśli hasło zostało zmienione, wprowadź nowe w Ustawienia > Urządzenia i usługi > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Nie udało się zmienić {name}: konto używane przez Home Assistant nie ma do tego uprawnień. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write."
     },

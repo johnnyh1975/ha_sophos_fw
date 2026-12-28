@@ -986,6 +986,9 @@
     "write_failed": {
       "message": "{name} konnte nicht geändert werden: {error}"
     },
+    "login_rejected": {
+      "message": "Die Änderung wurde nicht ausgeführt: Die Firewall hat die Anmeldung von Home Assistant abgelehnt. Wurde das Passwort geändert, das neue unter „Einstellungen > Geräte & Dienste > Sophos Firewall“ eingeben."
+    },
     "write_not_allowed": {
       "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
     },
