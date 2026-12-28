@@ -1104,6 +1104,9 @@
     "write_failed": {
       "message": "Impossibile modificare {name}: {error}"
     },
+    "login_rejected": {
+      "message": "La modifica non è stata eseguita: il firewall ha rifiutato l'accesso di Home Assistant. Se la password è stata cambiata, inserisci quella nuova in Impostazioni > Dispositivi e servizi > Sophos Firewall."
+    },
     "write_not_allowed": {
       "message": "Impossibile modificare {name}: l'account usato da Home Assistant non è autorizzato. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write."
     },
@@ -1142,6 +1145,9 @@
     },
     "last_source": {
       "message": "Rimuovere {network} lascerebbe la regola {name} senza reti di origine e la aprirebbe a «Any», quindi non è stato modificato nulla."
+    },
+    "typed_names_removed": {
+      "message": "{action} non accetta più nomi digitati (rule, network); non è stato modificato nulla. Modifica l'automazione o lo script: scegli l'interruttore della regola (rule_entity) e i dispositivi host MAC (network_device)."
     },
     "not_a_rule_switch": {
       "message": "{entity_id} non è un interruttore di regola del firewall di {title}."
@@ -1214,9 +1220,9 @@
       "title": "{title}: l'abbonamento {name} è scaduto",
       "description": "Il Sophos Firewall all'indirizzo {host} riporta l'abbonamento {name} come scaduto. Il firewall non riceve più aggiornamenti per questo modulo e potrebbe non proteggere più con esso.\n\nRinnovalo presso il tuo partner Sophos, poi sincronizza le licenze sul firewall in **Administration > Licensing**. Questo messaggio scompare quando il firewall riporta di nuovo l'abbonamento come attivo.\n\nSe hai disdetto l'abbonamento di proposito, ignora questo messaggio."
     },
-    "deprecated_typed_fields": {
-      "title": "{title}: nomi digitati in un'automazione",
-      "description": "Un'automazione o uno script esegue **{action}** con «Regola del firewall» o «Oggetto host» digitati. I nomi digitati sono deprecati e verranno rimossi nella prossima versione.\n\nModifica l'automazione: scegli la regola in «Interruttore della regola del firewall» e i dispositivi in «Dispositivi host MAC». Poi ignora questo messaggio. Una volta ignorato, resta nascosto anche se viene eseguita di nuovo una chiamata con nomi digitati; dopo ogni avvio, il log indica ogni azione che usa ancora nomi digitati."
+    "typed_names_removed": {
+      "title": "Un'automazione o uno script si ferma: {title}",
+      "description": "Un'automazione o uno script esegue **{action}** con «Regola del firewall» o «Oggetto host» digitati. I nomi digitati non sono più accettati, quindi l'azione non modifica nulla sul firewall.\n\nModifica l'automazione: togli `rule` e `network`, scegli la regola in «Interruttore della regola del firewall» e i dispositivi in «Dispositivi host MAC». Per ora non si possono scegliere host IP, gruppi di host IP e host FQDN. Poi ignora questo messaggio; sparisce anche dopo un riavvio."
     },
     "certificate_pinned": {
       "title": "{title}: certificato memorizzato",
@@ -1381,17 +1387,9 @@
           "name": "Firewall",
           "description": "La voce del Sophos Firewall."
         },
-        "rule": {
-          "name": "Regola del firewall",
-          "description": "Deprecato: scegli invece l'interruttore della regola. Nome della regola del firewall; accettato fino alla prossima versione."
-        },
         "rule_entity": {
           "name": "Interruttore della regola del firewall",
-          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome."
-        },
-        "network": {
-          "name": "Oggetto host",
-          "description": "Deprecato: scegli invece dispositivi host MAC. Nome di un oggetto host come mostrato sul firewall; accettato fino alla prossima versione."
+          "description": "L'interruttore della regola del firewall."
         },
         "network_device": {
           "name": "Dispositivi host MAC",
@@ -1407,17 +1405,9 @@
           "name": "Firewall",
           "description": "La voce del Sophos Firewall."
         },
-        "rule": {
-          "name": "Regola del firewall",
-          "description": "Deprecato: scegli invece l'interruttore della regola. Nome della regola del firewall; accettato fino alla prossima versione."
-        },
         "rule_entity": {
           "name": "Interruttore della regola del firewall",
-          "description": "Scegli la regola tramite il suo interruttore invece di digitarne il nome."
-        },
-        "network": {
-          "name": "Oggetto host",
-          "description": "Deprecato: scegli invece dispositivi host MAC. Nome di un oggetto host come mostrato sul firewall; accettato fino alla prossima versione."
+          "description": "L'interruttore della regola del firewall."
         },
         "network_device": {
           "name": "Dispositivi host MAC",

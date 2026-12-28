@@ -596,6 +596,7 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
                 updates.update(retry_updates)
                 failures.update(retry_failures)
                 if isinstance(still := failures.get(first), SophosAuthError):
+                    self.client.refuse_login()  # actions and timers too
                     raise ConfigEntryAuthFailed(
                         translation_domain=DOMAIN, translation_key="auth_failed"
                     ) from still
