@@ -286,6 +286,7 @@ class FakeSophosApi:
         self.ipsec_actions: list[tuple[str, str]] = []  # (Active|DeActive, name)
         self.set_codes: dict[str, str] = {}     # tag → status code answered to a <Set>
         self.auth_failures_left = 0             # transient auth failures
+        self.rejected_logins = 0                # SFOS counts them for its lockout (#125)
         self.requests: list[tuple[str, str]] = []  # (operation, tag)
         self.delay = 0.0                        # seconds per request
         # The text of an empty <Get>. SFOS 22.0.1 MR-1 sends "No. of records
@@ -372,6 +373,8 @@ class FakeSophosApi:
         try:
             if self.delay:
                 await self._wait(self.delay, session)
+            else:
+                await asyncio.sleep(0)  # never at once: others queue meanwhile
             response = self._answer(url, data)
             if self.requests and self.requests[-1][0] in ("set", "remove") and self.requests[-1][1] in self.timeout_sets:
                 raise TimeoutError
@@ -423,6 +426,7 @@ class FakeSophosApi:
             return reply(f'<Status code="{self.access_code}">API access denied</Status>')
         if self.auth_failures_left > 0 or not self._login_ok(user, password):
             self.auth_failures_left = max(0, self.auth_failures_left - 1)
+            self.rejected_logins += 1
             return reply("<Login><status>Authentication Failure</status></Login>")
         login = "<Login><status>Authentication Successful</status></Login>"
         self._log_login()
