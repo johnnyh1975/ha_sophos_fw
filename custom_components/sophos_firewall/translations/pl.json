@@ -475,11 +475,13 @@
         "description": "Administratorzy Home Assistant mogą używać tych przełączników i akcji, a także osoby wybrane w polu *Dozwolone także dla*. Automatyzacje mogą, niezależnie od tego, kto je uruchomił.",
         "data": {
           "write_access": "Zezwalaj na zmiany",
-          "allowed_users": "Dozwolone także dla"
+          "allowed_users": "Dozwolone także dla",
+          "protected_port_forwards": "Chronione przekierowania portów"
         },
         "data_description": {
-          "write_access": "Tworzy przełączniki dla reguł zapory, zasad filtra WWW, sieci bezprzewodowych i połączeń IPsec oraz zezwala na akcje, które dodają coś do reguły lub grupy albo to z niej usuwają. Bez tej opcji czujniki pokazują stan reguł i sieci bezprzewodowych. Konto zapory wymaga uprawnień do zapisu.",
-          "allowed_users": "Osoby bez uprawnień administratora, które również mogą używać tych przełączników i akcji. Uprawnienie należy do konta, nie do urządzenia: każdy zalogowany na tym koncie może przełączać."
+          "write_access": "Tworzy przełączniki dla reguł zapory, zasad filtra WWW, sieci bezprzewodowych, połączeń IPsec i przekierowań portów oraz zezwala na akcje, które dodają coś do reguły lub grupy albo to z niej usuwają. Bez tej opcji czujniki pokazują stan reguł i sieci bezprzewodowych. Konto zapory wymaga uprawnień do zapisu.",
+          "allowed_users": "Osoby bez uprawnień administratora, które również mogą używać tych przełączników i akcji. Uprawnienie należy do konta, nie do urządzenia: każdy zalogowany na tym koncie może przełączać.",
+          "protected_port_forwards": "Serwery, których przekierowania portów nie dostają przełącznika, aby żadne dotknięcie, scena ani automatyzacja nie zamknęły ich przypadkiem. Typowo: zdalny dostęp do samego Home Assistant lub reverse proxy przed nim. Serwer dodany później nie jest chroniony, dopóki nie zostanie tu zaznaczony. Ich stan pozostaje widoczny."
         }
       },
       "data": {
@@ -513,7 +515,7 @@
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
               "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu; tylko do odczytu, na urządzeniu „Przekierowania portów”. Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu, na urządzeniu „Porty”. Z opcją Zezwalaj na zmiany każdy serwer dostaje przełącznik. Aby chronić serwer, zanim pojawi się jego przełącznik, na przykład zdalny dostęp do samego Home Assistant: zapisz z włączoną tą opcją i wyłączoną opcją Zezwalaj na zmiany, potem zaznacz serwer w Zezwalaj na zmiany > Chronione przekierowania portów. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {
@@ -990,6 +992,9 @@
             "name": "Urządzenia"
           }
         }
+      },
+      "port_forward": {
+        "name": "{name}"
       }
     },
     "event": {
@@ -1122,6 +1127,12 @@
     },
     "backup_unconfirmed": {
       "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
+    },
+    "port_forward_partly_closed": {
+      "message": "{name} jest zamknięty tylko częściowo: {done} z {total} reguł jest teraz wyłączonych. Bez zmian: {refused}."
+    },
+    "port_forward_partly_opened": {
+      "message": "{name} jest otwarty tylko częściowo: {done} z {total} reguł jest teraz włączonych. Bez zmian: {refused}."
     }
   },
   "issues": {
@@ -1434,7 +1445,7 @@
   },
   "device": {
     "port_forwards": {
-      "name": "Przekierowania portów"
+      "name": "Porty"
     }
   }
 }
