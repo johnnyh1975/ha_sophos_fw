@@ -22,7 +22,6 @@ from custom_components.sophos_firewall.sophos_client import (
     SophosAPIError,
     SophosClient,
     SophosConnectionError,
-    SophosNotFoundError,
     SophosWriteError,
 )
 
@@ -66,7 +65,7 @@ async def test_a_forward_and_its_loopback_rule_go_in_one_set(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
     before = copy.deepcopy(xml_api.records["NATRule"])
-    written = await client.set_nat_rules_status([A1_FORWARD, A1_LOOPBACK], False)
+    written = await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], False)
     assert written == [A1_FORWARD, A1_LOOPBACK]
     assert xml_api.set_operations == ["update"]  # one <Set>, two records
     assert xml_api.count("set", "NATRule") == 2
@@ -83,7 +82,7 @@ async def test_a_forward_and_its_loopback_rule_go_in_one_set(
 async def test_rules_that_already_have_the_target_are_not_written(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
-    assert await client.set_nat_rules_status([A1_FORWARD, A1_LOOPBACK], True) == []
+    assert await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], True) == []
     assert xml_api.count("set", "NATRule") == 0
 
 
@@ -102,32 +101,54 @@ async def test_more_rules_than_one_set_takes_are_split(
         return answer(url, data)
 
     xml_api._answer = count  # type: ignore[method-assign]  # noqa: SLF001
-    assert await client.set_nat_rules_status(names, False) == names
+    assert await client.set_nat_rules_status(lambda _: names, False) == names
     assert sets == [XML_MAX_RECORDS_PER_SET, len(names) - XML_MAX_RECORDS_PER_SET]
     assert all(_rule(xml_api, name)["Status"] == "Disable" for name in names)
 
 
-async def test_an_unknown_rule_writes_nothing(
+async def test_the_rules_are_picked_from_the_read_inside_the_slot(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
-    with pytest.raises(SophosNotFoundError, match="No such rule"):
-        await client.set_nat_rules_status([A1_FORWARD, "No such rule"], False)
-    assert xml_api.count("set", "NATRule") == 0
-    assert _rule(xml_api, A1_FORWARD)["Status"] == "Enable"
+    """Not from a poll that may be minutes old (review of #286): ``pick``
+    sees the rules as the firewall has them now, and a name it gives that
+    isn't there any more is left out."""
+    seen: list[str] = []
+
+    def pick(rules: Any) -> list[str]:
+        seen.extend(rules)
+        return [A1_FORWARD, "No such rule"]
+
+    xml_api.records["NATRule"].append({**_rule(xml_api, A1_FORWARD), "Name": "Added just now"})
+    assert await client.set_nat_rules_status(pick, False) == [A1_FORWARD]
+    assert "Added just now" in seen and len(seen) == 18
+    assert _rule(xml_api, A1_FORWARD)["Status"] == "Disable"
+
+
+async def test_a_refused_record_says_what_changed(
+    client: SophosClient, xml_api: FakeSophosApi
+) -> None:
+    xml_api.reject_records.add(A1_LOOPBACK)
+    with pytest.raises(SophosWriteError) as err:
+        await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], False)
+    assert err.value.partial is not None
+    assert err.value.partial.changed == (A1_FORWARD,)
+    assert err.value.partial.unchanged == (A1_LOOPBACK,)
 
 
 async def test_a_refused_set_is_an_error(client: SophosClient, xml_api: FakeSophosApi) -> None:
     xml_api.reject_sets.add("NATRule")
     with pytest.raises(SophosWriteError, match="code 500"):
-        await client.set_nat_rules_status([A1_FORWARD, A1_LOOPBACK], False)
+        await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], False)
 
 
 async def test_a_change_that_does_not_show_up_is_an_error(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
     xml_api.ignore_sets.add("NATRule")  # answers 200, changes nothing
-    with pytest.raises(SophosWriteError, match="not applied"):
-        await client.set_nat_rules_status([A1_FORWARD, A1_LOOPBACK], False)
+    with pytest.raises(SophosWriteError, match="not applied") as err:
+        await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], False)
+    assert err.value.partial is not None
+    assert err.value.partial.unchanged == (A1_FORWARD, A1_LOOPBACK)
 
 
 @pytest.mark.usefixtures("no_readback_wait")
@@ -135,7 +156,7 @@ async def test_a_timed_out_set_is_read_back_not_sent_again(
     client: SophosClient, xml_api: FakeSophosApi
 ) -> None:
     xml_api.timeout_sets.add("NATRule")
-    assert await client.set_nat_rules_status([A1_FORWARD, A1_LOOPBACK], False) == [
+    assert await client.set_nat_rules_status(lambda _: [A1_FORWARD, A1_LOOPBACK], False) == [
         A1_FORWARD, A1_LOOPBACK,
     ]
     assert len(xml_api.set_operations) == 1
@@ -149,7 +170,7 @@ async def test_a_timed_out_set_that_never_shows_up_is_a_timeout(
     xml_api.timeout_sets.add("NATRule")
     xml_api.ignore_sets.add("NATRule")
     with pytest.raises(SophosConnectionError, match="Timeout"):
-        await client.set_nat_rules_status([A1_FORWARD], False)
+        await client.set_nat_rules_status(lambda _: [A1_FORWARD], False)
     assert len(xml_api.set_operations) == 1
 
 

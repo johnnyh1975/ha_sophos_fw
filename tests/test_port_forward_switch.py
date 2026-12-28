@@ -244,3 +244,108 @@ async def test_no_protected_field_without_the_port_forwards_source(
     await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
     result = await _options(hass)
     assert "protected_port_forwards" not in result["data_schema"].schema
+
+
+# ── Review of #286: what "on" and "off" may change ────────────────────────────
+
+NPM_RULES = [
+    "DNAT to NPM_1690983513991", "Loopback_NAT#9_DNAT to NPM_1690983513991",
+    "DNAT to HASSIO_1686373527680", "Loopback_NAT#6_DNAT to HASSIO_1686373527680",
+]
+
+
+def _closed(hass: HomeAssistant, entity_id: str) -> list[str]:
+    return list(hass.states.get(entity_id).attributes["closed_by_home_assistant"])  # type: ignore[union-attr]
+
+
+async def _poll(hass: HomeAssistant) -> None:
+    coordinator = hass.config_entries.async_get_entry(ENTRY_ID).runtime_data.xml  # type: ignore[union-attr]
+    coordinator.invalidate("nat_rules")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def test_on_for_an_open_server_leaves_a_rule_that_is_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Must 1: nothing remembered and the server open, so "on" writes nothing.
+    A script that calls "on" twice must not open a rule that is off on purpose."""
+    entity_id = await _setup(hass)
+    _set_status(xml_api, A1_LOOPBACK, "Disable")
+    await _poll(hass)
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, A1_LOOPBACK) == "Disable"
+    assert xml_api.set_operations == []
+
+
+async def test_a_half_closed_server_remembers_what_was_closed(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Must 2, closing: the forward went off, the loopback rule was refused.
+    Opening later must bring back both, not only the loopback rule."""
+    entity_id = await _setup(hass)
+    xml_api.reject_records.add(A1_LOOPBACK)
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, entity_id, False)
+    assert _status(xml_api, A1_FORWARD) == "Disable"
+    assert _closed(hass, entity_id) == [A1_FORWARD]
+    xml_api.reject_records.clear()
+    await _switch(hass, entity_id, False)
+    assert _closed(hass, entity_id) == [A1_FORWARD, A1_LOOPBACK]
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, A1_FORWARD) == _status(xml_api, A1_LOOPBACK) == "Enable"
+
+
+async def test_a_half_opened_server_keeps_a_rule_that_was_off_on_purpose(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Must 2, opening: one remembered rule is refused. The poll must not
+    forget the rest of the list, or the next try opens everything."""
+    await _setup(hass)
+    entity_id = _entity_id(hass, "npm")
+    assert entity_id is not None
+    off_on_purpose, refused = NPM_RULES[3], NPM_RULES[1]
+    _set_status(xml_api, off_on_purpose, "Disable")
+    await _poll(hass)
+    await _switch(hass, entity_id, False)
+    assert sorted(_closed(hass, entity_id)) == sorted(NPM_RULES[:3])
+    xml_api.reject_records.add(refused)
+    with pytest.raises(HomeAssistantError):
+        await _switch(hass, entity_id, True)
+    assert _closed(hass, entity_id) == [refused]
+    await _poll(hass)
+    assert _closed(hass, entity_id) == [refused]
+    xml_api.reject_records.clear()
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, refused) == "Enable"
+    assert _status(xml_api, off_on_purpose) == "Disable"
+
+
+async def test_on_never_opens_a_rule_that_points_elsewhere_by_now(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Must 3: the loopback rule was changed on the firewall to another
+    server since the last poll; opening the old server leaves it alone."""
+    entity_id = await _setup(hass)
+    await _switch(hass, entity_id, False)
+    loopback = next(r for r in xml_api.records["NATRule"] if r["Name"] == A1_LOOPBACK)
+    loopback["TranslatedDestination"] = "npm"  # no poll since
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, A1_FORWARD) == "Enable"
+    assert _status(xml_api, A1_LOOPBACK) == "Disable"
+
+
+async def test_closing_works_on_the_rules_as_they_are_now(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Must 3: since the last poll the loopback rule was deleted and a new
+    forward added. Closing doesn't stop at the missing rule, and closes the
+    new one too."""
+    entity_id = await _setup(hass)
+    records = xml_api.records["NATRule"]
+    forward = next(r for r in records if r["Name"] == A1_FORWARD)
+    records[:] = [r for r in records if r["Name"] != A1_LOOPBACK]
+    records.append({**forward, "Name": "Added on the firewall", "Status": "Enable"})
+    await _switch(hass, entity_id, False)
+    assert _status(xml_api, A1_FORWARD) == "Disable"
+    assert _status(xml_api, "Added on the firewall") == "Disable"

@@ -202,9 +202,14 @@ under the firewall.
     kept the server reachable from outside (#67).
   - *On* enables the rules Home Assistant disabled, listed in the attribute
     `closed_by_home_assistant`, so a rule that was off on purpose stays off.
-    If Home Assistant closed nothing, or one of those rules changed on the
-    firewall since, it enables every forward and loopback rule to the server.
-    The list survives a restart.
+    A rule drops out of that list once it is on again, gone, or points to
+    another server. With nothing in the list, *On* enables every forward and
+    loopback rule of a closed server, and changes nothing on an open one.
+    After a write that only partly went through, the list holds what really
+    changed. The list survives a restart.
+  - Which rules belong to the server is read inside the write itself, not
+    taken from the last poll: a rule added, deleted or pointed elsewhere on
+    the firewall since then is seen.
   - One write takes up to five rules; a server with more gets several, one
     after the other. Each rule is read back afterwards. Measured on SFOS
     22.0.1 MR-1: one rule 6–9 s, two rules 12–14 s.

@@ -283,6 +283,10 @@ class FakeSophosApi:
         self.ipsec_actions: list[tuple[str, str]] = []  # (Active|DeActive, name)
         self.set_codes: dict[str, str] = {}     # tag → status code answered to a <Set>
         self.auth_failures_left = 0             # transient auth failures
+        # Records refused one by one in a <Set> of several, by name: the
+        # others are applied (how SFOS answers that is not measured; the
+        # client reads every record back anyway, #286 review).
+        self.reject_records: set[str] = set()
         self.rejected_logins = 0                # SFOS counts them for its lockout (#125)
         self.requests: list[tuple[str, str]] = []  # (operation, tag)
         self.delay = 0.0                        # seconds per request
@@ -470,6 +474,8 @@ class FakeSophosApi:
             def one(elem: ET.Element) -> str:
                 """Apply one record; its <Tag><Status/></Tag> answer."""
                 new = _from_xml(elem)
+                if _name(new) in self.reject_records:
+                    return f'<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>'
                 if tag == "User" and (wrong := self._unknown_policies(new)):
                     params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)
                     return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>'
