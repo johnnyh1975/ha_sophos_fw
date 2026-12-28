@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock
 import aio_syslog_netflow as asnf
 import pytest
 from aio_syslog_netflow import testing
+from aio_syslog_netflow._bind import bind_socket
 from aio_syslog_netflow.errors import (
     AddressNotAvailableError,
     ConfigError,
@@ -507,26 +508,20 @@ async def test_a_taken_tls_port(
     hass: HomeAssistant, certificate: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Named on the page and at the start; no key file is left behind."""
-    # A port no other test connects to: Linux keeps a used one busy for a minute.
-    port = PORT + 1000
     before = temporary_folders()
     entry = make_entry(
-        snmp_enabled=False, syslog_enabled=True, syslog_port=port, syslog_transport="tls",
+        snmp_enabled=False, syslog_enabled=True, syslog_port=PORT, syslog_transport="tls",
         syslog_tls=certificate,
     )
     monkeypatch.setattr(config_flow, "own_ipv4", lambda *_: HOST)
-    # Taken the way the library takes it: every address, IPv6 too where there is
-    # one. macOS allows that next to a socket on 127.0.0.1 only, Linux does not.
-    dual = socket.has_dualstack_ipv6()
-    with socket.socket(socket.AF_INET6 if dual else socket.AF_INET) as other:
-        if dual:
-            other.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
-        other.bind(("::" if dual else "0.0.0.0", port))
+    # Taken by the library's own code, on every address. macOS would allow that
+    # next to a socket on 127.0.0.1 only, Linux does not.
+    with bind_socket(socket.SOCK_STREAM, PORT, None) as other:
         other.listen()
         await setup_entry(hass, entry)
         assert entry.runtime_data.syslog is None
         assert issue(hass, "syslog_port_unavailable") is not None
-        page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls", syslog_port=port)
+        page = await submit(hass, entry, syslog_enabled=True, syslog_transport="tls")
         page = dict(await hass.config_entries.options.async_configure(
             page["flow_id"], {"address": HOST}
         ))
