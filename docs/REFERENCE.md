@@ -283,7 +283,7 @@ action editor.
 |---|---|---|
 | `sophos_firewall.block_url` / `unblock_url` | a domain in a URL group | `url_group`, `url` |
 | `sophos_firewall.block_device` / `unblock_device` | an IPv4 device in an IP host group | `host_group`, `ip_address`; `block_device` also `host_name` |
-| `sophos_firewall.add_to_rule` / `remove_from_rule` | host objects in a rule's source networks | `rule_entity` (or `rule`, deprecated), `network_device`: one or more (or `network`, deprecated) |
+| `sophos_firewall.add_to_rule` / `remove_from_rule` | host objects in a rule's source networks | `rule_entity`, `network_device`: one or more |
 | `sophos_firewall.create_mac_host` / `create_mac_host_from_device` | creates a MAC host | `mac` or `device`; `name` |
 
 **`set_internet_access`** ⚗️ is the parental-control action and works
@@ -331,12 +331,10 @@ rule; nothing is written then:
 - a removal that would leave the rule without a source object: the rule
   would then apply to everyone ("Any").
 
-*Deprecated:* the typed `rule` (the rule's name) and `network` (one host
-object's name: IP host, host group or MAC host) still work in 1.5.0. Such a
-call shows the repair notice "typed names in an automation", one per action,
-and logs a warning once per action after each start. Home Assistant keeps an
-ignored notice hidden when it is raised again, so after ignoring it only the
-log names the action. They will be removed in the next release.
+Names can't be typed: a call with `rule` or `network`, the fields of 1.5.0,
+stops with a message and changes nothing, and a repair notice names the
+action ([#165](https://github.com/johnnyh1975/ha_sophos_fw/issues/165)). IP
+hosts, IP host groups and FQDN hosts can't be used here for now.
 
 **`create_mac_host` / `create_mac_host_from_device`** create a MAC host
 with one address, e.g. for `add_to_rule`. `create_mac_host` takes the address

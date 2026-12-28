@@ -27,7 +27,7 @@ from .mac_hosts import mac_host_device_info
 from .models import MacHost
 from .parental import parental_devices, parental_items, parental_pause
 from .rights import WriteFunction, may_change
-from .sophos_client import SophosError, SophosTimeoutError, SophosWriteError
+from .sophos_client import SophosAuthError, SophosError, SophosTimeoutError, SophosWriteError
 
 # The switch serialises the writes; a press only waits for its own.
 PARALLEL_UPDATES = 0
@@ -108,6 +108,8 @@ class SophosBackupButton(SophosEntity[SophosXmlCoordinator], ButtonEntity):
             key = "backup_failed" if area is None else "backup_not_allowed"
             if isinstance(err, SophosTimeoutError):
                 key = "backup_unconfirmed"
+            if isinstance(err, SophosAuthError):
+                key = "login_rejected"
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key=key,
                 translation_placeholders={"error": str(err), "area": area or ""},
