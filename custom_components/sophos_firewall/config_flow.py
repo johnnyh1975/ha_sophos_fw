@@ -109,6 +109,7 @@ from .const import (
     CONF_POLL_SNMP_WIFI,
     CONF_POLL_XML_MAC_HOSTS,
     CONF_POLL_XML_NAT,
+    CONF_PROTECTED_FORWARDS,
     CONF_POLL_XML_WIRELESS,
     CONF_POLL_SNMP_TUNNELS,
     CONF_POLL_XML_BACKUP,
@@ -181,6 +182,7 @@ from .devices import all_devices
 from .issues import ISSUE_CERTIFICATE_PINNED, async_clear_issue, issue_id
 from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
+from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
 from .parental import overlaps, stranded
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
@@ -1054,7 +1056,7 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
 # what Home Assistant does with the firewall, then how it reads it; parental
 # control comes after Allow changes, which it needs.
 OPTION_PAGES: dict[str, tuple[str, ...]] = {
-    "write_access": (CONF_WRITE_ACCESS, CONF_ALLOWED_USERS),
+    "write_access": (CONF_WRITE_ACCESS, CONF_ALLOWED_USERS, CONF_PROTECTED_FORWARDS),
     "parental_control": ("parental_",),
     "data": ("poll_", "interval_"),
     "snmp": ("snmp_",),
@@ -1068,6 +1070,7 @@ def _option_defaults() -> dict[str, Any]:
     defaults: dict[str, Any] = {
         CONF_WRITE_ACCESS: False,
         CONF_ALLOWED_USERS: [],
+        CONF_PROTECTED_FORWARDS: [],
         CONF_PARENTAL_RULE: "",
         CONF_PARENTAL_DEVICES: [],
         CONF_PARENTAL_PAUSE_MINUTES: DEFAULT_PARENTAL_PAUSE_MINUTES,
@@ -1292,17 +1295,19 @@ class SophosOptionsFlow(OptionsFlow):
         stored list the next time this page is saved.
         """
         candidates = await self._allowed_user_candidates()
+        servers = self._forwarded_servers()
         if user_input is not None:
-            chosen = user_input.get(CONF_ALLOWED_USERS, ())
-            allowed = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in chosen]}
+            users = user_input.get(CONF_ALLOWED_USERS, ())
+            chosen = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in users]}
+            if servers:
+                protected = user_input.get(CONF_PROTECTED_FORWARDS, ())
+                chosen[CONF_PROTECTED_FORWARDS] = [name for name in servers if name in protected]
             account = own_account(self.config_entry)
             if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
                 # The switches would never appear: lead to where the rights are.
-                self._keep(allowed)
+                self._keep(chosen)
                 return await self.async_step_write_needs_rights()
-            return await self._update({
-                CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **allowed,
-            })
+            return await self._update({CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **chosen})
         options = self._options
         schema: dict[vol.Marker, Any] = {
             vol.Required(
@@ -1323,6 +1328,13 @@ class SophosOptionsFlow(OptionsFlow):
                     mode=SelectSelectorMode.LIST,
                 )
             )
+        if servers:
+            stored = options.get(CONF_PROTECTED_FORWARDS, ())
+            schema[vol.Optional(
+                CONF_PROTECTED_FORWARDS, default=[name for name in servers if name in stored]
+            )] = SelectSelector(
+                SelectSelectorConfig(options=servers, multiple=True, mode=SelectSelectorMode.LIST)
+            )
         return self.async_show_form(
             step_id="write_access", data_schema=vol.Schema(schema)
         )
@@ -1339,6 +1351,17 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         return await self._async_go_on_in_reconfigure(TICK_SWITCH)
+
+    def _forwarded_servers(self) -> list[str]:
+        """The servers to offer as protected (#67): those the last read of the
+        NAT rules forwards to, and those already protected, even if their
+        rules are gone for now. Empty without the "Port forwards" source.
+        """
+        stored = self._options.get(CONF_PROTECTED_FORWARDS, ())
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        rules = runtime.xml.data.nat_rules if runtime is not None else None
+        known = {item.server for item in forwarded_servers((rules or {}).values()).values()}
+        return sorted(known | set(stored))
 
     async def async_step_parental_control(
         self, user_input: dict[str, Any] | None = None

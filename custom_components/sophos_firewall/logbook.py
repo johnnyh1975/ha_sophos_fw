@@ -23,6 +23,7 @@ from .changes import (
     KIND_INTERNET_ACCESS,
     KIND_IPSEC_CONNECTION,
     KIND_MAC_HOST,
+    KIND_PORT_FORWARD,
     KIND_RULE_SOURCE,
     KIND_URL_GROUP,
     KIND_WEB_FILTER,
@@ -37,6 +38,7 @@ _SWITCHES: dict[str, tuple[str, str]] = {
     KIND_WIRELESS_NETWORK: ("enabled on the firewall", "disabled on the firewall"),
     KIND_IPSEC_CONNECTION: ("activated on the firewall", "deactivated on the firewall"),
     KIND_INTERNET_ACCESS: ("Internet access allowed", "Internet access blocked"),
+    KIND_PORT_FORWARD: ("port forward opened on the firewall", "port forward closed on the firewall"),
 }
 
 
