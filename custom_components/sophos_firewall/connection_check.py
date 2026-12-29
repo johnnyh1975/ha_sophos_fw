@@ -115,7 +115,7 @@ async def async_try_xml[ClientT: SophosClient, T](
     )
     try:
         return None, await attempt(client)
-    except Exception as err:  # error_key logs what is not a SophosError
+    except Exception as err:  # noqa: BLE001  (error_key logs what is not a SophosError)
         return error_key(err), None
     finally:
         await session.close()
