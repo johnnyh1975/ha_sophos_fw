@@ -456,7 +456,8 @@
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Liczą się też porty używane teraz.",
       "servers_unreadable": "Zapora odpowiada, ale jej listy serwerów syslog lub NetFlow nie dało się jednoznacznie odczytać, więc nic nie zapisano. Spróbuj ponownie lub kontynuuj bez nich. Szczegóły są w dzienniku Home Assistant.",
       "netflow_server_exists": "Serwer NetFlow na zaporze wysyła już na ten port Home Assistant. Wybierz inny port albo skonfiguruj bez NetFlow i włącz go potem w opcjach integracji.",
-      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten."
+      "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten.",
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",

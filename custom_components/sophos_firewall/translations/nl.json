@@ -456,7 +456,8 @@
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. De poorten die nu in gebruik zijn tellen ook mee.",
       "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant.",
       "netflow_server_exists": "Een NetFlow-server op de firewall verzendt al naar deze poort van Home Assistant. Kies een andere poort, of stel in zonder NetFlow en zet het daarna aan in de opties van de integratie.",
-      "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die."
+      "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die.",
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",

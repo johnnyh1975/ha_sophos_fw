@@ -456,7 +456,8 @@
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Les ports utilisés actuellement comptent aussi.",
       "servers_unreadable": "Le pare-feu répond, mais sa liste de serveurs syslog ou NetFlow n'a pas pu être lue sans ambiguïté ; rien n'a donc été écrit. Réessayez ou continuez sans eux. Les détails sont dans le journal de Home Assistant.",
       "netflow_server_exists": "Un serveur NetFlow du pare-feu envoie déjà vers ce port de Home Assistant. Choisissez un autre port, ou configurez sans NetFlow et activez-le ensuite dans les options de l'intégration.",
-      "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là."
+      "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là.",
+      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",

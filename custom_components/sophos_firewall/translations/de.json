@@ -456,7 +456,8 @@
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Auch die jetzt benutzten Ports zählen.",
       "servers_unreadable": "Die Firewall antwortet, aber ihre Liste der Syslog- oder NetFlow-Server ließ sich nicht zweifelsfrei lesen. Deshalb wurde nichts geschrieben. Bitte erneut versuchen oder ohne sie fortfahren. Einzelheiten stehen im Protokoll von Home Assistant.",
       "netflow_server_exists": "Ein NetFlow-Server auf der Firewall sendet bereits an diesen Port von Home Assistant. Bitte einen anderen Port wählen oder ohne NetFlow einrichten und es danach in den Optionen der Integration einschalten.",
-      "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen."
+      "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen.",
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
