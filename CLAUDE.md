@@ -31,7 +31,7 @@ Instructions for AI coding agents (Claude and others) working in this repository
 
 - pytest is mandatory. Every fix comes with a regression test that **fails on the old code** and passes on the new code. Check this.
 - Use the realistic fakes, `tests/fake_sophos.py` (XML API) and `tests/fake_snmp.py` (SNMP agent), not `MagicMock` of the client. The fakes behave like SFOS: `update` replaces the whole record, missing mandatory fields answer 501 with `<Params>`, empty results use the real marker, a `<Status>` without a code ("No. of records Zero." on SFOS 22.0.1, #176). When a new object type needs faking, give it the real shape from a cited source.
-- Prefer a sanitised recording of a real answer (`tests/fixtures/`) to a hand-built record where one exists, and test from the answer to the entity's state.
+- Where a sanitised recording of a real answer exists (`tests/fixtures/`), the test uses it, and it checks the entity's state, not only the parser.
 - Tests run on the oldest supported Home Assistant (2025.8, Python 3.13) and the current one (Python 3.14).
 
 ## Gates: all must pass before a PR
@@ -59,10 +59,10 @@ The maintainers are about nine hours apart, so a review round costs a day. Pull 
 ## Conventions
 
 - **Language.** Code, comments, commit messages, release notes, README: English. The UI is translated into eight languages: en, de, es, fr, it, nl, pl, pt. Every user-facing string goes into `strings.json` and all eight files in `translations/`; when an English text changes its meaning, update all eight. Keep placeholders (`{name}`) unchanged and use the terms the language's file already uses.
-- **Unknown stays unknown.** In new and changed code, a value the firewall did not send, or sent in a form we don't know, is `None` up to the entity, never 0, "off" or "closed".
+- **Unknown stays unknown.** In new and changed code, a value the firewall did not send, or sent in a form we don't know, is `None` up to the entity, never 0, "off" or "closed". An answer that says there is nothing (#176) is 0 or empty, not unknown.
 - **One place.** Don't copy a rule or a calculation; use the existing function.
-- **Refactoring and fix** never share a pull request.
-- **Broad `except`.** One that neither logs the exception nor raises it again needs `# noqa: BLE001  (reason)`; ruff checks this.
+- **Refactoring and fix** never share a pull request, unless the fix needs it, as when two copies need the same fix (#293).
+- **Broad `except`.** One that neither raises the exception again nor logs it with its traceback (`_LOGGER.exception` or `exc_info=True`) needs `# noqa: BLE001  (reason)`; ruff checks this.
 - **Ruff.** The rule set is deliberately small, and `ruff format` / isort are deliberately off (see `pyproject.toml`). Do not reformat the aligned constant tables.
 - **Comments.** Explain why, and cite sources. Do not restate the code.
 - **Never commit** `__pycache__` or other bytecode, virtual environments, coverage files or real addresses, MACs, host names or serial numbers from someone's network. Field data goes into tests only with placeholders: `192.0.2.x` / `198.51.100.x` (RFC 5737), `aa:bb:cc:xx:xx:xx`, invented names. `check_private_data.py` catches private IPv4 addresses, MACs written with `:` or `-`, e-mail addresses and tokens in added lines. IPv6 addresses, CGNAT (100.64.0.0/10), a public WAN address, other MAC notations, names and serial numbers only a reviewer can catch. `check_no_bytecode.py` fails on tracked bytecode.

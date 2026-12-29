@@ -24,7 +24,8 @@ include = ["custom_components/sophos_firewall/*.py"]
 #   F = Pyflakes            — undefined names, unused imports/variables
 #   E = pycodestyle errors
 #   W = pycodestyle warnings
-#   BLE = a broad except that neither logs nor raises again needs a reason
+#   BLE = a broad except that neither raises again nor logs the traceback
+#         needs a reason
 #
 # Deliberately NOT enabled — a considered decision, not an oversight. Please
 # do not "fix" this by adding them:
