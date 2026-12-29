@@ -354,10 +354,13 @@ It returns nothing. A server with a switch is changed through the switch, so
 its timer and the rules Home Assistant closed stay one. A server on the
 *Protected port forwards* list has no switch: only a call with
 `protected: true` changes it, always all its forward and loopback rules, and
-never for a while. While a server's timer runs, it can't be ticked as
-protected, and neither *Allow changes* nor the *Port forwards* source can be
-turned off: its switch, and with it the timer, would go, and it would stay
-open.
+never for a while. While a server's timer runs and the server isn't closed
+yet, it can't be ticked as protected, and neither *Allow changes* nor the
+*Port forwards* source can be turned off: its switch, and with it the timer,
+would go, and it would stay open. A server closed already, for example on
+the firewall, doesn't hold these back. After an opening that failed or got
+no answer, the server counts as open until its timer has closed it, even if
+its switch shows off.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not

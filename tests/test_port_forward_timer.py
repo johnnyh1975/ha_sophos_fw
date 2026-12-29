@@ -479,3 +479,69 @@ async def test_closes_at_is_empty_once_the_server_was_closed_on_the_firewall(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _state(hass, _switch_of(hass, SERVER_B)).state == STATE_OFF
     assert _state(hass, sensor).state == STATE_UNKNOWN
+
+
+async def _reread_nat(hass: HomeAssistant) -> None:
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    entry.runtime_data.xml.invalidate("nat_rules")
+    await entry.runtime_data.xml.async_refresh()
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.mark.parametrize(
+    ("page", "data"),
+    [
+        ("write_access", {"write_access": True, "protected_port_forwards": [SERVER_B]}),
+        ("write_access", {"write_access": False}),
+    ],
+)
+async def test_a_server_closed_on_the_firewall_holds_nothing_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, page: str, data: dict[str, Any]
+) -> None:
+    """Its timer has nothing left to close, so "close it first" would be no
+    help (#287 review, follow-up)."""
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
+    _set_status(xml_api, B1_FORWARD, "Disable")
+    _set_status(xml_api, B1_LOOPBACK, "Disable")
+    await _reread_nat(hass)
+    switch = _state(hass, _switch_of(hass, SERVER_B))
+    assert switch.state == STATE_OFF
+    assert switch.attributes["until"] is not None  # the timer still runs
+    result = await _options_page(hass, page, data)
+    assert result["step_id"] == "unsaved"
+
+
+async def test_a_server_of_unknown_state_still_holds_it_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Unknown may be open (#293)."""
+    await _setup(hass)
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
+    _set_status(xml_api, B1_FORWARD, "Enabled")  # invented, as in test_nat.py
+    _set_status(xml_api, B1_LOOPBACK, "Enabled")
+    await _reread_nat(hass)
+    assert _state(hass, _switch_of(hass, SERVER_B)).state == STATE_UNKNOWN
+    result = await _options_page(hass, "write_access", {"write_access": False})
+    assert result["errors"] == {"base": "port_forward_timer_running"}
+
+
+async def test_an_opening_whose_answer_never_came_still_holds_it_back(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The switch shows off from the poll before the write, but the firewall
+    is open, and only the timer will close it (#287 review, Must 1)."""
+    monkeypatch.setattr(
+        "custom_components.sophos_firewall.sophos_client.WRITE_READBACK_INTERVAL", 0
+    )
+    await _setup(hass)
+    xml_api.timeout_sets.add("NATRule")
+    xml_api.break_gets_after_set.add("NATRule")
+    with pytest.raises(HomeAssistantError):
+        await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
+    assert _status(xml_api, B1_FORWARD) == "Enable"
+    assert _state(hass, _switch_of(hass, SERVER_B)).state == STATE_OFF
+    result = await _options_page(hass, "write_access", {"write_access": False})
+    assert result["errors"] == {"base": "port_forward_timer_running"}
+    assert result["description_placeholders"] == {"names": SERVER_B}

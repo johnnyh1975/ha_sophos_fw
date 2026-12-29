@@ -638,6 +638,17 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         """The running timed change, if any (R19)."""
         return self._timed
 
+    @property
+    def end_owed(self) -> bool:
+        """Whether the running timer still has something to undo: the switch
+        doesn't show the state it reverts to (an unknown state may be either),
+        or the timer was kept after a write that may have changed the
+        firewall whatever the last poll said. A timer whose end state was
+        reached elsewhere, e.g. closed on the firewall, owes nothing
+        (#287 review, follow-up)."""
+        timed = self._timed
+        return timed is not None and (timed is self._unsure or self.is_on != timed.revert_to)
+
     def _extra_restore(self) -> dict[str, Any]:
         """More restore data of a subclass, next to the timer's."""
         return {}
