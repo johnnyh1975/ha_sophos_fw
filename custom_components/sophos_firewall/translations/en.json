@@ -868,7 +868,8 @@
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
       "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
-      "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first."
+      "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
+      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -926,6 +927,17 @@
           "blocked_2h": "Blocked for 2 hours",
           "allowed_30m": "Allowed for 30 minutes",
           "allowed_1h": "Allowed for 1 hour"
+        }
+      },
+      "port_forward_mode": {
+        "name": "{name} access",
+        "state": {
+          "closed": "Closed",
+          "open": "Open",
+          "open_30m": "Open for 30 minutes",
+          "open_1h": "Open for 1 hour",
+          "open_4h": "Open for 4 hours",
+          "open_24h": "Open for 24 hours"
         }
       }
     },
@@ -1093,6 +1105,9 @@
       },
       "parental_blocked": {
         "name": "Internet blocked"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} closes at"
       }
     },
     "switch": {
@@ -1259,6 +1274,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} is only partly opened: {done} of the {total} rules are on now. Not changed: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "The port forward switch of {name} is disabled. Enable it to use this."
+    },
+    "port_forward_duration_open_only": {
+      "message": "A duration only goes with opening: it says when to close again."
+    },
+    "port_forward_protected": {
+      "message": "{name} is a protected port forward. Turn on Protected in the action to change it."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} is a protected port forward. It opens and closes only until changed again, not for a while."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} is not a port forward of {title}. Pick the server's switch, or one of its sensors on the Ports device."
     }
   },
   "issues": {
@@ -1544,6 +1574,32 @@
         "duration": {
           "name": "Duration",
           "description": "How long, from 1 minute to 7 days. Afterwards the opposite is written back. Empty: until changed again."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Set port forward",
+      "description": "Opens or closes the port forwards to a server, all its forward and loopback rules; when opening, optionally only for a while. Needs Allow changes and the Port forwards source.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "The Sophos Firewall entry."
+        },
+        "port_forward": {
+          "name": "Port forward",
+          "description": "The server's switch, or for a protected server one of its sensors on the Ports device."
+        },
+        "open": {
+          "name": "Open",
+          "description": "On opens, off closes."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "When opening: close again after this time, from 1 minute to 7 days. Empty: until changed again."
+        },
+        "protected": {
+          "name": "Protected",
+          "description": "Must be on to change a server on the protected list."
         }
       }
     }
