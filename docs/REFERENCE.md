@@ -231,8 +231,10 @@ under the firewall.
     `closed_by_home_assistant`, `until`.
 - **Open for a while:** the select per server opens for 30 minutes, 1, 4 or
   24 hours, and the [`set_port_forward`](#actions) action for any time up to
-  7 days. When the time is up, the switch closes the server again, unless it
-  was closed in between. The *Closes at* sensor shows when, next to the
+  7 days. When the time is up, the switch closes the server again. A poll
+  that shows the server closed already, for example on the firewall, ends
+  the timer: if somebody opens the server again later, the old timer doesn't
+  close it. The *Closes at* sensor shows when, next to the
   switch on a dashboard; it is empty while the server is closed. A tap on
   the switch ends the timer.
   - **Home Assistant does the closing, not the firewall.** While Home
@@ -456,7 +458,9 @@ repair notices.
 store an end time on the switch (attribute `until`, kept across restarts and
 reloads in Home Assistant's restore state). At that time the switch writes
 the opposite state, as a normal write without a user (the logbook shows no
-person). It writes nothing if the switch already shows that state, and a tap
+person). A poll that shows that state already, for example changed on the
+firewall, ends the timer at once, so a change back on the firewall
+afterwards stays, also after a restart or after *Allow changes* was off. A tap
 on the switch or a new timed change replaces the timer. A failed tap brings
 back the timer of the last confirmed change, if it had one. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
