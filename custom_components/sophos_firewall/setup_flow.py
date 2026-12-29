@@ -87,6 +87,7 @@ from .const import (
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .netflow_servers import NoPlaceError, with_server
+from .port_forwards import timed_forwards
 from .provisioning import (
     ACCOUNT_NAME,
     PROFILE_NAME,
@@ -661,6 +662,7 @@ class AccountSetupFlow(ConfigFlow):
         if seen is None or self._work is None:
             return self.async_abort(reason="setup_expired")
         errors: dict[str, str] = {}
+        timed: list[str] = []
         existing = self._existing_entry()
         account = free_name(ACCOUNT_NAME, seen.accounts, "-")
         profile = free_name(PROFILE_NAME, seen.profiles, " ")
@@ -692,7 +694,12 @@ class AccountSetupFlow(ConfigFlow):
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
                 )
                 syslog, netflow = user_input["syslog"], user_input["netflow"]
-                if self._one_port_for_both(
+                if existing is not None and WriteFunction.RULES not in functions:
+                    # Without this right the port forwards lose their switches.
+                    timed = timed_forwards(existing)
+                if timed:
+                    errors["base"] = "port_forward_timer_running"
+                elif self._one_port_for_both(
                     details if syslog else None, details if netflow else None
                 ):
                     errors["base"] = "port_used_twice"
@@ -719,6 +726,7 @@ class AccountSetupFlow(ConfigFlow):
                 "account": account, "profile": profile, "snmp_user": snmp_user,
                 "zone": seen.zone or "–",
                 "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
+                **({"names": ", ".join(timed)} if timed else {}),
             },
         )
 
