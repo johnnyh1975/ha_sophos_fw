@@ -69,6 +69,12 @@
           "allowed": "mdi:web",
           "blocked": "mdi:web-cancel"
         }
+      },
+      "port_forward_mode": {
+        "default": "mdi:lan-connect",
+        "state": {
+          "closed": "mdi:lan-disconnect"
+        }
       }
     },
     "sensor": {
@@ -258,6 +264,9 @@
     },
     "set_internet_access": {
       "service": "mdi:web-clock"
+    },
+    "set_port_forward": {
+      "service": "mdi:lan-connect"
     }
   }
 }

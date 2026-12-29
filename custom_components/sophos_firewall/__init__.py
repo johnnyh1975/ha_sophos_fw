@@ -94,7 +94,7 @@ from .netflow_receiver import NetflowReceiver, async_start_netflow
 from .syslog_receiver import SyslogReceiver, async_start_syslog
 
 if TYPE_CHECKING:
-    from .switch import SophosInternetAccessSwitch
+    from .switch import SophosInternetAccessSwitch, SophosPortForwardSwitch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,6 +120,9 @@ class SophosRuntimeData:
     syslog: SyslogReceiver | None = None
     #: the same for its NetFlow
     netflow: NetflowReceiver | None = None
+    #: port-forward switches by server, for their select, the "Closes at"
+    #: sensor and the set_port_forward action (#67)
+    port_forwards: dict[str, SophosPortForwardSwitch] = field(default_factory=dict)
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]

@@ -150,6 +150,8 @@ entities; existing ones keep their state. **Diagnostic** or
 | `binary_sensor.ports_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Ports" device; see [port forwards](#port-forwards). Installs from before 1.6.0 keep `port_forwards_…` |
 | `sensor.ports_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
 | `switch.ports_<server>` | <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
+| `select.ports_<server>_access` | <server> access | on, Configuration | ⚗️ as the switch: closed, open, or open for 30 minutes, 1, 4 or 24 hours |
+| `sensor.ports_<server>_closes_at` | <server> closes at | on, Diagnostic | ⚗️ as the switch: when a timed opening ends; empty without a timer or while closed |
 | `event.myfirewall_failed_admin_logins` | Failed admin sign-ins | on | ⚗️ only with *Syslog*; event type `failed` after three failed sign-ins from one address within five minutes, then a pause of 15 minutes for that address. Attributes `source_address`, `attempts`, `service`; address and service are empty if the line repeats a field, because the name typed at the sign-in can forge them |
 | `binary_sensor.myfirewall_syslog_reception` | Syslog reception | on, Diagnostic | ⚗️ only with *Syslog*; whether lines arrive, *unknown* until the first line or the first hour without one |
 | `binary_sensor.myfirewall_netflow_reception` | NetFlow reception | on, Diagnostic | ⚗️ only with *NetFlow*; whether NetFlow arrives, *unknown* until the first packet or the first hour without one |
@@ -229,7 +231,23 @@ under the firewall.
     which were not, for example "NPM is only partly closed: 3 of the 4 rules
     are off now".
   - Attributes: `services`, `rules` (name, kind, on/off),
-    `closed_by_home_assistant`.
+    `closed_by_home_assistant`, `until`.
+- **Open for a while:** the select per server opens for 30 minutes, 1, 4 or
+  24 hours, and the [`set_port_forward`](#actions) action for any time up to
+  7 days. When the time is up, the switch closes the server again, unless it
+  was closed in between. The *Closes at* sensor shows when, next to the
+  switch on a dashboard; it is empty while the server is closed. A tap on
+  the switch ends the timer.
+  - **Home Assistant does the closing, not the firewall.** While Home
+    Assistant is off, or can't reach the firewall, the server stays open
+    past its time. It closes once Home Assistant runs again and the firewall
+    answers: the end time survives a restart, and a close that fails is
+    tried again after the next successful poll.
+  - **The switch must stay enabled.** A disabled switch has no timer: the
+    server stays open until somebody closes it. The action refuses a server
+    whose switch is disabled.
+  - An opening that only partly went through, or whose answer never came,
+    keeps its timer, so whatever did open is closed on time.
 - **Protected port forwards:** a server ticked under *Allow changes* gets no
   switch; its sensors stay.
 - **Cleanup:** sensors come and go with the forwards; turning the source off
@@ -329,6 +347,20 @@ entity named directly that isn't one stops the call before anything is
 written, and so does a caller missing the rights for any target (each
 entry's *Also allowed for* list). If some switches change and others fail,
 the error names the ones that changed; they keep their change and timer.
+
+**`set_port_forward`** ⚗️ opens or closes the port forwards to one server
+([port forwards](#port-forwards)). It takes `config_entry_id`, `port_forward`
+(the server, picked by its switch or one of its sensors on the *Ports*
+device, not typed), `open`, and optionally `duration` (1 minute to 7 days,
+only with `open`: close again afterwards) and `protected`.
+It returns nothing. A server with a switch is changed through the switch, so
+its timer and the rules Home Assistant closed stay one. A server on the
+*Protected port forwards* list has no switch: only a call with
+`protected: true` changes it, always all its forward and loopback rules, and
+never for a while. While a server's timer runs, it can't be ticked as
+protected, and neither *Allow changes* nor the *Port forwards* source can be
+turned off: its switch, and with it the timer, would go, and it would stay
+open.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not

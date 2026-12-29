@@ -953,7 +953,8 @@
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
       "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
-      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern."
+      "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -1011,6 +1012,17 @@
           "blocked_2h": "2 Stunden gesperrt",
           "allowed_30m": "30 Minuten erlaubt",
           "allowed_1h": "1 Stunde erlaubt"
+        }
+      },
+      "port_forward_mode": {
+        "name": "{name} Zugang",
+        "state": {
+          "closed": "Geschlossen",
+          "open": "Offen",
+          "open_30m": "30 Minuten offen",
+          "open_1h": "1 Stunde offen",
+          "open_4h": "4 Stunden offen",
+          "open_24h": "24 Stunden offen"
         }
       }
     },
@@ -1178,6 +1190,9 @@
       },
       "parental_blocked": {
         "name": "Internet gesperrt"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} schließt um"
       }
     },
     "switch": {
@@ -1344,6 +1359,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} ist nur zum Teil geöffnet: {done} von {total} Regeln sind jetzt an. Nicht geändert: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "Der Schalter der Portweiterleitung von {name} ist deaktiviert. Aktiviere ihn, um das zu nutzen."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Eine Dauer gehört nur zum Öffnen: Sie sagt, wann wieder geschlossen wird."
+    },
+    "port_forward_protected": {
+      "message": "{name} ist eine geschützte Portweiterleitung. Schalte in der Aktion Geschützt ein, um sie zu ändern."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} ist eine geschützte Portweiterleitung. Sie wird nur bis zur nächsten Änderung geöffnet und geschlossen, nicht für eine Weile."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} ist keine Portweiterleitung von {title}. Wähle den Schalter des Servers oder einen seiner Sensoren am Gerät Ports."
     }
   },
   "issues": {
@@ -1629,6 +1659,32 @@
         "duration": {
           "name": "Dauer",
           "description": "Wie lange, von 1 Minute bis 7 Tage. Danach wird das Gegenteil zurückgeschrieben. Leer: bis zur nächsten Änderung."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Portweiterleitung setzen",
+      "description": "Öffnet oder schließt die Portweiterleitungen zu einem Server, alle seine Weiterleitungs- und Loopback-Regeln; beim Öffnen auf Wunsch nur für eine Weile. Braucht Änderungen erlauben und die Quelle Portweiterleitungen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "Der Eintrag der Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Portweiterleitung",
+          "description": "Der Schalter des Servers oder, bei einem geschützten Server, einer seiner Sensoren am Gerät Ports."
+        },
+        "open": {
+          "name": "Offen",
+          "description": "An öffnet, aus schließt."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Beim Öffnen: nach dieser Zeit wieder schließen, von 1 Minute bis 7 Tage. Leer: bis zur nächsten Änderung."
+        },
+        "protected": {
+          "name": "Geschützt",
+          "description": "Muss an sein, um einen Server auf der Liste der geschützten zu ändern."
         }
       }
     }
