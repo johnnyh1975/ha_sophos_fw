@@ -723,7 +723,7 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
       "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
-      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; chronione zostałoby otwarte."
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."

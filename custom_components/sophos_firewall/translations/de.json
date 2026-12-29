@@ -723,7 +723,7 @@
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
       "certificate_not_trusted": "Home Assistant vertraut dem Zertifikat der Firewall nicht. Beim selbstsignierten Zertifikat der Firewall „TLS-Zertifikat prüfen“ ausschalten.",
       "cannot_connect": "Firewall nicht erreichbar. Host und Port prüfen.",
-      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; geschützt bliebe es offen."
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."

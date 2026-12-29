@@ -723,7 +723,7 @@
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
       "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
       "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta.",
-      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; protegido, ficaria aberto."
+      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; com esta alteração nada o fecharia."
     },
     "progress": {
       "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."

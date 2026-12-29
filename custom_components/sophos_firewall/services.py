@@ -580,7 +580,16 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
             translation_domain=DOMAIN, translation_key="port_forward_protected",
             translation_placeholders={"name": server},
         )
-    if not protected and (switch := entry.runtime_data.port_forwards.get(server)) is not None:
+    if not protected:
+        switch = entry.runtime_data.port_forwards.get(server)
+        if switch is None:
+            # Its switch is disabled: changing the rules past it would lose
+            # what it remembers, and a timer would have nobody to end it
+            # (#287 review).
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="port_forward_switch_missing",
+                translation_placeholders={"name": server},
+            )
         await switch.async_set_open(is_open, duration, call.context)
         return None
     if duration is not None:

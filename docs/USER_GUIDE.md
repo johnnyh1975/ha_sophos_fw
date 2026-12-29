@@ -265,6 +265,8 @@ all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
   forward to, and how many are open now. With *Allow changes*, a switch per
   server ⚗️ closes and opens its forwards, and a select opens them for a
   while (30 minutes to 24 hours), with a *Closes at* sensor next to it.
+  Home Assistant does the closing, not the firewall: while Home Assistant is
+  off, the server stays open past its time.
   Servers ticked as *Protected port forwards* get none. What counts as open, and what a switch changes:
   [port forwards](REFERENCE.md#port-forwards).
 - **Disabled entities:** each service and each license on its own, CPU cores,

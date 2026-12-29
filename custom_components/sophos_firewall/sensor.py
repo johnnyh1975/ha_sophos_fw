@@ -752,7 +752,11 @@ class SophosPortForwardClosesAtSensor(PortForwardFollower, SensorEntity):
     @property
     def native_value(self) -> datetime | None:
         switch = self._switch()
-        timed = switch.timed if switch is not None else None
+        if switch is None or not switch.is_on:
+            # Closed on the firewall meanwhile: no time next to a closed
+            # switch (#287 review). The timer then ends without a write.
+            return None
+        timed = switch.timed
         return timed.until if timed is not None and not timed.revert_to else None
 
 

@@ -82,7 +82,9 @@ from .rights import WriteFunction, may_change
 from .sophos_client import (
     SophosAPIError,
     SophosAuthError,
+    SophosCertificateError,
     SophosClient,
+    SophosConnectionError,
     SophosError,
     SophosPermissionError,
     SophosWriteError,
@@ -627,6 +629,9 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         # a second one (#192 review, findings 3 and 5).
         self._reverting = False
         self._revert_warned: TimedAccess | None = None
+        # A timer kept after a write that failed but may have changed the
+        # firewall: its end is written whatever the last poll said.
+        self._unsure: TimedAccess | None = None
 
     @property
     def timed(self) -> TimedAccess | None:
@@ -700,15 +705,27 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             self._start_timer(mine)
         try:
             await self._set(allowed)
-        except HomeAssistantError:
+        except HomeAssistantError as err:
             if self._generation == generation:
-                self._cancel_timer()
-                if self._settled is not None:
-                    self._start_timer(self._settled)
+                if mine is not None and self._may_have_changed(err):
+                    # Part of it, or maybe all, is on the firewall: the
+                    # timer stays and ends it; if nothing is left to undo
+                    # then, ``_expired`` writes nothing (#287 review).
+                    self._settled, self._settled_generation = mine, generation
+                    self._unsure = mine
+                else:
+                    self._cancel_timer()
+                    if self._settled is not None:
+                        self._start_timer(self._settled)
                 self.async_write_ha_state()
             raise
         if generation > self._settled_generation:
             self._settled, self._settled_generation = mine, generation
+
+    def _may_have_changed(self, err: HomeAssistantError) -> bool:
+        """Whether a failed timed change may have changed the firewall
+        all the same; then its timer stays."""
+        return False
 
     @callback
     def _start_timer(self, timed: TimedAccess) -> None:
@@ -741,7 +758,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         timed = self._timed
         if timed is None or self._reverting:
             return
-        if self.is_on == timed.revert_to:
+        if self.is_on == timed.revert_to and timed is not self._unsure:
             # Changed in between, on the firewall or by a write that this
             # timer did not see: nothing to undo.
             self._settle_end(timed)
@@ -758,6 +775,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             self._timed = None
         if self._settled is timed:
             self._settled = None
+        if self._unsure is timed:
+            self._unsure = None
         self.async_write_ha_state()
 
     async def _revert(self, timed: TimedAccess) -> None:
@@ -958,6 +977,20 @@ class SophosPortForwardSwitch(_TimedSwitch):
             raise
         self._track(on, written)
         return bool(written)
+
+    def _may_have_changed(self, err: HomeAssistantError) -> bool:
+        """An opening that only some rules took, or whose answer and
+        read-back never came, may have left the server open: its timer
+        must close it (#287 review). Only a firewall that refused every
+        rule, or a write that was never sent, changed nothing."""
+        cause = err.__cause__
+        if not isinstance(cause, SophosError):
+            return False
+        if cause.partial is not None:
+            return bool(cause.partial.changed)
+        return isinstance(cause, SophosConnectionError) and not isinstance(
+            cause, SophosCertificateError
+        )
 
     def _track(self, on: bool, changed: Sequence[str]) -> None:
         """Keep what Home Assistant closed in step with what really changed,
