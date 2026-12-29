@@ -722,7 +722,8 @@
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
-      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port."
+      "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -774,6 +775,17 @@
           "blocked_2h": "Zablokowany na 2 godziny",
           "allowed_30m": "Dozwolony na 30 minut",
           "allowed_1h": "Dozwolony na 1 godzinę"
+        }
+      },
+      "port_forward_mode": {
+        "name": "Dostęp do {name}",
+        "state": {
+          "closed": "Zamknięte",
+          "open": "Otwarte",
+          "open_30m": "Otwarte na 30 minut",
+          "open_1h": "Otwarte na 1 godzinę",
+          "open_4h": "Otwarte na 4 godziny",
+          "open_24h": "Otwarte na 24 godziny"
         }
       }
     },
@@ -941,6 +953,9 @@
       },
       "parental_blocked": {
         "name": "Internet zablokowany"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} zamyka się o"
       }
     },
     "switch": {
@@ -1086,6 +1101,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} jest otwarty tylko częściowo: {done} z {total} reguł jest teraz włączonych. Bez zmian: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "Przełącznik przekierowania portów dla {name} jest wyłączony. Włącz go, aby z tego korzystać."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Czas trwania dotyczy tylko otwierania: mówi, kiedy zamknąć ponownie."
+    },
+    "port_forward_protected": {
+      "message": "{name} to chronione przekierowanie portów. Włącz Chronione w akcji, aby je zmienić."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} to chronione przekierowanie portów. Otwiera się i zamyka tylko do następnej zmiany, nie na jakiś czas."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} nie jest przekierowaniem portów {title}. Wybierz przełącznik serwera lub jeden z jego czujników na urządzeniu Porty."
     }
   },
   "issues": {
@@ -1339,6 +1369,32 @@
         "duration": {
           "name": "Czas trwania",
           "description": "Jak długo, od 1 minuty do 7 dni. Potem zapisywany jest stan przeciwny. Puste: do następnej zmiany."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Ustaw przekierowanie portów",
+      "description": "Otwiera lub zamyka przekierowania portów do serwera, wszystkie jego reguły przekierowania i loopback; przy otwieraniu w razie potrzeby tylko na jakiś czas. Wymaga Zezwalaj na zmiany i źródła Przekierowania portów.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Zapora",
+          "description": "Wpis Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Przekierowanie portów",
+          "description": "Przełącznik serwera lub, dla chronionego serwera, jeden z jego czujników na urządzeniu Porty."
+        },
+        "open": {
+          "name": "Otwarte",
+          "description": "Włączone otwiera, wyłączone zamyka."
+        },
+        "duration": {
+          "name": "Czas trwania",
+          "description": "Przy otwieraniu: zamknij ponownie po tym czasie, od 1 minuty do 7 dni. Puste: do następnej zmiany."
+        },
+        "protected": {
+          "name": "Chronione",
+          "description": "Musi być włączone, aby zmienić serwer z listy chronionych."
         }
       }
     }

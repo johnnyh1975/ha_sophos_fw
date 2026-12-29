@@ -722,7 +722,8 @@
       "api_access_denied": "A firewall nega o acesso à API. Ative a XML API e permita o endereço IP deste Home Assistant na configuração da API da firewall.",
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
       "certificate_not_trusted": "O Home Assistant não confia no certificado da firewall. Com o certificado autoassinado da própria firewall, desligue «Verificar certificado TLS».",
-      "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta."
+      "cannot_connect": "Não é possível contactar a firewall. Verifique o anfitrião e a porta.",
+      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; com esta alteração nada o fecharia."
     },
     "progress": {
       "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."
@@ -774,6 +775,17 @@
           "blocked_2h": "Bloqueado 2 horas",
           "allowed_30m": "Permitido 30 minutos",
           "allowed_1h": "Permitido 1 hora"
+        }
+      },
+      "port_forward_mode": {
+        "name": "Acesso a {name}",
+        "state": {
+          "closed": "Fechado",
+          "open": "Aberto",
+          "open_30m": "Aberto 30 minutos",
+          "open_1h": "Aberto 1 hora",
+          "open_4h": "Aberto 4 horas",
+          "open_24h": "Aberto 24 horas"
         }
       }
     },
@@ -941,6 +953,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloqueada"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} fecha às"
       }
     },
     "switch": {
@@ -1086,6 +1101,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} só está aberto em parte: {done} das {total} regras estão ligadas agora. Sem alteração: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "O interruptor do reencaminhamento de portas de {name} está desativado. Ative-o para usar isto."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Uma duração só acompanha a abertura: diz quando voltar a fechar."
+    },
+    "port_forward_protected": {
+      "message": "{name} é um reencaminhamento de portas protegido. Ligue Protegido na ação para o alterar."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} é um reencaminhamento de portas protegido. Só abre e fecha até à próxima alteração, não durante algum tempo."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} não é um reencaminhamento de portas de {title}. Escolha o interruptor do servidor ou um dos seus sensores no dispositivo Portas."
     }
   },
   "issues": {
@@ -1339,6 +1369,32 @@
         "duration": {
           "name": "Duração",
           "description": "Quanto tempo, de 1 minuto a 7 dias. Depois é escrito de volta o contrário. Vazio: até à próxima alteração."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Definir reencaminhamento de portas",
+      "description": "Abre ou fecha os reencaminhamentos de portas para um servidor, todas as suas regras de reencaminhamento e de loopback; ao abrir, se quiser, só durante algum tempo. Precisa de Permitir alterações e da fonte Reencaminhamentos de portas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "A entrada da Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Reencaminhamento de portas",
+          "description": "O interruptor do servidor ou, para um servidor protegido, um dos seus sensores no dispositivo Portas."
+        },
+        "open": {
+          "name": "Aberto",
+          "description": "Ligado abre, desligado fecha."
+        },
+        "duration": {
+          "name": "Duração",
+          "description": "Ao abrir: voltar a fechar após este tempo, de 1 minuto a 7 dias. Vazio: até à próxima alteração."
+        },
+        "protected": {
+          "name": "Protegido",
+          "description": "Tem de estar ligado para alterar um servidor da lista de protegidos."
         }
       }
     }
