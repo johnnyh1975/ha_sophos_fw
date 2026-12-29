@@ -953,7 +953,8 @@
       "syslog_port_used_by_other": "Otra integración ya escucha en este puerto con otros ajustes.",
       "syslog_invalid_source": "Introduce aquí la dirección IP del firewall, no un nombre de host.",
       "syslog_tls_address": "Introduce una dirección IPv4, por ejemplo 192.0.2.10.",
-      "port_used_twice": "Syslog y NetFlow necesitan puertos distintos. Si acabas de desactivar el otro, guarda primero."
+      "port_used_twice": "Syslog y NetFlow necesitan puertos distintos. Si acabas de desactivar el otro, guarda primero.",
+      "port_forward_timer_running": "{names}: abierto por un tiempo ahora mismo. Ciérralo primero o espera a que se cierre; con este cambio nada lo cerraría."
     },
     "progress": {
       "check": "Comprobando la conexión. Puede tardar un minuto, porque el firewall responde a las solicitudes una tras otra."
@@ -1011,6 +1012,17 @@
           "blocked_2h": "Bloqueado 2 horas",
           "allowed_30m": "Permitido 30 minutos",
           "allowed_1h": "Permitido 1 hora"
+        }
+      },
+      "port_forward_mode": {
+        "name": "Acceso a {name}",
+        "state": {
+          "closed": "Cerrada",
+          "open": "Abierta",
+          "open_30m": "Abierta 30 minutos",
+          "open_1h": "Abierta 1 hora",
+          "open_4h": "Abierta 4 horas",
+          "open_24h": "Abierta 24 horas"
         }
       }
     },
@@ -1181,6 +1193,9 @@
       },
       "last_failed_admin_login": {
         "name": "Último inicio de sesión de administrador fallido desde"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} se cierra a las"
       }
     },
     "switch": {
@@ -1347,6 +1362,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} solo está abierto en parte: {done} de las {total} reglas están activadas ahora. Sin cambiar: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "El interruptor de la redirección de puertos de {name} está desactivado. Actívalo para usar esto."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Una duración solo va con abrir: indica cuándo volver a cerrar."
+    },
+    "port_forward_protected": {
+      "message": "{name} es una redirección de puertos protegida. Activa Protegida en la acción para cambiarla."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} es una redirección de puertos protegida. Solo se abre y se cierra hasta el próximo cambio, no durante un tiempo."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} no es una redirección de puertos de {title}. Elige el interruptor del servidor o uno de sus sensores en el dispositivo Puertos."
     }
   },
   "issues": {
@@ -1632,6 +1662,32 @@
         "duration": {
           "name": "Duración",
           "description": "Cuánto tiempo, de 1 minuto a 7 días. Después se vuelve a escribir lo contrario. Vacío: hasta el próximo cambio."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Establecer redirección de puertos",
+      "description": "Abre o cierra las redirecciones de puertos a un servidor, todas sus reglas de redirección y de loopback; al abrir, si se quiere, solo durante un tiempo. Necesita Permitir cambios y la fuente Redirecciones de puertos.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La entrada del Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Redirección de puertos",
+          "description": "El interruptor del servidor o, para un servidor protegido, uno de sus sensores en el dispositivo Puertos."
+        },
+        "open": {
+          "name": "Abierta",
+          "description": "Activado abre, desactivado cierra."
+        },
+        "duration": {
+          "name": "Duración",
+          "description": "Al abrir: volver a cerrar tras este tiempo, de 1 minuto a 7 días. Vacío: hasta el próximo cambio."
+        },
+        "protected": {
+          "name": "Protegida",
+          "description": "Debe estar activado para cambiar un servidor de la lista de protegidos."
         }
       }
     }

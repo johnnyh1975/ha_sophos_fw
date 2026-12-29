@@ -18,7 +18,7 @@ import inspect
 import ipaddress
 import logging
 import re
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from datetime import timedelta
 from typing import Any, NoReturn
 
@@ -36,14 +36,18 @@ from homeassistant.util.json import JsonValueType
 from .changes import (
     KIND_HOST_GROUP,
     KIND_MAC_HOST,
+    KIND_PORT_FORWARD,
     KIND_RULE_SOURCE,
     KIND_URL_GROUP,
     async_fire_change,
 )
-from .const import CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS
+from .const import CONF_PROTECTED_FORWARDS, CONF_WRITE_ACCESS, DOMAIN, EP_MAC_HOSTS, EP_NAT_RULES
 from .entity import async_require_admin, build_unique_id
 from .issues import ISSUE_TYPED_NAMES_REMOVED, async_raise_issue, typed_names_removed
 from .mac_hosts import mac_host_name
+from .models import NatRule
+from .nat import forwarded_servers, write_order
+from .rights import WriteFunction, may_change
 from .sophos_client import (
     SophosAuthError,
     SophosClient,
@@ -77,6 +81,10 @@ SERVICE_REMOVE_FROM_RULE = "remove_from_rule"
 SERVICE_CREATE_MAC_HOST = "create_mac_host"
 SERVICE_CREATE_MAC_HOST_FROM_DEVICE = "create_mac_host_from_device"
 SERVICE_SET_INTERNET_ACCESS = "set_internet_access"
+SERVICE_SET_PORT_FORWARD = "set_port_forward"
+ATTR_PORT_FORWARD = "port_forward"
+ATTR_OPEN = "open"
+ATTR_PROTECTED = "protected"
 ATTR_ALLOWED = "allowed"
 ATTR_DURATION = "duration"
 #: Longest timed change: a week covers "until Monday" (R19).
@@ -208,6 +216,19 @@ SET_INTERNET_ACCESS_SCHEMA = vol.Schema(
     cv.make_entity_service_schema(
         {vol.Required(ATTR_ALLOWED): cv.boolean, vol.Optional(ATTR_DURATION): _duration}
     )
+)
+
+# Port forwards (#67): the server is picked, by its switch or, for a protected
+# server, one of its sensors, not typed (#287 review, as for the rule actions,
+# #284). "protected" must be given for a server on the protected list.
+SET_PORT_FORWARD_SCHEMA = vol.Schema(
+    {
+        **_ENTRY,
+        vol.Required(ATTR_PORT_FORWARD): cv.entity_id,
+        vol.Required(ATTR_OPEN): cv.boolean,
+        vol.Optional(ATTR_DURATION): _duration,
+        vol.Optional(ATTR_PROTECTED, default=False): cv.boolean,
+    }
 )
 
 
@@ -530,6 +551,96 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
     ) from failed[0]
 
 
+async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Open or close a server's port forwards, when opening optionally for a
+    while (#67).
+
+    A server with a switch goes through it, so its timer, its remembered
+    rules and its state stay one. A protected server has no switch: only a
+    call that says ``protected: true`` changes it (agreed in #67), always
+    all its forward and loopback rules, and never timed, because protected
+    means it stays as it is until somebody decides otherwise.
+    """
+    entry = _entry(hass, call)
+    server = _picked_server(hass, entry, call.data[ATTR_PORT_FORWARD])
+    is_open: bool = call.data[ATTR_OPEN]
+    duration: timedelta | None = call.data.get(ATTR_DURATION)
+    if not may_change(entry, WriteFunction.RULES):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="write_access_disabled",
+            translation_placeholders={"title": entry.title},
+        )
+    if duration is not None and not is_open:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="port_forward_duration_open_only",
+        )
+    protected = server in entry.options.get(CONF_PROTECTED_FORWARDS, ())
+    if protected and not call.data[ATTR_PROTECTED]:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="port_forward_protected",
+            translation_placeholders={"name": server},
+        )
+    if not protected:
+        switch = entry.runtime_data.port_forwards.get(server)
+        if switch is None:
+            # Its switch is disabled: changing the rules past it would lose
+            # what it remembers, and a timer would have nobody to end it
+            # (#287 review).
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="port_forward_switch_missing",
+                translation_placeholders={"name": server},
+            )
+        await switch.async_set_open(is_open, duration, call.context)
+        return None
+    if duration is not None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="port_forward_protected_timed",
+            translation_placeholders={"name": server},
+        )
+    xml = entry.runtime_data.xml
+
+    def pick(rules: Mapping[str, NatRule]) -> list[str]:
+        """The server's rules as read inside the write (#286 review)."""
+        item = next(
+            (s for s in forwarded_servers(rules.values()).values() if s.server == server), None
+        )
+        return write_order(item.rules, opening=is_open) if item is not None else []
+
+    try:
+        written = await xml.client.set_nat_rules_status(pick, is_open)
+    except SophosError as err:
+        _raise(err, server)
+    if written:
+        async_fire_change(
+            hass, entry, KIND_PORT_FORWARD, server, context=call.context,
+            state="on" if is_open else "off",
+        )
+    xml.async_schedule_refresh_endpoints(EP_NAT_RULES)
+    return None
+
+
+def _picked_server(hass: HomeAssistant, entry: ConfigEntry, entity_id: str) -> str:
+    """The server behind a port-forward switch or sensor of this entry.
+
+    Taken from the unique_id: "<entry>_natsrv_<server>" for the switch,
+    "<entry>_natfwd_<length>:<server>_<service>" for a sensor (nat.py), so
+    the server's exact name is used, whatever the entity is called.
+    """
+    entity = er.async_get(hass).async_get(entity_id)
+    unique_id = entity.unique_id if entity is not None and entity.platform == DOMAIN else ""
+    switch, sensor = build_unique_id(entry, "natsrv_"), build_unique_id(entry, "natfwd_")
+    if unique_id.startswith(switch):
+        return unique_id.removeprefix(switch)
+    if unique_id.startswith(sensor):
+        length, _, rest = unique_id.removeprefix(sensor).partition(":")
+        if length.isdigit():
+            return rest[:int(length)]
+    raise ServiceValidationError(
+        translation_domain=DOMAIN, translation_key="not_a_port_forward",
+        translation_placeholders={"entity_id": entity_id, "title": entry.title},
+    )
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions (once, in async_setup)."""
 
@@ -557,10 +668,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def set_internet_access(call: ServiceCall) -> None:
         await _set_internet_access(hass, call)
 
+    async def set_port_forward(call: ServiceCall) -> ServiceResponse:
+        return await _set_port_forward(hass, call)
+
     # Not through _admin_only: each switch checks the caller against its own
     # entry's allowed users when it writes.
     hass.services.async_register(
         DOMAIN, SERVICE_SET_INTERNET_ACCESS, set_internet_access, schema=SET_INTERNET_ACCESS_SCHEMA,
+    )
+    # The caller first, as for the other actions (#104); a switch checks
+    # again when it writes.
+    hass.services.async_register(
+        DOMAIN, SERVICE_SET_PORT_FORWARD, _admin_only(hass, set_port_forward),
+        schema=SET_PORT_FORWARD_SCHEMA,
     )
     for service, handler, schema in (
         (SERVICE_BLOCK_URL, block_url, URL_SCHEMA),
