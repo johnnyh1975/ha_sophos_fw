@@ -14,7 +14,11 @@ Thanks for helping with the Sophos Firewall integration! This page explains how 
 - **Based on real data.** The firewall's API has many quirks. Every XML tag, field, status code or SNMP OID must come from a real source: your own firewall's debug log or diagnostics, Sophos documentation, the Sophos SDK, or the MIB. Put the source in a code comment. If something can't be verified, say so in the pull request; it is then marked as untested (⚗️) in the README.
 - **Root cause, not symptom.** For a bug, explain what actually goes wrong, and add a test that fails without your fix.
 - **Safe writes.** Changes to the firewall only happen when the user has turned on "Allow changes", and always as read → change → write the whole object back → confirm.
-- **Small steps.** One topic per pull request.
+- **Unknown stays unknown.** New and changed code keeps unknown, missing and zero apart, from the firewall's answer to the entity: a value the firewall did not send is `None`, never 0, "off" or "closed".
+- **One place.** A rule or a calculation is written once; use the existing function instead of copying it.
+- **Tested to the end.** Where a sanitised recording of a real answer exists, the test uses it, and it checks the entity's state, not only the parser.
+- **Small steps.** One topic per pull request. A refactoring and a fix never share one.
+- **No silent broad `except`.** One that neither logs the exception nor raises it again needs `# noqa: BLE001  (reason)`; ruff checks this.
 - **No private data.** Test data often starts as someone's diagnostics or log. Before it goes into a test, replace addresses with `192.0.2.x` or `198.51.100.x` (RFC 5737), MACs with `aa:bb:cc:xx:xx:xx`, and names, serial numbers and accounts with invented ones. The CI checks addresses, MACs, e-mail addresses and tokens in every added line (`scripts/check_private_data.py`); names and serial numbers it cannot recognise.
 
 ## Testing on your own machine
