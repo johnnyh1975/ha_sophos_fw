@@ -42,6 +42,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from homeassistant.config_entries import ConfigEntry
+
+from .const import DOMAIN
 from .models import NatRule
 
 KIND_LINKED = "linked"
@@ -160,3 +163,9 @@ def write_order(rules: Iterable[NatRule], *, opening: bool) -> list[str]:
     forwards = sorted(r.name for r in rules if r.kind == KIND_FORWARD)
     loopbacks = sorted(r.name for r in rules if r.kind == KIND_LOOPBACK)
     return loopbacks + forwards if opening else forwards + loopbacks
+
+
+def port_forward_signal(entry: ConfigEntry, server: str) -> str:
+    """Dispatcher signal: the port-forward switch of ``server`` was added or
+    its timer changed (its select and "Closes at" sensor follow it)."""
+    return f"{DOMAIN}_port_forward_{entry.entry_id}_{server}"
