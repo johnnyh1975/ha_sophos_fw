@@ -44,6 +44,7 @@ from .setup_pages import (
     names,
     next_page,
 )
+from .test_port_forward_switch import SERVER_B
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
@@ -75,10 +76,10 @@ async def _settle(hass: HomeAssistant) -> None:
 
 async def _own_account(
     hass: HomeAssistant, api: FakeSophosApi, *, functions: tuple[str, ...] = (),
-    **options: Any,
+    areas: dict[str, str] | None = None, **options: Any,
 ) -> MockConfigEntry:
     """An entry the setup made, with its objects on the firewall."""
-    api.records["AdministrationProfile"].append({"Name": "Home Assistant"})
+    api.records["AdministrationProfile"].append({"Name": "Home Assistant", **(areas or {})})
     api.records["User"].append({
         "Name": "homeassistant", "Username": "homeassistant", "Password": "old-pass1",
         "Profile": "Home Assistant",
@@ -746,3 +747,45 @@ async def test_a_stop_while_the_old_account_goes(
     xml_api.delay = 0
     await _settle(hass)
     assert hass_storage[f"{DOMAIN}.setup"]["data"] == {}
+
+
+# ── Port forwards that are open for a while ──────────────────────────────────
+
+
+@pytest.mark.parametrize("scope", [
+    {"mode": "view"}, {"mode": "switch", "details": {"rules": False}},
+])
+async def test_the_rules_right_stays_while_a_forward_is_open_for_a_while(
+    hass: HomeAssistant, xml_api: FakeSophosApi, scope: dict[str, Any]
+) -> None:
+    """Without the right the switch goes, and with it the timer that closes
+    the server: it would stay open to the internet (#287)."""
+    entry = await _own_account(
+        hass, xml_api, functions=("rules",), areas={"Firewall": "Read-Write"},
+        write_access=True, poll_xml_nat_rules=True,
+    )
+    select = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, f"{entry.entry_id}_natmode_{SERVER_B}"
+    )
+    assert select is not None
+
+    async def choose(option: str) -> None:
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": select, "option": option}, blocking=True
+        )
+        await _settle(hass)
+
+    await choose("open_1h")
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope(**scope))
+    assert (result["step_id"], result["errors"]) == (
+        "scope_existing", {"base": "port_forward_timer_running"}
+    )
+    assert result["description_placeholders"]["names"] == SERVER_B
+    assert "{names}" in STRINGS["config"]["error"]["port_forward_timer_running"]
+    assert "homeassistant-2" not in str(xml_api.records["User"])  # nothing was created
+    # Once it is closed, the right may go.
+    await choose("closed")
+    result = await next_page(hass, result, _scope(**scope))
+    assert result["step_id"] == "done"
+    await close(hass, result)

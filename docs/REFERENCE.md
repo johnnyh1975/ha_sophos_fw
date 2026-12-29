@@ -361,7 +361,8 @@ its timer and the rules Home Assistant closed stay one. A server on the
 never for a while. While a server's timer runs, it can't be ticked as
 protected, and neither *Allow changes* nor the *Port forwards* source can be
 turned off: its switch, and with it the timer, would go, and it would stay
-open.
+open. For the same reason *Reconfigure* doesn't take the right to change rules
+from Home Assistant's own account meanwhile.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
