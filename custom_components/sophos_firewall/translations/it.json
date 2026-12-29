@@ -816,7 +816,8 @@
       "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",
       "syslog_port_used_by_other": "Un'altra integrazione è già in ascolto su questa porta con altre impostazioni.",
       "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host.",
-      "syslog_tls_address": "Inserisci un indirizzo IPv4, ad esempio 192.0.2.10."
+      "syslog_tls_address": "Inserisci un indirizzo IPv4, ad esempio 192.0.2.10.",
+      "port_forward_timer_running": "{names}: aperto per un po' proprio ora. Chiudilo prima o aspetta che si chiuda; con questa modifica niente lo chiuderebbe."
     },
     "progress": {
       "check": "Verifica della connessione. Può richiedere un minuto, perché il firewall risponde a una richiesta dopo l'altra."
@@ -871,6 +872,17 @@
           "blocked_2h": "Bloccato 2 ore",
           "allowed_30m": "Consentito 30 minuti",
           "allowed_1h": "Consentito 1 ora"
+        }
+      },
+      "port_forward_mode": {
+        "name": "Accesso a {name}",
+        "state": {
+          "closed": "Chiuso",
+          "open": "Aperto",
+          "open_30m": "Aperto 30 minuti",
+          "open_1h": "Aperto 1 ora",
+          "open_4h": "Aperto 4 ore",
+          "open_24h": "Aperto 24 ore"
         }
       }
     },
@@ -1038,6 +1050,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloccato"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} si chiude alle"
       }
     },
     "switch": {
@@ -1204,6 +1219,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} è aperto solo in parte: {done} delle {total} regole ora sono attive. Non modificate: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "L'interruttore dell'inoltro di porte di {name} è disattivato. Attivalo per usare questa funzione."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Una durata va solo con l'apertura: indica quando richiudere."
+    },
+    "port_forward_protected": {
+      "message": "{name} è un inoltro di porte protetto. Attiva Protetto nell'azione per modificarlo."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} è un inoltro di porte protetto. Si apre e si chiude solo fino alla prossima modifica, non per un po'."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} non è un inoltro di porte di {title}. Scegli l'interruttore del server o uno dei suoi sensori sul dispositivo Porte."
     }
   },
   "issues": {
@@ -1473,6 +1503,32 @@
         "duration": {
           "name": "Durata",
           "description": "Per quanto tempo, da 1 minuto a 7 giorni. Poi viene riscritto il contrario. Vuoto: fino alla prossima modifica."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Imposta inoltro di porte",
+      "description": "Apre o chiude gli inoltri di porte verso un server, tutte le sue regole di inoltro e di loopback; all'apertura, se si vuole, solo per un po'. Richiede Consenti modifiche e la fonte Inoltri di porte.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "La voce del Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Inoltro di porte",
+          "description": "L'interruttore del server o, per un server protetto, uno dei suoi sensori sul dispositivo Porte."
+        },
+        "open": {
+          "name": "Aperto",
+          "description": "Attivo apre, disattivo chiude."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "All'apertura: richiudere dopo questo tempo, da 1 minuto a 7 giorni. Vuoto: fino alla prossima modifica."
+        },
+        "protected": {
+          "name": "Protetto",
+          "description": "Deve essere attivo per modificare un server dell'elenco dei protetti."
         }
       }
     }

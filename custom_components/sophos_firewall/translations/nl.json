@@ -816,7 +816,8 @@
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
       "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
-      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10."
+      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -871,6 +872,17 @@
           "blocked_2h": "2 uur geblokkeerd",
           "allowed_30m": "30 minuten toegestaan",
           "allowed_1h": "1 uur toegestaan"
+        }
+      },
+      "port_forward_mode": {
+        "name": "{name} toegang",
+        "state": {
+          "closed": "Gesloten",
+          "open": "Open",
+          "open_30m": "30 minuten open",
+          "open_1h": "1 uur open",
+          "open_4h": "4 uur open",
+          "open_24h": "24 uur open"
         }
       }
     },
@@ -1038,6 +1050,9 @@
       },
       "parental_blocked": {
         "name": "Internet geblokkeerd"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} sluit om"
       }
     },
     "switch": {
@@ -1204,6 +1219,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} is maar deels geopend: {done} van de {total} regels staan nu aan. Niet gewijzigd: {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "De schakelaar van de port forward van {name} is uitgeschakeld. Schakel hem in om dit te gebruiken."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Een duur hoort alleen bij openen: hij zegt wanneer er weer gesloten wordt."
+    },
+    "port_forward_protected": {
+      "message": "{name} is een beschermde port forward. Zet Beschermd aan in de actie om hem te wijzigen."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} is een beschermde port forward. Hij gaat alleen open en dicht tot de volgende wijziging, niet voor een tijdje."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} is geen port forward van {title}. Kies de schakelaar van de server, of een van zijn sensoren op het apparaat Poorten."
     }
   },
   "issues": {
@@ -1473,6 +1503,32 @@
         "duration": {
           "name": "Duur",
           "description": "Hoe lang, van 1 minuut tot 7 dagen. Daarna wordt het tegenovergestelde teruggeschreven. Leeg: tot de volgende wijziging."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Port forward instellen",
+      "description": "Opent of sluit de port forwards naar een server, al zijn forward- en loopbackregels; bij openen desgewenst maar een tijdje. Heeft Wijzigingen toestaan en de bron Port forwards nodig.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Firewall",
+          "description": "De Sophos Firewall-vermelding."
+        },
+        "port_forward": {
+          "name": "Port forward",
+          "description": "De schakelaar van de server, of bij een beschermde server een van zijn sensoren op het apparaat Poorten."
+        },
+        "open": {
+          "name": "Open",
+          "description": "Aan opent, uit sluit."
+        },
+        "duration": {
+          "name": "Duur",
+          "description": "Bij openen: na deze tijd weer sluiten, van 1 minuut tot 7 dagen. Leeg: tot de volgende wijziging."
+        },
+        "protected": {
+          "name": "Beschermd",
+          "description": "Moet aan staan om een server op de lijst van beschermde te wijzigen."
         }
       }
     }
