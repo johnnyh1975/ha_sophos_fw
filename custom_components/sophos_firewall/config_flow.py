@@ -185,6 +185,7 @@ from .models import FirewallRule, MacHost
 from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
 from .parental import overlaps, stranded
+from .port_forwards import timed_forwards
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
 from .setup_flow import own_ipv4
 from .setup_journal import async_raise_leftovers
@@ -1359,14 +1360,11 @@ class SophosOptionsFlow(OptionsFlow):
         """The servers whose switch has a timer running and is about to go:
         those about to be protected, or with ``None`` every server (Allow
         changes or the "Port forwards" source turned off)."""
-        stored = set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        switches = runtime.port_forwards if runtime is not None else {}
-        names = set(switches) if chosen is None else set(chosen) - stored
-        return sorted(
-            name for name in names
-            if (switch := switches.get(name)) is not None and switch.timed is not None
-        )
+        timed = timed_forwards(self.config_entry)
+        if chosen is None:
+            return timed
+        added = set(chosen) - set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
+        return [name for name in timed if name in added]
 
     async def async_step_write_needs_rights(
         self, user_input: dict[str, Any] | None = None
