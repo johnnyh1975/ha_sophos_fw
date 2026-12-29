@@ -400,6 +400,15 @@ def _equals(value: str | None, expected: str) -> bool | None:
     return value.lower() == expected.lower()
 
 
+def _switched(value: str | None, on: str, off: str) -> bool | None:
+    """True for ``on``, False for ``off``, None for anything else or nothing.
+
+    Unlike ``_equals``, a value we don't know stays unknown, so it is not
+    shown as off or closed.
+    """
+    return {on.lower(): True, off.lower(): False}.get((value or "").lower())
+
+
 # ── Record parsers ────────────────────────────────────────────────────────────
 
 
@@ -513,10 +522,9 @@ def parse_dhcp_server(record: Mapping[str, Any]) -> DhcpServer | None:
         if "MACAddress" in normalised:
             normalised["MACAddress"] = normalised["MACAddress"].lower()
         leases.append(normalised)
-    status = _text(record, "Status")
     return DhcpServer(
         name=name,
-        running=None if status is None else status == "1",
+        running=_switched(_text(record, "Status"), "1", "0"),
         interface=_text(record, "Interface"),
         default_lease_time=_minutes(record, "DefaultLeaseTime"),
         max_lease_time=_minutes(record, "MaxLeaseTime"),
@@ -603,7 +611,7 @@ def parse_nat_rule(record: Mapping[str, Any]) -> NatRule | None:
     destination = _text(record, "TranslatedDestination")
     return NatRule(
         name=name,
-        enabled=_equals(_text(record, "Status"), "enable"),
+        enabled=_switched(_text(record, "Status"), "enable", "disable"),
         kind=classify_nat_rule(
             _text(record, "LinkedFirewallrule"), destination,
             _text(record, "TranslatedSource"),

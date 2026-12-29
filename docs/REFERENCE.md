@@ -193,6 +193,10 @@ under the firewall.
 - **What counts:** a rule with a translated destination is a forward, or a
   loopback rule if the source is translated too. Source-NAT rules and rules
   linked to a firewall rule (source NAT only) expose nothing.
+- **Unknown:** if the firewall sends no status for a rule, or one the
+  integration doesn't know, and no other rule keeps the forward open, it shows
+  `unknown` instead of closed. *Open* is then `unknown` too; its attribute
+  `open` still lists the forwards known to be open.
 - **Open:** the number of server–service pairs open now, the list in the
   attribute `open`.
 - **One switch per server** (with *Allow changes*, e.g. `Ports NPM`), all its
