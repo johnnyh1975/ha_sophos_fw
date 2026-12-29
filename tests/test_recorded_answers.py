@@ -1,7 +1,8 @@
-"""From the answers of a real firewall to the entities.
+"""From the answers of real firewalls to the entities.
 
 tests/fixtures/answers_sfos_22_0_3.xml holds what SFOS 22.0.3 sent, sanitised
-(its header says how). The expected values are read off that file.
+(its header says how); answers_second_firewall.xml adds the kinds of record that
+firewall does not have. The expected values are read off these files.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from .fake_sophos import FakeSophosApi, _records_from_capture
 
 P = "hostname_61"  # <HostName> of AdminSettings names the device
 CAPTURE = "answers_sfos_22_0_3.xml"
+SECOND = "answers_second_firewall.xml"
 TYPES = (
     "Interface", "FirewallRule", "NATRule", "WebFilterPolicy", "DHCPServer", "BackupRestore",
     "WirelessNetworks", "AdminSettings",
@@ -113,3 +115,52 @@ async def test_switching_a_rule_changes_only_its_status(
     assert _get(hass, entity_id).state == "off"
     before[number - 1]["Status"] = "Disable"
     assert recorded.records["FirewallRule"] == before
+
+
+@pytest.fixture
+def second(recorded: FakeSophosApi) -> FakeSophosApi:
+    """The recorded firewall with the records of the second one in their place."""
+    for tag in ("DHCPServer", "NATRule", "MACHost"):
+        recorded.records[tag] = _records_from_capture(SECOND, tag)
+    return recorded
+
+
+async def test_second_firewall(hass: HomeAssistant, second: FakeSophosApi) -> None:
+    await setup_entry(hass, make_entry(SOURCES, snmp_enabled=False))
+
+    stopped = _get(hass, f"sensor.{P}_dhcp_leases_dhcp_1")  # <Status>0</Status>
+    assert _picked(stopped, "interface", "lease_count") == ("off", "PortA.10", 0)
+
+    # NAT_2 leads to the same server from inside: a loopback rule, not a forward.
+    forward = {"name": "NAT_1", "kind": "forward", "enabled": True}
+    loopback = {"name": "NAT_2", "kind": "loopback", "enabled": True}
+    for number, rules in ((1, [forward, loopback]), (2, [forward])):
+        port = _get(hass, f"binary_sensor.ports_server_1_service_{number}")
+        assert _picked(port, "server", "inbound_interfaces", "rules") == (
+            "on", "Server_1", ["PortB"], rules
+        )
+    assert _picked(_get(hass, "sensor.ports_open"), "open") == (
+        "2", ["Server_1 · Service_1", "Server_1 · Service_2"]
+    )
+
+    # A single host has <MACAddress>, a list has <MACList> around its addresses.
+    host = _get(hass, "sensor.mac_1_mac_address")
+    assert _picked(host, "mac_lists") == ("aa:bb:cc:00:00:01", ["MAC_2"])
+    mac_list = _get(hass, "sensor.mac_2_mac_addresses")
+    assert _picked(mac_list, "mac_addresses") == ("2", ["aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"])
+
+
+async def test_closing_a_server_changes_only_the_status(
+    hass: HomeAssistant, second: FakeSophosApi
+) -> None:
+    before = copy.deepcopy(second.records["NATRule"])
+    await setup_entry(hass, make_entry(SOURCES, snmp_enabled=False, write_access=True))
+    entity_id = "switch.ports_server_1"
+    assert _get(hass, entity_id).state == "on"
+    await hass.services.async_call("switch", "turn_off", {"entity_id": entity_id}, blocking=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _get(hass, entity_id).state == "off"
+    assert _get(hass, "sensor.ports_open").state == "0"
+    for rule in before:
+        rule["Status"] = "Disable"
+    assert second.records["NATRule"] == before
