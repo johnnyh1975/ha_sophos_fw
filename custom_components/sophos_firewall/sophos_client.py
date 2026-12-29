@@ -508,6 +508,10 @@ def parse_dhcp_server(record: Mapping[str, Any]) -> DhcpServer | None:
     Up to v1.1.0 the leases were expected directly under ``StaticLease``: all
     mappings of a server then counted as one lease without fields (#29).
     The lease times are DefaultLeaseTime and MaxLeaseTime, in minutes.
+
+    ``Status`` is "1" for a running server (recorded on SFOS 22.0.3,
+    tests/fixtures/answers_sfos_22_0_3.xml). "0" for a stopped one has no
+    source yet: no firewall here has a stopped server (#293).
     """
     if (name := _text(record, "Name")) is None:
         return None
