@@ -154,8 +154,9 @@ x-changes:
       Firewall rules on or off and their source networks, web filter, wireless
       networks, IPsec connections, URL and IP host groups, MAC hosts, IP hosts,
       internet access per device (parental control), and port forwards: the
-      forward and loopback NAT rules of a server on or off, never those of a
-      server the user marked as protected. Parental control can also
+      forward and loopback NAT rules of a server on or off. For a server the
+      user marked as protected, only the action set_port_forward does that,
+      and only when the call says protected: true. Parental control can also
       create its block rule (Drop, switched off) and MAC lists. A button
       starts a backup of the firewall, which the firewall sends where its own
       backup settings say.

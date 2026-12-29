@@ -93,7 +93,7 @@ from .sophos_client import SophosClient, SophosConnectionError, SophosError, url
 from .syslog_receiver import SyslogReceiver, async_start_syslog
 
 if TYPE_CHECKING:
-    from .switch import SophosInternetAccessSwitch
+    from .switch import SophosInternetAccessSwitch, SophosPortForwardSwitch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,6 +117,9 @@ class SophosRuntimeData:
     internet_access: dict[str, SophosInternetAccessSwitch] = field(default_factory=dict)
     #: receives the firewall's syslog, if switched on and the port is free (#125)
     syslog: SyslogReceiver | None = None
+    #: port-forward switches by server, for their select, the "Closes at"
+    #: sensor and the set_port_forward action (#67)
+    port_forwards: dict[str, SophosPortForwardSwitch] = field(default_factory=dict)
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]

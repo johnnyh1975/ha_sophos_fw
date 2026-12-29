@@ -762,7 +762,8 @@
       "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
       "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
       "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte.",
-      "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10."
+      "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
+      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -817,6 +818,17 @@
           "blocked_2h": "Bloqué 2 heures",
           "allowed_30m": "Autorisé 30 minutes",
           "allowed_1h": "Autorisé 1 heure"
+        }
+      },
+      "port_forward_mode": {
+        "name": "Accès à {name}",
+        "state": {
+          "closed": "Fermée",
+          "open": "Ouverte",
+          "open_30m": "Ouverte 30 minutes",
+          "open_1h": "Ouverte 1 heure",
+          "open_4h": "Ouverte 4 heures",
+          "open_24h": "Ouverte 24 heures"
         }
       }
     },
@@ -984,6 +996,9 @@
       },
       "parental_blocked": {
         "name": "Internet bloqué"
+      },
+      "port_forward_closes_at": {
+        "name": "{name} se ferme à"
       }
     },
     "switch": {
@@ -1150,6 +1165,21 @@
     },
     "port_forward_partly_opened": {
       "message": "{name} n'est ouvert qu'en partie : {done} des {total} règles sont activées maintenant. Non modifiées : {refused}."
+    },
+    "port_forward_switch_missing": {
+      "message": "L'interrupteur de la redirection de ports de {name} est désactivé. Activez-le pour utiliser ceci."
+    },
+    "port_forward_duration_open_only": {
+      "message": "Une durée ne va qu'avec l'ouverture : elle indique quand refermer."
+    },
+    "port_forward_protected": {
+      "message": "{name} est une redirection de ports protégée. Activez Protégée dans l'action pour la modifier."
+    },
+    "port_forward_protected_timed": {
+      "message": "{name} est une redirection de ports protégée. Elle ne s'ouvre et ne se ferme que jusqu'au prochain changement, pas pour un moment."
+    },
+    "not_a_port_forward": {
+      "message": "{entity_id} n'est pas une redirection de ports de {title}. Choisissez l'interrupteur du serveur ou l'un de ses capteurs sur l'appareil Ports."
     }
   },
   "issues": {
@@ -1419,6 +1449,32 @@
         "duration": {
           "name": "Durée",
           "description": "Combien de temps, de 1 minute à 7 jours. Ensuite l'inverse est réécrit. Vide : jusqu'au prochain changement."
+        }
+      }
+    },
+    "set_port_forward": {
+      "name": "Définir la redirection de ports",
+      "description": "Ouvre ou ferme les redirections de ports vers un serveur, toutes ses règles de redirection et de loopback ; à l'ouverture, au besoin seulement pour un moment. Nécessite Autoriser les modifications et la source Redirections de ports.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Pare-feu",
+          "description": "L'entrée du Sophos Firewall."
+        },
+        "port_forward": {
+          "name": "Redirection de ports",
+          "description": "L'interrupteur du serveur ou, pour un serveur protégé, l'un de ses capteurs sur l'appareil Ports."
+        },
+        "open": {
+          "name": "Ouverte",
+          "description": "Activé ouvre, désactivé ferme."
+        },
+        "duration": {
+          "name": "Durée",
+          "description": "À l'ouverture : refermer après ce temps, de 1 minute à 7 jours. Vide : jusqu'au prochain changement."
+        },
+        "protected": {
+          "name": "Protégée",
+          "description": "Doit être activé pour modifier un serveur de la liste des protégés."
         }
       }
     }
