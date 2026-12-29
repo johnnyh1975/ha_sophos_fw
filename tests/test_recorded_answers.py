@@ -82,7 +82,7 @@ async def test_read_only_entities(hass: HomeAssistant, recorded: FakeSophosApi) 
         "on", "PortA.10", 1440, 2880, 3
     )
     assert leases.attributes["leases"][0] == {
-        "HostName": "HostName_1", "MACAddress": "02:00:00:00:00:01", "IPAddress": "192.0.2.6"
+        "HostName": "HostName_1", "MACAddress": "aa:bb:cc:00:00:01", "IPAddress": "192.0.2.6"
     }
     # A server without static leases has no <StaticLease> at all.
     assert "StaticLease" not in recorded.records["DHCPServer"][1]

@@ -464,17 +464,17 @@
     <StaticLease>
       <Lease>
         <HostName>HostName_1</HostName>
-        <MACAddress>02:00:00:00:00:01</MACAddress>
+        <MACAddress>AA:BB:CC:00:00:01</MACAddress>
         <IPAddress>192.0.2.6</IPAddress>
       </Lease>
       <Lease>
         <HostName>HostName_2</HostName>
-        <MACAddress>02:00:00:00:00:02</MACAddress>
+        <MACAddress>AA:BB:CC:00:00:02</MACAddress>
         <IPAddress>192.0.2.7</IPAddress>
       </Lease>
       <Lease>
         <HostName>HostName_3</HostName>
-        <MACAddress>02:00:00:00:00:03</MACAddress>
+        <MACAddress>AA:BB:CC:00:00:03</MACAddress>
         <IPAddress>192.0.2.8</IPAddress>
       </Lease>
     </StaticLease>
