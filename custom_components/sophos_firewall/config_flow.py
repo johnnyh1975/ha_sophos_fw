@@ -1296,7 +1296,20 @@ class SophosOptionsFlow(OptionsFlow):
         """
         candidates = await self._allowed_user_candidates()
         servers = self._forwarded_servers()
-        if user_input is not None:
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
+        if user_input is not None and (
+            timed := self._open_for_a_while(
+                None if not user_input[CONF_WRITE_ACCESS]
+                else user_input.get(CONF_PROTECTED_FORWARDS, ())
+            )
+        ):
+            # Protecting it, or turning Allow changes off, would take its
+            # switch, and with it the timer that closes it: it would stay
+            # open, and nothing would say so (#287 review).
+            errors["base"] = "port_forward_timer_running"
+            placeholders["names"] = ", ".join(timed)
+        if user_input is not None and not errors:
             users = user_input.get(CONF_ALLOWED_USERS, ())
             chosen = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in users]}
             if servers:
@@ -1308,7 +1321,9 @@ class SophosOptionsFlow(OptionsFlow):
                 self._keep(chosen)
                 return await self.async_step_write_needs_rights()
             return await self._update({CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **chosen})
-        options = self._options
+        # After an error the page shows what was entered, not the saved
+        # values (#287 review).
+        options = {**self._options, **(user_input or {})}
         schema: dict[vol.Marker, Any] = {
             vol.Required(
                 CONF_WRITE_ACCESS, default=options.get(CONF_WRITE_ACCESS, False)
@@ -1336,7 +1351,21 @@ class SophosOptionsFlow(OptionsFlow):
                 SelectSelectorConfig(options=servers, multiple=True, mode=SelectSelectorMode.LIST)
             )
         return self.async_show_form(
-            step_id="write_access", data_schema=vol.Schema(schema)
+            step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
+            description_placeholders=placeholders or None,
+        )
+
+    def _open_for_a_while(self, chosen: Iterable[str] | None) -> list[str]:
+        """The servers whose switch has a timer running and is about to go:
+        those about to be protected, or with ``None`` every server (Allow
+        changes or the "Port forwards" source turned off)."""
+        stored = set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        switches = runtime.port_forwards if runtime is not None else {}
+        names = set(switches) if chosen is None else set(chosen) - stored
+        return sorted(
+            name for name in names
+            if (switch := switches.get(name)) is not None and switch.timed is not None
         )
 
     async def async_step_write_needs_rights(
@@ -1798,10 +1827,21 @@ class SophosOptionsFlow(OptionsFlow):
         if user_input is not None:
             flat = _flatten(user_input)
             placeholders = _interval_out_of_range(flat)
-            if placeholders is None:
+            timed = (
+                self._open_for_a_while(None)
+                if not flat.get(CONF_POLL_XML_NAT, options.get(CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT))
+                else []
+            )
+            if placeholders is None and not timed:
                 # SNMP sources hidden while SNMP is off keep their stored values.
                 return await self._update(flat)
-            errors["base"] = "interval_out_of_range"
+            if placeholders is None:
+                # Without the source the switches go, with their timers (#287
+                # review), as for Allow changes.
+                errors["base"] = "port_forward_timer_running"
+                placeholders = {"names": ", ".join(timed)}
+            else:
+                errors["base"] = "interval_out_of_range"
             shown = {**options, **flat}  # keep what was typed
         return self.async_show_form(
             step_id="data",
@@ -1809,7 +1849,7 @@ class SophosOptionsFlow(OptionsFlow):
                 _data_sections(
                     bool(options.get(CONF_SNMP_ENABLED, False)),
                     lambda key, default: shown.get(key, default),
-                    intervals_open=bool(errors),
+                    intervals_open=errors.get("base") == "interval_out_of_range",
                 )
             ),
             errors=errors,

@@ -6,13 +6,24 @@ worked out in nat.py.
 """
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from .const import DOMAIN, EP_NAT_RULES, MANUFACTURER
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_state_change_event
+
+from .const import CONF_PROTECTED_FORWARDS, DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
 from .devices import build_device_info, entry_device, remove_entry_device, via_firewall
+from .entity import SophosEntity
+from .models import XmlData
+from .nat import ForwardedServer, forwarded_servers, port_forward_signal
+
+if TYPE_CHECKING:
+    from .switch import SophosPortForwardSwitch
 
 
 def _device_identifier(entry: ConfigEntry) -> str:
@@ -43,3 +54,85 @@ def async_remove_port_forwards_device(
         return
     if device := entry_device(hass, entry, _device_identifier(entry)):
         remove_entry_device(hass, entry, device)
+
+
+def forward_items(
+    entry: ConfigEntry, prefix: str
+) -> Callable[[XmlData], dict[str, ForwardedServer] | None]:
+    """The servers that get a switch, a select and a "Closes at" sensor, keyed
+    for DynamicFamily: all but the protected ones.
+
+    A protected server (Home Assistant's own remote access, a reverse proxy
+    in front of it) gets none, so no tap, scene or "turn everything off"
+    closes it by accident; its binary sensors stay (agreed in #67).
+    """
+    protected = frozenset(entry.options.get(CONF_PROTECTED_FORWARDS, ()))
+
+    def items(data: XmlData) -> dict[str, ForwardedServer] | None:
+        if data.nat_rules is None:
+            return None
+        return {
+            f"{prefix}{item.server}": item
+            for item in forwarded_servers(data.nat_rules.values()).values()
+            if item.server not in protected
+        }
+
+    return items
+
+
+class PortForwardFollower(SophosEntity[SophosXmlCoordinator]):
+    """An entity that shows the port-forward switch of its server (#67).
+
+    The switch holds the state and the timer (switch.py); this entity reads
+    them and is written again whenever the switch's state or attributes
+    change, as the children's select follows theirs (select.py).
+    """
+
+    _unsub_switch: CALLBACK_TYPE | None = None
+
+    def __init__(self, coordinator: SophosXmlCoordinator, prefix: str, item: ForwardedServer) -> None:
+        super().__init__(coordinator, f"{prefix}{item.server}", EP_NAT_RULES)
+        self._server = item.server
+        self._attr_translation_placeholders = {"name": item.server}
+        self._attr_device_info = port_forwards_device_info(coordinator.hass, coordinator.config_entry)
+
+    def _switch(self) -> SophosPortForwardSwitch | None:
+        switches: dict[str, SophosPortForwardSwitch] = (
+            self.coordinator.config_entry.runtime_data.port_forwards
+        )
+        return switches.get(self._server)
+
+    @property
+    def available(self) -> bool:
+        switch = self._switch()
+        return super().available and switch is not None and switch.available
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, port_forward_signal(self.coordinator.config_entry, self._server),
+            self._follow_switch,
+        ))
+        self.async_on_remove(self._stop_following)
+        self._follow_switch()
+
+    @callback
+    def _follow_switch(self) -> None:
+        """Follow the switch; it may be added after this entity."""
+        if (switch := self._switch()) is None:
+            return
+        self._stop_following()
+        self._unsub_switch = async_track_state_change_event(
+            self.hass, [switch.entity_id], self._switch_changed
+        )
+        self.async_write_ha_state()
+
+    @callback
+    def _switch_changed(self, _event: Event[EventStateChangedData]) -> None:
+        self.async_write_ha_state()
+
+    @callback
+    def _stop_following(self) -> None:
+        if self._unsub_switch is not None:
+            self._unsub_switch()
+            self._unsub_switch = None
