@@ -931,6 +931,8 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
                 return await self.async_step_syslog_off()
             if self._tick == NETFLOW_OFF:
                 return await self.async_step_netflow_off()
+            if self._tick in (TICK_SYSLOG, TICK_NETFLOW):
+                return await self.async_step_server_login()
             return await (self.async_step_change_account() if own else self.async_step_new_account())
         off = [f"{kind}_off" for kind in ("syslog", "netflow") if own_server(self._entry, kind)]
         return self.async_show_menu(step_id="reconfigure", menu_options=[
@@ -1040,9 +1042,12 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         reason = "reauth_successful" if self.source == SOURCE_REAUTH else done
         if entry.state is not ConfigEntryState.LOADED:
             return self.async_update_reload_and_abort(entry, reason=reason, **changes)
-        data_changed = changes["data"] != dict(entry.data)
+        # The listener reloads for new options as well.
+        changed = changes["data"] != dict(entry.data) or (
+            changes.get("options", entry.options) != entry.options
+        )
         self.hass.config_entries.async_update_entry(entry, **changes)
-        if not data_changed:
+        if not changed:
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return self.async_abort(reason=reason)
 

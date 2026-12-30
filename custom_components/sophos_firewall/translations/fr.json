@@ -135,7 +135,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails.",
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port.",
           "netflow": "Ajoute sur le pare-feu un serveur NetFlow qui envoie à Home Assistant. Pour l'instant, un capteur indique seulement si NetFlow arrive."
         },
         "sections": {
@@ -149,16 +149,10 @@
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
               "backup": "Lancer une sauvegarde du pare-feu",
-              "address": "Adresse IPv4 de ce Home Assistant",
-              "syslog_transport": "Syslog : transport",
-              "syslog_port": "Syslog : port",
-              "netflow_port": "NetFlow : port"
+              "address": "Adresse IPv4 de ce Home Assistant"
             },
             "data_description": {
-              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
-              "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-              "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
-              "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
             }
           },
           "other_ways": {
@@ -170,36 +164,69 @@
           }
         }
       },
+      "reception": {
+        "title": "Comment syslog et NetFlow arrivent",
+        "description": "Le pare-feu envoie vers ces ports de Home Assistant. Ce qui est ajouté sur le pare-feu est affiché avant d'être écrit.",
+        "data": {
+          "syslog_transport": "Syslog : transport",
+          "syslog_port": "Syslog : port",
+          "netflow_port": "NetFlow : port"
+        },
+        "data_description": {
+          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
+          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+        }
+      },
+      "reception_only": {
+        "title": "Où le pare-feu envoie",
+        "description": "Seul ce serveur est configuré ; rien d'autre ne change. Ce qui est ajouté sur le pare-feu est affiché avant d'être écrit.",
+        "data": {
+          "address": "Adresse IPv4 de ce Home Assistant",
+          "syslog_transport": "Syslog : transport",
+          "syslog_port": "Syslog : port",
+          "netflow_port": "NetFlow : port"
+        },
+        "data_description": {
+          "address": "Le pare-feu envoie à cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
+          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+        }
+      },
       "preview_syslog": {
         "title": "Ajouter ce serveur syslog ?",
-        "description": "En plus du compte, Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n\nVos autres serveurs syslog restent tels quels. Si vous modifiez un compte existant, son serveur précédent est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci.",
+        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n\nVos autres serveurs syslog restent tels quels. Un serveur ajouté auparavant par Home Assistant est remplacé. Home Assistant supprime aussi ceci si vous le désactivez dans les options ou supprimez l'intégration avec son compte.",
         "menu_options": {
           "write": "Écrire ceci sur le pare-feu",
           "preview_netflow": "Continuer avec NetFlow",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
-          "syslog_missing": "Retour aux choix"
+          "syslog_missing": "Retour aux choix",
+          "reception_only": "Retour aux choix"
         }
       },
       "preview_syslog_tls": {
         "title": "Ajouter ce serveur syslog ?",
-        "description": "En plus du compte, Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par TLS (chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n- Autorité de certification `HomeAssistant_syslog_…` sous **Certificates > Certificate authorities**, créée uniquement pour ce serveur\n\nVos autres serveurs syslog restent tels quels. Si vous modifiez un compte existant, son serveur précédent est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci.",
+        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par TLS (chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n- Autorité de certification `HomeAssistant_syslog_…` sous **Certificates > Certificate authorities**, créée uniquement pour ce serveur\n\nVos autres serveurs syslog restent tels quels. Un serveur ajouté auparavant par Home Assistant est remplacé. Home Assistant supprime aussi ceci si vous le désactivez dans les options ou supprimez l'intégration avec son compte.",
         "menu_options": {
           "write": "Écrire ceci sur le pare-feu",
           "preview_netflow": "Continuer avec NetFlow",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
-          "syslog_missing": "Retour aux choix"
+          "syslog_missing": "Retour aux choix",
+          "reception_only": "Retour aux choix"
         }
       },
       "preview_netflow": {
         "title": "Ajouter ce serveur NetFlow ?",
-        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur NetFlow `{name}` sous **Administration > NetFlow**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n\nServeurs déjà présents qui restent : {others}\n\nLe pare-feu les garde tous dans une seule liste ; Home Assistant écrit donc la liste entière, les autres sans changement. Comparez-les avec la console web du pare-feu. Si vous modifiez un compte existant, son serveur précédent est remplacé. Si vous supprimez l'intégration avec son compte, Home Assistant supprime aussi ceci. Ne modifiez pas la liste des serveurs NetFlow dans la console web du pare-feu avant la fin.\n\nSeules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow ; Home Assistant ne modifie aucune règle. Le capteur **Réception du NetFlow** indique s'il arrive.",
+        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur NetFlow `{name}` sous **Administration > NetFlow**\n- Il envoie à `{address}`, port {port}, par UDP (non chiffré)\n\nServeurs déjà présents qui restent : {others}\n\nLe pare-feu les garde tous dans une seule liste ; Home Assistant écrit donc la liste entière, les autres sans changement. Comparez-les avec la console web du pare-feu. Un serveur ajouté auparavant par Home Assistant est remplacé. Home Assistant supprime aussi ceci si vous le désactivez dans les options ou supprimez l'intégration avec son compte. Ne modifiez pas la liste des serveurs NetFlow dans la console web du pare-feu avant la fin.\n\nSeules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow ; Home Assistant ne modifie aucune règle. Le capteur **Réception du NetFlow** indique s'il arrive.",
         "menu_options": {
           "write": "Écrire ceci sur le pare-feu",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
-          "netflow_missing": "Retour aux choix"
+          "netflow_missing": "Retour aux choix",
+          "reception_only": "Retour aux choix"
         }
       },
       "refused": {
@@ -318,7 +345,7 @@
       },
       "syslog_missing": {
         "title": "Pas de syslog du pare-feu",
-        "description": "Le compte fonctionne, le syslog non :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
+        "description": "Le syslog n'a pas été configuré, tout le reste fonctionne :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
         "data": {
           "next": "Comment continuer",
           "syslog_transport": "Transport",
@@ -331,7 +358,7 @@
       },
       "netflow_missing": {
         "title": "Pas de serveur NetFlow sur le pare-feu",
-        "description": "Le compte fonctionne, NetFlow n'a pas été configuré :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Réessayez ou terminez sans NetFlow. Vous pourrez l'ajouter plus tard.",
+        "description": "NetFlow n'a pas été configuré, tout le reste fonctionne :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Réessayez ou terminez sans NetFlow. Vous pourrez l'ajouter plus tard.",
         "data": {
           "next": "Comment continuer",
           "netflow_port": "Port"
@@ -351,6 +378,14 @@
       "admin_login": {
         "title": "Identifiant administrateur",
         "description": "Home Assistant crée son propre compte sur le pare-feu, avec les seuls droits nécessaires. Pour cela, saisissez un administrateur complet du pare-feu à {host}. Cet identifiant n'est utilisé que maintenant et n'est pas enregistré. À la page suivante, vous choisissez ce que Home Assistant peut faire.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
+      "server_login": {
+        "title": "Connexion administrateur",
+        "description": "Pour configurer le serveur sur le pare-feu {host}, saisissez un administrateur complet. Cette connexion ne sert que maintenant et n'est pas enregistrée. Le compte utilisé par Home Assistant reste tel quel.",
         "data": {
           "username": "Nom d'utilisateur",
           "password": "Mot de passe"
@@ -400,7 +435,7 @@
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
           "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
-          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant, qui écoute sur le port indiqué dans les détails. Sans cela, syslog reste tel quel.",
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
           "netflow": "Ajoute sur le pare-feu un serveur NetFlow qui envoie à Home Assistant. Pour l'instant, un capteur indique seulement si NetFlow arrive. Sans cela, NetFlow reste tel quel."
         },
         "sections": {
@@ -414,16 +449,10 @@
               "wireless": "Réseaux Wi-Fi",
               "vpn": "Connexions VPN",
               "backup": "Lancer une sauvegarde du pare-feu",
-              "address": "Adresse IPv4 de ce Home Assistant",
-              "syslog_transport": "Syslog : transport",
-              "syslog_port": "Syslog : port",
-              "netflow_port": "NetFlow : port"
+              "address": "Adresse IPv4 de ce Home Assistant"
             },
             "data_description": {
-              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
-              "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-              "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
-              "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+              "address": "Le compte ne peut se connecter que depuis cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu."
             }
           }
         },
@@ -471,7 +500,10 @@
       "server_left": "Home Assistant ne le reçoit plus, mais un élément n'a pas pu être supprimé du pare-feu. Un message sous Paramètres > Réparations le nomme.",
       "nothing_switched_off": "Rien n'a été désactivé : les réglages ont changé pendant que cette boîte de dialogue était ouverte. Vérifiez-les de nouveau.",
       "already_in_progress": "La configuration de ce pare-feu est déjà ouverte dans une autre boîte de dialogue. Terminez-la ou fermez-la d'abord.",
-      "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu."
+      "entry_removed": "Ce pare-feu a été supprimé de Home Assistant pendant que la boîte de dialogue était ouverte. Home Assistant annule ce qu'elle avait créé sur le pare-feu.",
+      "syslog_set_up": "Le syslog est configuré. La première ligne du pare-feu est arrivée.",
+      "netflow_set_up": "NetFlow est configuré sur le pare-feu. Le capteur Réception du NetFlow indique s'il arrive.",
+      "server_unchanged": "Rien n'a été modifié. Ce qui était configuré auparavant reste tel quel."
     },
     "create_entry": {
       "kept_login": "Home Assistant est connecté à {name} avec le compte `{account}`. Rien n'a été créé sur le pare-feu.\n\nIl ne fait qu'afficher. Pour qu'il puisse commander, choisissez **Autoriser les modifications** dans les options de l'intégration ; le compte a alors aussi besoin de **Read-write** sur le pare-feu.\n\nLes options proposent aussi syslog (échecs de connexion d'administrateur) et NetFlow ; avec un identifiant administrateur, Home Assistant configure leurs serveurs sur le pare-feu.",
@@ -840,7 +872,7 @@
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Home Assistant reçoit aussi un nouveau compte. Demande une fois un administrateur.",
+          "syslog_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Demande une fois un administrateur.",
           "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "syslog_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
@@ -885,7 +917,7 @@
           "back": "Retour"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Home Assistant reçoit aussi un nouveau compte. Demande une fois un administrateur.",
+          "netflow_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Demande une fois un administrateur.",
           "netflow_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "netflow_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
