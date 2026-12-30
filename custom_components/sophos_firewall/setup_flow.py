@@ -1174,10 +1174,9 @@ class AccountSetupFlow(ConfigFlow):
         if self._only_server() is not None:
             self._phases = []
         elif plan.keeps_account:
-            self._phases = [
-                ("set_rights", 0.5, provisioner.set_rights),
-                ("check_login", 0.7, provisioner.check_account),
-            ]
+            # One phase: the dialog may end right after it, and after two short
+            # ones the browser asks once more than there are pages.
+            self._phases = [("set_rights", 0.7, provisioner.set_rights)]
         else:
             self._phases = [
                 ("create_account", 0.5, provisioner.create_account),

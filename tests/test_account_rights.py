@@ -8,7 +8,9 @@ from unittest.mock import patch
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import EVENT_DATA_ENTRY_FLOW_PROGRESSED
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.sophos_firewall import setup_flow, setup_journal
 from custom_components.sophos_firewall.provisioning import SophosAdminClient
@@ -357,3 +359,18 @@ async def test_noted_before_the_change(
     }]
     await _settle(hass)
     assert hass_storage["sophos_firewall.setup"]["data"] == {}
+
+
+async def test_the_browser_asks_once_for_the_end(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """The dialog ends right after its progress. With a second, short phase
+    the browser was told twice, and its second look found no dialog any more:
+    "Invalid flow specified" (seen in the demo, HA 2026.10)."""
+    entry = await _entry(hass, xml_api)
+    page = await _to_page(hass, entry)
+    told = async_capture_events(hass, EVENT_DATA_ENTRY_FLOW_PROGRESSED)
+    result = await next_page(hass, page, _page())
+    assert result["reason"] == "rights_changed"
+    assert len(told) == 1
+    await _settle(hass)
