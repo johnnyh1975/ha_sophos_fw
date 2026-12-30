@@ -550,6 +550,31 @@ async def test_a_new_account_keeps_syslog(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_the_page_says_what_works_already(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender
+) -> None:
+    """An empty tick next to a working syslog read as "off" (test on a real
+    firewall, 30.12.2026). So it has another name, and another text."""
+    entry = await own_entry(hass)
+    result = await start_reconfigure(hass, entry, "change_account")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    ticks = {str(k): default(k) for k in result["data_schema"].schema}
+    assert ticks["syslog_again"] is False
+    assert "syslog" not in ticks
+    assert ticks["netflow"] is False  # that one is not set up
+    # A tick survives the way back from an error.
+    details = {**ALL, "address": "not one"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "mode": "view", "snmp": False, "allow_zone": True, "syslog_again": True,
+        "netflow": False, "details": details,
+    })
+    assert result["errors"] == {"base": "address_needed"}
+    shown = {str(k): k.description for k in result["data_schema"].schema}
+    assert shown["syslog_again"] == {"suggested_value": True}
+    await close(hass, result)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.fixture
 def next_flow(monkeypatch: pytest.MonkeyPatch) -> None:
     """A Home Assistant whose dialog can go on with another flow; 2025.8 can't."""

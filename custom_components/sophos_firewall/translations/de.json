@@ -435,14 +435,20 @@
           "mode": "Home Assistant darf",
           "allow_zone": "SNMP in der Zone {zone} erlauben",
           "snmp": "Auch einen SNMPv3-Benutzer anlegen",
+          "snmp_again": "SNMP läuft schon: neuen SNMPv3-Benutzer anlegen",
           "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)",
-          "netflow": "NetFlow empfangen"
+          "syslog_again": "Syslog ist schon eingerichtet: neu einrichten",
+          "netflow": "NetFlow empfangen",
+          "netflow_again": "NetFlow ist schon eingerichtet: neu einrichten"
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
           "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist.",
+          "snmp_again": "Ohne diesen Haken läuft SNMP unverändert weiter. Mit dem Haken ersetzt der neue Benutzer `{snmp_user}` den bisherigen SNMP-Zugang.",
           "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Übertragung und Port fragt die nächste Seite ab. Ohne diesen Haken bleibt Syslog, wie es ist.",
-          "netflow": "Legt auf der Firewall einen NetFlow-Server an, der an Home Assistant sendet. Bisher zeigt nur ein Sensor, ob NetFlow ankommt. Ohne diesen Haken bleibt NetFlow, wie es ist."
+          "syslog_again": "Ohne diesen Haken läuft Syslog unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen Syslog-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt. Die Übertragung fragt die nächste Seite ab.",
+          "netflow": "Legt auf der Firewall einen NetFlow-Server an, der an Home Assistant sendet. Bisher zeigt nur ein Sensor, ob NetFlow ankommt. Ohne diesen Haken bleibt NetFlow, wie es ist.",
+          "netflow_again": "Ohne diesen Haken läuft NetFlow unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen NetFlow-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt."
         },
         "sections": {
           "details": {

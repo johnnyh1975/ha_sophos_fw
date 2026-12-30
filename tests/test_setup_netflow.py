@@ -864,7 +864,7 @@ async def test_a_refused_account_proposes_netflow_again(
     )
     assert result["step_id"] == "reauth_account"
     result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
-    tick = next(k for k in result["data_schema"].schema if k == "netflow")
+    tick = next(k for k in result["data_schema"].schema if k == "netflow_again")
     assert tick.default() is True
     await close(hass, result)
     await hass.config_entries.async_unload(entry.entry_id)

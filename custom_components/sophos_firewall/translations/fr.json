@@ -435,14 +435,20 @@
           "mode": "Home Assistant peut",
           "allow_zone": "Autoriser SNMP dans la zone {zone}",
           "snmp": "Créer aussi un utilisateur SNMPv3",
+          "snmp_again": "SNMP fonctionne déjà : créer un nouvel utilisateur SNMPv3",
           "syslog": "Signaler les échecs de connexion des administrateurs (syslog)",
-          "netflow": "Recevoir le NetFlow"
+          "syslog_again": "Syslog est déjà configuré : le configurer à nouveau",
+          "netflow": "Recevoir le NetFlow",
+          "netflow_again": "NetFlow est déjà configuré : le configurer à nouveau"
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
           "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
+          "snmp_again": "Sans cette case, SNMP continue sans changement. Avec elle, le nouvel utilisateur `{snmp_user}` remplace l'accès SNMP utilisé jusqu'ici.",
           "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
-          "netflow": "Ajoute sur le pare-feu un serveur NetFlow qui envoie à Home Assistant. Pour l'instant, un capteur indique seulement si NetFlow arrive. Sans cela, NetFlow reste tel quel."
+          "syslog_again": "Sans cette case, syslog continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur syslog pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé. La page suivante demande le transport.",
+          "netflow": "Ajoute sur le pare-feu un serveur NetFlow qui envoie à Home Assistant. Pour l'instant, un capteur indique seulement si NetFlow arrive. Sans cela, NetFlow reste tel quel.",
+          "netflow_again": "Sans cette case, NetFlow continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur NetFlow pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé."
         },
         "sections": {
           "details": {

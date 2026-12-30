@@ -190,7 +190,7 @@ async def test_snmp_is_added_or_kept(
     assert entry.options["snmp_v3_user"] == "homeassistant"
     # Next time SNMP works already: it is not preselected, and stays.
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
-    snmp = next(key for key in result["data_schema"].schema if key == "snmp")
+    snmp = next(key for key in result["data_schema"].schema if key == "snmp_again")
     assert snmp.default() is False
     page = _scope()
     del page["allow_zone"]  # the zone allows SNMP by now
