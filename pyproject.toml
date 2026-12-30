@@ -24,6 +24,8 @@ include = ["custom_components/sophos_firewall/*.py"]
 #   F = Pyflakes            — undefined names, unused imports/variables
 #   E = pycodestyle errors
 #   W = pycodestyle warnings
+#   BLE = a broad except that neither raises again nor logs the traceback
+#         needs a reason
 #
 # Deliberately NOT enabled — a considered decision, not an oversight. Please
 # do not "fix" this by adding them:
@@ -39,7 +41,7 @@ include = ["custom_components/sophos_firewall/*.py"]
 #
 # The CI lint job runs `ruff check custom_components/` only. Formatting is not
 # gated. Run `ruff check --fix` before committing.
-select = ["E", "F", "W"]
+select = ["E", "F", "W", "BLE"]
 
 ignore = [
     # Long lines left alone: SNMP OID definitions and documentation URLs are

@@ -224,6 +224,32 @@ async def test_state_follows_the_rules(hass: HomeAssistant, xml_api: FakeSophosA
     assert hass.states.get(_entity_id(hass, "sensor", "nat_open_forwards") or "").state == "3"  # type: ignore[union-attr]
 
 
+@pytest.mark.parametrize("status", [None, "Enabled"])
+async def test_a_status_we_do_not_know_is_not_closed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, status: str | None
+) -> None:
+    """Missing, or a word SFOS has not been seen to send (invented here)."""
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    forward = xml_api.records["NATRule"][0]  # the SERVER_A1 forward
+    if status is None:
+        del forward["Status"]
+    else:
+        forward["Status"] = status
+    await _refresh(hass, entry)
+    states = {
+        service: hass.states.get(_forward(hass, SERVER_A, service) or "").state  # type: ignore[union-attr]
+        for service in ("SVC_A1", "SVC_A2")
+    }
+    # SVC_A1 is open through its loopback rule whatever the forward does.
+    assert states == {"SVC_A1": "on", "SVC_A2": "unknown"}
+    count = hass.states.get(_entity_id(hass, "sensor", "nat_open_forwards") or "")
+    assert count is not None
+    assert count.state == "unknown"
+    assert f"{SERVER_A} · SVC_A1" in count.attributes["open"]
+    assert f"{SERVER_A} · SVC_A2" not in count.attributes["open"]
+
+
 async def test_switching_the_option_off_removes_device_and_entities(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
