@@ -339,10 +339,10 @@ what it may change; add more under
 [*Reconfigure*](#change-the-connection-or-the-account). If that account may only
 read, the page leads there itself.
 
-**Backup now** is a button that makes the firewall back up at once, with the
+**Backup now** ⚗️ is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
-request was tested on real firewalls with FTP and e-mail, and the button itself
-on SFOS 22.0.3; a local backup is not tested. With e-mail, the firewall reports success even if the mail does not arrive:
+request was tested on real firewalls with FTP and e-mail, the button itself not
+yet. With e-mail, the firewall reports success even if the mail does not arrive:
 send a test mail first, under *Administration → Notification settings*, and look
 for the first backup yourself.
 The built-in mail server delivers directly over port 25, which often fails from a
@@ -710,6 +710,9 @@ the options only on the simulated one.
   used so far stays on the firewall; remove it there if nothing else needs it.
 - **Change what Home Assistant may do:** with an account Home Assistant
   created. It makes a new account with the new choice and removes the old one.
+  What works already (syslog, NetFlow, SNMP) keeps running; its tick is only for
+  setting it up anew. *Backup now*, for example: choose *View and switch* and tick
+  *Start a backup of the firewall* under *Details*.
 - **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
   Home Assistant added that server, see [Syslog](#syslog).
 - **Remove the integration and its account:** also with an account Home Assistant

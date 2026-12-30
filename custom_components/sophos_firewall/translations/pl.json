@@ -435,14 +435,20 @@
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
           "snmp": "Utwórz też użytkownika SNMPv3",
+          "snmp_again": "SNMP już działa: utwórz nowego użytkownika SNMPv3",
           "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)",
-          "netflow": "Odbieraj NetFlow"
+          "syslog_again": "Syslog jest już skonfigurowany: skonfiguruj ponownie",
+          "netflow": "Odbieraj NetFlow",
+          "netflow_again": "NetFlow jest już skonfigurowany: skonfiguruj ponownie"
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
           "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "snmp_again": "Bez tego zaznaczenia SNMP działa dalej bez zmian. Z nim nowy użytkownik `{snmp_user}` zastępuje dotychczasowy dostęp SNMP.",
           "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant. Następna strona pyta o transport i port. Bez tego syslog pozostaje bez zmian.",
-          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera. Bez tego NetFlow pozostaje bez zmian."
+          "syslog_again": "Bez tego zaznaczenia syslog działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer syslog dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany. Następna strona pyta o transport.",
+          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera. Bez tego NetFlow pozostaje bez zmian.",
+          "netflow_again": "Bez tego zaznaczenia NetFlow działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer NetFlow dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany."
         },
         "sections": {
           "details": {

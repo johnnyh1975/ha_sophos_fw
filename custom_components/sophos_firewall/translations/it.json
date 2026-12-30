@@ -435,14 +435,20 @@
           "mode": "Home Assistant può",
           "allow_zone": "Consenti SNMP nella zona {zone}",
           "snmp": "Crea anche un utente SNMPv3",
+          "snmp_again": "SNMP funziona già: crea un nuovo utente SNMPv3",
           "syslog": "Segnalare gli accessi non riusciti degli amministratori (syslog)",
-          "netflow": "Ricevi NetFlow"
+          "syslog_again": "Syslog è già configurato: configuralo di nuovo",
+          "netflow": "Ricevi NetFlow",
+          "netflow_again": "NetFlow è già configurato: configuralo di nuovo"
         },
         "data_description": {
           "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
           "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è.",
+          "snmp_again": "Senza questa spunta, SNMP continua com'è. Con la spunta, il nuovo utente `{snmp_user}` sostituisce l'accesso SNMP usato finora.",
           "syslog": "Aggiunge sul firewall un server syslog che invia i suoi eventi di amministrazione a Home Assistant. La pagina successiva chiede il trasporto e la porta. Senza, syslog resta com'è.",
-          "netflow": "Aggiunge sul firewall un server NetFlow che invia a Home Assistant. Per ora un sensore mostra solo se arriva NetFlow. Senza, NetFlow resta com'è."
+          "syslog_again": "Senza questa spunta, syslog continua com'è. Con la spunta, il firewall riceve un nuovo server syslog per Home Assistant e quello aggiunto prima da Home Assistant viene rimosso. La pagina successiva chiede il trasporto.",
+          "netflow": "Aggiunge sul firewall un server NetFlow che invia a Home Assistant. Per ora un sensore mostra solo se arriva NetFlow. Senza, NetFlow resta com'è.",
+          "netflow_again": "Senza questa spunta, NetFlow continua com'è. Con la spunta, il firewall riceve un nuovo server NetFlow per Home Assistant e quello aggiunto prima da Home Assistant viene rimosso."
         },
         "sections": {
           "details": {

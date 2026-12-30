@@ -93,6 +93,12 @@ def first_page(data: dict[str, Any]) -> dict[str, Any]:
     return sent
 
 
+def as_asked(result: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """What works already has a tick of another name on the page."""
+    asked = {str(key) for key in result["data_schema"].schema}
+    return {f"{k}_again" if f"{k}_again" in asked else k: v for k, v in data.items()}
+
+
 async def next_page(
     hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
 ) -> Any:
@@ -100,6 +106,8 @@ async def next_page(
 
     Transport and ports, given with the "details", go to the pages after."""
     data, reception = split_reception(data)
+    if data is not None and result.get("step_id") == "scope_existing":
+        data = as_asked(result, data)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
     if reception and result.get("step_id") == "syslog_transport":
         check_texts(result)
