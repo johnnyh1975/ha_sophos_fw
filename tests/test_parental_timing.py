@@ -31,7 +31,20 @@ from custom_components.sophos_firewall.switch import TimedAccess
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
-from .test_parental import KIDS, PLUG, RULE, _add_rule, _collect, _entry, _open, _settings, _sources, _switch
+from .test_parental import (
+    KIDS,
+    PLUG,
+    RULE,
+    _add_rule,
+    _collect,
+    _entry,
+    _open,
+    _poll,
+    _rule,
+    _settings,
+    _sources,
+    _switch,
+)
 
 PAUSE = "button.kids_devices_pause_internet"
 SELECT = "select.kids_devices_internet"
@@ -797,3 +810,57 @@ async def test_a_new_rule_refuses_to_drop_a_child_allowed_for_a_while(
     else:
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done(wait_background_tasks=True)
+
+
+@pytest.mark.parametrize("page, data", [
+    ("write_access", {"write_access": False}),
+    ("data", {"firewall": {"poll_xml_fw_rules": False}}),
+])
+@pytest.mark.parametrize("timed", [False, True])
+async def test_the_switches_stay_while_a_child_needs_them(
+    hass: HomeAssistant, xml_api: FakeSophosApi, page: str, data: dict[str, Any], timed: bool
+) -> None:
+    """Without Allow changes or the rules every switch goes: a blocked child
+    would stay offline, one allowed for a while would never be blocked again."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    if timed:
+        await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": True, "duration": "01:00:00"})
+    result = await _open(hass, entry.entry_id, page)
+    if page == "data":
+        data = {SECTION: data["firewall"] for SECTION in _sections_with(result, "poll_xml_fw_rules")}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["errors"] == {
+        "base": "parental_timer_running" if timed else "parental_still_blocked"
+    }
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    await _switch(hass, KIDS, True)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    assert result["type"] is FlowResultType.MENU
+
+
+async def test_a_block_rule_that_is_off_keeps_nobody(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """It blocks nobody, whoever is still in it."""
+    _add_rule(xml_api)
+    entry = _entry()
+    await setup_entry(hass, entry)
+    await _switch(hass, KIDS, False)
+    _rule(xml_api)["Status"] = "Disable"
+    await _poll(hass)
+    result = await _open(hass, entry.entry_id, "write_access")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": False}
+    )
+    assert result["type"] is FlowResultType.MENU
+
+
+def _sections_with(result: Any, key: str) -> list[str]:
+    """The sections of a page that have this field."""
+    return [
+        str(name) for name, part in result["data_schema"].schema.items()
+        if key in getattr(getattr(part, "schema", None), "schema", {})
+    ]

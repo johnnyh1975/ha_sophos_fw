@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -40,6 +41,9 @@ from .issues import (
 )
 from .models import FirewallRule, MacHost, XmlData
 from .rights import WriteFunction, may_change
+
+if TYPE_CHECKING:
+    from .switch import SophosInternetAccessSwitch
 
 #: Rule actions that block (Sophos API docs, firewall rule: Accept, Drop,
 #: Reject; compared case-insensitively).
@@ -170,6 +174,29 @@ def stranded(
         name for name in rule.source_networks
         if name in set(old_devices) and name not in keep
     ]
+
+
+@callback
+def children_in_the_way(entry: ConfigEntry) -> tuple[str, list[str]] | None:
+    """(form error, names) of children who must not lose their switch now.
+
+    For changes that take every switch: the right, Allow changes or a source
+    goes. Somebody blocked would stay offline with nothing in Home Assistant
+    to let them back in (#185 review), and somebody "allowed for a while"
+    would never be blocked again (#192 review).
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    switches: dict[str, SophosInternetAccessSwitch] = (
+        {} if runtime is None else runtime.internet_access
+    )
+    rules = {} if runtime is None else (runtime.xml.data.firewall_rules or {})
+    rule = rules.get(parental_rule(entry) or "")
+    if rule is None or rule.enabled is not False:  # switched off it blocks nobody
+        if blocked := sorted(name for name, switch in switches.items() if switch.is_on is False):
+            return "parental_still_blocked", blocked
+    if timed := sorted(name for name, switch in switches.items() if switch.end_owed):
+        return "parental_timer_running", timed
+    return None
 
 
 def async_check_rule(

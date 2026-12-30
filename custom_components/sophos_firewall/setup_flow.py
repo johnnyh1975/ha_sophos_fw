@@ -88,6 +88,7 @@ from .const import (
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .netflow_servers import NoPlaceError, with_server
+from .parental import children_in_the_way
 from .port_forwards import timed_forwards
 from .provisioning import (
     ACCOUNT_NAME,
@@ -736,7 +737,7 @@ class AccountSetupFlow(ConfigFlow):
         if seen is None or self._work is None:
             return self.async_abort(reason="setup_expired")
         errors: dict[str, str] = {}
-        timed: list[str] = []
+        names: list[str] = []
         existing = self._existing_entry()
         account = free_name(ACCOUNT_NAME, seen.accounts, "-")
         profile = free_name(PROFILE_NAME, seen.profiles, " ")
@@ -778,19 +779,21 @@ class AccountSetupFlow(ConfigFlow):
                         password=existing.data[CONF_PASSWORD],
                     )
                 if existing is not None and WriteFunction.RULES not in functions:
-                    # Without this right the port forwards lose their switches.
-                    timed = timed_forwards(existing)
-                if timed:
-                    errors["base"] = "port_forward_timer_running"
-                elif user_input["syslog"] or user_input["netflow"]:
-                    return self._show_first()
-                else:
+                    # Without this right the port forwards and the children
+                    # lose their switches.
+                    if names := timed_forwards(existing):
+                        errors["base"] = "port_forward_timer_running"
+                    elif (held := children_in_the_way(existing)) is not None:
+                        errors["base"], names = held
+                if not errors:
+                    if user_input["syslog"] or user_input["netflow"]:
+                        return self._show_first()
                     return await self._async_preview(plan, None, None)
-        return self._show_scope(seen, errors, user_input, timed)
+        return self._show_scope(seen, errors, user_input, names)
 
     def _show_scope(
         self, seen: Survey, errors: dict[str, str], user_input: dict[str, Any] | None = None,
-        timed: Sequence[str] = (),
+        names: Sequence[str] = (),
     ) -> ConfigFlowResult:
         existing, ours = self._existing_entry(), self._usable_account()
         shown = user_input or self._chosen or {}
@@ -810,7 +813,7 @@ class AccountSetupFlow(ConfigFlow):
                 "zone": seen.zone or "–",
                 "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
                 "old_profile": "–" if ours is None else ours[CONF_ACCOUNT_PROFILE],
-                **({"names": ", ".join(timed)} if timed else {}),
+                **({"names": ", ".join(names)} if names else {}),
             },
         )
 

@@ -530,7 +530,7 @@
             }
           }
         },
-        "description": "Home Assistant conserva su cuenta `{old_account}` y cambia los permisos en su perfil de administrador `{old_profile}`. Los nuevos permisos valen de inmediato.\n\nSi algo falla, Home Assistant restaura los permisos anteriores."
+        "description": "Home Assistant conserva su cuenta `{old_account}` y cambia los permisos en su perfil de administrador `{old_profile}`. Los nuevos permisos valen de inmediato. Los permisos añadidos a mano en este perfil se eliminan.\n\nSi algo falla, Home Assistant restaura los permisos anteriores."
       },
       "untested": {
         "title": "Esta versión aún no se ha probado",
@@ -560,6 +560,8 @@
       "servers_unreadable": "El firewall responde, pero su lista de servidores syslog o NetFlow no se pudo leer sin dudas, así que no se escribió nada. Inténtalo de nuevo o continúa sin ellos. Los detalles están en el registro de Home Assistant.",
       "netflow_server_exists": "Un servidor NetFlow del firewall ya envía a este puerto de Home Assistant. Elige otro puerto, o configura sin NetFlow y actívalo después en las opciones de la integración.",
       "netflow_servers_full": "El firewall ya tiene cinco servidores NetFlow, su límite. Elimina uno allí en Administration > NetFlow o continúa sin NetFlow. Si uno de ellos es el que Home Assistant añadió antes, elimina ese.",
+      "parental_still_blocked": "{names}: todavía bloqueados por la regla actual. Enciende primero sus interruptores «Acceso a internet»; si no, quedarían sin conexión y sin interruptor.",
+      "parental_timer_running": "{names}: permitido solo por un tiempo. Termina eso primero tocando su interruptor Acceso a internet; si no, el bloqueo nunca volvería.",
       "port_forward_timer_running": "{names}: abierto por un tiempo ahora mismo. Ciérralo primero o espera a que se cierre; con este cambio nada lo cerraría."
     },
     "abort": {
@@ -568,6 +570,7 @@
       "reconfigure_successful": "Conexión actualizada.",
       "account_changed": "Hecho. Home Assistant usa ahora su nueva cuenta y los ajustes están guardados.",
       "rights_changed": "Hecho. Lo que Home Assistant puede hacer está actualizado en el firewall. Conserva su cuenta y los ajustes están guardados.",
+      "rights_changed_partly": "Hecho. Lo que Home Assistant puede hacer está actualizado en el firewall. Conserva su cuenta y los ajustes están guardados.\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}",
       "setup_expired": "Este diálogo ya no está activo. Si había creado algo en el firewall, Home Assistant lo deshace. Empieza de nuevo.",
       "account_removed": "El firewall se está eliminando de Home Assistant. Si algo no se pudo eliminar del firewall, lo indica un mensaje en Ajustes > Reparaciones.",
       "syslog_off_done": "Syslog está desactivado y su servidor se ha eliminado del firewall.",

@@ -37,6 +37,7 @@ import secrets
 import string
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from enum import Enum, auto
 from typing import Protocol
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -184,6 +185,16 @@ def free_name(wanted: str, taken: Collection[str], separator: str) -> str:
     while name.casefold() in taken:
         name, number = f"{wanted}{separator}{number}", number + 1
     return name
+
+
+class Restored(Enum):
+    """What became of putting the old profile back."""
+
+    WRITTEN = auto()
+    #: Its rights were there already.
+    NOT_NEEDED = auto()
+    #: Somebody else changed them meanwhile, so nothing was written.
+    CHANGED_BY_OTHERS = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -820,7 +831,7 @@ class SophosAdminClient(SophosClient):
 
     async def restore_profile(
         self, name: str, record: ET.Element, ours: Mapping[tuple[str, ...], str] | None
-    ) -> None:
+    ) -> Restored:
         """Write ``record`` back as it was read (measured on SFOS 22.0.3,
         30.12.2026: field for field as before).
 
@@ -832,14 +843,15 @@ class SophosAdminClient(SophosClient):
             _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
             now = _named(records[XML_TAG_ADMIN_PROFILE], name)
             if now is None or (rights := _stored_rights(now)) == wanted:
-                return
+                return Restored.NOT_NEEDED
             if ours is not None and rights != ours:
                 _LOGGER.warning("The rights in the profile were changed meanwhile; they stay")
-                return
+                return Restored.CHANGED_BY_OTHERS
             record = copy.deepcopy(record)
             for status in record.findall("Status"):  # part of an answer
                 record.remove(status)
             await self._replace_profile(name, ET.tostring(record, encoding="unicode"), wanted)
+            return Restored.WRITTEN
 
     async def _replace_profile(
         self, name: str, body: str, wanted: Mapping[tuple[str, ...], str]
@@ -1218,6 +1230,8 @@ class Provisioner:
         #: the firewall confirmed the new ones.
         self._old_profile: ET.Element | None = None
         self._rights_stored = False
+        #: They were sent, and nobody has seen them there yet.
+        self._rights_unseen = False
         #: (type, name) that may exist on the firewall because of us.
         self.created: Objects = []
         #: Those of them nobody has seen there yet: the answer got lost.
@@ -1265,12 +1279,19 @@ class Provisioner:
     async def set_rights(self) -> None:
         """Change what the account that stays may do, then try it."""
         async def before(today: ET.Element) -> None:
-            self._old_profile = today
+            self._old_profile, self._rights_unseen = today, True
             if self._note_rights is not None:
                 await self._note_rights(True)
 
-        await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
-        self._rights_stored = True
+        try:
+            await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
+        except SophosError as err:
+            # An answer, or nothing was sent. Without one, or cut off, the
+            # firewall may still carry it out.
+            if not isinstance(err, SophosConnectionError) or isinstance(err, SophosCertificateError):
+                self._rights_unseen = False
+            raise
+        self._rights_stored, self._rights_unseen = True, False
         if self.rights_changed:  # else it is as it was, and in use
             await self.check_account()
 
@@ -1278,12 +1299,19 @@ class Provisioner:
         if self._old_profile is None:
             return
         try:
-            await self._admin.restore_profile(
+            restored = await self._admin.restore_profile(
                 self.plan.profile, self._old_profile,
                 _rights_by_path(self.plan.functions) if self._rights_stored else None,
             )
         except Exception as err:  # noqa: BLE001  (a notice names it)
             _LOGGER.warning("Could not give the account its old rights back: %s", err)
+            return
+        if restored is Restored.CHANGED_BY_OTHERS:
+            return  # the notice stays: they are not the ones chosen here
+        if restored is Restored.NOT_NEEDED and self._rights_unseen:
+            # The old rights are there, but the firewall may still carry out
+            # the write it never answered (#46): the notice stays too.
+            _LOGGER.warning("The firewall never confirmed the new rights; they may come later")
             return
         self._old_profile = None
         if self._note_rights is not None:
