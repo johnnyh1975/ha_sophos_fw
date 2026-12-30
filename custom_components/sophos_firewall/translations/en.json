@@ -135,7 +135,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant, which listens on the port under Details.",
+          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port.",
           "netflow": "Adds a NetFlow server on the firewall that sends to Home Assistant. So far a sensor only shows whether NetFlow arrives."
         },
         "sections": {
@@ -149,16 +149,10 @@
               "wireless": "Wi-Fi networks",
               "vpn": "VPN connections",
               "backup": "Start a backup of the firewall",
-              "address": "This Home Assistant's IPv4 address",
-              "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: port",
-              "netflow_port": "NetFlow: port"
+              "address": "This Home Assistant's IPv4 address"
             },
             "data_description": {
-              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees.",
-              "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-              "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
-              "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees."
             }
           },
           "other_ways": {
@@ -170,36 +164,69 @@
           }
         }
       },
+      "reception": {
+        "title": "How syslog and NetFlow arrive",
+        "description": "The firewall sends to these ports of Home Assistant. What is added on the firewall is shown before it is written.",
+        "data": {
+          "syslog_transport": "Syslog: transport",
+          "syslog_port": "Syslog: port",
+          "netflow_port": "NetFlow: port"
+        },
+        "data_description": {
+          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
+          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+        }
+      },
+      "reception_only": {
+        "title": "Where the firewall sends",
+        "description": "Only this server is set up; nothing else changes. What is added on the firewall is shown before it is written.",
+        "data": {
+          "address": "This Home Assistant's IPv4 address",
+          "syslog_transport": "Syslog: transport",
+          "syslog_port": "Syslog: port",
+          "netflow_port": "NetFlow: port"
+        },
+        "data_description": {
+          "address": "The firewall sends to this address. In a container or behind another router, enter the one the firewall sees.",
+          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
+          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+        }
+      },
       "preview_syslog": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n\nYour other syslog servers stay as they are. A server Home Assistant added before is replaced. Home Assistant removes this too when you turn it off in the options, or remove the integration together with its account.",
         "menu_options": {
           "write": "Write this to the firewall",
           "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
-          "syslog_missing": "Back to the choices"
+          "syslog_missing": "Back to the choices",
+          "reception_only": "Back to the choices"
         }
       },
       "preview_syslog_tls": {
         "title": "Add this syslog server?",
-        "description": "Home Assistant adds this to the firewall, besides the account:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too.",
+        "description": "Home Assistant adds this to the firewall:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. A server Home Assistant added before is replaced. Home Assistant removes this too when you turn it off in the options, or remove the integration together with its account.",
         "menu_options": {
           "write": "Write this to the firewall",
           "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
-          "syslog_missing": "Back to the choices"
+          "syslog_missing": "Back to the choices",
+          "reception_only": "Back to the choices"
         }
       },
       "preview_netflow": {
         "title": "Add this NetFlow server?",
-        "description": "Home Assistant adds this to the firewall:\n\n- NetFlow server `{name}` under **Administration > NetFlow**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n\nServers there today that stay: {others}\n\nThe firewall keeps all of them in one list, so Home Assistant writes the whole list, with the others unchanged. Compare them with the web admin console. If you are changing an existing account, its server from before is replaced. When you remove the integration together with its account, Home Assistant removes this too. Do not change the list of NetFlow servers in the web admin console until this is done.\n\nOnly firewall rules with **Log firewall traffic** ticked send NetFlow; Home Assistant does not change any rule. The sensor **NetFlow reception** shows whether it arrives.",
+        "description": "Home Assistant adds this to the firewall:\n\n- NetFlow server `{name}` under **Administration > NetFlow**\n- It sends to `{address}`, port {port}, over UDP (not encrypted)\n\nServers there today that stay: {others}\n\nThe firewall keeps all of them in one list, so Home Assistant writes the whole list, with the others unchanged. Compare them with the web admin console. A server Home Assistant added before is replaced. Home Assistant removes this too when you turn it off in the options, or remove the integration together with its account. Do not change the list of NetFlow servers in the web admin console until this is done.\n\nOnly firewall rules with **Log firewall traffic** ticked send NetFlow; Home Assistant does not change any rule. The sensor **NetFlow reception** shows whether it arrives.",
         "menu_options": {
           "write": "Write this to the firewall",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
-          "netflow_missing": "Back to the choices"
+          "netflow_missing": "Back to the choices",
+          "reception_only": "Back to the choices"
         }
       },
       "refused": {
@@ -318,7 +345,7 @@
       },
       "syslog_missing": {
         "title": "No syslog from the firewall",
-        "description": "The account works, syslog does not:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",
+        "description": "Syslog was not set up, everything else works:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",
         "data": {
           "next": "How to go on",
           "syslog_transport": "Transport",
@@ -331,7 +358,7 @@
       },
       "netflow_missing": {
         "title": "No NetFlow server on the firewall",
-        "description": "The account works, NetFlow was not set up:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. Try again, or finish without NetFlow. You can add it later.",
+        "description": "NetFlow was not set up, everything else works:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. Try again, or finish without NetFlow. You can add it later.",
         "data": {
           "next": "How to go on",
           "netflow_port": "Port"
@@ -351,6 +378,14 @@
       "admin_login": {
         "title": "Administrator login",
         "description": "Home Assistant creates its own account on the firewall, with only the rights it needs. For this, enter a full administrator of the firewall at {host}. This login is used only now and not stored. On the next page you choose what Home Assistant may do.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "server_login": {
+        "title": "Administrator login",
+        "description": "To set up the server on the firewall at {host}, enter a full administrator. This login is used only now and not stored. The account Home Assistant uses stays as it is.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -400,7 +435,7 @@
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
           "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is.",
-          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant, which listens on the port under Details. Without this, syslog stays as it is.",
+          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "netflow": "Adds a NetFlow server on the firewall that sends to Home Assistant. So far a sensor only shows whether NetFlow arrives. Without this, NetFlow stays as it is."
         },
         "sections": {
@@ -414,16 +449,10 @@
               "wireless": "Wi-Fi networks",
               "vpn": "VPN connections",
               "backup": "Start a backup of the firewall",
-              "address": "This Home Assistant's IPv4 address",
-              "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: port",
-              "netflow_port": "NetFlow: port"
+              "address": "This Home Assistant's IPv4 address"
             },
             "data_description": {
-              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees.",
-              "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-              "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
-              "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+              "address": "The account can log in only from this address. In a container or behind another router, enter the one the firewall sees."
             }
           }
         },
@@ -471,7 +500,10 @@
       "server_left": "Home Assistant no longer receives it, but something could not be removed from the firewall. A message under Settings > Repairs names it.",
       "nothing_switched_off": "Nothing was switched off: the settings changed while this dialog was open. Look at them again.",
       "already_in_progress": "The setup of this firewall is already open in another dialog. Finish or close that one first.",
-      "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall."
+      "entry_removed": "This firewall was removed from Home Assistant while the dialog was open. Home Assistant takes back what the dialog had created on the firewall.",
+      "syslog_set_up": "Syslog is set up. The first line from the firewall has arrived.",
+      "netflow_set_up": "NetFlow is set up on the firewall. The sensor NetFlow reception shows whether it arrives.",
+      "server_unchanged": "Nothing was changed. What was set up before stays as it is."
     },
     "create_entry": {
       "kept_login": "Home Assistant is connected to {name} with the account `{account}`. Nothing was created on the firewall.\n\nIt only views. To let it switch, select **Allow changes** in the integration's options; the account then also needs **Read-write** on the firewall.\n\nThe options also offer syslog (failed admin sign-ins) and NetFlow; with an administrator login Home Assistant sets up their servers on the firewall.",
@@ -840,7 +872,7 @@
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "syslog_firewall": "Adds the server, or changes the one Home Assistant added, after a preview. Home Assistant also gets a new account. Asks once for an administrator.",
+          "syslog_firewall": "Adds the server, or changes the one Home Assistant added, after a preview. Asks once for an administrator.",
           "syslog_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "syslog_here": "Switch it on or off, or change the port. The server on the firewall stays as it is.",
           "back": "To the options menu; nothing changes."
@@ -885,7 +917,7 @@
           "back": "Back"
         },
         "menu_option_descriptions": {
-          "netflow_firewall": "Adds the server, or changes the one Home Assistant added, after a preview. Home Assistant also gets a new account. Asks once for an administrator.",
+          "netflow_firewall": "Adds the server, or changes the one Home Assistant added, after a preview. Asks once for an administrator.",
           "netflow_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "netflow_here": "Switch it on or off, or change the port. The server on the firewall stays as it is.",
           "back": "To the options menu; nothing changes."

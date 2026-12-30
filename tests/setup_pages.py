@@ -21,6 +21,7 @@ from .fake_sophos import FakeSophosApi
 
 HERE = "192.0.2.10"
 MADE = ("User", "AdministrationProfile", "SNMPv3User")
+RECEPTION_FIELDS = ("syslog_transport", "syslog_port", "netflow_port")
 ALL = {function.value: True for function in WriteFunction}
 STRINGS = json.loads(
     (Path(__file__).parent.parent / "custom_components/sophos_firewall/strings.json").read_text()
@@ -74,11 +75,38 @@ def check_texts(result: Any, flow: str = "config") -> None:
             assert texts["data"][str(key)]
 
 
+def split_reception(data: dict[str, Any] | None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """What the first page gets, and what the page about the reception gets."""
+    if data is None or "details" not in data:
+        return data, {}
+    details = data["details"]
+    return (
+        {**data, "details": {k: v for k, v in details.items() if k not in RECEPTION_FIELDS}},
+        {k: v for k, v in details.items() if k in RECEPTION_FIELDS},
+    )
+
+
+def first_page(data: dict[str, Any]) -> dict[str, Any]:
+    """The same without transport and ports."""
+    sent = split_reception(data)[0]
+    assert sent is not None
+    return sent
+
+
 async def next_page(
     hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
 ) -> Any:
-    """Submit, confirm a preview, then wait through the pages with progress."""
+    """Submit, confirm a preview, then wait through the pages with progress.
+
+    Transport and ports, given with the "details", go to the page after."""
+    data, reception = split_reception(data)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    if reception and result.get("step_id") == "reception":
+        check_texts(result)
+        asked = {str(key) for key in result["data_schema"].schema}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {k: v for k, v in reception.items() if k in asked}
+        )
     while confirm and result.get("step_id", "").startswith("preview_"):
         check_texts(result)
         result = await hass.config_entries.flow.async_configure(

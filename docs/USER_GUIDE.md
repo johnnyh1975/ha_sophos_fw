@@ -156,16 +156,17 @@ what it will create:
   firewall is not ticked: it takes a tick of its own.
 - **Report failed sign-ins of administrators (syslog)** adds a syslog server on
   the firewall that sends its admin events to Home Assistant. Off by default.
-  UDP or TLS and the port are under *Details*. An empty port field means 5140 for
-  UDP and 6514 for TLS. What it brings: [syslog](#syslog).
+  What it brings: [syslog](#syslog).
 - **Receive NetFlow** adds a NetFlow server on the firewall that sends to Home
   Assistant. Off by default. What it brings: [NetFlow](#netflow).
 - **Other ways:** without SNMP, with an account you made yourself, or with the
   administrator you entered. The last one stores its password and is not
   recommended.
 
-With syslog or NetFlow ticked, a page for each shows exactly what Home
-Assistant will add on the firewall. Nothing is written before you confirm it.
+With syslog or NetFlow ticked, the next page asks for UDP or TLS and for the
+ports. An empty syslog port means 5140 for UDP and 6514 for TLS. Then a page for
+each shows exactly what Home Assistant will add on the firewall. Nothing is
+written before you confirm it.
 
 <img src="images/setup-preview.png" alt="Preview: the NetFlow server to add, its address and port, and the servers that stay" width="450">
 
@@ -586,10 +587,11 @@ the firewall's device:
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
 later *Configure → Syslog → Set up, also on the firewall*. It asks once
-for an administrator, shows what it will write and changes both sides together:
-a new server replaces the one Home Assistant made before. With it, Home
-Assistant's account is made anew, as under *⋮ → Reconfigure*. Log types you
-ticked yourself on the replaced server are gone then.
+for an administrator, then only for UDP or TLS, the port and Home Assistant's
+address, shows what it will write and changes both sides together: a new server
+replaces the one Home Assistant made before. Home Assistant's account stays as
+it is, also one you made yourself. Log types you ticked yourself on the replaced
+server are gone then.
 
 **A message on your phone:** the blueprint
 [Message about failed admin sign-ins](../blueprints/automation/sophos_firewall/failed_admin_login_notify.yaml)
@@ -605,8 +607,9 @@ certificate authority, and stops receiving. The account stays as it is. The
 entry is there only if Home Assistant added the server.
 
 If you changed other option pages before, Home Assistant asks whether to save
-them first. All of this is also under *⋮ → Reconfigure*; on a Home Assistant
-that can't open those pages from the options, a page names the entry there.
+them first. A Home Assistant that can't open those pages from the options shows
+a page that names the entry under *⋮ → Reconfigure* instead; setting the server
+up there makes Home Assistant's account anew.
 
 **By hand:**
 
@@ -644,9 +647,9 @@ Assistant* does not reach the firewall: a new port has to be changed there as
 well, and turning syslog off there leaves the server on the firewall.
 
 ⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
-script. The setup itself has added it over TLS on one firewall (22.0.3); over
-UDP, and changing it or turning it off from the options, only on the simulated
-one. Of the
+script. The setup itself has added it over TLS on one firewall (22.0.3), and the
+options have turned it off there; over UDP, and setting it up from the options,
+only on the simulated one. Of the
 failed sign-ins, one over the API has been seen as a real line, and three wrong
 ones at the web admin console gave the event with the right address (22.0.3,
 over TLS).
@@ -683,8 +686,8 @@ firewall sends from another address than the one you set up, enter it under
 
 ⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
 script, and NetFlow v5 arrived afterwards. The setup itself has added it on one
-firewall (22.0.3); changing it or turning it off from the options only on the
-simulated one.
+firewall (22.0.3), and the options have turned it off there; setting it up from
+the options only on the simulated one.
 
 ### Change the connection or the account
 
