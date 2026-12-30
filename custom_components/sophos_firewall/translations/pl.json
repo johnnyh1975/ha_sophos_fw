@@ -96,7 +96,7 @@
         "menu_option_descriptions": {
           "reconfigure_connection": "Adres, port, certyfikat lub inne logowanie.",
           "new_account": "Tylko z potrzebnymi uprawnieniami; na życzenie konfiguruje też syslog i NetFlow. Jednorazowo pyta o administratora.",
-          "change_account": "Uprawnienia, SNMP, syslog i NetFlow na zaporze. Konto jest tworzone od nowa. Jednorazowo pyta o administratora.",
+          "change_account": "Uprawnienia, SNMP, syslog i NetFlow na zaporze. Jednorazowo pyta o administratora.",
           "syslog_off": "Usuwa serwer dodany przez Home Assistant i kończy odbiór. Jednorazowo pyta o administratora.",
           "netflow_off": "Usuwa serwer dodany przez Home Assistant i kończy odbiór. Jednorazowo pyta o administratora.",
           "remove_account": "Usuwa tę zaporę z Home Assistant, a konto z zapory."
@@ -208,6 +208,7 @@
           "preview_netflow": "Dalej do NetFlow",
           "scope": "Wróć do wyboru",
           "scope_existing": "Wróć do wyboru",
+          "scope_rights": "Wróć do wyboru",
           "syslog_missing": "Wróć do wyboru",
           "reception_only": "Wróć do wyboru"
         }
@@ -220,6 +221,7 @@
           "preview_netflow": "Dalej do NetFlow",
           "scope": "Wróć do wyboru",
           "scope_existing": "Wróć do wyboru",
+          "scope_rights": "Wróć do wyboru",
           "syslog_missing": "Wróć do wyboru",
           "reception_only": "Wróć do wyboru"
         }
@@ -231,6 +233,7 @@
           "write": "Zapisz to na zaporze",
           "scope": "Wróć do wyboru",
           "scope_existing": "Wróć do wyboru",
+          "scope_rights": "Wróć do wyboru",
           "netflow_missing": "Wróć do wyboru",
           "reception_only": "Wróć do wyboru"
         }
@@ -241,6 +244,14 @@
         "menu_options": {
           "look_again": "Spróbuj ponownie",
           "own_account": "Użyj konta utworzonego przeze mnie"
+        }
+      },
+      "refused_rights": {
+        "title": "Nie udało się zmienić uprawnień",
+        "description": "Zmiana się nie powiodła:\n\n{error}\n\nHome Assistant wycofał swoje zmiany. Jeśli poprzednich uprawnień nie dało się przywrócić, informuje o tym komunikat w **Ustawienia > Naprawy**.",
+        "menu_options": {
+          "look_again": "Spróbuj ponownie",
+          "renew_account": "Utwórz nowe konto z tymi uprawnieniami"
         }
       },
       "refused_login": {
@@ -389,6 +400,14 @@
           "password": "Hasło"
         }
       },
+      "change_login": {
+        "title": "Logowanie administratora",
+        "description": "Aby zmienić, co Home Assistant może robić na zaporze pod adresem {host}, podaj pełnego administratora. Ten login jest używany tylko teraz i nie jest zapisywany. Na następnej stronie wybierzesz, co zmienić.",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
+      },
       "server_login": {
         "title": "Logowanie administratora",
         "description": "Aby skonfigurować serwer na zaporze {host}, podaj pełnego administratora. To logowanie jest używane tylko teraz i nie jest zapisywane. Konto używane przez Home Assistant pozostaje bez zmian.",
@@ -470,6 +489,49 @@
         },
         "description": "Home Assistant tworzy nowe konto tylko z potrzebnymi uprawnieniami, sprawdza je i używa go zamiast `{old_account}`:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n\nKonto utworzone wcześniej przez Home Assistant zostanie potem usunięte. Każde inne konto pozostaje na zaporze. Jeśli coś się nie uda, nic się nie zmieni."
       },
+      "scope_rights": {
+        "title": "Co może robić Home Assistant?",
+        "data": {
+          "mode": "Home Assistant może",
+          "allow_zone": "Zezwól na SNMP w strefie {zone}",
+          "snmp": "Utwórz też użytkownika SNMPv3",
+          "snmp_again": "SNMP już działa: utwórz nowego użytkownika SNMPv3",
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)",
+          "syslog_again": "Syslog jest już skonfigurowany: skonfiguruj ponownie",
+          "netflow": "Odbieraj NetFlow",
+          "netflow_again": "NetFlow jest już skonfigurowany: skonfiguruj ponownie"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "snmp_again": "Bez tego zaznaczenia SNMP działa dalej bez zmian. Z nim nowy użytkownik `{snmp_user}` zastępuje dotychczasowy dostęp SNMP.",
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant. Następna strona pyta o transport i port. Bez tego syslog pozostaje bez zmian.",
+          "syslog_again": "Bez tego zaznaczenia syslog działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer syslog dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany. Następna strona pyta o transport.",
+          "netflow": "Dodaje na zaporze serwer NetFlow, który wysyła do Home Assistant. Na razie czujnik pokazuje tylko, czy NetFlow dociera. Bez tego NetFlow pozostaje bez zmian.",
+          "netflow_again": "Bez tego zaznaczenia NetFlow działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer NetFlow dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany."
+        },
+        "sections": {
+          "details": {
+            "name": "Szczegóły",
+            "description": "Te zaznaczenia liczą się tylko wtedy, gdy Home Assistant może też przełączać. Pominiętą funkcję można dodać później, logując się jako administrator.",
+            "data": {
+              "rules": "Reguły zapory i NAT, kontrola rodzicielska",
+              "objects": "Grupy hostów IP i listy MAC",
+              "web_filter": "Filtr sieciowy i grupy URL",
+              "wireless": "Sieci Wi-Fi",
+              "vpn": "Połączenia VPN",
+              "backup": "Uruchamianie kopii zapasowej zapory",
+              "address": "Adres IPv4 tej instancji Home Assistant",
+              "renew": "Utwórz nowe konto z nowym hasłem"
+            },
+            "data_description": {
+              "address": "Konto może się logować tylko z tego adresu. Przy innym adresie Home Assistant tworzy nowe konto, a potem usuwa to. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
+              "renew": "Nowe: konto `{account}` z profilem administratora `{profile}`. Home Assistant sprawdza je, potem go używa i usuwa obecne."
+            }
+          }
+        },
+        "description": "Home Assistant zachowuje swoje konto `{old_account}` i zmienia uprawnienia w jego profilu administratora `{old_profile}`. Nowe uprawnienia działają od razu.\n\nJeśli coś się nie uda, Home Assistant przywraca poprzednie uprawnienia."
+      },
       "untested": {
         "title": "Ta wersja nie była jeszcze testowana",
         "description": "Zapora podaje wersję API {version}. Nikt jeszcze nie wypróbował z nią integracji. Nic nie jest zablokowane.\n\nJeśli coś nie działa, pomoże plik diagnostyczny z menu integracji: dołącz go do zgłoszenia na GitHubie."
@@ -505,6 +567,7 @@
       "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
       "reconfigure_successful": "Połączenie zaktualizowane.",
       "account_changed": "Gotowe. Home Assistant używa teraz nowego konta, a ustawienia są zapisane.",
+      "rights_changed": "Gotowe. To, co może robić Home Assistant, jest na zaporze aktualne. Konto zostaje, a ustawienia są zapisane.",
       "setup_expired": "To okno nie jest już aktywne. Jeśli coś utworzyło na zaporze, Home Assistant to wycofuje. Zacznij od nowa.",
       "account_removed": "Zapora jest usuwana z Home Assistant. Jeśli czegoś nie dało się usunąć z zapory, wskazuje to komunikat w Ustawienia > Naprawy.",
       "syslog_off_done": "Syslog jest wyłączony, a jego serwer usunięto z zapory.",
@@ -528,6 +591,7 @@
       "look": "Sprawdzanie zapory. Może to potrwać minutę.",
       "check_login": "Sprawdzanie, co to konto może odczytać. Trwa to od 10 do 30 sekund.",
       "create_account": "Tworzenie profilu i konta. Każde z nich może zająć zaporze minutę.",
+      "set_rights": "Zmiana uprawnień konta. Może to zająć zaporze minutę.",
       "check_account": "Logowanie na nowe konto i sprawdzanie jego uprawnień.",
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
@@ -1513,6 +1577,10 @@
     "netflow_servers_lost": {
       "title": "Na Sophos Firewall brakuje serwerów NetFlow",
       "description": "Po zmianie listy serwerów NetFlow przez Home Assistant na Sophos Firewall pod {host} brakowało tych:\n\n{objects}\n\nSprawdź listę w konsoli internetowej zapory i w razie potrzeby dodaj je ponownie: najpierw nazwa, w nawiasie adres IP i port. Potem zignoruj ten komunikat."
+    },
+    "rights_unsure": {
+      "title": "Uprawnienia konta Home Assistant mogą nie być tymi wybranymi",
+      "description": "Zmiana uprawnień na Sophos Firewall pod {host} została przerwana lub nie dało się jej wycofać. Ten profil administratora może teraz zezwalać na więcej lub mniej, niż wybrano:\n\n{objects}\n\nOtwórz menu integracji, wybierz **Rekonfiguracja**, potem **Zmień, co może robić Home Assistant**, i wybierz uprawnienia jeszcze raz. Potem ten komunikat zniknie."
     },
     "after_update": {
       "title": "{title}: po aktualizacji coś przestało działać",

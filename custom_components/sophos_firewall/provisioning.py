@@ -7,7 +7,8 @@ needed the SNMP agent and SNMP in one zone (#151, #233). No dialog in here:
 
 Rules that hold throughout:
 - Nothing that was there before is changed or removed, except the two
-  switches named above, and only when the plan says so.
+  switches named above and the rights in the profile of an earlier setup,
+  and only when the plan says so.
 - The names are read again right before the first write, so an object somebody
   else made meanwhile is never taken for ours (and never removed).
 - A write that times out, or whose answer gets lost, is read back, never sent
@@ -201,6 +202,10 @@ class Survey:
     has_wireless: bool = False
     has_vpn: bool = False
     hostname: str | None = None
+    #: The account of an earlier setup can stay, and other rights go into its
+    #: profile; and the addresses it may log in from, if the firewall names them.
+    account_usable: bool = False
+    account_addresses: tuple[str, ...] = ()
 
     @property
     def zone_needs_snmp(self) -> bool:
@@ -300,6 +305,14 @@ class Plan:
     snmp_zone: str | None = None
     syslog: SyslogPlan | None = None
     netflow: NetflowPlan | None = None
+    #: The password of ``account`` if it is there already and stays: then only
+    #: the rights in its profile change.
+    password: str | None = field(default=None, repr=False)
+
+    @property
+    def keeps_account(self) -> bool:
+        """The account stays; ``account`` and ``profile`` are on the firewall."""
+        return self.password is not None
 
 
 @dataclass(slots=True)
@@ -409,6 +422,40 @@ def _stored_rights(record: ET.Element) -> dict[tuple[str, ...], str]:
             if (level := (item.text or "").strip()) in (READ, WRITE):
                 stored[path] = level
     return stored
+
+
+def _rights_by_path(functions: Collection[WriteFunction]) -> dict[tuple[str, ...], str]:
+    """``wanted_rights`` as ``_stored_rights`` reads them back."""
+    return {area.path: level for area, level in wanted_rights(functions).items()}
+
+
+def _named(records: Iterable[ET.Element], name: str) -> ET.Element | None:
+    return next((r for r in records if (r.findtext("Name") or "").strip() == name), None)
+
+
+def _account_state(
+    users: Iterable[ET.Element], profiles: Iterable[ET.Element], account: str, profile: str
+) -> tuple[bool, tuple[str, ...]]:
+    """Whether our account can stay, and from where it may log in.
+
+    Not if somebody gave it another profile, or gave ours to another account,
+    whose rights would change too. <Profile> and <AdminAccessNodeList> are
+    the fields the account is created with (createuser.j2); whether a <Get>
+    has them is not measured, so a missing one says nothing.
+    """
+    users = list(users)
+    user = _named(users, account)
+    if user is None or _named(profiles, profile) is None:
+        return False, ()
+    if (user.findtext("Profile") or profile).strip() != profile or any(
+        other is not user and (other.findtext("Profile") or "").strip() == profile
+        for other in users
+    ):
+        return False, ()
+    return True, tuple(
+        text for item in user.findall("AdminAccessNodeList/IPAddress")
+        if (text := (item.text or "").strip())
+    )
 
 
 def _policies(groups: Iterable[ET.Element]) -> dict[str, str]:
@@ -746,6 +793,84 @@ class SophosAdminClient(SophosClient):
     async def _is_gone(self, tag: str, name: str) -> bool:
         return not await self.exists(tag, name)
 
+    async def set_rights(
+        self, name: str, functions: Collection[WriteFunction],
+        before: Callable[[ET.Element], Awaitable[None]],
+    ) -> bool:
+        """Give the profile ``name`` the rights for ``functions``; whether that
+        took a change. ``before`` gets the record of today right before it.
+
+        For the account that uses the profile this counts from its next
+        request on, for a right given and for one taken away (measured on
+        SFOS 22.0.3, 30.12.2026; given also on 22.0.1 MR-1, #233).
+        """
+        wanted = _rights_by_path(functions)
+        # One slot for all of it, as for the SNMP agent.
+        async with self._semaphore:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            today = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            if today is None:
+                raise SophosAPIError(f"The admin profile {name} is no longer on the firewall")
+            if _stored_rights(today) == wanted:
+                return False
+            await before(today)
+            body = _profile_body(name, functions, profile_tree(records[XML_TAG_ADMIN_PROFILE]))
+            await self._replace_profile(name, body, wanted)
+            return True
+
+    async def restore_profile(
+        self, name: str, record: ET.Element, ours: Mapping[tuple[str, ...], str] | None
+    ) -> None:
+        """Write ``record`` back as it was read (measured on SFOS 22.0.3,
+        30.12.2026: field for field as before).
+
+        ``ours``: the rights that were stored instead, if that is known. With
+        others in it by now somebody else changed the profile: it stays.
+        """
+        wanted = _stored_rights(record)
+        async with self._semaphore:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            now = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            if now is None or (rights := _stored_rights(now)) == wanted:
+                return
+            if ours is not None and rights != ours:
+                _LOGGER.warning("The rights in the profile were changed meanwhile; they stay")
+                return
+            record = copy.deepcopy(record)
+            for status in record.findall("Status"):  # part of an answer
+                record.remove(status)
+            await self._replace_profile(name, ET.tostring(record, encoding="unicode"), wanted)
+
+    async def _replace_profile(
+        self, name: str, body: str, wanted: Mapping[tuple[str, ...], str]
+    ) -> None:
+        """Send the whole profile and read it back; the caller has the slot."""
+        what = f"Set {XML_TAG_ADMIN_PROFILE}"
+
+        async def stored() -> dict[tuple[str, ...], str]:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            record = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            return {} if record is None else _stored_rights(record)
+
+        async def applied() -> bool:
+            return await stored() == wanted
+
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="update">{body}</Set>'),
+                label=what, slot_held=True, write=True,
+            )
+        except SophosCertificateError:
+            raise  # nothing was sent
+        except SophosConnectionError as err:
+            await self._read_back_after_timeout(what, applied, err)
+            return
+        self._confirm(root, what, f"{XML_TAG_ADMIN_PROFILE}/Status")
+        if (now := await stored()) != wanted:
+            raise ProfileNotStoredError(
+                f"The firewall stored other rights than sent: {sorted(now.items())}"
+            )
+
     async def allow_snmp_in_zone(self, zone: str, allowed: bool = True) -> None:
         """Set ApplianceAccess/OtherServices/SNMP; the rest of the zone stays."""
         value = "Enable" if allowed else "Disable"
@@ -832,10 +957,13 @@ class SophosAdminClient(SophosClient):
         return copy.deepcopy(records[XML_TAG_SNMP_AGENT][0])
 
 
-async def survey(client: SophosAdminClient, address: str | None) -> Survey:
+async def survey(
+    client: SophosAdminClient, address: str | None, ours: tuple[str, str] | None = None
+) -> Survey:
     """Look at what is there, with the admin login. Reads only.
 
     ``address``: Home Assistant's own IPv4 address, to find its zone.
+    ``ours``: account and profile of an earlier setup.
     """
     tags = (
         XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER, XML_TAG_SNMP_AGENT,
@@ -850,7 +978,12 @@ async def survey(client: SophosAdminClient, address: str | None) -> Survey:
         return Survey(restricted=True, hostname=await _hostname(client))
     zones = records[XML_TAG_ZONE]
     agent = next(iter(records[XML_TAG_SNMP_AGENT]), None)
+    usable, addresses = (False, ()) if ours is None else _account_state(
+        users[XML_TAG_USER], records[XML_TAG_ADMIN_PROFILE], *ours
+    )
     return Survey(
+        account_usable=usable,
+        account_addresses=addresses,
         restricted=False,
         accounts=_names(users[XML_TAG_USER]),
         profiles=_names(records[XML_TAG_ADMIN_PROFILE]),
@@ -1037,8 +1170,8 @@ def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
 class Provisioner:
     """Creates what ``plan`` says, in steps a dialog can show one by one.
 
-    Call ``create_account``, ``check_account`` and, with SNMP, ``set_up_snmp``
-    in this order. If one raises, or the user gives up, call ``undo``.
+    Call ``create_account`` (``set_rights`` if the account stays),
+    ``check_account`` and, with SNMP, ``set_up_snmp`` in this order. If one raises, or the user gives up, call ``undo``.
     A failure of ``set_up_snmp`` is no exception: the account is good without
     it, the reason is in ``outcome.snmp_error`` and the step can be repeated.
     """
@@ -1055,6 +1188,7 @@ class Provisioner:
         ] | None = None,
         test_netflow: Callable[[int], Awaitable[str | None]] | None = None,
         note: Callable[[Objects], Awaitable[None]] | None = None,
+        note_rights: Callable[[bool], Awaitable[None]] | None = None,
     ) -> None:
         """``login``: a client for the new account. ``ask_snmp``: one query
         with (user, authentication password, privacy password); it raises
@@ -1062,7 +1196,9 @@ class Provisioner:
         returns it with the certificate it shows over TLS; it raises
         SyslogPortError. ``test_netflow`` returns the form's error for a port
         that can't be opened. ``note`` gets everything that may be on the firewall
-        because of us, before each change and after undoing."""
+        because of us, before each change and after undoing. ``note_rights``
+        gets True before the rights of an account that stays are changed, and
+        False once they are as before."""
         self._admin = admin
         self.plan = plan
         self._login = login
@@ -1072,8 +1208,15 @@ class Provisioner:
         #: Open from the syslog step on, until the entry listens itself: over
         #: TLS the firewall would come back only after 45 minutes.
         self.syslog_port: SyslogPort | None = None
-        self.outcome = Outcome(new_password(), new_snmp_password(), new_snmp_password())
+        self.outcome = Outcome(
+            plan.password or new_password(), new_snmp_password(), new_snmp_password()
+        )
         self._note = note
+        self._note_rights = note_rights
+        #: The profile as it was, once its rights may be others; and whether
+        #: the firewall confirmed the new ones.
+        self._old_profile: ET.Element | None = None
+        self._rights_stored = False
         #: (type, name) that may exist on the firewall because of us.
         self.created: Objects = []
         #: Those of them nobody has seen there yet: the answer got lost.
@@ -1113,8 +1256,40 @@ class Provisioner:
         )
         await _check_address(self._admin, plan.account)
 
+    @property
+    def rights_changed(self) -> bool:
+        """The profile of the account that stays may have other rights."""
+        return self._old_profile is not None
+
+    async def set_rights(self) -> None:
+        """Change what the account that stays may do."""
+        async def before(today: ET.Element) -> None:
+            self._old_profile = today
+            if self._note_rights is not None:
+                await self._note_rights(True)
+
+        await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
+        self._rights_stored = True
+
+    async def _restore_rights(self) -> None:
+        if self._old_profile is None:
+            return
+        try:
+            await self._admin.restore_profile(
+                self.plan.profile, self._old_profile,
+                _rights_by_path(self.plan.functions) if self._rights_stored else None,
+            )
+        except Exception as err:  # noqa: BLE001  (a notice names it)
+            _LOGGER.warning("Could not give the account its old rights back: %s", err)
+            return
+        self._old_profile = None
+        if self._note_rights is not None:
+            await self._note_rights(False)
+
     async def check_account(self) -> None:
-        """Log in with the new account and read every type the polls need."""
+        """Log in with the account and read every type the polls need."""
+        if self.plan.keeps_account and not self.rights_changed:
+            return  # as it was, and in use
         client = self._login(self.plan.account, self.outcome.password)
         for attempt in range(1, LOGIN_ATTEMPTS + 1):
             try:
@@ -1452,6 +1627,7 @@ class Provisioner:
         await self._remove_created()
         await self.close_syslog_port()
         await self._switch_back()
+        await self._restore_rights()
         return self.touched
 
     async def _remove_created(self, only: Collection[str] = ()) -> None:
@@ -1509,12 +1685,10 @@ async def _check_profile(
 ) -> None:
     """Raise unless the firewall stored exactly the rights that were sent."""
     _, records = await admin.get_many(XML_TAG_ADMIN_PROFILE)
-    wanted = {area.path: level for area, level in wanted_rights(functions).items()}
-    for record in records[XML_TAG_ADMIN_PROFILE]:
-        if (record.findtext("Name") or "").strip() == name:
-            if (stored := _stored_rights(record)) == wanted:
-                return
-            raise ProfileNotStoredError(
-                f"The firewall stored other rights than sent: {sorted(stored.items())}"
-            )
-    raise ProfileNotStoredError("The profile is not there after creating it")
+    record = _named(records[XML_TAG_ADMIN_PROFILE], name)
+    if record is None:
+        raise ProfileNotStoredError("The profile is not there after creating it")
+    if (stored := _stored_rights(record)) != _rights_by_path(functions):
+        raise ProfileNotStoredError(
+            f"The firewall stored other rights than sent: {sorted(stored.items())}"
+        )

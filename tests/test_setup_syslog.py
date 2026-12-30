@@ -525,7 +525,7 @@ async def start_reconfigure(hass: HomeAssistant, entry: ConfigEntry, page: str) 
 async def change(hass: HomeAssistant, entry: ConfigEntry, **values: Any) -> Any:
     result = await start_reconfigure(hass, entry, "change_account")
     result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] in ("scope_existing", "scope_rights")
     details = {**ALL, "address": HERE, "syslog_transport": "tls", "syslog_port": PORT}
     return await next_page(hass, result, {
         "mode": "view", "snmp": False, "allow_zone": True, "syslog": False, "details": details,

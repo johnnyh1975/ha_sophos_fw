@@ -96,7 +96,7 @@
         "menu_option_descriptions": {
           "reconfigure_connection": "Adresse, Port, Zertifikat oder ein anderer Login.",
           "new_account": "Nur mit den nötigen Rechten; richtet auf Wunsch auch Syslog und NetFlow ein. Fragt einmal nach einem Administrator.",
-          "change_account": "Rechte, SNMP, Syslog und NetFlow auf der Firewall. Das Konto wird neu angelegt. Fragt einmal nach einem Administrator.",
+          "change_account": "Rechte, SNMP, Syslog und NetFlow auf der Firewall. Fragt einmal nach einem Administrator.",
           "syslog_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "netflow_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "remove_account": "Löscht diese Firewall aus Home Assistant und das Konto von der Firewall."
@@ -208,6 +208,7 @@
           "preview_netflow": "Weiter zu NetFlow",
           "scope": "Zurück zur Auswahl",
           "scope_existing": "Zurück zur Auswahl",
+          "scope_rights": "Zurück zur Auswahl",
           "syslog_missing": "Zurück zur Auswahl",
           "reception_only": "Zurück zur Auswahl"
         }
@@ -220,6 +221,7 @@
           "preview_netflow": "Weiter zu NetFlow",
           "scope": "Zurück zur Auswahl",
           "scope_existing": "Zurück zur Auswahl",
+          "scope_rights": "Zurück zur Auswahl",
           "syslog_missing": "Zurück zur Auswahl",
           "reception_only": "Zurück zur Auswahl"
         }
@@ -231,6 +233,7 @@
           "write": "Auf die Firewall schreiben",
           "scope": "Zurück zur Auswahl",
           "scope_existing": "Zurück zur Auswahl",
+          "scope_rights": "Zurück zur Auswahl",
           "netflow_missing": "Zurück zur Auswahl",
           "reception_only": "Zurück zur Auswahl"
         }
@@ -241,6 +244,14 @@
         "menu_options": {
           "look_again": "Erneut versuchen",
           "own_account": "Ein selbst angelegtes Konto benutzen"
+        }
+      },
+      "refused_rights": {
+        "title": "Die Rechte konnten nicht geändert werden",
+        "description": "Die Änderung ist fehlgeschlagen:\n\n{error}\n\nHome Assistant hat seine Änderungen zurückgenommen. Ließen sich die alten Rechte nicht wiederherstellen, sagt das eine Meldung unter **Einstellungen > Reparaturen**.",
+        "menu_options": {
+          "look_again": "Erneut versuchen",
+          "renew_account": "Ein neues Konto mit diesen Rechten anlegen"
         }
       },
       "refused_login": {
@@ -389,6 +400,14 @@
           "password": "Passwort"
         }
       },
+      "change_login": {
+        "title": "Administrator-Login",
+        "description": "Um zu ändern, was Home Assistant auf der Firewall unter {host} darf, gib einen vollen Administrator ein. Dieser Login wird nur jetzt benutzt und nicht gespeichert. Auf der nächsten Seite wählst du, was sich ändern soll.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
+      },
       "server_login": {
         "title": "Administrator-Login",
         "description": "Um den Server auf der Firewall unter {host} einzurichten, einen vollen Administrator eingeben. Der Login wird nur jetzt benutzt und nicht gespeichert. Das Konto, das Home Assistant benutzt, bleibt, wie es ist.",
@@ -470,6 +489,49 @@
         },
         "description": "Home Assistant legt ein neues Konto an, das nur die nötigen Rechte hat, prüft es und benutzt es danach statt `{old_account}`:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n\nEin früher von Home Assistant angelegtes Konto wird danach entfernt. Jedes andere Konto bleibt auf der Firewall. Schlägt etwas fehl, ändert sich nichts."
       },
+      "scope_rights": {
+        "title": "Was darf Home Assistant?",
+        "data": {
+          "mode": "Home Assistant darf",
+          "allow_zone": "SNMP in der Zone {zone} erlauben",
+          "snmp": "Auch einen SNMPv3-Benutzer anlegen",
+          "snmp_again": "SNMP läuft schon: neuen SNMPv3-Benutzer anlegen",
+          "syslog": "Fehlgeschlagene Anmeldungen von Administratoren melden (Syslog)",
+          "syslog_again": "Syslog ist schon eingerichtet: neu einrichten",
+          "netflow": "NetFlow empfangen",
+          "netflow_again": "NetFlow ist schon eingerichtet: neu einrichten"
+        },
+        "data_description": {
+          "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist.",
+          "snmp_again": "Ohne diesen Haken läuft SNMP unverändert weiter. Mit dem Haken ersetzt der neue Benutzer `{snmp_user}` den bisherigen SNMP-Zugang.",
+          "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Übertragung und Port fragt die nächste Seite ab. Ohne diesen Haken bleibt Syslog, wie es ist.",
+          "syslog_again": "Ohne diesen Haken läuft Syslog unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen Syslog-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt. Die Übertragung fragt die nächste Seite ab.",
+          "netflow": "Legt auf der Firewall einen NetFlow-Server an, der an Home Assistant sendet. Bisher zeigt nur ein Sensor, ob NetFlow ankommt. Ohne diesen Haken bleibt NetFlow, wie es ist.",
+          "netflow_again": "Ohne diesen Haken läuft NetFlow unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen NetFlow-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt."
+        },
+        "sections": {
+          "details": {
+            "name": "Einzelheiten",
+            "description": "Diese Haken zählen nur, wenn Home Assistant auch schalten darf. Eine weggelassene Funktion lässt sich später mit einem Administrator-Login ergänzen.",
+            "data": {
+              "rules": "Firewall- und NAT-Regeln, Jugendschutz",
+              "objects": "IP-Host-Gruppen und MAC-Listen",
+              "web_filter": "Webfilter und URL-Gruppen",
+              "wireless": "WLAN-Netze",
+              "vpn": "VPN-Verbindungen",
+              "backup": "Sicherung der Firewall starten",
+              "address": "IPv4-Adresse dieses Home Assistant",
+              "renew": "Ein neues Konto mit neuem Passwort anlegen"
+            },
+            "data_description": {
+              "address": "Das Konto kann sich nur von dieser Adresse anmelden. Bei einer anderen Adresse legt Home Assistant ein neues Konto an und entfernt danach dieses. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht.",
+              "renew": "Neu: Konto `{account}` mit dem Admin-Profil `{profile}`. Home Assistant prüft es, benutzt es danach und entfernt das bisherige."
+            }
+          }
+        },
+        "description": "Home Assistant behält sein Konto `{old_account}` und ändert die Rechte in dessen Admin-Profil `{old_profile}`. Die neuen Rechte gelten sofort.\n\nSchlägt etwas fehl, stellt Home Assistant die alten Rechte wieder her."
+      },
       "untested": {
         "title": "Diese Version wurde noch nicht getestet",
         "description": "Die Firewall meldet die API-Version {version}. Mit ihr hat die Integration noch niemand ausprobiert. Gesperrt ist nichts.\n\nFunktioniert etwas nicht, hilft die Diagnosedatei aus dem Menü der Integration: bitte an ein Issue auf GitHub anhängen."
@@ -505,6 +567,7 @@
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
       "reconfigure_successful": "Verbindung aktualisiert.",
       "account_changed": "Erledigt. Home Assistant benutzt jetzt sein neues Konto, und die Einstellungen sind gespeichert.",
+      "rights_changed": "Erledigt. Was Home Assistant darf, ist auf der Firewall auf dem neuen Stand. Das Konto bleibt, und die Einstellungen sind gespeichert.",
       "setup_expired": "Dieser Dialog ist nicht mehr aktiv. Hatte er auf der Firewall etwas angelegt, nimmt Home Assistant es zurück. Bitte neu beginnen.",
       "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen.",
       "syslog_off_done": "Syslog ist aus, und der Server dafür ist von der Firewall entfernt.",
@@ -528,6 +591,7 @@
       "look": "Home Assistant sieht sich die Firewall an. Das kann eine Minute dauern.",
       "check_login": "Home Assistant prüft, was dieses Konto lesen darf. Das dauert 10 bis 30 Sekunden.",
       "create_account": "Profil und Konto werden angelegt. Die Firewall kann für jedes davon eine Minute brauchen.",
+      "set_rights": "Die Rechte des Kontos werden geändert. Die Firewall kann dafür eine Minute brauchen.",
       "check_account": "Anmeldung mit dem neuen Konto und Prüfung seiner Rechte.",
       "set_up_snmp": "SNMP wird eingerichtet, Home Assistant wartet auf die erste Antwort.",
       "undo": "Etwas ist fehlgeschlagen. Das Angelegte wird zurückgenommen.",
@@ -1513,6 +1577,10 @@
     "netflow_servers_lost": {
       "title": "Auf der Sophos Firewall fehlen NetFlow-Server",
       "description": "Nachdem Home Assistant die Liste der NetFlow-Server auf der Sophos Firewall unter {host} geändert hatte, fehlten dort diese:\n\n{objects}\n\nBitte die Liste in der Weboberfläche der Firewall prüfen und sie bei Bedarf wieder anlegen: vorn der Name, in Klammern IP-Adresse und Port. Danach diese Meldung ignorieren."
+    },
+    "rights_unsure": {
+      "title": "Die Rechte des Kontos von Home Assistant sind vielleicht nicht die gewählten",
+      "description": "Eine Änderung der Rechte auf der Sophos Firewall unter {host} wurde unterbrochen oder ließ sich nicht zurücknehmen. Dieses Admin-Profil erlaubt jetzt vielleicht mehr oder weniger als gewählt:\n\n{objects}\n\nÖffne das Menü der Integration, wähle **Neu konfigurieren**, dann **Ändern, was Home Assistant darf**, und wähle die Rechte noch einmal. Danach verschwindet diese Meldung."
     },
     "after_update": {
       "title": "{title}: Seit dem Update funktioniert etwas nicht mehr",

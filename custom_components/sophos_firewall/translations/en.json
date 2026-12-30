@@ -96,7 +96,7 @@
         "menu_option_descriptions": {
           "reconfigure_connection": "Address, port, certificate, or another login.",
           "new_account": "With only the rights it needs; also sets up syslog and NetFlow if you like. Asks once for an administrator.",
-          "change_account": "Rights, SNMP, syslog and NetFlow on the firewall. The account is made anew. Asks once for an administrator.",
+          "change_account": "Rights, SNMP, syslog and NetFlow on the firewall. Asks once for an administrator.",
           "syslog_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "netflow_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "remove_account": "Deletes this firewall from Home Assistant and the account from the firewall."
@@ -208,6 +208,7 @@
           "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
+          "scope_rights": "Back to the choices",
           "syslog_missing": "Back to the choices",
           "reception_only": "Back to the choices"
         }
@@ -220,6 +221,7 @@
           "preview_netflow": "Continue to NetFlow",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
+          "scope_rights": "Back to the choices",
           "syslog_missing": "Back to the choices",
           "reception_only": "Back to the choices"
         }
@@ -231,6 +233,7 @@
           "write": "Write this to the firewall",
           "scope": "Back to the choices",
           "scope_existing": "Back to the choices",
+          "scope_rights": "Back to the choices",
           "netflow_missing": "Back to the choices",
           "reception_only": "Back to the choices"
         }
@@ -241,6 +244,14 @@
         "menu_options": {
           "look_again": "Try again",
           "own_account": "Use an account I created myself"
+        }
+      },
+      "refused_rights": {
+        "title": "The rights could not be changed",
+        "description": "The change failed:\n\n{error}\n\nHome Assistant has taken back its changes. If the old rights could not be restored, a message under **Settings > Repairs** says so.",
+        "menu_options": {
+          "look_again": "Try again",
+          "renew_account": "Create a new account with these rights"
         }
       },
       "refused_login": {
@@ -389,6 +400,14 @@
           "password": "Password"
         }
       },
+      "change_login": {
+        "title": "Administrator login",
+        "description": "To change what Home Assistant may do on the firewall at {host}, enter a full administrator. This login is used only now and not stored. On the next page you choose what to change.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
       "server_login": {
         "title": "Administrator login",
         "description": "To set up the server on the firewall at {host}, enter a full administrator. This login is used only now and not stored. The account Home Assistant uses stays as it is.",
@@ -470,6 +489,49 @@
         },
         "description": "Home Assistant creates a new account with only the rights it needs, checks it, and then uses it instead of `{old_account}`:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n\nAn account Home Assistant created earlier is removed afterwards. Any other account stays on the firewall. If something fails, nothing changes."
       },
+      "scope_rights": {
+        "title": "What may Home Assistant do?",
+        "data": {
+          "mode": "Home Assistant may",
+          "allow_zone": "Allow SNMP in the zone {zone}",
+          "snmp": "Create an SNMPv3 user as well",
+          "snmp_again": "SNMP already works: create a new SNMPv3 user",
+          "syslog": "Report failed sign-ins of administrators (syslog)",
+          "syslog_again": "Syslog is already set up: set it up anew",
+          "netflow": "Receive NetFlow",
+          "netflow_again": "NetFlow is already set up: set it up anew"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is.",
+          "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
+          "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
+          "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
+          "netflow": "Adds a NetFlow server on the firewall that sends to Home Assistant. So far a sensor only shows whether NetFlow arrives. Without this, NetFlow stays as it is.",
+          "netflow_again": "Without this tick, NetFlow keeps running as it is. With it, the firewall gets a new NetFlow server for Home Assistant, and one Home Assistant added before is removed."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "These ticks count only if Home Assistant may also switch. A function left out can be added later with an administrator login.",
+            "data": {
+              "rules": "Firewall and NAT rules, parental control",
+              "objects": "IP host groups and MAC lists",
+              "web_filter": "Web filter and URL groups",
+              "wireless": "Wi-Fi networks",
+              "vpn": "VPN connections",
+              "backup": "Start a backup of the firewall",
+              "address": "This Home Assistant's IPv4 address",
+              "renew": "Create a new account with a new password"
+            },
+            "data_description": {
+              "address": "The account can log in only from this address. With another address, Home Assistant creates a new account and then removes this one. In a container or behind another router, enter the address the firewall sees.",
+              "renew": "New: account `{account}` with the admin profile `{profile}`. Home Assistant checks it, then uses it and removes the current one."
+            }
+          }
+        },
+        "description": "Home Assistant keeps its account `{old_account}` and changes the rights in its admin profile `{old_profile}`. The new rights count at once.\n\nIf something fails, Home Assistant restores the old rights."
+      },
       "untested": {
         "title": "This version was not tested yet",
         "description": "The firewall reports API version {version}. Nobody has tried the integration with it yet. Nothing is blocked.\n\nIf something does not work, the diagnostics file from the integration's menu helps: please attach it to an issue on GitHub."
@@ -505,6 +567,7 @@
       "reauth_successful": "Re-authentication successful.",
       "reconfigure_successful": "Connection updated.",
       "account_changed": "Done. Home Assistant now uses its new account, and the settings are saved.",
+      "rights_changed": "Done. What Home Assistant may do is up to date on the firewall. It keeps its account, and the settings are saved.",
       "setup_expired": "This dialog is no longer active. If it had created something on the firewall, Home Assistant takes it back. Start again.",
       "account_removed": "The firewall is being removed from Home Assistant. If something could not be removed from the firewall, a message under Settings > Repairs names it.",
       "syslog_off_done": "Syslog is off, and its server is removed from the firewall.",
@@ -528,6 +591,7 @@
       "look": "Looking at the firewall. This can take a minute.",
       "check_login": "Checking what this account may read. This takes 10 to 30 seconds.",
       "create_account": "Creating the profile and the account. The firewall can take a minute for each.",
+      "set_rights": "Changing the rights of the account. The firewall can take a minute.",
       "check_account": "Logging in with the new account and checking its rights.",
       "set_up_snmp": "Setting up SNMP and waiting for its first answer.",
       "undo": "Something failed. Taking back what was created.",
@@ -1513,6 +1577,10 @@
     "netflow_servers_lost": {
       "title": "NetFlow servers are missing on the Sophos Firewall",
       "description": "After Home Assistant had changed the list of NetFlow servers on the Sophos Firewall at {host}, these were missing there:\n\n{objects}\n\nCheck the list in the firewall's web admin console and add them again if you need them: the name, then the IP address and the port in brackets. Then ignore this message."
+    },
+    "rights_unsure": {
+      "title": "The rights of Home Assistant's account may not be the ones you chose",
+      "description": "A change of the rights on the Sophos Firewall at {host} was cut off, or could not be taken back. This admin profile may now allow more or less than you chose:\n\n{objects}\n\nOpen the integration's menu, choose **Reconfigure**, then **Change what Home Assistant may do**, and choose the rights again. This message then disappears."
     },
     "after_update": {
       "title": "{title}: something no longer works after the update",

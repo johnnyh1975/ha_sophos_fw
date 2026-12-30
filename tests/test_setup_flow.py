@@ -69,7 +69,7 @@ async def test_creates_the_account_and_forgets_the_administrator(
     assert result["step_id"] == "scope"
     assert result["description_placeholders"] == {
         "account": "homeassistant", "profile": "Home Assistant",
-        "snmp_user": "homeassistant", "zone": "LAN", "old_account": "–",
+        "snmp_user": "homeassistant", "zone": "LAN", "old_account": "–", "old_profile": "–",
     }
     assert not [op for op, _tag in xml_api.requests if op != "get"]  # nothing before the go
     result = await next_page(hass, result, scope())
