@@ -614,8 +614,7 @@ entry is there only if Home Assistant added the server.
 
 If you changed other option pages before, Home Assistant asks whether to save
 them first. A Home Assistant that can't open those pages from the options shows
-a page that names the entry under *⋮ → Reconfigure* instead; setting the server
-up there makes Home Assistant's account anew.
+a page that names the entry under *⋮ → Reconfigure* instead.
 
 **By hand:**
 
@@ -709,8 +708,12 @@ the options only on the simulated one.
   [setup](#step-2-what-home-assistant-may-do), then uses it instead. The account
   used so far stays on the firewall; remove it there if nothing else needs it.
 - **Change what Home Assistant may do:** with an account Home Assistant
-  created. It makes a new account with the new choice and removes the old one.
-  What works already (syslog, NetFlow, SNMP) keeps running; its tick is only for
+  created. The account and its password stay; Home Assistant changes the rights in
+  the account's admin profile, and they count at once. If that fails, or you close
+  the dialog before it is done, the old rights go back. Home Assistant makes a new
+  account instead, and removes the old one, if you tick *Create a new account with
+  a new password* or enter another address under *Details*, or if the account or its
+  profile was changed by hand on the firewall. What works already (syslog, NetFlow, SNMP) keeps running; its tick is only for
   setting it up anew. *Backup now*, for example: choose *View and switch* and tick
   *Start a backup of the firewall* under *Details*.
 - **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
@@ -1010,6 +1013,11 @@ again and enter it under *Details*.
 Home Assistant could not remove something it had created, for example because the
 firewall was unreachable. The notice names it. Remove it in the web admin console,
 the account before its profile, then ignore the notice.
+
+**Repair notice "The rights of Home Assistant's account may not be the ones you chose"**
+A change of the rights was cut off, for example because Home Assistant stopped,
+or the old rights could not be written back. Choose them once more under
+*⋮ → Reconfigure → Change what Home Assistant may do*; the notice then disappears.
 
 **Repair notice "No syslog from …"**
 No line has arrived for an hour. On the firewall, check the syslog server under

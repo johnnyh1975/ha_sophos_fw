@@ -96,7 +96,7 @@
         "menu_option_descriptions": {
           "reconfigure_connection": "Adres, poort, certificaat of een andere login.",
           "new_account": "Met alleen de benodigde rechten; stelt desgewenst ook syslog en NetFlow in. Vraagt eenmalig om een beheerder.",
-          "change_account": "Rechten, SNMP, syslog en NetFlow op de firewall. Het account wordt opnieuw aangemaakt. Vraagt eenmalig om een beheerder.",
+          "change_account": "Rechten, SNMP, syslog en NetFlow op de firewall. Vraagt eenmalig om een beheerder.",
           "syslog_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "netflow_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "remove_account": "Verwijdert deze firewall uit Home Assistant en het account van de firewall."
@@ -208,6 +208,7 @@
           "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
+          "scope_rights": "Terug naar de keuzes",
           "syslog_missing": "Terug naar de keuzes",
           "reception_only": "Terug naar de keuzes"
         }
@@ -220,6 +221,7 @@
           "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
+          "scope_rights": "Terug naar de keuzes",
           "syslog_missing": "Terug naar de keuzes",
           "reception_only": "Terug naar de keuzes"
         }
@@ -231,6 +233,7 @@
           "write": "Naar de firewall schrijven",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
+          "scope_rights": "Terug naar de keuzes",
           "netflow_missing": "Terug naar de keuzes",
           "reception_only": "Terug naar de keuzes"
         }
@@ -241,6 +244,14 @@
         "menu_options": {
           "look_again": "Opnieuw proberen",
           "own_account": "Een zelf aangemaakt account gebruiken"
+        }
+      },
+      "refused_rights": {
+        "title": "De rechten konden niet worden gewijzigd",
+        "description": "De wijziging is mislukt:\n\n{error}\n\nHome Assistant heeft zijn wijzigingen ongedaan gemaakt. Konden de oude rechten niet worden teruggezet, dan meldt een bericht onder **Instellingen > Reparaties** dat.",
+        "menu_options": {
+          "look_again": "Opnieuw proberen",
+          "renew_account": "Een nieuw account met deze rechten aanmaken"
         }
       },
       "refused_login": {
@@ -389,6 +400,14 @@
           "password": "Wachtwoord"
         }
       },
+      "change_login": {
+        "title": "Beheerderslogin",
+        "description": "Vul een volledige beheerder in om te wijzigen wat Home Assistant op de firewall op {host} mag. Deze login wordt alleen nu gebruikt en niet opgeslagen. Op de volgende pagina kies je wat er verandert.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
       "server_login": {
         "title": "Beheerderslogin",
         "description": "Voer een volledige beheerder in om de server op de firewall op {host} in te stellen. Deze login wordt alleen nu gebruikt en niet opgeslagen. Het account dat Home Assistant gebruikt, blijft zoals het is.",
@@ -470,6 +489,49 @@
         },
         "description": "Home Assistant maakt een nieuw account aan met alleen de benodigde rechten, controleert het en gebruikt het daarna in plaats van `{old_account}`:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n\nEen eerder door Home Assistant aangemaakt account wordt daarna verwijderd. Elk ander account blijft op de firewall. Als er iets mislukt, verandert er niets."
       },
+      "scope_rights": {
+        "title": "Wat mag Home Assistant doen?",
+        "data": {
+          "mode": "Home Assistant mag",
+          "allow_zone": "SNMP toestaan in de zone {zone}",
+          "snmp": "Ook een SNMPv3-gebruiker aanmaken",
+          "snmp_again": "SNMP werkt al: nieuwe SNMPv3-gebruiker aanmaken",
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)",
+          "syslog_again": "Syslog is al ingesteld: opnieuw instellen",
+          "netflow": "NetFlow ontvangen",
+          "netflow_again": "NetFlow is al ingesteld: opnieuw instellen"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
+          "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",
+          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is.",
+          "netflow_again": "Zonder dit vinkje blijft NetFlow ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe NetFlow-server voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "Deze vinkjes tellen alleen als Home Assistant ook mag schakelen. Een weggelaten functie kan later met een beheerderslogin worden toegevoegd.",
+            "data": {
+              "rules": "Firewall- en NAT-regels, ouderlijk toezicht",
+              "objects": "IP-hostgroepen en MAC-lijsten",
+              "web_filter": "Webfilter en URL-groepen",
+              "wireless": "Wifinetwerken",
+              "vpn": "VPN-verbindingen",
+              "backup": "Een back-up van de firewall starten",
+              "address": "IPv4-adres van deze Home Assistant",
+              "renew": "Een nieuw account met een nieuw wachtwoord aanmaken"
+            },
+            "data_description": {
+              "address": "Het account kan alleen vanaf dit adres inloggen. Bij een ander adres maakt Home Assistant een nieuw account aan en verwijdert daarna dit. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "renew": "Nieuw: account `{account}` met het beheerdersprofiel `{profile}`. Home Assistant controleert het, gebruikt het daarna en verwijdert het huidige."
+            }
+          }
+        },
+        "description": "Home Assistant houdt zijn account `{old_account}` en wijzigt de rechten in het beheerdersprofiel `{old_profile}` daarvan. De nieuwe rechten gelden meteen.\n\nAls er iets mislukt, zet Home Assistant de oude rechten terug."
+      },
       "untested": {
         "title": "Deze versie is nog niet getest",
         "description": "De firewall meldt API-versie {version}. Niemand heeft de integratie hiermee nog geprobeerd. Er is niets geblokkeerd.\n\nWerkt iets niet, dan helpt het diagnosebestand uit het menu van de integratie: voeg het toe aan een issue op GitHub."
@@ -505,6 +567,7 @@
       "reauth_successful": "Herauthenticatie geslaagd.",
       "reconfigure_successful": "Verbinding bijgewerkt.",
       "account_changed": "Klaar. Home Assistant gebruikt nu zijn nieuwe account en de instellingen zijn opgeslagen.",
+      "rights_changed": "Klaar. Wat Home Assistant mag, is op de firewall bijgewerkt. Het account blijft en de instellingen zijn opgeslagen.",
       "setup_expired": "Dit venster is niet meer actief. Had het iets op de firewall aangemaakt, dan maakt Home Assistant dat ongedaan. Begin opnieuw.",
       "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het.",
       "syslog_off_done": "Syslog staat uit en de server ervoor is van de firewall verwijderd.",
@@ -528,6 +591,7 @@
       "look": "De firewall wordt bekeken. Dit kan een minuut duren.",
       "check_login": "Controleren wat dit account mag lezen. Dit duurt 10 tot 30 seconden.",
       "create_account": "Het profiel en het account worden aangemaakt. De firewall kan voor elk een minuut nodig hebben.",
+      "set_rights": "De rechten van het account worden gewijzigd. De firewall kan een minuut nodig hebben.",
       "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
       "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
@@ -1510,6 +1574,10 @@
     "netflow_servers_lost": {
       "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",
       "description": "Nadat Home Assistant de lijst met NetFlow-servers op de Sophos Firewall op {host} had gewijzigd, ontbraken deze:\n\n{objects}\n\nControleer de lijst in de webconsole van de firewall en voeg ze zo nodig opnieuw toe: eerst de naam, tussen haakjes het IP-adres en de poort. Negeer daarna dit bericht."
+    },
+    "rights_unsure": {
+      "title": "De rechten van het account van Home Assistant zijn misschien niet de gekozen rechten",
+      "description": "Een wijziging van de rechten op de Sophos Firewall op {host} is onderbroken of kon niet ongedaan worden gemaakt. Dit beheerdersprofiel staat nu misschien meer of minder toe dan gekozen:\n\n{objects}\n\nOpen het menu van de integratie, kies **Herconfigureer**, dan **Wijzigen wat Home Assistant mag**, en kies de rechten opnieuw. Daarna verdwijnt dit bericht."
     },
     "after_update": {
       "title": "{title}: sinds de update werkt er iets niet meer",

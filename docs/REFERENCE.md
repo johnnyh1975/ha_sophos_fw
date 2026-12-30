@@ -818,7 +818,7 @@ Writes need *Allow changes*.
 
 | XML object | Used for |
 |---|---|
-| `AdministrationProfile`, `User` | Create, check and remove the account and its profile |
+| `AdministrationProfile`, `User` | Create, check and remove the account and its profile, change the rights in the profile |
 | `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
 | `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on |
 | `SyslogServers`, `CertificateAuthority` | Add and remove the syslog server and, for TLS, the certificate authority made for it, if you tick it ⚗️ |

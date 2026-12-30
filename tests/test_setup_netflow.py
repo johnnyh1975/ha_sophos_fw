@@ -112,7 +112,7 @@ async def own_entry(hass: HomeAssistant) -> ConfigEntry:
 async def change(hass: HomeAssistant, entry: ConfigEntry, port: int = PORT, **values: Any) -> Any:
     result = await start_reconfigure(hass, entry, "change_account")
     result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] in ("scope_existing", "scope_rights")
     details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
                "netflow_port": port, **values.pop("details", {})}
     return await next_page(hass, result, {

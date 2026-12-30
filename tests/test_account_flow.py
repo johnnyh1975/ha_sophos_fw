@@ -335,7 +335,7 @@ async def test_login_that_breaks_during_the_look(
     result = await next_page(hass, result, _scope())
     breaks(xml_api)
     result = await next_page(hass, result, {"next_step_id": "look_again"})
-    assert result["step_id"] == "admin_login"
+    assert result["step_id"] == "change_login"
     assert result["errors"] == {"base": error}
     await close(hass, result)
 
@@ -489,7 +489,7 @@ async def test_allow_changes_goes_on_where_the_rights_are(
         result = await options.async_configure(result["flow_id"], page)
     assert not entry.options["write_access"]
     result = await flow.async_configure(result["next_flow"][1])
-    assert result["step_id"] == "admin_login"
+    assert result["step_id"] == "change_login"
     result = await next_page(hass, result, ADMIN)
     chosen = result["data_schema"].schema
     assert next(k for k in chosen if k == "mode").default() == "switch"
@@ -530,14 +530,14 @@ async def test_the_certificate_comes_before_the_administrators_password(
     assert result["step_id"] == "certificate"
     assert len(xml_api.requests) == sent
     result = await next_page(hass, result, {})
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     assert ir.async_get(hass).async_get_issue(
         DOMAIN, issue_id(ISSUE_CERTIFICATE_PINNED, entry)
     ) is None
     await close(hass, result)
     # From now on it is confirmed.
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     await close(hass, result)
 
 
@@ -779,7 +779,7 @@ async def test_the_rules_right_stays_while_a_forward_is_open_for_a_while(
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
     result = await next_page(hass, result, _scope(**scope))
     assert (result["step_id"], result["errors"]) == (
-        "scope_existing", {"base": "port_forward_timer_running"}
+        "scope_rights", {"base": "port_forward_timer_running"}
     )
     assert result["description_placeholders"]["names"] == SERVER_B
     assert "{names}" in STRINGS["config"]["error"]["port_forward_timer_running"]
