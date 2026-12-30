@@ -530,7 +530,7 @@
             }
           }
         },
-        "description": "Home Assistant zachowuje swoje konto `{old_account}` i zmienia uprawnienia w jego profilu administratora `{old_profile}`. Nowe uprawnienia działają od razu.\n\nJeśli coś się nie uda, Home Assistant przywraca poprzednie uprawnienia."
+        "description": "Home Assistant zachowuje swoje konto `{old_account}` i zmienia uprawnienia w jego profilu administratora `{old_profile}`. Nowe uprawnienia działają od razu. Uprawnienia dodane ręcznie do tego profilu zostaną usunięte.\n\nJeśli coś się nie uda, Home Assistant przywraca poprzednie uprawnienia."
       },
       "untested": {
         "title": "Ta wersja nie była jeszcze testowana",
@@ -560,6 +560,8 @@
       "servers_unreadable": "Zapora odpowiada, ale jej listy serwerów syslog lub NetFlow nie dało się jednoznacznie odczytać, więc nic nie zapisano. Spróbuj ponownie lub kontynuuj bez nich. Szczegóły są w dzienniku Home Assistant.",
       "netflow_server_exists": "Serwer NetFlow na zaporze wysyła już na ten port Home Assistant. Wybierz inny port albo skonfiguruj bez NetFlow i włącz go potem w opcjach integracji.",
       "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten.",
+      "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
+      "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
       "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
     },
     "abort": {
@@ -568,6 +570,7 @@
       "reconfigure_successful": "Połączenie zaktualizowane.",
       "account_changed": "Gotowe. Home Assistant używa teraz nowego konta, a ustawienia są zapisane.",
       "rights_changed": "Gotowe. To, co może robić Home Assistant, jest na zaporze aktualne. Konto zostaje, a ustawienia są zapisane.",
+      "rights_changed_partly": "Gotowe. To, co może robić Home Assistant, jest na zaporze aktualne. Konto zostaje, a ustawienia są zapisane.\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}",
       "setup_expired": "To okno nie jest już aktywne. Jeśli coś utworzyło na zaporze, Home Assistant to wycofuje. Zacznij od nowa.",
       "account_removed": "Zapora jest usuwana z Home Assistant. Jeśli czegoś nie dało się usunąć z zapory, wskazuje to komunikat w Ustawienia > Naprawy.",
       "syslog_off_done": "Syslog jest wyłączony, a jego serwer usunięto z zapory.",

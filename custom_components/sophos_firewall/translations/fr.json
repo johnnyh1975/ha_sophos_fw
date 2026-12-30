@@ -530,7 +530,7 @@
             }
           }
         },
-        "description": "Home Assistant garde son compte `{old_account}` et modifie les droits dans son profil d'administrateur `{old_profile}`. Les nouveaux droits s'appliquent aussitôt.\n\nEn cas d'échec, Home Assistant rétablit les anciens droits."
+        "description": "Home Assistant garde son compte `{old_account}` et modifie les droits dans son profil d'administrateur `{old_profile}`. Les nouveaux droits s'appliquent aussitôt. Les droits ajoutés à la main dans ce profil sont supprimés.\n\nEn cas d'échec, Home Assistant rétablit les anciens droits."
       },
       "untested": {
         "title": "Cette version n'a pas encore été testée",
@@ -560,6 +560,8 @@
       "servers_unreadable": "Le pare-feu répond, mais sa liste de serveurs syslog ou NetFlow n'a pas pu être lue sans ambiguïté ; rien n'a donc été écrit. Réessayez ou continuez sans eux. Les détails sont dans le journal de Home Assistant.",
       "netflow_server_exists": "Un serveur NetFlow du pare-feu envoie déjà vers ce port de Home Assistant. Choisissez un autre port, ou configurez sans NetFlow et activez-le ensuite dans les options de l'intégration.",
       "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là.",
+      "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
+      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
       "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait."
     },
     "abort": {
@@ -568,6 +570,7 @@
       "reconfigure_successful": "Connexion mise à jour.",
       "account_changed": "Terminé. Home Assistant utilise maintenant son nouveau compte, et les réglages sont enregistrés.",
       "rights_changed": "Terminé. Ce que Home Assistant peut faire est à jour sur le pare-feu. Il garde son compte, et les réglages sont enregistrés.",
+      "rights_changed_partly": "Terminé. Ce que Home Assistant peut faire est à jour sur le pare-feu. Il garde son compte, et les réglages sont enregistrés.\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}",
       "setup_expired": "Cette boîte de dialogue n'est plus active. Si elle avait créé quelque chose sur le pare-feu, Home Assistant l'annule. Recommencez.",
       "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique.",
       "syslog_off_done": "Syslog est désactivé et son serveur est supprimé du pare-feu.",

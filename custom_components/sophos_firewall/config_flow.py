@@ -184,7 +184,7 @@ from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
-from .parental import overlaps, stranded
+from .parental import children_in_the_way, overlaps, stranded
 from .port_forwards import timed_forwards
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
 from .setup_flow import own_ipv4
@@ -1023,7 +1023,8 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         )
 
     def _async_update_and_finish(
-        self, entry: ConfigEntry, *, done: str = "reconfigure_successful", **changes: Any
+        self, entry: ConfigEntry, *, done: str = "reconfigure_successful",
+        placeholders: Mapping[str, str] | None = None, **changes: Any
     ) -> ConfigFlowResult:
         """Store new connection data and reload the entry exactly once.
 
@@ -1041,7 +1042,9 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
         reason = "reauth_successful" if self.source == SOURCE_REAUTH else done
         if entry.state is not ConfigEntryState.LOADED:
-            return self.async_update_reload_and_abort(entry, reason=reason, **changes)
+            result = self.async_update_reload_and_abort(entry, reason=reason, **changes)
+            result["description_placeholders"] = placeholders
+            return result
         # The listener reloads for new options as well.
         changed = changes["data"] != dict(entry.data) or (
             changes.get("options", entry.options) != entry.options
@@ -1049,7 +1052,7 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         self.hass.config_entries.async_update_entry(entry, **changes)
         if not changed:
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
-        return self.async_abort(reason=reason)
+        return self.async_abort(reason=reason, description_placeholders=placeholders)
 
     @staticmethod
     @callback
@@ -1315,6 +1318,10 @@ class SophosOptionsFlow(OptionsFlow):
             # open, and nothing would say so (#287 review).
             errors["base"] = "port_forward_timer_running"
             placeholders["names"] = ", ".join(timed)
+        elif user_input is not None and not user_input[CONF_WRITE_ACCESS] and (
+            held := children_in_the_way(self.config_entry)
+        ):
+            errors["base"], placeholders["names"] = held[0], ", ".join(held[1])
         if user_input is not None and not errors:
             users = user_input.get(CONF_ALLOWED_USERS, ())
             chosen = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in users]}
@@ -1830,19 +1837,24 @@ class SophosOptionsFlow(OptionsFlow):
         if user_input is not None:
             flat = _flatten(user_input)
             placeholders = _interval_out_of_range(flat)
-            timed = (
-                self._open_for_a_while(None)
-                if not flat.get(CONF_POLL_XML_NAT, options.get(CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT))
-                else []
-            )
-            if placeholders is None and not timed:
+            held: tuple[str, list[str]] | None = None
+            if not flat.get(CONF_POLL_XML_NAT, options.get(CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT)) and (
+                timed := self._open_for_a_while(None)
+            ):
+                held = "port_forward_timer_running", timed
+            elif not all(flat.get(key, options.get(key, default)) for key, default in (
+                (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES),
+                (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS),
+            )):
+                held = children_in_the_way(self.config_entry)
+            if placeholders is None and held is None:
                 # SNMP sources hidden while SNMP is off keep their stored values.
                 return await self._update(flat)
-            if placeholders is None:
+            if placeholders is None and held is not None:
                 # Without the source the switches go, with their timers (#287
                 # review), as for Allow changes.
-                errors["base"] = "port_forward_timer_running"
-                placeholders = {"names": ", ".join(timed)}
+                errors["base"] = held[0]
+                placeholders = {"names": ", ".join(held[1])}
             else:
                 errors["base"] = "interval_out_of_range"
             shown = {**options, **flat}  # keep what was typed

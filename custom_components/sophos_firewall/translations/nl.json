@@ -530,7 +530,7 @@
             }
           }
         },
-        "description": "Home Assistant houdt zijn account `{old_account}` en wijzigt de rechten in het beheerdersprofiel `{old_profile}` daarvan. De nieuwe rechten gelden meteen.\n\nAls er iets mislukt, zet Home Assistant de oude rechten terug."
+        "description": "Home Assistant houdt zijn account `{old_account}` en wijzigt de rechten in het beheerdersprofiel `{old_profile}` daarvan. De nieuwe rechten gelden meteen. Rechten die je met de hand aan dit profiel hebt toegevoegd, vervallen.\n\nAls er iets mislukt, zet Home Assistant de oude rechten terug."
       },
       "untested": {
         "title": "Deze versie is nog niet getest",
@@ -560,6 +560,8 @@
       "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant.",
       "netflow_server_exists": "Een NetFlow-server op de firewall verzendt al naar deze poort van Home Assistant. Kies een andere poort, of stel in zonder NetFlow en zet het daarna aan in de opties van de integratie.",
       "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die.",
+      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
+      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
       "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "abort": {
@@ -568,6 +570,7 @@
       "reconfigure_successful": "Verbinding bijgewerkt.",
       "account_changed": "Klaar. Home Assistant gebruikt nu zijn nieuwe account en de instellingen zijn opgeslagen.",
       "rights_changed": "Klaar. Wat Home Assistant mag, is op de firewall bijgewerkt. Het account blijft en de instellingen zijn opgeslagen.",
+      "rights_changed_partly": "Klaar. Wat Home Assistant mag, is op de firewall bijgewerkt. Het account blijft en de instellingen zijn opgeslagen.\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}",
       "setup_expired": "Dit venster is niet meer actief. Had het iets op de firewall aangemaakt, dan maakt Home Assistant dat ongedaan. Begin opnieuw.",
       "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het.",
       "syslog_off_done": "Syslog staat uit en de server ervoor is van de firewall verwijderd.",

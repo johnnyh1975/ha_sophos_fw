@@ -530,7 +530,7 @@
             }
           }
         },
-        "description": "Home Assistant behält sein Konto `{old_account}` und ändert die Rechte in dessen Admin-Profil `{old_profile}`. Die neuen Rechte gelten sofort.\n\nSchlägt etwas fehl, stellt Home Assistant die alten Rechte wieder her."
+        "description": "Home Assistant behält sein Konto `{old_account}` und ändert die Rechte in dessen Admin-Profil `{old_profile}`. Die neuen Rechte gelten sofort. Rechte, die du in diesem Profil von Hand ergänzt hast, entfallen.\n\nSchlägt etwas fehl, stellt Home Assistant die alten Rechte wieder her."
       },
       "untested": {
         "title": "Diese Version wurde noch nicht getestet",
@@ -560,6 +560,8 @@
       "servers_unreadable": "Die Firewall antwortet, aber ihre Liste der Syslog- oder NetFlow-Server ließ sich nicht zweifelsfrei lesen. Deshalb wurde nichts geschrieben. Bitte erneut versuchen oder ohne sie fortfahren. Einzelheiten stehen im Protokoll von Home Assistant.",
       "netflow_server_exists": "Ein NetFlow-Server auf der Firewall sendet bereits an diesen Port von Home Assistant. Bitte einen anderen Port wählen oder ohne NetFlow einrichten und es danach in den Optionen der Integration einschalten.",
       "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen.",
+      "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
+      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
       "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
     },
     "abort": {
@@ -568,6 +570,7 @@
       "reconfigure_successful": "Verbindung aktualisiert.",
       "account_changed": "Erledigt. Home Assistant benutzt jetzt sein neues Konto, und die Einstellungen sind gespeichert.",
       "rights_changed": "Erledigt. Was Home Assistant darf, ist auf der Firewall auf dem neuen Stand. Das Konto bleibt, und die Einstellungen sind gespeichert.",
+      "rights_changed_partly": "Erledigt. Was Home Assistant darf, ist auf der Firewall auf dem neuen Stand. Das Konto bleibt, und die Einstellungen sind gespeichert.\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}",
       "setup_expired": "Dieser Dialog ist nicht mehr aktiv. Hatte er auf der Firewall etwas angelegt, nimmt Home Assistant es zurück. Bitte neu beginnen.",
       "account_removed": "Die Firewall wird aus Home Assistant entfernt. Ließ sich etwas nicht von der Firewall entfernen, nennt es eine Meldung unter Einstellungen > Reparaturen.",
       "syslog_off_done": "Syslog ist aus, und der Server dafür ist von der Firewall entfernt.",
