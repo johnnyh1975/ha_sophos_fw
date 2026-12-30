@@ -617,6 +617,11 @@ class AccountSetupFlow(ConfigFlow):
         self._work = SetupWork(
             self.hass, connection, slot=self._slot(connection), entry=self._existing_entry()
         )
+        if self._only_server() is not None and not running_clean_ups(self.hass, self._work):
+            # Nothing to wait for. A page with progress that ends at once can
+            # leave the browser on it (seen in the demo, HA 2026.10).
+            self._survey = Survey(restricted=False)
+            return await self.async_step_reception_only()
         return await self.async_step_look()
 
     async def async_step_look(
