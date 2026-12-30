@@ -809,7 +809,11 @@ async def test_a_full_list_is_said_where_netflow_alone_is_set_up(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         data={"tick": "netflow"},
     )
-    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    # Without a page in between: the browser can miss the end of one that is over at once.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "admin", "password": PASSWORD}
+    )
+    assert result["step_id"] == "reception_only"
     result = await next_page(hass, result, {"netflow_port": PORT + 1000, "address": HERE})
     assert (result["step_id"], result["errors"]) == (
         "reception_only", {"base": "netflow_servers_full"}
