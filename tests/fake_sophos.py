@@ -498,6 +498,13 @@ class FakeSophosApi:
                 if missing := [f for f in MANDATORY.get(tag, ("Name",)) if f not in new]:
                     params = "".join(f"<Params>/{tag}/{f}</Params>" for f in missing)
                     return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>'
+                if tag == "SNMPAgentConfiguration" and (
+                    # Empty ones are refused too, and named one level deeper
+                    # (factory XGS, SFOS 21.5, #300).
+                    empty := [f for f in MANDATORY[tag] if not str(new[f] or "").strip()]
+                ):
+                    params = "".join(f"<Params>/{tag}/{f}</Params>" for f in empty)
+                    return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status><InvalidParams>{params}</InvalidParams></{tag}>'
                 if tag == "SNMPAgentConfiguration":  # one instance, whatever its name
                     index = 0
                 if index is not None and set_op == "update" and _is_default(records[index]):

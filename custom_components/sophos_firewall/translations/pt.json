@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "O que pode o Home Assistant fazer?",
-        "description": "Este acesso é de um administrador completo. O Home Assistant usa-o apenas para esta configuração e não o guarda. Cria a sua própria conta, só com os direitos necessários:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n- Utilizador SNMPv3 `{snmp_user}`; o serviço SNMP é ativado se estiver desligado\n\nO Home Assistant gera as palavras-passe e guarda-as. Se algo falhar, remove o que criou.",
+        "description": "Este acesso é de um administrador completo. O Home Assistant usa-o apenas para esta configuração e não o guarda. Cria a sua própria conta, só com os direitos necessários:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n- Utilizador SNMPv3 `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Se nas definições SNMP da firewall o nome, a localização ou o contacto estiverem vazios, é colocado um texto provisório, porque a firewall os exige\n\nO Home Assistant gera as palavras-passe e guarda-as. Se algo falhar, remove o que criou.",
         "data": {
           "mode": "O Home Assistant pode",
           "allow_zone": "Permitir SNMP na zona {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "O Home Assistant está nesta zona e a firewall ainda não responde aí a SNMP. A alteração vale para todos os dispositivos da zona; continuam a precisar do utilizador SNMPv3. Sem ela, o SNMP não funciona.",
-          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está."
+          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está. Se nas definições SNMP da firewall o nome, a localização ou o contacto estiverem vazios, é colocado um texto provisório, porque a firewall os exige."
         },
         "sections": {
           "details": {

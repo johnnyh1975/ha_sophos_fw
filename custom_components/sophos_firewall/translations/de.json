@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Was darf Home Assistant?",
-        "description": "Dieser Login ist ein voller Administrator. Home Assistant benutzt ihn nur für diese Einrichtung und speichert ihn nicht. Es legt ein eigenes Konto an, das nur die nötigen Rechte hat:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n- SNMPv3-Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist\n\nHome Assistant erzeugt die Passwörter und bewahrt sie auf. Schlägt etwas fehl, entfernt es das Angelegte wieder.",
+        "description": "Dieser Login ist ein voller Administrator. Home Assistant benutzt ihn nur für diese Einrichtung und speichert ihn nicht. Es legt ein eigenes Konto an, das nur die nötigen Rechte hat:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n- SNMPv3-Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Sind in den SNMP-Einstellungen der Firewall Name, Standort oder Kontakt leer, kommt ein Platzhalter hinein, weil die Firewall sie verlangt\n\nHome Assistant erzeugt die Passwörter und bewahrt sie auf. Schlägt etwas fehl, entfernt es das Angelegte wieder.",
         "data": {
           "mode": "Home Assistant darf",
           "allow_zone": "SNMP in der Zone {zone} erlauben"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
-          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist."
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist. Sind in den SNMP-Einstellungen der Firewall Name, Standort oder Kontakt leer, kommt ein Platzhalter hinein, weil die Firewall sie verlangt."
         },
         "sections": {
           "details": {

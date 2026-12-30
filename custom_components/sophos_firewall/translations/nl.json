@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Wat mag Home Assistant doen?",
-        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
+        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
         "data": {
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is."
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist."
         },
         "sections": {
           "details": {

@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Che cosa può fare Home Assistant?",
-        "description": "Questo accesso è di un amministratore completo. Home Assistant lo usa solo per questa configurazione e non lo salva. Crea un proprio account, con i soli diritti necessari:\n\n- Account `{account}` con il profilo amministratore `{profile}`; può accedere solo dall'indirizzo di questo Home Assistant\n- Utente SNMPv3 `{snmp_user}`; il servizio SNMP viene attivato se è spento\n\nHome Assistant genera le password e le conserva. Se qualcosa non riesce, rimuove ciò che ha creato.",
+        "description": "Questo accesso è di un amministratore completo. Home Assistant lo usa solo per questa configurazione e non lo salva. Crea un proprio account, con i soli diritti necessari:\n\n- Account `{account}` con il profilo amministratore `{profile}`; può accedere solo dall'indirizzo di questo Home Assistant\n- Utente SNMPv3 `{snmp_user}`; il servizio SNMP viene attivato se è spento. Se nelle impostazioni SNMP del firewall nome, posizione o contatto sono vuoti, viene inserito un testo provvisorio, perché il firewall li richiede\n\nHome Assistant genera le password e le conserva. Se qualcosa non riesce, rimuove ciò che ha creato.",
         "data": {
           "mode": "Home Assistant può",
           "allow_zone": "Consenti SNMP nella zona {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
-          "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è."
+          "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è. Se nelle impostazioni SNMP del firewall nome, posizione o contatto sono vuoti, viene inserito un testo provvisorio, perché il firewall li richiede."
         },
         "sections": {
           "details": {

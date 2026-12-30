@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
+        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
         "data": {
           "mode": "Home Assistant peut",
           "allow_zone": "Autoriser SNMP dans la zone {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel."
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige."
         },
         "sections": {
           "details": {

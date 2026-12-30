@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Co może robić Home Assistant?",
-        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
+        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian."
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga."
         },
         "sections": {
           "details": {

@@ -73,6 +73,15 @@ SNMP_USER_NAME = "homeassistant"
 
 NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
 
+#: What the SNMP agent's record gets where it is empty. SFOS has no agent
+#: without these three (mandatory, up to 100 characters: API documentation
+#: 21.5 and 22.0, "SNMP Agent Configuration"), but they are empty on a factory
+#: firewall, which refuses its own record back: 501, all three under
+#: <InvalidParams> (XGS, SFOS 21.5, #300). Neutral on purpose: what they say
+#: is the owner's business. That a firewall takes these values is not measured.
+AGENT_PLACEHOLDERS = {
+    "Name": "Sophos Firewall", "Location": "Not specified", "ContactPerson": "Not specified",
+}
 #: The new agent answers 5 to 10 s after it was switched on.
 SNMP_ANSWER_WITHIN = 60.0
 SNMP_RETRY_EVERY = 3.0
@@ -496,11 +505,12 @@ class SophosAdminClient(SophosClient):
     async def switch_snmp_agent(
         self, on: bool, before: Callable[[], Awaitable[None]] | None = None
     ) -> None:
-        """Switch the agent, everything else stays as it is. ``before`` runs
-        right before the change is sent.
+        """Switch the agent; ``before`` runs right before the change is sent.
 
-        The record has one instance; Name, Location and ContactPerson are
-        mandatory, so it goes back whole.
+        The record has one instance and goes back whole. Everything else stays
+        as it is, except that mandatory fields that are empty are filled in
+        (AGENT_PLACEHOLDERS). They stay when the agent goes off again: the
+        firewall refuses empty ones.
         """
         async def switched() -> bool:
             return _is_on(self._agent_switch(await self._agent(slot_held=True)).text) is on
@@ -514,6 +524,10 @@ class SophosAdminClient(SophosClient):
             switch = self._agent_switch(record)
             words = ("true", "false") if switch.tag == "EnableAgent" else ("Enable", "Disable")
             switch.text = words[0 if on else 1]
+            for name, placeholder in AGENT_PLACEHOLDERS.items():
+                if not (record.findtext(name) or "").strip():
+                    child = record.find(name)
+                    (ET.SubElement(record, name) if child is None else child).text = placeholder
             body = ET.tostring(record, encoding="unicode")
             if before is not None:
                 await before()

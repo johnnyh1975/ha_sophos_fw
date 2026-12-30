@@ -125,8 +125,9 @@ x-changes:
     on_by_default: false
   - what: >-
       The setup creates an administrator account, its admin profile and an
-      SNMPv3 user, and turns the SNMP agent on. It allows SNMP in Home
-      Assistant's zone if the user ticks that. If it fails or is cancelled, it
+      SNMPv3 user, and turns the SNMP agent on. If the agent's name, location
+      or contact is empty, it fills in a placeholder, which stays. It allows
+      SNMP in Home Assistant's zone if the user ticks that. If it fails or is cancelled, it
       takes these changes back; a repair notice names what it could not. Under Reconfigure the user can have the
       account created, replaced or removed later.
     "on": device

@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "¿Qué puede hacer Home Assistant?",
-        "description": "Este acceso es de un administrador completo. Home Assistant lo usa solo para esta configuración y no lo guarda. Crea su propia cuenta, solo con los permisos necesarios:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`; solo puede iniciar sesión desde la dirección de este Home Assistant\n- Usuario SNMPv3 `{snmp_user}`; el servicio SNMP se activa si está desactivado\n\nHome Assistant genera las contraseñas y las guarda. Si algo falla, elimina lo que ha creado.",
+        "description": "Este acceso es de un administrador completo. Home Assistant lo usa solo para esta configuración y no lo guarda. Crea su propia cuenta, solo con los permisos necesarios:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`; solo puede iniciar sesión desde la dirección de este Home Assistant\n- Usuario SNMPv3 `{snmp_user}`; el servicio SNMP se activa si está desactivado. Si en los ajustes SNMP del firewall el nombre, la ubicación o el contacto están vacíos, se rellenan con un texto provisional, porque el firewall los exige\n\nHome Assistant genera las contraseñas y las guarda. Si algo falla, elimina lo que ha creado.",
         "data": {
           "mode": "Home Assistant puede",
           "allow_zone": "Permitir SNMP en la zona {zone}"
@@ -311,7 +311,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
-          "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está."
+          "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está. Si en los ajustes SNMP del firewall el nombre, la ubicación o el contacto están vacíos, se rellenan con un texto provisional, porque el firewall los exige."
         },
         "sections": {
           "details": {

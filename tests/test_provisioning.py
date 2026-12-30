@@ -11,6 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.sophos_firewall import provisioning, sophos_client
 from custom_components.sophos_firewall.provisioning import (
+    AGENT_PLACEHOLDERS,
     AccountLoginError,
     AddressNotStoredError,
     NameTakenError,
@@ -674,6 +675,45 @@ async def test_undo_names_what_is_left(
     xml_api.reject_removes.clear()
     xml_api.reject_sets.clear()
     assert await provisioner.undo() == []
+
+
+@pytest.mark.parametrize("empty", [
+    ("Name", "Location", "ContactPerson"),  # factory XGS, SFOS 21.5, #300
+    ("Location",),
+])
+async def test_the_agent_of_a_factory_firewall(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    empty: tuple[str, ...],
+) -> None:
+    """Empty mandatory fields are filled in, what is there stays."""
+    before = dict(xml_api.records["SNMPAgentConfiguration"][0])
+    xml_api.records["SNMPAgentConfiguration"][0] |= dict.fromkeys(empty, "")
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_error is None
+    filled = {field: AGENT_PLACEHOLDERS[field] for field in empty}
+    assert xml_api.records["SNMPAgentConfiguration"] == [
+        {**before, **filled, "EnableAgent": "true"}
+    ]
+    # They stay when it is undone: the firewall takes no empty ones.
+    assert await provisioner.undo() == []
+    assert xml_api.records["SNMPAgentConfiguration"] == [
+        {**before, **filled, "EnableAgent": "false"}
+    ]
+
+
+async def test_agent_fields_the_firewall_left_out(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """The same when the record comes without the empty fields."""
+    del xml_api.records["SNMPAgentConfiguration"][0]["ContactPerson"]
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_error is None
+    assert (
+        xml_api.records["SNMPAgentConfiguration"][0]["ContactPerson"]
+        == AGENT_PLACEHOLDERS["ContactPerson"]
+    )
 
 
 async def test_older_firmware(
