@@ -30,7 +30,17 @@ from custom_components.sophos_firewall.netflow_servers import NetflowServer
 from custom_components.sophos_firewall.provisioning import SophosAdminClient
 
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
-from .setup_pages import ALL, HERE, close, login, names, next_page, scope, through_progress
+from .setup_pages import (
+    ALL,
+    HERE,
+    close,
+    first_page,
+    login,
+    names,
+    next_page,
+    scope,
+    through_progress,
+)
 from .test_netflow import PORT, RECEPTION, datagram, send
 from .test_setup_syslog import leftovers, start_reconfigure
 from .test_syslog import port_is_free, state
@@ -726,7 +736,7 @@ async def test_the_port_syslog_has_in_the_entry(hass: HomeAssistant, xml_api: Fa
     })
     await hass.async_block_till_done(wait_background_tasks=True)
     result = await change(hass, entry, PORT + 2000)
-    assert (result["step_id"], result["errors"]) == ("scope_existing", {"base": "port_used_twice"})
+    assert (result["step_id"], result["errors"]) == ("reception", {"base": "port_used_twice"})
     await close(hass, result)
     await hass.config_entries.async_unload(entry.entry_id)
 
@@ -749,7 +759,7 @@ async def test_the_ports_of_the_entry_count_as_well(
         await hass.config_entries.async_unload(entry.entry_id)
     moved = {"syslog_port": PORT + 3000}
     result = await change(hass, entry, PORT + 2000, syslog=True, details=moved)
-    assert (result["step_id"], result["errors"]) == ("scope_existing", {"base": "port_used_twice"})
+    assert (result["step_id"], result["errors"]) == ("reception", {"base": "port_used_twice"})
     # No line arrives here; the next try may not take the port of NetFlow.
     result = await change(hass, entry, syslog=True, netflow=False, details=moved)
     assert result["step_id"] == "syslog_missing"
@@ -761,14 +771,62 @@ async def test_the_ports_of_the_entry_count_as_well(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_netflow_alone_leaves_the_account(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """From the options: only the server moves to the new port."""
+    entry = await own_entry(hass)
+    before, accounts = dict(entry.data), names(xml_api)
+    for port in (PORT + 1000, PORT + 1000):  # the second time it is there already
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+            data={"tick": "netflow"},
+        )
+        result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+        assert result["step_id"] == "reception_only"
+        result = await next_page(hass, result, {"netflow_port": port, "address": HERE})
+        assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "netflow_set_up")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        [*others, ours] = xml_api.netflow
+        assert others == OTHERS
+        assert ours[1:] == (HERE, str(port))
+        assert entry.options["netflow_port"] == port
+        assert entry.data["account"]["netflow_server"].endswith(f"({HERE}:{port})")
+    assert names(xml_api) == accounts
+    assert entry.data["username"] == before["username"]
+    assert entry.data["password"] == before["password"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert not leftovers(hass)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_full_list_is_said_where_netflow_alone_is_set_up(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await own_entry(hass)
+    xml_api.netflow = [(f"C{n}", "192.0.2.50", str(2055 + n)) for n in range(5)]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+        data={"tick": "netflow"},
+    )
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    result = await next_page(hass, result, {"netflow_port": PORT + 1000, "address": HERE})
+    assert (result["step_id"], result["errors"]) == (
+        "reception_only", {"base": "netflow_servers_full"}
+    )
+    await close(hass, result)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_sent_twice(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     """The dialog open in two tabs: both read the list, one goes on."""
     result = await login(hass)
     flow, flow_id = hass.config_entries.flow, result["flow_id"]
+    await flow.async_configure(flow_id, first_page(netflow_scope()))
     xml_api.delay = 0.05
-    first = hass.async_create_task(flow.async_configure(flow_id, netflow_scope()))
+    first = hass.async_create_task(flow.async_configure(flow_id, {"netflow_port": PORT}))
     await asyncio.sleep(0.02)
-    second = hass.async_create_task(flow.async_configure(flow_id, netflow_scope()))
+    second = hass.async_create_task(flow.async_configure(flow_id, {"netflow_port": PORT}))
     assert (await first)["step_id"] == "preview_netflow"
     result = await flow.async_configure(flow_id, {"next_step_id": "write"})
     assert result["type"] is FlowResultType.SHOW_PROGRESS

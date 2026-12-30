@@ -57,7 +57,7 @@ from .const import (
     XML_TAG_SNMP_USER,
     XML_TAG_SYSLOG_SERVER,
 )
-from .provisioning import Survey
+from .provisioning import Outcome, Survey
 from .rights import WriteFunction, own_account
 from .setup_flow import (
     MODE_SWITCH,
@@ -66,6 +66,7 @@ from .setup_flow import (
     AccountSetupFlow,
     SetupWork,
     async_clean_up,
+    made_servers,
     own_port,
     running_clean_ups,
 )
@@ -75,7 +76,8 @@ _LOGGER = logging.getLogger(__name__)
 
 #: The pages that ask for an administrator.
 ADMIN_LOGIN_STEPS = (
-    "admin_login", "reauth_account", "remove_account", "syslog_off", "netflow_off"
+    "admin_login", "reauth_account", "remove_account", "syslog_off", "netflow_off",
+    "server_login",
 )
 
 #: What the options ask *Reconfigure* to choose beforehand, or to switch off.
@@ -93,6 +95,29 @@ def own_server(entry: ConfigEntry, kind: str) -> str | None:
     """
     key = {"syslog": CONF_ACCOUNT_SYSLOG_SERVER, "netflow": CONF_ACCOUNT_NETFLOW_SERVER}.get(kind)
     return None if key is None else (entry.data.get(CONF_ACCOUNT) or {}).get(key)
+
+
+def _receive_from(
+    made: Mapping[str, Any], options: Mapping[str, Any], changed: dict[str, Any]
+) -> None:
+    """Turn the reception of the servers in ``made`` on in ``changed``.
+
+    The sender's address stays: the firewall may send from another one than
+    its host's.
+    """
+    if CONF_ACCOUNT_SYSLOG_SERVER in made:
+        changed.pop(CONF_SYSLOG_TLS, None)  # UDP now: nobody trusts the old key
+        changed.update({
+            k: options[k] for k in (
+                CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT, CONF_SYSLOG_TLS,
+            ) if k in options
+        })
+        changed.setdefault(CONF_SYSLOG_SOURCE, "")
+    if CONF_ACCOUNT_NETFLOW_SERVER in made:
+        changed.update({
+            CONF_NETFLOW_ENABLED: True, CONF_NETFLOW_PORT: options[CONF_NETFLOW_PORT],
+        })
+        changed.setdefault(CONF_NETFLOW_SOURCE, "")
 
 
 class ExistingAccountFlow(AccountSetupFlow):
@@ -159,6 +184,16 @@ class ExistingAccountFlow(AccountSetupFlow):
     ) -> ConfigFlowResult:
         """An administrator, then the pages of the setup."""
         return await self._async_login("admin_login", user_input)
+
+    async def async_step_server_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """From the options: an administrator, then only the syslog or the
+        NetFlow server. The account of the entry has no part in it."""
+        return await self._async_login("server_login", user_input)
+
+    def _only_server(self) -> str | None:
+        return self._tick if self._login_step == "server_login" else None
 
     async def async_step_reauth_account(
         self, user_input: dict[str, Any] | None = None
@@ -271,7 +306,7 @@ class ExistingAccountFlow(AccountSetupFlow):
             functions,
             # Working SNMPv3 stays as it is, unless the account is refused:
             # then the address may have changed, which the SNMP user has too.
-            # Who comes from the options for something else gets no SNMP on top.
+            # Who comes from the options for the switches gets no SNMP on top.
             self._login_step == "reauth_account"
             or self._tick is None and (
                 not options.get(CONF_SNMP_ENABLED, False)
@@ -280,17 +315,15 @@ class ExistingAccountFlow(AccountSetupFlow):
         )
 
     def _preselected_syslog(self) -> tuple[bool, str, int | None]:
-        """The settings of today. Ticked if the options sent the user here for
-        it, or our own server has to be made anew, because the refused account
-        may mean another address."""
+        """The settings of today. Ticked if our own server has to be made anew,
+        because the refused account may mean another address."""
         if (entry := self._existing_entry()) is None:
             return super()._preselected_syslog()
         options = entry.options
         ours = (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SYSLOG_SERVER)
         transport = options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP)
         return (
-            self._tick == TICK_SYSLOG
-            or self._login_step == "reauth_account" and ours is not None
+            self._login_step == "reauth_account" and ours is not None
             and options.get(CONF_SYSLOG_ENABLED, False),
             transport,
             own_port(transport, int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))),
@@ -302,16 +335,11 @@ class ExistingAccountFlow(AccountSetupFlow):
             return super()._preselected_netflow()
         options = entry.options
         return (
-            self._tick == TICK_NETFLOW
-            or self._login_step == "reauth_account"
+            self._login_step == "reauth_account"
             and self._own_account_data().get(CONF_ACCOUNT_NETFLOW_SERVER) is not None
             and options.get(CONF_NETFLOW_ENABLED, False),
             int(options.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)),
         )
-
-    def _details_open(self) -> bool:
-        """The port and the transport are what the user came for."""
-        return self._tick in (TICK_SYSLOG, TICK_NETFLOW) or super()._details_open()
 
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
@@ -336,18 +364,8 @@ class ExistingAccountFlow(AccountSetupFlow):
             # SNMP stays as it is, and with it the user it needs.
             account[CONF_ACCOUNT_SNMP_USER] = old_snmp
             retired = [item for item in retired if item[0] != XML_TAG_SNMP_USER]
-        if CONF_ACCOUNT_SYSLOG_SERVER in account:
-            changed.update({
-                k: options[k] for k in (
-                    CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT,
-                    CONF_SYSLOG_TLS,
-                ) if k in options
-            })
-            # The firewall may send from another address than its host's.
-            changed[CONF_SYSLOG_SOURCE] = entry.options.get(CONF_SYSLOG_SOURCE, "")
-            if CONF_SYSLOG_TLS not in options:  # UDP now: nobody trusts the old key
-                changed.pop(CONF_SYSLOG_TLS, None)
-        else:
+        _receive_from(account, options, changed)
+        if CONF_ACCOUNT_SYSLOG_SERVER not in account:
             # Syslog stays as it is, and with it what the firewall sends with.
             retired = [
                 item for item in retired if item[0] not in (XML_TAG_SYSLOG_SERVER, XML_TAG_CA)
@@ -356,12 +374,7 @@ class ExistingAccountFlow(AccountSetupFlow):
                 k: old[k] for k in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA)
                 if old is not None and k in old
             })
-        if CONF_ACCOUNT_NETFLOW_SERVER in account:
-            changed.update({
-                CONF_NETFLOW_ENABLED: True, CONF_NETFLOW_PORT: options[CONF_NETFLOW_PORT],
-                CONF_NETFLOW_SOURCE: entry.options.get(CONF_NETFLOW_SOURCE, ""),
-            })
-        else:
+        if CONF_ACCOUNT_NETFLOW_SERVER not in account:
             retired = [item for item in retired if item[0] != XML_TAG_NETFLOW]
             if old is not None and CONF_ACCOUNT_NETFLOW_SERVER in old:
                 account[CONF_ACCOUNT_NETFLOW_SERVER] = old[CONF_ACCOUNT_NETFLOW_SERVER]
@@ -371,6 +384,36 @@ class ExistingAccountFlow(AccountSetupFlow):
         stored = {**entry.data, **data, CONF_ACCOUNT: account}
         if CONF_CERTIFICATE_SHA256 not in data:  # verification was turned on
             stored.pop(CONF_CERTIFICATE_SHA256, None)
+        return self._async_replace(entry, stored, changed, retired, work, "account_changed")
+
+    async def _async_store_server(
+        self, kind: str, outcome: Outcome, options: dict[str, Any], work: SetupWork
+    ) -> ConfigFlowResult:
+        """Store the server, then remove the one it replaces. An entry with a
+        login of the user's own gets an account without a name: that is where
+        our objects are remembered (see ``_async_without_foreign_account``)."""
+        entry = self._entry
+        old = entry.data.get(CONF_ACCOUNT) or {
+            CONF_ACCOUNT_NAME: None, CONF_ACCOUNT_PROFILE: None,
+            CONF_ACCOUNT_SNMP_USER: None, CONF_ACCOUNT_FUNCTIONS: [],
+        }
+        made = made_servers(outcome)
+        account = {**old, **made}
+        changed = dict(entry.options)
+        _receive_from(made, options, changed)
+        still = account_objects(account)
+        retired = [item for item in account_objects(old) if item not in still]
+        return self._async_replace(
+            entry, {**entry.data, CONF_ACCOUNT: account}, changed, retired, work,
+            f"{kind}_set_up",
+        )
+
+    @callback
+    def _async_replace(
+        self, entry: ConfigEntry, data: dict[str, Any], options: dict[str, Any],
+        retired: Objects, work: SetupWork, done: str,
+    ) -> ConfigFlowResult:
+        """Store the change, then remove what is not used any more."""
 
         async def replaced() -> None:
             # Noted first: nothing else names them if Home Assistant stops now.
@@ -380,7 +423,7 @@ class ExistingAccountFlow(AccountSetupFlow):
 
         async_clean_up(self.hass, work, replaced())
         return self._async_update_and_finish(
-            entry, done="account_changed", data=stored, options=changed
+            entry, done=done, data=data, options=options
         )
 
     def _kept_snmp_user(self) -> str | None:

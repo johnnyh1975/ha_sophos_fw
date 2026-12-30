@@ -31,6 +31,7 @@ from .setup_pages import (
     close,
     close_during,
     default,
+    first_page,
     login,
     names,
     next_page,
@@ -391,7 +392,9 @@ async def test_closing_during_a_write_waits_for_it(
     before = names(xml_api)
     result = await login(hass)
     xml_api.delay = 0.05
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], scope())
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], first_page(scope())
+    )
     assert result["type"] is FlowResultType.SHOW_PROGRESS
     while ("set", "AdministrationProfile") not in xml_api.requests and xml_api.in_flight < 2:
         await asyncio.sleep(0.01)
@@ -522,7 +525,7 @@ async def test_home_assistant_stops_during_the_setup(
     result = await login(hass)
     xml_api.delay = 0.05
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], scope(way="no_snmp")
+        result["flow_id"], first_page(scope(way="no_snmp"))
     )
     while ("set", "User") not in xml_api.requests:
         await asyncio.sleep(0.01)
