@@ -1170,8 +1170,9 @@ def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
 class Provisioner:
     """Creates what ``plan`` says, in steps a dialog can show one by one.
 
-    Call ``create_account`` (``set_rights`` if the account stays),
-    ``check_account`` and, with SNMP, ``set_up_snmp`` in this order. If one raises, or the user gives up, call ``undo``.
+    Call ``create_account`` and ``check_account``, or ``set_rights`` if the
+    account stays, and, with SNMP, ``set_up_snmp`` in this order. If one raises,
+    or the user gives up, call ``undo``.
     A failure of ``set_up_snmp`` is no exception: the account is good without
     it, the reason is in ``outcome.snmp_error`` and the step can be repeated.
     """
@@ -1262,7 +1263,7 @@ class Provisioner:
         return self._old_profile is not None
 
     async def set_rights(self) -> None:
-        """Change what the account that stays may do."""
+        """Change what the account that stays may do, then try it."""
         async def before(today: ET.Element) -> None:
             self._old_profile = today
             if self._note_rights is not None:
@@ -1270,6 +1271,8 @@ class Provisioner:
 
         await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
         self._rights_stored = True
+        if self.rights_changed:  # else it is as it was, and in use
+            await self.check_account()
 
     async def _restore_rights(self) -> None:
         if self._old_profile is None:
@@ -1288,8 +1291,6 @@ class Provisioner:
 
     async def check_account(self) -> None:
         """Log in with the account and read every type the polls need."""
-        if self.plan.keeps_account and not self.rights_changed:
-            return  # as it was, and in use
         client = self._login(self.plan.account, self.outcome.password)
         for attempt in range(1, LOGIN_ATTEMPTS + 1):
             try:

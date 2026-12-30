@@ -713,9 +713,13 @@ the options only on the simulated one.
   the dialog before it is done, the old rights go back. Home Assistant makes a new
   account instead, and removes the old one, if you tick *Create a new account with
   a new password* or enter another address under *Details*, or if the account or its
-  profile was changed by hand on the firewall. What works already (syslog, NetFlow, SNMP) keeps running; its tick is only for
-  setting it up anew. *Backup now*, for example: choose *View and switch* and tick
-  *Start a backup of the firewall* under *Details*.
+  profile was changed by hand on the firewall. What works already (syslog, NetFlow,
+  SNMP) keeps running; its tick is only for setting it up anew. *Backup now*, for
+  example: choose *View and switch* and tick *Start a backup of the firewall* under
+  *Details*.
+
+  ⚗️ That new and removed rights count at once was measured on SFOS 22.0.3 with a
+  script; the dialog itself has changed them only on the simulated firewall.
 - **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
   Home Assistant added that server, see [Syslog](#syslog).
 - **Remove the integration and its account:** also with an account Home Assistant
