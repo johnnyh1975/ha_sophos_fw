@@ -1317,16 +1317,18 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     def _open_for_a_while(self, chosen: Iterable[str] | None) -> list[str]:
-        """The servers whose switch has a timer running and is about to go:
-        those about to be protected, or with ``None`` every server (Allow
-        changes or the "Port forwards" source turned off)."""
+        """The servers whose switch has a timer that still has to close them,
+        and is about to go: those about to be protected, or with ``None``
+        every server (Allow changes or the "Port forwards" source turned off).
+        A server closed already, e.g. on the firewall, doesn't count: its
+        timer has nothing left to do (#287 review, follow-up)."""
         stored = set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
         runtime = getattr(self.config_entry, "runtime_data", None)
         switches = runtime.port_forwards if runtime is not None else {}
         names = set(switches) if chosen is None else set(chosen) - stored
         return sorted(
             name for name in names
-            if (switch := switches.get(name)) is not None and switch.timed is not None
+            if (switch := switches.get(name)) is not None and switch.end_owed
         )
 
     def _forwarded_servers(self) -> list[str]:

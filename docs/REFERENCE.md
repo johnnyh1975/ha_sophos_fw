@@ -193,6 +193,10 @@ under the firewall.
 - **What counts:** a rule with a translated destination is a forward, or a
   loopback rule if the source is translated too. Source-NAT rules and rules
   linked to a firewall rule (source NAT only) expose nothing.
+- **Unknown:** if the firewall sends no status for a rule, or one the
+  integration doesn't know, and no other rule keeps the forward open, it shows
+  `unknown` instead of closed. *Open* is then `unknown` too; its attribute
+  `open` still lists the forwards known to be open.
 - **Open:** the number of server–service pairs open now, the list in the
   attribute `open`.
 - **One switch per server** (with *Allow changes*, e.g. `Ports NPM`), all its
@@ -227,8 +231,10 @@ under the firewall.
     `closed_by_home_assistant`, `until`.
 - **Open for a while:** the select per server opens for 30 minutes, 1, 4 or
   24 hours, and the [`set_port_forward`](#actions) action for any time up to
-  7 days. When the time is up, the switch closes the server again, unless it
-  was closed in between. The *Closes at* sensor shows when, next to the
+  7 days. When the time is up, the switch closes the server again. A poll
+  that shows the server closed already, for example on the firewall, ends
+  the timer: if somebody opens the server again later, the old timer doesn't
+  close it. The *Closes at* sensor shows when, next to the
   switch on a dashboard; it is empty while the server is closed. A tap on
   the switch ends the timer.
   - **Home Assistant does the closing, not the firewall.** While Home
@@ -350,10 +356,13 @@ It returns nothing. A server with a switch is changed through the switch, so
 its timer and the rules Home Assistant closed stay one. A server on the
 *Protected port forwards* list has no switch: only a call with
 `protected: true` changes it, always all its forward and loopback rules, and
-never for a while. While a server's timer runs, it can't be ticked as
-protected, and neither *Allow changes* nor the *Port forwards* source can be
-turned off: its switch, and with it the timer, would go, and it would stay
-open.
+never for a while. While a server's timer runs and the server isn't closed
+yet, it can't be ticked as protected, and neither *Allow changes* nor the
+*Port forwards* source can be turned off: its switch, and with it the timer,
+would go, and it would stay open. A server closed already, for example on
+the firewall, doesn't hold these back. After an opening that failed or got
+no answer, the server counts as open until its timer has closed it, even if
+its switch shows off.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
@@ -449,7 +458,9 @@ repair notices.
 store an end time on the switch (attribute `until`, kept across restarts and
 reloads in Home Assistant's restore state). At that time the switch writes
 the opposite state, as a normal write without a user (the logbook shows no
-person). It writes nothing if the switch already shows that state, and a tap
+person). A poll that shows that state already, for example changed on the
+firewall, ends the timer at once, so a change back on the firewall
+afterwards stays, also after a restart or after *Allow changes* was off. A tap
 on the switch or a new timed change replaces the timer. A failed tap brings
 back the timer of the last confirmed change, if it had one. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
