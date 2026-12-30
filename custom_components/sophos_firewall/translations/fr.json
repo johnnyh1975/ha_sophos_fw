@@ -164,17 +164,25 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "Comment syslog arrive",
+        "description": "Le port est demandé à la page suivante.",
+        "data": {
+          "syslog_transport": "Syslog : transport"
+        },
+        "data_description": {
+          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes."
+        }
+      },
       "reception": {
-        "title": "Comment syslog et NetFlow arrivent",
+        "title": "Ports de Home Assistant",
         "description": "Le pare-feu envoie vers ces ports de Home Assistant. Ce qui est ajouté sur le pare-feu est affiché avant d'être écrit.",
         "data": {
-          "syslog_transport": "Syslog : transport",
           "syslog_port": "Syslog : port",
           "netflow_port": "NetFlow : port"
         },
         "data_description": {
-          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "syslog_port": "Les ports habituels sont 5140 pour UDP et 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
           "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
         }
       },
@@ -183,14 +191,12 @@
         "description": "Seul ce serveur est configuré ; rien d'autre ne change. Ce qui est ajouté sur le pare-feu est affiché avant d'être écrit.",
         "data": {
           "address": "Adresse IPv4 de ce Home Assistant",
-          "syslog_transport": "Syslog : transport",
           "syslog_port": "Syslog : port",
           "netflow_port": "NetFlow : port"
         },
         "data_description": {
           "address": "Le pare-feu envoie à cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
-          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes.",
-          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "syslog_port": "Les ports habituels sont 5140 pour UDP et 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
           "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
         }
       },
@@ -1764,8 +1770,8 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (chiffré)"
+        "udp": "UDP (habituel : port 5140)",
+        "tls": "TLS, chiffré (habituel : port 6514)"
       }
     },
     "setup_next_syslog": {

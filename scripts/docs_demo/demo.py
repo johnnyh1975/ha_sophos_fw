@@ -175,8 +175,11 @@ def shots(demo: Path, chrome: str) -> None:
             await dialog(page, "setup_scope")
             # Over TLS, the longer way: a certificate, its import, a connection.
             await next_step(page)
-            await page.get_by_text("How syslog and NetFlow arrive").wait_for(timeout=30000)
-            await page.get_by_text("TLS (encrypted)").click()
+            await page.get_by_text("How syslog arrives").wait_for(timeout=30000)
+            await page.get_by_text("TLS, encrypted").click()
+            await dialog(page, "setup_transport")
+            await next_step(page)
+            await page.get_by_text("Ports of Home Assistant", exact=True).wait_for(timeout=30000)
             await dialog(page, "setup_reception")
             await next_step(page)
             # What will be added, a page for each. "Continue" leads to the next.
@@ -212,6 +215,8 @@ def shots(demo: Path, chrome: str) -> None:
             await page.get_by_role("textbox", name="Username").fill("admin", timeout=60000)
             await page.get_by_role("textbox", name="Password").fill("secret")
             await next_step(page)
+            await page.get_by_text("How syslog arrives").wait_for(timeout=60000)
+            await next_step(page)
             await page.get_by_text("Where the firewall sends").wait_for(timeout=60000)
             await dialog(page, "options_syslog_firewall")
             await next_step(page)
@@ -244,6 +249,7 @@ def shots(demo: Path, chrome: str) -> None:
 IMAGES: dict[str, tuple[str, int]] = {
     "setup_certificate": ("setup-certificate.png", 900),
     "setup_scope": ("setup-scope.png", 900),
+    "setup_transport": ("setup-transport.png", 900),
     "setup_reception": ("setup-reception.png", 900),
     "setup_preview": ("setup-preview.png", 900),
     "setup_done": ("setup-done.png", 900),

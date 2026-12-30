@@ -163,12 +163,14 @@ what it will create:
   administrator you entered. The last one stores its password and is not
   recommended.
 
-With syslog or NetFlow ticked, the next page asks for UDP or TLS and for the
-ports. An empty syslog port means 5140 for UDP and 6514 for TLS. Then a page for
-each shows exactly what Home Assistant will add on the firewall. Nothing is
+With syslog ticked, the next page asks for UDP or TLS. The page after has the
+ports, with the usual ones filled in: 5140 for syslog over UDP, 6514 over TLS and
+2055 for NetFlow. Then a page for each shows exactly what Home Assistant will add on the firewall. Nothing is
 written before you confirm it.
 
-<img src="images/setup-reception.png" alt="How syslog and NetFlow arrive: UDP or TLS, the syslog port and the NetFlow port" width="450">
+<img src="images/setup-transport.png" alt="How syslog arrives: UDP or TLS" width="450">
+
+<img src="images/setup-reception.png" alt="Ports of Home Assistant: the syslog port and the NetFlow port, both filled in" width="450">
 
 <img src="images/setup-preview.png" alt="Preview: the NetFlow server to add, its address and port, and the servers that stay" width="450">
 
@@ -595,7 +597,7 @@ replaces the one Home Assistant made before. Home Assistant's account stays as
 it is, also one you made yourself. Log types you ticked yourself on the replaced
 server are gone then.
 
-<img src="images/options-syslog-firewall.png" alt="Where the firewall sends: UDP or TLS, the port and Home Assistant's address" width="450">
+<img src="images/options-syslog-firewall.png" alt="Where the firewall sends: the port and Home Assistant's address" width="450">
 
 **A message on your phone:** the blueprint
 [Message about failed admin sign-ins](../blueprints/automation/sophos_firewall/failed_admin_login_notify.yaml)

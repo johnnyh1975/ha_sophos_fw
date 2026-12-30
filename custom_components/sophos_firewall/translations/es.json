@@ -164,17 +164,25 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "Cómo llega syslog",
+        "description": "El puerto se pide en la página siguiente.",
+        "data": {
+          "syslog_transport": "Syslog: transporte"
+        },
+        "data_description": {
+          "syslog_transport": "UDP no va cifrado. TLS va cifrado; Home Assistant crea un certificado e importa su autoridad en el firewall. Tras reiniciar Home Assistant, con TLS se pierden las líneas de hasta 45 minutos."
+        }
+      },
       "reception": {
-        "title": "Cómo llegan syslog y NetFlow",
+        "title": "Puertos de Home Assistant",
         "description": "El firewall envía a estos puertos de Home Assistant. Lo que se añade en el firewall se muestra antes de escribirlo.",
         "data": {
-          "syslog_transport": "Syslog: transporte",
           "syslog_port": "Syslog: puerto",
           "netflow_port": "NetFlow: puerto"
         },
         "data_description": {
-          "syslog_transport": "UDP no va cifrado. TLS va cifrado; Home Assistant crea un certificado e importa su autoridad en el firewall. Tras reiniciar Home Assistant, con TLS se pierden las líneas de hasta 45 minutos.",
-          "syslog_port": "Vacío: 5140 para UDP, 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales.",
+          "syslog_port": "Lo habitual es 5140 para UDP y 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales.",
           "netflow_port": "2055 es el puerto habitual de NetFlow. Debe ser distinto del puerto de syslog."
         }
       },
@@ -183,14 +191,12 @@
         "description": "Solo se configura este servidor; nada más cambia. Lo que se añade en el firewall se muestra antes de escribirlo.",
         "data": {
           "address": "Dirección IPv4 de este Home Assistant",
-          "syslog_transport": "Syslog: transporte",
           "syslog_port": "Syslog: puerto",
           "netflow_port": "NetFlow: puerto"
         },
         "data_description": {
           "address": "El firewall envía a esta dirección. En un contenedor o detrás de otro router, introduce la que ve el firewall.",
-          "syslog_transport": "UDP no va cifrado. TLS va cifrado; Home Assistant crea un certificado e importa su autoridad en el firewall. Tras reiniciar Home Assistant, con TLS se pierden las líneas de hasta 45 minutos.",
-          "syslog_port": "Vacío: 5140 para UDP, 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales.",
+          "syslog_port": "Lo habitual es 5140 para UDP y 6514 para TLS. Los puertos por debajo de 1024 pueden requerir permisos especiales.",
           "netflow_port": "2055 es el puerto habitual de NetFlow. Debe ser distinto del puerto de syslog."
         }
       },
@@ -1764,8 +1770,8 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (cifrado)"
+        "udp": "UDP (habitual: puerto 5140)",
+        "tls": "TLS, cifrado (habitual: puerto 6514)"
       }
     },
     "setup_next_syslog": {
