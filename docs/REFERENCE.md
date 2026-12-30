@@ -43,7 +43,7 @@ created when the firewall delivers data.
 | DHCP | XML | Status of each DHCP server with its static leases |
 | Web filter | XML | Default action (Allow/Deny) |
 | Firewall rules | XML | Active/inactive state of each rule, switchable with *Allow changes* |
-| Backup | XML | Backup frequency; with *Allow changes*, a button that starts a backup |
+| Backup | XML | Backup frequency; with *Allow changes*, a button that starts a backup ⚗️ |
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
@@ -145,7 +145,7 @@ entities; existing ones keep their state. **Diagnostic** or
 | `switch.myfirewall_switch_fwrule_<rule>` | Rule … | on, Configuration | only with *Allow changes* |
 | `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with *Allow changes*; on = Allow |
 | `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
-| `button.myfirewall_backup_now` | Backup now | on, Configuration | only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
+| `button.myfirewall_backup_now` | Backup now | on, Configuration | ⚗️ only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.ports_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Ports" device; see [port forwards](#port-forwards). Installs from before 1.6.0 keep `port_forwards_…` |
 | `sensor.ports_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
@@ -802,7 +802,7 @@ availability, traffic, hardware).
 | `WirelessNetworkStatus` | — | enable/disable | Wireless network switches ⚗️ |
 | `VPNIPSecConnection` | — | activate/deactivate | IPsec switches ⚗️ |
 | `BackupRestore` | yes | — | Backup frequency |
-| `BackupRestore_Now` | — | start | *Backup now* |
+| `BackupRestore_Now` | — | start | *Backup now* ⚗️ |
 | `AdminSettings` | yes | — | Hostname for the device name |
 
 Writes need *Allow changes*.
