@@ -11,7 +11,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -253,6 +254,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         # True while the writer holds the request slot: its write may be sent.
         self._sending = False
         self._removed = False
+        # The last target the firewall confirmed in this run: after a later
+        # write fails, that is its state, not the poll from before the run.
+        self._confirmed: bool | None = None
 
     @property
     def _client(self) -> SophosClient:
@@ -313,16 +317,30 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         # Read once, before the await: another call could set it meanwhile.
         context = self._context
         await async_require_admin(self.hass, context, self.coordinator.config_entry)
+        await self._await_write(on, self._enqueue(on, context))
+
+    @callback
+    def _enqueue(self, on: bool, context: Context | None) -> asyncio.Future[None]:
+        """Queue a write of ``on``; the future gets the write's result."""
         done: asyncio.Future[None] = self.hass.loop.create_future()
         self._waiters.append((on, done))
         self._callers[done] = context
         self._optimistic = on
         self._written_at = None
+        self._start_writer()
+        self.async_write_ha_state()
+        return done
+
+    @callback
+    def _start_writer(self) -> None:
+        """Start the switch's own writer, unless it runs already."""
         if not self._pending:
             self._writer = self.hass.async_create_background_task(
                 self._write_queued(), f"sophos_firewall write {self.entity_id}"
             )
-        self.async_write_ha_state()
+
+    async def _await_write(self, on: bool, done: asyncio.Future[None]) -> None:
+        """Wait for the write that serves ``done``; a failure in the user's words."""
         try:
             await done
         except SophosError as exc:
@@ -349,52 +367,46 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 translation_placeholders=placeholders,
             ) from exc
 
-    async def _write_queued(self) -> None:
-        """Write until no request is left, one write per batch of waiters."""
-        batch: list[tuple[bool, asyncio.Future[None]]] = []
-        # The last target the firewall confirmed in this run: after a later
-        # write fails, that is its state, not the poll from before the run.
-        confirmed: bool | None = None
-        try:
-            while self._waiters:
-                async with self._client.request_slot():
-                    self._sending = True
-                    # Everything requested until now is served by this write.
-                    batch, self._waiters = self._waiters, []
-                    try:
-                        written = await self._write(batch[-1][0])
-                    except Exception as exc:  # noqa: BLE001 -- every caller gets it
-                        _settle(batch, exc)
-                        if not self._waiters:
-                            # Flip back: to the confirmed write of this run,
-                            # held until the re-read; else to the poll's state.
-                            self._optimistic = confirmed
-                            self._written_at = (
-                                time.monotonic() if confirmed is not None else None
-                            )
-                    else:
-                        confirmed = batch[-1][0]
-                        if written:
-                            self._fire_change(confirmed, self._callers.get(batch[-1][1]))
-                        _settle(batch, None)
-                        if not self._waiters:
-                            self._written_at = time.monotonic()
-                    for _, done in batch:
-                        self._callers.pop(done, None)
-                    batch = []
-                    self._sending = False
-        except asyncio.CancelledError:
-            # Unloaded while waiting for the slot (nothing was sent), or Home
-            # Assistant stops: no caller may wait forever.
-            for _, done in (*batch, *self._waiters):
-                done.cancel()
-            self._waiters = []
-            self._callers.clear()
-            self._writer = None
-            raise
-        finally:
-            self._sending = False
-        self._writer = None
+    # A writer runs batches: everything requested until it holds the request
+    # slot is one batch, written once. These are its steps for this switch;
+    # the shared writer of the "Internet access" switches uses them too (#268).
+
+    def _take_batch(self) -> list[tuple[bool, asyncio.Future[None]]]:
+        """Everything requested until now; called with the request slot held."""
+        batch, self._waiters = self._waiters, []
+        self._sending = True
+        return batch
+
+    @callback
+    def _batch_failed(self, batch: list[tuple[bool, asyncio.Future[None]]], exc: Exception) -> None:
+        _settle(batch, exc)
+        if not self._waiters:
+            # Flip back: to the confirmed write of this run, held until the
+            # re-read; else to the poll's state.
+            self._optimistic = self._confirmed
+            self._written_at = time.monotonic() if self._confirmed is not None else None
+        self._batch_done(batch)
+
+    @callback
+    def _batch_written(self, batch: list[tuple[bool, asyncio.Future[None]]], written: bool) -> None:
+        self._confirmed = batch[-1][0]
+        if written:
+            self._fire_change(self._confirmed, self._callers.get(batch[-1][1]))
+        _settle(batch, None)
+        if not self._waiters:
+            self._written_at = time.monotonic()
+        self._batch_done(batch)
+
+    @callback
+    def _batch_done(self, batch: list[tuple[bool, asyncio.Future[None]]]) -> None:
+        for _, done in batch:
+            self._callers.pop(done, None)
+        self._sending = False
+
+    @callback
+    def _run_finished(self) -> None:
+        """No request is left: report back."""
+        self._confirmed = None
         if self._removed:
             # Unloaded while writing: the write ran to its end and its callers
             # have the result. The reloaded entry reads the firewall itself.
@@ -402,6 +414,40 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
         self.async_write_ha_state()
         # Reported back now; the re-read follows in the background (#40).
         self.coordinator.async_schedule_refresh_endpoints(self._endpoint or "")
+
+    @callback
+    def _drop_waiting(self, batch: Sequence[tuple[bool, asyncio.Future[None]]] = ()) -> None:
+        """Cancel requests not sent: no caller may wait forever."""
+        for _, done in (*batch, *self._waiters):
+            done.cancel()
+            self._callers.pop(done, None)
+        self._waiters = []
+
+    async def _write_queued(self) -> None:
+        """Write until no request is left, one write per batch of waiters."""
+        batch: list[tuple[bool, asyncio.Future[None]]] = []
+        try:
+            while self._waiters:
+                async with self._client.request_slot():
+                    batch = self._take_batch()
+                    try:
+                        written = await self._write(batch[-1][0])
+                    except Exception as exc:  # noqa: BLE001 -- every caller gets it
+                        self._batch_failed(batch, exc)
+                    else:
+                        self._batch_written(batch, written)
+                    batch = []
+        except asyncio.CancelledError:
+            # Unloaded while waiting for the slot (nothing was sent), or Home
+            # Assistant stops.
+            self._drop_waiting(batch)
+            self._confirmed = None
+            self._writer = None
+            raise
+        finally:
+            self._sending = False
+        self._writer = None
+        self._run_finished()
 
     @callback
     def _fire_change(self, on: bool, context: Context | None) -> None:
@@ -418,10 +464,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 # A write already sent is never called back: it runs to its
                 # end, read-back included, on a session that stays open until
                 # then (#143). Taps still waiting are dropped: not yet sent.
-                for _, done in self._waiters:
-                    done.cancel()
-                    self._callers.pop(done, None)
-                self._waiters = []
+                self._drop_waiting()
             else:
                 self._writer.cancel()
         await super().async_will_remove_from_hass()
@@ -706,6 +749,12 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         if context is not None:
             self.async_set_context(context)
         await async_require_admin(self.hass, self._context, self.coordinator.config_entry)
+        await self._begin_change(allowed, duration)
+
+    @callback
+    def _begin_change(self, allowed: bool, duration: timedelta | None) -> Awaitable[None]:
+        """Start a change at once, without a pause: the caller has checked
+        the rights already. Returns what waits for its write."""
         self._generation += 1
         generation = self._generation
         mine: TimedAccess | None = None
@@ -715,8 +764,14 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
                 until=dt_util.utcnow() + duration, duration=duration, revert_to=not allowed,
             )
             self._start_timer(mine)
+        done = self._enqueue(allowed, self._context)
+        return self._finish_change(allowed, done, generation, mine)
+
+    async def _finish_change(
+        self, allowed: bool, done: asyncio.Future[None], generation: int, mine: TimedAccess | None
+    ) -> None:
         try:
-            await self._set(allowed)
+            await self._await_write(allowed, done)
         except HomeAssistantError as err:
             if self._generation == generation:
                 if mine is not None and self._may_have_changed(err):
@@ -884,8 +939,34 @@ class SophosInternetAccessSwitch(_TimedSwitch):
     def _client(self) -> SophosClient:
         return self.coordinator.client
 
-    async def _write(self, on: bool) -> bool:
-        return await self._client.set_internet_access(self._rule, self._name, on, slot_held=True)
+    @property
+    def access_writer(self) -> InternetAccessWriter:
+        """The writer this switch shares with the others of its rule (#268)."""
+        writers: dict[str, InternetAccessWriter] = (
+            self.coordinator.config_entry.runtime_data.access_writers
+        )
+        if (writer := writers.get(self._rule)) is None:
+            writer = writers[self._rule] = InternetAccessWriter(
+                self.hass, self._client, self._rule
+            )
+        return writer
+
+    @property
+    def _pending(self) -> bool:
+        return self._sending or bool(self._waiters)
+
+    @callback
+    def _start_writer(self) -> None:
+        self.access_writer.add(self)
+
+    async def async_will_remove_from_hass(self) -> None:
+        # Only this switch's waiting change goes; the shared write and the
+        # other children's changes stay (#268 review, point 3). A change
+        # already sent runs to its end (#143).
+        self._removed = True
+        self._drop_waiting()
+        self.access_writer.discard(self)
+        await super().async_will_remove_from_hass()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -917,6 +998,113 @@ class SophosInternetAccessSwitch(_TimedSwitch):
         ``context`` is the caller's: the admin check and the logbook use it.
         """
         await self._change(allowed, duration, context)
+
+    @callback
+    def async_begin_access(
+        self, allowed: bool, duration: timedelta | None, context: Context | None
+    ) -> Awaitable[None]:
+        """``async_set_access`` for a caller that checked the rights and
+        starts several children at once: their changes are queued before
+        the shared writer runs (``InternetAccessWriter.held``), so they meet
+        in one write (#268 review, point 1)."""
+        if context is not None:
+            self.async_set_context(context)
+        return self._begin_change(allowed, duration)
+
+
+class InternetAccessWriter:
+    """One writer per block rule for the "Internet access" switches (#268).
+
+    Every child is a source of the same rule, so each change rewrites the
+    same record. Instead of one write per child, one after another, the
+    writer takes everything waiting once it holds the request slot: the
+    last target of each child, all in one ``set_internet_access_of``. Each
+    switch keeps its own part (#94): it shows the target at once, marked
+    pending, gets its own result and logbook entry, and flips back on
+    failure. A change on a free slot goes out at once, without waiting for
+    others (#268 review, point 2); only what waits for the slot is joined.
+    """
+
+    def __init__(self, hass: HomeAssistant, client: SophosClient, rule: str) -> None:
+        self._hass = hass
+        self._client = client
+        self._rule = rule
+        # Switches with a change waiting, in the order they asked.
+        self._queue: list[SophosInternetAccessSwitch] = []
+        self._task: asyncio.Task[None] | None = None
+        self._held = 0
+
+    @callback
+    def add(self, switch: SophosInternetAccessSwitch) -> None:
+        if switch not in self._queue:
+            self._queue.append(switch)
+        self._start()
+
+    @callback
+    def discard(self, switch: SophosInternetAccessSwitch) -> None:
+        """A switch goes away: its waiting change is dropped, nothing else."""
+        if switch in self._queue:
+            self._queue.remove(switch)
+
+    @contextmanager
+    def held(self) -> Iterator[None]:
+        """Start no write until the block ends: changes queued meanwhile
+        go out together."""
+        self._held += 1
+        try:
+            yield
+        finally:
+            self._held -= 1
+            self._start()
+
+    @callback
+    def _start(self) -> None:
+        if self._held or not self._queue or (self._task is not None and not self._task.done()):
+            return
+        self._task = self._hass.async_create_background_task(
+            self._write_queued(), f"sophos_firewall write {self._rule}"
+        )
+
+    async def _write_queued(self) -> None:
+        batches: dict[SophosInternetAccessSwitch, list[tuple[bool, asyncio.Future[None]]]] = {}
+        try:
+            while self._queue:
+                async with self._client.request_slot():
+                    switches, self._queue = self._queue, []
+                    # A switch is queued only with a change waiting, and
+                    # leaves the queue when it goes away (``discard``).
+                    batches = {switch: switch._take_batch() for switch in switches}
+                    targets = {switch._name: batch[-1][0] for switch, batch in batches.items()}
+                    try:
+                        changed = await self._client.set_internet_access_of(
+                            self._rule, targets, slot_held=True
+                        )
+                    except Exception as exc:  # noqa: BLE001 -- every caller gets it
+                        partial = exc.partial if isinstance(exc, SophosError) else None
+                        for switch, batch in batches.items():
+                            if partial is not None and switch._name in partial.changed:
+                                # The read-back showed this child at its target.
+                                switch._batch_written(batch, True)
+                            else:
+                                switch._batch_failed(batch, exc)
+                    else:
+                        for switch, batch in batches.items():
+                            switch._batch_written(batch, switch._name in changed)
+                    for switch in batches:
+                        if not switch._waiters:
+                            switch._run_finished()
+                    batches = {}
+        except asyncio.CancelledError:
+            # Home Assistant stops: no caller may wait forever.
+            for switch, batch in batches.items():
+                switch._drop_waiting(batch)
+            for switch in self._queue:
+                switch._drop_waiting()
+            self._queue = []
+            raise
+        finally:
+            for switch in batches:
+                switch._sending = False
 
 
 class SophosPortForwardSwitch(_TimedSwitch):

@@ -1084,6 +1084,9 @@
     "no_internet_access_target": {
       "message": "Choose at least one Internet access switch."
     },
+    "internet_access_failed": {
+      "message": "None of them was changed: {names}. {error}"
+    },
     "internet_access_partly": {
       "message": "Changed: {done}. The others were not: {error}"
     },

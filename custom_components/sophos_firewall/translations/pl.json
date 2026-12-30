@@ -1084,6 +1084,9 @@
     "no_internet_access_target": {
       "message": "Wybierz co najmniej jeden przełącznik Dostęp do internetu."
     },
+    "internet_access_failed": {
+      "message": "Nie zmieniono żadnego: {names}. {error}"
+    },
     "internet_access_partly": {
       "message": "Zmieniono: {done}. Pozostałych nie: {error}"
     },

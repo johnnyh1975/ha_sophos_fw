@@ -1084,6 +1084,9 @@
     "no_internet_access_target": {
       "message": "Wähle mindestens einen Schalter Internetzugang."
     },
+    "internet_access_failed": {
+      "message": "Keines davon wurde geändert: {names}. {error}"
+    },
     "internet_access_partly": {
       "message": "Geändert: {done}. Die anderen nicht: {error}"
     },

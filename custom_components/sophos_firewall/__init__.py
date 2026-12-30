@@ -92,7 +92,11 @@ from .setup_journal import (
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
 
 if TYPE_CHECKING:
-    from .switch import SophosInternetAccessSwitch, SophosPortForwardSwitch
+    from .switch import (
+        InternetAccessWriter,
+        SophosInternetAccessSwitch,
+        SophosPortForwardSwitch,
+    )
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,6 +121,8 @@ class SophosRuntimeData:
     #: port-forward switches by server, for their select, the "Closes at"
     #: sensor and the set_port_forward action (#67)
     port_forwards: dict[str, SophosPortForwardSwitch] = field(default_factory=dict)
+    #: the writer the "Internet access" switches share, by block rule (#268)
+    access_writers: dict[str, InternetAccessWriter] = field(default_factory=dict)
 
 
 type SophosConfigEntry = ConfigEntry[SophosRuntimeData]
