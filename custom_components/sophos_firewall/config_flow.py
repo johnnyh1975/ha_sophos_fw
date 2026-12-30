@@ -1357,9 +1357,9 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     def _open_for_a_while(self, chosen: Iterable[str] | None) -> list[str]:
-        """The servers whose switch has a timer running and is about to go:
-        those about to be protected, or with ``None`` every server (Allow
-        changes or the "Port forwards" source turned off)."""
+        """The servers whose switch has a timer that still has to close them,
+        and is about to go: those about to be protected, or with ``None``
+        every server (Allow changes or the "Port forwards" source turned off)."""
         timed = timed_forwards(self.config_entry)
         if chosen is None:
             return timed

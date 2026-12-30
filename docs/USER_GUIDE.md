@@ -499,8 +499,9 @@ changes*](#allow-changes).
   duration from 1 minute to 7 days. The switch shows the end time in its
   attribute `until` and keeps it across a restart; if the time ran out while
   Home Assistant was down, the change is undone right after the start. A tap
-  on the switch cancels the timer, and nothing is undone if the state was
-  changed in between. If the firewall refuses the change at the end time, it
+  on the switch cancels the timer. Once a poll shows the state already
+  changed back, for example on the firewall, the timer ends, and a later
+  change on the firewall stays. If the firewall refuses the change at the end time, it
   is tried again after each successful poll.
 - **What a blocked device shows** is often not "no connection". The firewall
   may answer HTTPS itself: apps then report a certificate error, and a
