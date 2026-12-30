@@ -160,6 +160,34 @@ async def test_state_already_reached_when_the_time_is_up(
     assert hass.states.get(KIDS).attributes["until"] is None
 
 
+async def test_allowed_and_blocked_again_on_the_firewall_during_the_pause(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """The poll that sees the end state ends the pause; the blocking on the
+    firewall afterwards is someone's own, and the old timer doesn't lift it
+    (#299 review)."""
+    _add_rule(xml_api)
+    await setup_entry(hass, _entry())
+    await _press(hass)
+    entry = hass.config_entries.async_get_entry(ENTRY_ID)
+    assert entry is not None
+    rule = next(r for r in xml_api.records["FirewallRule"] if r["Name"] == RULE)
+    blocked = rule["NetworkPolicy"].pop("SourceNetworks")
+    await _later(hass, freezer, 0.1)  # past the re-read after the write
+    entry.runtime_data.xml.invalidate("firewall_rules")
+    await entry.runtime_data.xml.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(KIDS).state == STATE_ON
+    assert hass.states.get(KIDS).attributes["until"] is None
+    rule["NetworkPolicy"]["SourceNetworks"] = blocked
+    entry.runtime_data.xml.invalidate("firewall_rules")
+    await entry.runtime_data.xml.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(KIDS).state == STATE_OFF
+    await _later(hass, freezer, 61)
+    assert _sources(xml_api) == ["Kids Devices"]
+
+
 async def test_a_refused_pause_keeps_no_timer(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
