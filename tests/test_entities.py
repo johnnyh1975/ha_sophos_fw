@@ -899,6 +899,15 @@ async def test_dhcp_server_without_status(hass: HomeAssistant, xml_api: FakeSoph
     assert _attrs(hass, entity_id)["lease_count"] == 2
 
 
+async def test_dhcp_server_with_a_status_we_do_not_know(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    xml_api.records["DHCPServer"][0]["Status"] = "2"  # invented
+    await setup_entry(hass, make_entry(snmp_enabled=False))
+    assert _state(hass, f"sensor.{P}_dhcp_leases_main_dhcp") == "unknown"
+    assert _state(hass, f"sensor.{P}_dhcp_leases_guest_dhcp") == "off"
+
+
 async def test_web_filter_without_policies_or_default_action(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

@@ -607,8 +607,9 @@ class SophosIpsecSwitch(_SophosWriteSwitch[SophosSnmpCoordinator]):
 class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
     """A switch whose change can be timed (R19, #192; port forwards #67).
 
-    When the time is up the switch writes the opposite back, unless the
-    state was changed in between. The end time survives a restart (restore
+    When the time is up the switch writes the opposite back. A poll that
+    shows that state reached already ends the timer then (#299 review).
+    The end time survives a restart (restore
     data); a tap on the switch cancels it.
     """
 
@@ -637,6 +638,17 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
     def timed(self) -> TimedAccess | None:
         """The running timed change, if any (R19)."""
         return self._timed
+
+    @property
+    def end_owed(self) -> bool:
+        """Whether the running timer still has something to undo: the switch
+        doesn't show the state it reverts to (an unknown state may be either),
+        or the timer was kept after a write that may have changed the
+        firewall whatever the last poll said. A timer whose end state was
+        reached elsewhere, e.g. closed on the firewall, owes nothing
+        (#287 review, follow-up)."""
+        timed = self._timed
+        return timed is not None and (timed is self._unsure or self.is_on != timed.revert_to)
 
     def _extra_restore(self) -> dict[str, Any]:
         """More restore data of a subclass, next to the timer's."""
@@ -805,6 +817,20 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
     def _handle_coordinator_update(self) -> None:
         super()._handle_coordinator_update()
         timed = self._timed
+        if (
+            timed is not None and timed is self._settled and not self._reverting
+            and not self._pending and self._optimistic is None
+            and self.coordinator.last_update_success and not self.end_owed
+        ):
+            # The poll shows the end state reached elsewhere, e.g. closed on
+            # the firewall: the timer is done now, not when its time is up.
+            # Kept, it would stay in the restore data and could close a server
+            # opened again on purpose later (#299 review). Only a confirmed
+            # timer (``_settled``): one whose write is still on its way must
+            # not end on a poll from before it.
+            self._stop_timer()
+            self._settle_end(timed)
+            return
         if (
             timed is not None and self._unsub_timer is None and not self._reverting
             and self.coordinator.last_update_success

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Answers of a second real firewall: API 2200.1 (the exact SFOS version was not
+  recorded), read on 2026-12-29 with one <Get> per type and put into one
+  <Response> here. Only what answers_sfos_22_0_3.xml lacks: a stopped DHCP
+  server, a port forward with its loopback rule, a MAC host and a MAC list.
+
+  Sanitised before it was saved: only values of a fixed list (Enable, LAN,
+  1440 ...) are the firewall's own. Names, addresses and every other text are
+  placeholders. For this file ports, networks and names were replaced once
+  more, so they say nothing about the network.
+-->
+<Response APIVersion="2200.1">
+  <Login>
+    <status>Authentication Successful</status>
+  </Login>
+  <DHCPServer transactionid="">
+    <Name>DHCP_1</Name>
+    <Status>0</Status>
+    <Interface>PortA.10</Interface>
+    <IPLease>
+      <IP>192.0.2.10-192.0.2.20</IP>
+    </IPLease>
+    <ConflictDetection>Disable</ConflictDetection>
+    <LeaseForRelay>Disable</LeaseForRelay>
+    <SubnetMask>255.255.255.0</SubnetMask>
+    <DomainName />
+    <DefaultLeaseTime>1440</DefaultLeaseTime>
+    <MaxLeaseTime>2880</MaxLeaseTime>
+    <UseApplianceDNSSettings>Disable</UseApplianceDNSSettings>
+    <PrimaryDNSServer>192.0.2.1</PrimaryDNSServer>
+    <SecondaryDNSServer />
+    <PrimaryWINSServer />
+    <SecondaryWINSServer />
+    <BootServer />
+    <BootFile />
+    <Gateway>192.0.2.1</Gateway>
+    <UseInterfaceIPasGateway>UseInterfaceIPasGateway_1</UseInterfaceIPasGateway>
+  </DHCPServer>
+  <NATRule transactionid="">
+    <Name>NAT_1</Name>
+    <Description>Description_1</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>Top</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#PortB</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>Server_1</TranslatedDestination>
+    <OriginalServices>
+      <Service>Service_1</Service>
+      <Service>Service_2</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <InboundInterfaces>
+      <Interface>PortB</Interface>
+    </InboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <TranslatedSource>Original</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>NAT_2</Name>
+    <Description>Description_2</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <OriginalDestinationNetworks>
+      <Network>#PortB</Network>
+    </OriginalDestinationNetworks>
+    <TranslatedDestination>Server_1</TranslatedDestination>
+    <OriginalServices>
+      <Service>Service_1</Service>
+    </OriginalServices>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>NAT_1</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+    <NATMethod>0</NATMethod>
+    <HealthCheck>Disable</HealthCheck>
+  </NATRule>
+  <MACHost transactionid="">
+    <Name>MAC_1</Name>
+    <Description />
+    <Type>MACAddress</Type>
+    <MACAddress>AA:BB:CC:00:00:01</MACAddress>
+  </MACHost>
+  <MACHost transactionid="">
+    <Name>MAC_2</Name>
+    <Description>Description_3</Description>
+    <Type>MACLIST</Type>
+    <MACList>
+      <MACAddress>AA:BB:CC:00:00:01</MACAddress>
+      <MACAddress>AA:BB:CC:00:00:02</MACAddress>
+    </MACList>
+  </MACHost>
+</Response>
