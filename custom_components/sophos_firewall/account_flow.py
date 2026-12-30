@@ -4,11 +4,15 @@ Reached over *Reconfigure* and, when the firewall no longer accepts the
 account, over the login dialog. All of it needs an administrator, asked for
 once and never stored.
 
-Changing the rights, a new password and another address are one and the same
-here: a new account is created next to the old one, stored, and only then is
-the old one removed. So the integration never stands without a working
-account, whatever fails on the way, and only requests are used that were
-measured on real firewalls: updating an account was not.
+Other rights only change the profile of our account: that counts from its
+next request on, and the profile can be written back as it was (measured on
+SFOS 22.0.3, 30.12.2026). The account and its password stay.
+
+A new password, another address and an account the firewall refuses are one
+and the same here: a new account is created next to the old one, stored, and
+only then is the old one removed. So the integration never stands without a
+working account, whatever fails on the way. Updating an account itself was
+not measured.
 """
 from __future__ import annotations
 
@@ -76,7 +80,7 @@ _LOGGER = logging.getLogger(__name__)
 
 #: The pages that ask for an administrator.
 ADMIN_LOGIN_STEPS = (
-    "admin_login", "reauth_account", "remove_account", "syslog_off", "netflow_off",
+    "admin_login", "change_login", "reauth_account", "remove_account", "syslog_off", "netflow_off",
     "server_login",
 )
 
@@ -177,7 +181,13 @@ class ExistingAccountFlow(AccountSetupFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Menu: other rights, or a new password."""
-        return self._show_login("admin_login")
+        return self._show_login("change_login")
+
+    async def async_step_change_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """As ``admin_login``, for an account that is there already."""
+        return await self._async_login("change_login", user_input)
 
     async def async_step_admin_login(
         self, user_input: dict[str, Any] | None = None
@@ -291,6 +301,20 @@ class ExistingAccountFlow(AccountSetupFlow):
         """As the setup's page, for a firewall that is already set up."""
         return await self.async_step_scope(user_input)
 
+    async def async_step_scope_rights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same if our account can stay: only its rights change."""
+        return await self.async_step_scope(user_input)
+
+    def _account_to_keep(self) -> Mapping[str, Any] | None:
+        """Not one the firewall refuses: that takes a new account."""
+        entry = self._existing_entry()
+        if entry is None or self._login_step == "reauth_account":
+            return None
+        account = own_account(entry)
+        return account if account and account[CONF_ACCOUNT_PROFILE] else None
+
     def _preselected(self, seen: Survey) -> tuple[str, dict[WriteFunction, bool], bool]:
         """View or switch, the functions and SNMP as they are today."""
         if (entry := self._existing_entry()) is None:
@@ -344,14 +368,16 @@ class ExistingAccountFlow(AccountSetupFlow):
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
-        """Store the new account, then remove what it replaces."""
+        """Store the new account, or the new rights of the one that stays;
+        then remove what is replaced."""
         entry = self._entry
+        stays = all(data[k] == entry.data[k] for k in (CONF_USERNAME, CONF_PASSWORD))
         old = entry.data.get(CONF_ACCOUNT)
         account = dict(data[CONF_ACCOUNT])
         retired = [] if old is None else account_objects(old)
         old_snmp = None if old is None else old[CONF_ACCOUNT_SNMP_USER]
         new_snmp = account[CONF_ACCOUNT_SNMP_USER]
-        # The new account may read what an earlier one was not allowed to.
+        # It may read by now what it, or an earlier one, was not allowed to.
         changed = {
             **with_all_areas(entry.options), CONF_WRITE_ACCESS: options[CONF_WRITE_ACCESS]
         }
@@ -384,7 +410,10 @@ class ExistingAccountFlow(AccountSetupFlow):
         stored = {**entry.data, **data, CONF_ACCOUNT: account}
         if CONF_CERTIFICATE_SHA256 not in data:  # verification was turned on
             stored.pop(CONF_CERTIFICATE_SHA256, None)
-        return self._async_replace(entry, stored, changed, retired, work, "account_changed")
+        return self._async_replace(
+            entry, stored, changed, retired, work,
+            "rights_changed" if stays else "account_changed",
+        )
 
     async def _async_store_server(
         self, kind: str, outcome: Outcome, options: dict[str, Any], work: SetupWork

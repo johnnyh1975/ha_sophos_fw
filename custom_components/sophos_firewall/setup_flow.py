@@ -83,6 +83,7 @@ from .const import (
     TESTED_API_VERSIONS,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
+    XML_TAG_ADMIN_PROFILE,
     XML_TAG_NETFLOW,
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
@@ -116,6 +117,7 @@ from .setup_journal import (
     LEFT_OLD,
     LEFT_SETUP,
     LOST_NETFLOW,
+    RIGHTS_UNSURE,
     JournalRecord,
     Objects,
     async_raise_leftovers,
@@ -194,6 +196,8 @@ class SetupWork:
         #: The zone the stored account asks SNMP from, if it does.
         self.snmp_zone: str | None = None
         self._record: JournalRecord | None = None
+        #: The same for the rights of an account that stays.
+        self._rights_record: JournalRecord | None = None
 
     @property
     def firewall(self) -> str:
@@ -215,9 +219,20 @@ class SetupWork:
         self.provisioner = Provisioner(
             self.admin, plan, login=self._new_account, ask_snmp=self._ask_snmp,
             open_syslog=self._open_syslog, test_netflow=self._test_netflow,
-            note=self._record.note,
+            note=self._record.note, note_rights=self._note_rights,
         )
+        self._rights_record = JournalRecord(
+            self._hass, self.connection[CONF_HOST], RIGHTS_UNSURE, plan.functions
+        ) if plan.keeps_account else None
         return self.provisioner
+
+    def _rights_object(self) -> Objects:
+        assert self.provisioner is not None
+        return [(XML_TAG_ADMIN_PROFILE, self.provisioner.plan.profile)]
+
+    async def _note_rights(self, changed: bool) -> None:
+        if self._rights_record is not None:
+            await self._rights_record.note(self._rights_object() if changed else [])
 
     async def _report_lost(self, servers: list[str]) -> None:
         await async_report_left(
@@ -229,6 +244,10 @@ class SetupWork:
         """Take back what was created; a notice names what stays."""
         if self.provisioner is not None and self._record is not None:
             await self._record.finish(await self.provisioner.undo())
+            if self._rights_record is not None:
+                await self._rights_record.finish(
+                    self._rights_object() if self.provisioner.rights_changed else []
+                )
             self.provisioner = None
 
     def _entry_is_starting(self) -> bool:
@@ -248,12 +267,16 @@ class SetupWork:
             await asyncio.sleep(ENTRY_SAVED_AFTER)
             if not self._entry_is_starting():
                 await asyncio.sleep(ENTRY_SAVED_AFTER)
+        rights_set = None
         if self.provisioner is not None and self._record is not None:
             await self._record.finish(self.provisioner.leftovers)
+            if self._rights_record is not None:
+                await self._rights_record.finish([])
+                rights_set = self.connection[CONF_HOST], self.provisioner.plan.profile
             self.provisioner = None
         # An earlier try may have left a notice with a name used now.
         zone = self.snmp_zone
-        await async_raise_leftovers(self._hass, snmp_zone=(
+        await async_raise_leftovers(self._hass, rights_set=rights_set, snmp_zone=(
             None if zone is None else (self.connection[CONF_HOST], zone)
         ))
 
@@ -420,11 +443,12 @@ def running_clean_ups(hass: HomeAssistant, work: SetupWork) -> set[asyncio.Task[
 
 
 async def _survey_when_clean(
-    hass: HomeAssistant, work: SetupWork, address: str | None, *, nothing: bool = False
+    hass: HomeAssistant, work: SetupWork, address: str | None, *, nothing: bool = False,
+    ours: tuple[str, str] | None = None,
 ) -> Survey:
     if cleanups := running_clean_ups(hass, work):
         await asyncio.wait(cleanups)
-    return Survey(restricted=False) if nothing else await survey(work.admin, address)
+    return Survey(restricted=False) if nothing else await survey(work.admin, address, ours)
 
 
 #: Ends the name of a tick for something that works already.
@@ -469,6 +493,11 @@ class AccountSetupFlow(ConfigFlow):
         self._tick: str | None = None  # what the options asked for
         self._forgotten: CALLBACK_TYPE | None = None
         self._said_untested = False
+        # An account of an earlier setup stays if it can: where it may log in
+        # from, and whether the user wants a new one all the same.
+        self._works_from: str | None = None
+        self._renew = False
+        self._account_seen: Mapping[str, Any] | None = None
 
     # ── What the flow has to add ──────────────────────────────────────────────
 
@@ -481,10 +510,15 @@ class AccountSetupFlow(ConfigFlow):
         the dialog was open. A reason under ``abort``, or None."""
         raise NotImplementedError
 
+    def _account_to_keep(self) -> Mapping[str, Any] | None:
+        """The account of the existing entry (its CONF_ACCOUNT), if other
+        rights can go into its profile; account_flow.py knows when."""
+        return None
+
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
-        """Store the new account in the existing entry; closes ``work``."""
+        """Store the account in the existing entry; closes ``work``."""
         raise NotImplementedError
 
     async def _async_store_server(
@@ -636,11 +670,15 @@ class AccountSetupFlow(ConfigFlow):
         if self._work is None:
             return await self._async_look(self._connection)
         if self._waiter is None:
+            ours = self._account_seen = self._account_to_keep()
             self._waiter = self._start(_survey_when_clean(
                 self.hass, self._work, self._address,
                 # For a server alone nothing of it is needed, and it takes up
                 # to a minute.
                 nothing=self._only_server() is not None,
+                ours=None if ours is None else (
+                    ours[CONF_ACCOUNT_NAME], ours[CONF_ACCOUNT_PROFILE]
+                ),
             ))
         if not self._waiter.done():
             return self.async_show_progress(
@@ -656,6 +694,13 @@ class AccountSetupFlow(ConfigFlow):
             else:
                 _LOGGER.exception("Unexpected error while looking at the firewall")
             return self.async_show_progress_done(next_step_id="look_failed")
+        if self._works_from is None and self._usable_account() is not None:
+            # In a container the account may log in from another address than
+            # the one seen here.
+            allowed = self._survey.account_addresses
+            if allowed and self._address not in allowed:
+                self._address = allowed[0]
+            self._works_from = self._address
         return self.async_show_progress_done(
             next_step_id="keep_login" if self._survey.restricted
             else "scope" if self._only_server() is None else "reception_only"
@@ -676,6 +721,12 @@ class AccountSetupFlow(ConfigFlow):
         return await self._async_keep_login()
 
     # ── Page: how much, and what will be created ──────────────────────────────
+
+    def _usable_account(self) -> Mapping[str, Any] | None:
+        """The account of today, if it can stay as the firewall has it."""
+        if self._survey is None or not self._survey.account_usable:
+            return None
+        return self._account_to_keep()
 
     async def async_step_scope(
         self, user_input: dict[str, Any] | None = None
@@ -701,6 +752,7 @@ class AccountSetupFlow(ConfigFlow):
             if way == WAY_OWN:
                 return await self.async_step_own_account()
             details = user_input["details"]
+            self._renew = details.get("renew", False)
             try:
                 address = str(ipaddress.IPv4Address(details["address"].strip()))
             except ValueError:
@@ -717,6 +769,14 @@ class AccountSetupFlow(ConfigFlow):
                     snmp_user=None if way == WAY_NO_SNMP else snmp_user,
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
                 )
+                if (
+                    existing is not None and (ours := self._usable_account()) is not None
+                    and not self._renew and address == self._works_from
+                ):
+                    self._plan = plan = replace(
+                        plan, account=ours[CONF_ACCOUNT_NAME], profile=ours[CONF_ACCOUNT_PROFILE],
+                        password=existing.data[CONF_PASSWORD],
+                    )
                 if existing is not None and WriteFunction.RULES not in functions:
                     # Without this right the port forwards lose their switches.
                     timed = timed_forwards(existing)
@@ -732,8 +792,10 @@ class AccountSetupFlow(ConfigFlow):
         self, seen: Survey, errors: dict[str, str], user_input: dict[str, Any] | None = None,
         timed: Sequence[str] = (),
     ) -> ConfigFlowResult:
-        existing = self._existing_entry()
+        existing, ours = self._existing_entry(), self._usable_account()
         shown = user_input or self._chosen or {}
+        if ours is not None and shown:  # chosen for the user after a refusal
+            shown = {**shown, "details": {**shown["details"], "renew": self._renew}}
         return self.async_show_form(
             step_id=self._scope_step(),
             data_schema=self.add_suggested_values_to_schema(
@@ -747,6 +809,7 @@ class AccountSetupFlow(ConfigFlow):
                 "snmp_user": free_name(SNMP_USER_NAME, seen.snmp_users, "-"),
                 "zone": seen.zone or "–",
                 "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
+                "old_profile": "–" if ours is None else ours[CONF_ACCOUNT_PROFILE],
                 **({"names": ", ".join(timed)} if timed else {}),
             },
         )
@@ -889,7 +952,9 @@ class AccountSetupFlow(ConfigFlow):
         """The page to go back to from a preview."""
         if self._only_server() is not None:
             return "reception_only"
-        return "scope" if self._existing_entry() is None else "scope_existing"
+        if self._existing_entry() is None:
+            return "scope"
+        return "scope_existing" if self._usable_account() is None else "scope_rights"
 
     async def _async_preview(
         self, plan: Plan, syslog: Mapping[str, Any] | None, netflow: Mapping[str, Any] | None
@@ -1019,6 +1084,8 @@ class AccountSetupFlow(ConfigFlow):
             vol.Required(f.value, default=on): bool for f, on in functions.items()
         }
         details[vol.Required("address", default=self._address or "")] = str
+        if self._usable_account() is not None:
+            details[vol.Required("renew", default=self._renew)] = bool
         # Open if something in it has to be filled in.
         fields[vol.Required("details")] = section(
             vol.Schema(details), {"collapsed": self._address is not None}
@@ -1104,10 +1171,18 @@ class AccountSetupFlow(ConfigFlow):
     async def _async_create(self, plan: Plan) -> ConfigFlowResult:
         assert self._work is not None
         provisioner = self._work.plan(plan)
-        self._phases = [] if self._only_server() is not None else [
-            ("create_account", 0.5, provisioner.create_account),
-            ("check_account", 0.7, provisioner.check_account),
-        ]
+        if self._only_server() is not None:
+            self._phases = []
+        elif plan.keeps_account:
+            self._phases = [
+                ("set_rights", 0.5, provisioner.set_rights),
+                ("check_login", 0.7, provisioner.check_account),
+            ]
+        else:
+            self._phases = [
+                ("create_account", 0.5, provisioner.create_account),
+                ("check_account", 0.7, provisioner.check_account),
+            ]
         if plan.snmp_user is not None:
             self._phases.append(("set_up_snmp", 0.8, provisioner.set_up_snmp))
         if plan.syslog is not None:
@@ -1141,11 +1216,13 @@ class AccountSetupFlow(ConfigFlow):
         if not isinstance(err, SophosError):
             _LOGGER.error("Unexpected error during the setup", exc_info=err)
         else:
-            _LOGGER.warning("The firewall refused the new account: %s", err)
+            _LOGGER.warning("The firewall refused the account or its rights: %s", err)
         self._phases = []
         self._error = str(err) or type(err).__name__
         next_step = "refused"
-        if isinstance(err, AccountLoginError):
+        if (provisioner := self._finished()) is not None and provisioner.plan.keeps_account:
+            next_step = "refused_rights"
+        elif isinstance(err, AccountLoginError):
             next_step = "refused_login"
         elif isinstance(err, NameTakenError):
             next_step = "look_again"  # with the next free name
@@ -1186,6 +1263,22 @@ class AccountSetupFlow(ConfigFlow):
             step_id="refused", menu_options=self._after_refusal(),
             description_placeholders={"error": self._error},
         )
+
+    async def async_step_refused_rights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The account that stays did not get its new rights."""
+        return self.async_show_menu(
+            step_id="refused_rights", menu_options=["look_again", "renew_account"],
+            description_placeholders={"error": self._error},
+        )
+
+    async def async_step_renew_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Then a new account with them instead."""
+        self._renew = True
+        return await self.async_step_look_again()
 
     async def async_step_refused_login(
         self, user_input: dict[str, Any] | None = None
@@ -1457,13 +1550,16 @@ class AccountSetupFlow(ConfigFlow):
         only = self._only_server()
         if only is not None and not (outcome.syslog_works or outcome.netflow_works):
             return self.async_abort(reason="server_unchanged")
-        if user_input is not None or only is not None:
-            # A server alone was confirmed in its preview; no page more.
+        if user_input is not None or only is not None or plan.keeps_account:
+            # A server alone was confirmed in its preview, and an account that
+            # stays with the page before; no page more.
             self._stop_waiting()  # the first start of the entry takes a while
             existing = self._existing_entry()  # may end the dialog: before the rest
             if (reason := self._outdated()) is not None:
                 return self.async_abort(reason=reason)
-            if self._reuses_a_removed_server(plan, outcome):
+            if self._reuses_a_removed_server(plan, outcome) or (
+                plan.keeps_account and self._account_to_keep() != self._account_seen
+            ):  # another dialog was faster
                 return self.async_abort(reason="setup_expired")
             if only is not None:
                 work, self._work = self._work, None

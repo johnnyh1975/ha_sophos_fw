@@ -96,7 +96,12 @@ def first_page(data: dict[str, Any]) -> dict[str, Any]:
 def as_asked(result: Any, data: dict[str, Any]) -> dict[str, Any]:
     """What works already has a tick of another name on the page."""
     asked = {str(key) for key in result["data_schema"].schema}
-    return {f"{k}_again" if f"{k}_again" in asked else k: v for k, v in data.items()}
+    sent = {f"{k}_again" if f"{k}_again" in asked else k: v for k, v in data.items()}
+    if result["step_id"] == "scope_rights":
+        # A new account unless a test says otherwise: that is the longer way.
+        # test_account_rights.py has the other one.
+        sent["details"] = {"renew": True, **sent["details"]}
+    return sent
 
 
 async def next_page(
@@ -106,7 +111,7 @@ async def next_page(
 
     Transport and ports, given with the "details", go to the pages after."""
     data, reception = split_reception(data)
-    if data is not None and result.get("step_id") == "scope_existing":
+    if data is not None and result.get("step_id") in ("scope_existing", "scope_rights"):
         data = as_asked(result, data)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
     if reception and result.get("step_id") == "syslog_transport":
