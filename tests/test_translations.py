@@ -240,7 +240,7 @@ def test_issue_translations_exist() -> None:
             placeholders = set(re.findall(r"{(\w+)}", text))
             allowed = {
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
-                "port", "minutes",  # syslog (syslog_receiver.py)
+                "port", "minutes", "until",  # syslog (syslog_receiver.py)
                 "command",  # how to compare the fingerprint
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects", "version",

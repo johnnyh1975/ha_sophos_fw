@@ -81,8 +81,9 @@ x-listeners:
       options, the port is 5140 unless it is changed.
     note: >-
       Home Assistant shows a certificate it made itself, from a CA used for
-      nothing else; the key of that CA is thrown away. The certificate's own
-      key is stored with the entry's other settings, and as a file in a
+      nothing else; the key of that CA is thrown away. Or it shows one the
+      user uploads with its key and the certificate of its CA; the password of
+      that key is not stored. The certificate's own key is stored with the entry's other settings, and as a file in a
       private temporary folder while the port is open, encrypted with a
       password that is only in memory.
   - protocol: udp
@@ -186,7 +187,8 @@ x-changes:
       SNMPv3 user, and turns the SNMP agent on. It allows SNMP in Home
       Assistant's zone if the user ticks that. With the syslog tick it adds a
       syslog server that sends the admin events to Home Assistant and, for TLS,
-      imports a certificate authority made only for that. With the NetFlow
+      imports a certificate authority made only for that, or the one of a
+      certificate the user uploaded. With the NetFlow
       tick it adds a NetFlow server that sends to Home Assistant; the
       firewall keeps these in one list, which is written back with the
       others unchanged. Both are shown before they are written. If it fails or is

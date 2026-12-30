@@ -44,9 +44,12 @@ ADDRESS: Final = "address"
 AUTHORITY: Final = "authority"
 CERTIFICATE: Final = "certificate"
 KEY: Final = "key"
+#: Only with a certificate the user uploaded (own_certificate.py).
+OWN: Final = "own"
 
 
-def _pem(certificate: x509.Certificate) -> str:
+def as_pem(certificate: x509.Certificate) -> str:
+    """The certificate as text."""
     return certificate.public_bytes(serialization.Encoding.PEM).decode()
 
 
@@ -90,8 +93,8 @@ def make_certificate(address: str) -> dict[str, str]:
     )
     return {
         ADDRESS: address,
-        AUTHORITY: _pem(authority),
-        CERTIFICATE: _pem(certificate),
+        AUTHORITY: as_pem(authority),
+        CERTIFICATE: as_pem(certificate),
         KEY: key.private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
             serialization.NoEncryption(),
@@ -103,18 +106,37 @@ def authority_name(stored: Mapping[str, Any]) -> str:
     """A name for the CA on the firewall that nothing else there can have.
 
     The firewall answers a <Get> for its certificates with an archive, not
-    with XML, so whether a name is free can't be asked.
+    with XML, so whether a name is free can't be asked. A CA of the user's
+    may be there already, also from another Home Assistant that adds it like
+    this one: with a random part nobody removes what somebody else needs.
     """
     authority = x509.load_pem_x509_certificate(stored[AUTHORITY].encode())
-    return f"HomeAssistant_syslog_{authority.fingerprint(hashes.SHA256()).hex()[:12]}"
+    name = f"HomeAssistant_syslog_{authority.fingerprint(hashes.SHA256()).hex()[:12]}"
+    return f"{name}_{secrets.token_hex(3)}" if stored.get(OWN) else name
 
 
 def usable_for(stored: Mapping[str, Any] | None, address: str) -> bool:
-    """Whether the stored certificate is for ``address`` and still good for a while."""
-    if not stored or stored.get(ADDRESS) != address:
+    """Whether the certificate made earlier is for ``address`` and still good
+    for a while. One the user uploaded is not meant here."""
+    if not stored or stored.get(OWN) or stored.get(ADDRESS) != address:
         return False
-    ends = x509.load_pem_x509_certificate(stored[CERTIFICATE].encode()).not_valid_after_utc
-    return ends - datetime.now(UTC) > RENEW_BEFORE
+    return valid_until(stored) - datetime.now(UTC) > RENEW_BEFORE
+
+
+def own_for(stored: Mapping[str, Any] | None, address: str) -> bool:
+    """Whether it is the user's own, for ``address``, and has not ended."""
+    return bool(
+        stored and stored.get(OWN) and stored.get(ADDRESS) == address
+        and valid_until(stored) > datetime.now(UTC)
+    )
+
+
+def valid_until(stored: Mapping[str, Any]) -> datetime:
+    """When the certificate or its CA ends, whichever is first."""
+    return min(
+        x509.load_pem_x509_certificate(stored[part].encode()).not_valid_after_utc
+        for part in (CERTIFICATE, AUTHORITY)
+    )
 
 
 _FOLDER: Final = "sophos_firewall_syslog_"

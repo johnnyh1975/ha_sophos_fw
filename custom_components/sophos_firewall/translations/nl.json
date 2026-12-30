@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog: transport"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren."
+          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld en heeft een certificaat nodig: Home Assistant maakt er een, of je uploadt je eigen. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren."
         }
       },
       "reception": {
@@ -179,10 +179,12 @@
         "description": "De firewall verzendt naar deze poorten van Home Assistant. Wat er op de firewall bij komt, wordt getoond voordat het wordt geschreven.",
         "data": {
           "syslog_port": "Syslog: poort",
+          "certificate": "TLS-certificaat",
           "netflow_port": "NetFlow: poort"
         },
         "data_description": {
           "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "certificate": "Een eigen certificaat is zinvol als je thuis al een certificeringsinstantie hebt. De volgende pagina vraagt dan om de bestanden.",
           "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
         }
       },
@@ -192,12 +194,30 @@
         "data": {
           "address": "IPv4-adres van deze Home Assistant",
           "syslog_port": "Syslog: poort",
+          "certificate": "TLS-certificaat",
           "netflow_port": "NetFlow: poort"
         },
         "data_description": {
           "address": "De firewall verzendt naar dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
           "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "certificate": "Een eigen certificaat is zinvol als je thuis al een certificeringsinstantie hebt. De volgende pagina vraagt dan om de bestanden.",
           "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
+        }
+      },
+      "own_certificate": {
+        "title": "Je eigen certificaat",
+        "description": "De algemene naam (CN) van het certificaat moet **{address}** zijn, het adres waarnaar de firewall verzendt. Het moet rechtstreeks van de certificeringsinstantie komen die je uploadt.\n\nHome Assistant bewaart het certificaat en de sleutel en opent daarmee alleen de syslogpoort. De sleutel van de instantie is niet nodig; houd die voor jezelf.",
+        "data": {
+          "certificate_file": "Certificaat",
+          "key_file": "Privésleutel",
+          "key_password": "Wachtwoord van de sleutel",
+          "authority_file": "Certificaat van de instantie"
+        },
+        "data_description": {
+          "certificate_file": "PEM-bestand, meestal .pem of .crt.",
+          "key_file": "PEM-bestand dat bij het certificaat hoort, RSA met minstens 2048 bits of EC.",
+          "key_password": "Alleen als het sleutelbestand versleuteld is.",
+          "authority_file": "PEM-bestand van de instantie die het certificaat heeft ondertekend. De firewall heeft het nodig om het certificaat te vertrouwen."
         }
       },
       "preview_syslog": {
@@ -216,6 +236,19 @@
       "preview_syslog_tls": {
         "title": "Deze syslogserver toevoegen?",
         "description": "Home Assistant voegt dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Een server die Home Assistant eerder heeft toegevoegd, wordt vervangen. Zet je het uit in de opties of verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "preview_netflow": "Verder naar NetFlow",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "scope_rights": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes",
+          "reception_only": "Terug naar de keuzes"
+        }
+      },
+      "preview_syslog_own": {
+        "title": "Deze syslogserver toevoegen?",
+        "description": "Home Assistant voegt dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Je certificeringsinstantie, als `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, tenzij Home Assistant die al eerder heeft toegevoegd\n\nJe andere syslogservers blijven zoals ze zijn. Een server die Home Assistant eerder heeft toegevoegd, wordt vervangen. Zet je het uit in de opties of verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
           "preview_netflow": "Verder naar NetFlow",
@@ -562,7 +595,16 @@
       "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die.",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
       "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
-      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten.",
+      "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
+      "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
+      "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
+      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC.",
+      "own_certificate_other_key": "Deze sleutel hoort niet bij het certificaat.",
+      "own_certificate_other_authority": "Het certificaat is niet door deze certificeringsinstantie ondertekend. Een tussenliggende instantie wordt niet ondersteund.",
+      "own_certificate_dates": "Vandaag niet geldig. Controleer van wanneer tot wanneer het geldig is.",
+      "own_certificate_address": "De algemene naam (CN) van het certificaat moet precies {address} zijn.",
+      "own_certificate_usage": "Het certificaat is niet gemaakt voor een server. Het heeft het uitgebreide sleutelgebruik \"serverAuth\" nodig."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -946,12 +988,14 @@
         "title": "Syslog",
         "menu_options": {
           "syslog_firewall": "Instellen, ook op de firewall",
+          "syslog_replace": "Certificaat vervangen",
           "syslog_off": "Uitschakelen, ook op de firewall",
           "syslog_here": "Alleen in Home Assistant",
           "back": "Terug"
         },
         "menu_option_descriptions": {
           "syslog_firewall": "Voegt de server toe, of wijzigt de server die Home Assistant heeft toegevoegd, na een voorbeeld. Vraagt eenmalig om een beheerder.",
+          "syslog_replace": "Nieuwe bestanden van dezelfde certificeringsinstantie. Op de firewall verandert niets.",
           "syslog_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "syslog_here": "In- of uitschakelen of de poort wijzigen. De server op de firewall blijft zoals hij is.",
           "back": "Naar het optiemenu; er verandert niets."
@@ -975,17 +1019,55 @@
       },
       "syslog_tls": {
         "title": "Syslog: TLS",
-        "description": "De firewall verzendt alleen naar een certificaat met het adres waaronder hij Home Assistant kent. Home Assistant maakt het voor dit adres; de volgende pagina toont wat je op de firewall moet importeren.",
+        "description": "De firewall verzendt alleen naar een certificaat met het adres waaronder hij Home Assistant kent. Home Assistant maakt het voor dit adres, of je uploadt je eigen. De laatste pagina toont wat je op de firewall moet doen.",
         "data": {
-          "address": "IP-adres van Home Assistant"
+          "address": "IP-adres van Home Assistant",
+          "certificate": "TLS-certificaat"
         },
         "data_description": {
-          "address": "Het IPv4-adres waarop de firewall Home Assistant bereikt. Een nieuw adres vraagt om een nieuw certificaat op de firewall."
+          "address": "Het IPv4-adres waarop de firewall Home Assistant bereikt. Een nieuw adres vraagt om een nieuw certificaat op de firewall.",
+          "certificate": "Een eigen certificaat is zinvol als je thuis al een certificeringsinstantie hebt. De volgende pagina vraagt dan om de bestanden."
+        }
+      },
+      "own_certificate": {
+        "title": "Je eigen certificaat",
+        "description": "De algemene naam (CN) van het certificaat moet **{address}** zijn, het adres waarnaar de firewall verzendt. Het moet rechtstreeks van de certificeringsinstantie komen die je uploadt.\n\nHome Assistant bewaart het certificaat en de sleutel en opent daarmee alleen de syslogpoort. De sleutel van de instantie is niet nodig; houd die voor jezelf.",
+        "data": {
+          "certificate_file": "Certificaat",
+          "key_file": "Privésleutel",
+          "key_password": "Wachtwoord van de sleutel",
+          "authority_file": "Certificaat van de instantie"
+        },
+        "data_description": {
+          "certificate_file": "PEM-bestand, meestal .pem of .crt.",
+          "key_file": "PEM-bestand dat bij het certificaat hoort, RSA met minstens 2048 bits of EC.",
+          "key_password": "Alleen als het sleutelbestand versleuteld is.",
+          "authority_file": "PEM-bestand van de instantie die het certificaat heeft ondertekend. De firewall heeft het nodig om het certificaat te vertrouwen."
+        }
+      },
+      "syslog_replace": {
+        "title": "Certificaat vervangen",
+        "description": "Upload een nieuw certificaat van dezelfde certificeringsinstantie. De algemene naam (CN) moet weer **{address}** zijn. Op de firewall verandert niets.\n\nNa **Opslaan en sluiten** kan het tot 45 minuten duren voordat de firewall weer verbinding maakt. Hij maakt meteen verbinding als je de syslogserver daar opnieuw opslaat onder **System services > Log settings**.",
+        "data": {
+          "certificate_file": "Certificaat",
+          "key_file": "Privésleutel",
+          "key_password": "Wachtwoord van de sleutel",
+          "authority_file": "Certificaat van de instantie"
+        },
+        "data_description": {
+          "certificate_file": "PEM-bestand, meestal .pem of .crt.",
+          "key_file": "PEM-bestand dat bij het certificaat hoort, RSA met minstens 2048 bits of EC.",
+          "key_password": "Alleen als het sleutelbestand versleuteld is.",
+          "authority_file": "PEM-bestand van de instantie die het certificaat heeft ondertekend. De firewall heeft het nodig om het certificaat te vertrouwen."
         }
       },
       "syslog_ca": {
         "title": "Syslog: op de firewall",
         "description": "1. Sla deze tekst op als bestand, bijvoorbeeld `homeassistant-syslog.pem`. Het is een certificeringsinstantie die alleen hiervoor is gemaakt; er staat geen geheim in.\n\n```\n{certificate}\n```\n\n2. Importeer het op de firewall onder **Certificates > Certificate authorities > Add**.\n3. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n4. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
+      },
+      "syslog_ca_own": {
+        "title": "Syslog: op de firewall",
+        "description": "1. Kent de firewall je certificeringsinstantie nog niet, importeer dan het certificaat ervan onder **Certificates > Certificate authorities > Add**.\n2. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n3. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
       },
       "netflow": {
         "title": "NetFlow",
@@ -1066,7 +1148,17 @@
       "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
       "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
-      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten.",
+      "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
+      "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
+      "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
+      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC.",
+      "own_certificate_other_key": "Deze sleutel hoort niet bij het certificaat.",
+      "own_certificate_other_authority": "Het certificaat is niet door deze certificeringsinstantie ondertekend. Een tussenliggende instantie wordt niet ondersteund.",
+      "own_certificate_dates": "Vandaag niet geldig. Controleer van wanneer tot wanneer het geldig is.",
+      "own_certificate_address": "De algemene naam (CN) van het certificaat moet precies {address} zijn.",
+      "own_certificate_usage": "Het certificaat is niet gemaakt voor een server. Het heeft het uitgebreide sleutelgebruik \"serverAuth\" nodig.",
+      "own_certificate_new_authority": "Een andere certificeringsinstantie dan voorheen, die de firewall misschien niet kent. Kies om te wisselen \"Instellen, ook op de firewall\" of \"Alleen in Home Assistant\" op de vorige pagina."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
@@ -1597,6 +1689,10 @@
       "title": "Geen syslog van {title}",
       "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie.\n\nDe firewall maakt meteen verbinding wanneer de syslogserver daar wordt opgeslagen, anders pas elke 45 minuten. Hij moet de certificeringsinstantie van Home Assistant kennen (opties van de integratie, **Syslog**), en het adres van de server moet dat uit het certificaat zijn."
     },
+    "syslog_certificate_expiring": {
+      "title": "{title}: syslogcertificaat is geldig tot en met {until}",
+      "description": "Je eigen certificaat voor syslog via TLS, of de certificeringsinstantie ervan, is geldig tot en met {until}. Daarna verzendt de firewall zijn logregels niet meer naar Home Assistant.\n\nMaak een nieuw certificaat met dezelfde certificeringsinstantie en upload het in de opties van de integratie onder **Syslog > Certificaat vervangen**. Verloopt de instantie zelf, stel syslog daar dan opnieuw in."
+    },
     "syslog_port_unavailable": {
       "title": "Geen syslog ontvangen van {title}",
       "description": "Home Assistant kon poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **Syslog** en vul dezelfde poort in op de firewall."
@@ -1852,6 +1948,13 @@
       "options": {
         "udp": "UDP (meestal poort 5140)",
         "tls": "TLS, versleuteld (meestal poort 6514)"
+      }
+    },
+    "syslog_certificate": {
+      "options": {
+        "kept": "Je eigen certificaat behouden",
+        "made": "Home Assistant maakt er een",
+        "own": "Je eigen certificaat uploaden"
       }
     },
     "setup_next_syslog": {

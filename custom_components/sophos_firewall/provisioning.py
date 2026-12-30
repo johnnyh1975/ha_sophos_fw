@@ -38,7 +38,7 @@ import string
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum, auto
-from typing import Protocol
+from typing import Any, Protocol
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -251,6 +251,10 @@ class SyslogPlan:
     replaces: str | None = None
     #: Or it stays, because it is just what is wanted; then nothing is written.
     keeps: bool = False
+    #: Over TLS: the user's own certificate, else one is made; and the name its
+    #: CA has on the firewall already, from an earlier setup.
+    certificate: Mapping[str, Any] | None = field(default=None, repr=False)
+    authority: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,7 +348,7 @@ class Outcome:
     syslog_works: bool = False
     syslog_server: str | None = None
     syslog_ca: str | None = None
-    syslog_certificate: dict[str, str] | None = field(default=None, repr=False)
+    syslog_certificate: dict[str, Any] | None = field(default=None, repr=False)
     #: Why it doesn't work: in words, and the form's error for the port.
     syslog_error: str | None = None
     syslog_port_error: str | None = None
@@ -1197,7 +1201,7 @@ class Provisioner:
         login: Callable[[str, str], SophosClient],
         ask_snmp: Callable[[str, str, str], Awaitable[object]],
         open_syslog: Callable[
-            [SyslogPlan], Awaitable[tuple[SyslogPort, dict[str, str] | None]]
+            [SyslogPlan], Awaitable[tuple[SyslogPort, dict[str, Any] | None]]
         ] | None = None,
         test_netflow: Callable[[int], Awaitable[str | None]] | None = None,
         note: Callable[[Objects], Awaitable[None]] | None = None,
@@ -1234,6 +1238,8 @@ class Provisioner:
         self._rights_unseen = False
         #: (type, name) that may exist on the firewall because of us.
         self.created: Objects = []
+        #: Why the firewall did not take the user's own CA.
+        self._refused_authority: str | None = None
         #: Those of them nobody has seen there yet: the answer got lost.
         self._unseen: set[tuple[str, str]] = set()
         self._agent_switched = False
@@ -1460,7 +1466,10 @@ class Provisioner:
             await self._add_syslog_server(plan, certificate)
             outcome.syslog_works = await self._wait_for_line(self.syslog_port)
             if not outcome.syslog_works:
-                outcome.syslog_error = "no line arrived"
+                outcome.syslog_error = "no line arrived" + (
+                    f"; certificate authority refused: {self._refused_authority}"
+                    if self._refused_authority else ""
+                )
         except SophosError as err:
             _LOGGER.warning("Syslog could not be set up on the firewall: %s", err)
             outcome.syslog_error = str(err)
@@ -1470,7 +1479,7 @@ class Provisioner:
             outcome.syslog_server = outcome.syslog_ca = outcome.syslog_certificate = None
 
     async def _add_syslog_server(
-        self, plan: SyslogPlan, certificate: dict[str, str] | None
+        self, plan: SyslogPlan, certificate: dict[str, Any] | None
     ) -> None:
         outcome = self.outcome
         servers = await syslog_servers(self._admin)
@@ -1498,21 +1507,35 @@ class Provisioner:
         if certificate is not None:
             # First, or the firewall would refuse Home Assistant's certificate
             # and try again only 45 minutes later.
-            outcome.syslog_certificate = certificate
-            outcome.syslog_ca = authority_name(certificate)
-            authority = (XML_TAG_CA, outcome.syslog_ca)
-            self.created.append(authority)
-            await self._save()
-            try:
-                await self._admin.add_authority(outcome.syslog_ca, certificate[AUTHORITY])
-            except SophosWriteError as err:
-                await self._forget_refused_authority(authority, err)
-                raise
+            outcome.syslog_certificate, self._refused_authority = certificate, None
+            outcome.syslog_ca = plan.authority or await self._add_authority(plan, certificate)
         outcome.syslog_server = plan.name
         await self._add(
             XML_TAG_SYSLOG_SERVER, outcome.syslog_server,
             _syslog_body(outcome.syslog_server, self.plan.address, plan),
         )
+
+    async def _add_authority(
+        self, plan: SyslogPlan, certificate: Mapping[str, Any]
+    ) -> str | None:
+        """Its name on the firewall, or None if that has the user's CA already."""
+        name = authority_name(certificate)
+        authority = (XML_TAG_CA, name)
+        self.created.append(authority)
+        await self._save()
+        try:
+            await self._admin.add_authority(name, certificate[AUTHORITY])
+        except SophosWriteError as err:
+            await self._forget_refused_authority(authority, err)
+            if plan.certificate is None or err.area is not None or authority in self.created:
+                raise
+            # The user may have imported it before. Whether SFOS refuses it
+            # then is not measured, and what is there can't be read; the first
+            # line tells whether the firewall trusts it.
+            _LOGGER.info("The firewall did not take the certificate authority: %s", err)
+            self._refused_authority = str(err)
+            return None
+        return name
 
     async def _forget_refused_authority(
         self, authority: tuple[str, str], refused: SophosWriteError

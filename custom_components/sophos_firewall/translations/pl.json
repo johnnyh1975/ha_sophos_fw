@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog: transport"
         },
         "data_description": {
-          "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut."
+          "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany i wymaga certyfikatu: tworzy go Home Assistant albo przesyłasz własny. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut."
         }
       },
       "reception": {
@@ -179,10 +179,12 @@
         "description": "Zapora wysyła na te porty Home Assistant. To, co zostanie dodane na zaporze, jest pokazywane przed zapisaniem.",
         "data": {
           "syslog_port": "Syslog: port",
+          "certificate": "Certyfikat TLS",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "syslog_port": "Zwykle 5140 dla UDP i 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "certificate": "Własny ma sens, jeśli masz już w domu urząd certyfikacji. Następna strona poprosi wtedy o pliki.",
           "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
         }
       },
@@ -192,12 +194,30 @@
         "data": {
           "address": "Adres IPv4 tej instancji Home Assistant",
           "syslog_port": "Syslog: port",
+          "certificate": "Certyfikat TLS",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "address": "Zapora wysyła na ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
           "syslog_port": "Zwykle 5140 dla UDP i 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "certificate": "Własny ma sens, jeśli masz już w domu urząd certyfikacji. Następna strona poprosi wtedy o pliki.",
           "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
+        }
+      },
+      "own_certificate": {
+        "title": "Własny certyfikat",
+        "description": "Nazwa pospolita (CN) certyfikatu musi brzmieć **{address}**; to adres, na który wysyła zapora. Certyfikat musi pochodzić bezpośrednio od urzędu certyfikacji, który przesyłasz.\n\nHome Assistant zapisuje certyfikat i jego klucz i używa ich tylko do otwarcia portu syslog. Klucz urzędu nie jest potrzebny; zachowaj go dla siebie.",
+        "data": {
+          "certificate_file": "Certyfikat",
+          "key_file": "Klucz prywatny",
+          "key_password": "Hasło klucza",
+          "authority_file": "Certyfikat urzędu"
+        },
+        "data_description": {
+          "certificate_file": "Plik PEM, zwykle .pem lub .crt.",
+          "key_file": "Plik PEM należący do certyfikatu, RSA o długości co najmniej 2048 bitów lub EC.",
+          "key_password": "Tylko jeśli plik klucza jest zaszyfrowany.",
+          "authority_file": "Plik PEM urzędu, który podpisał certyfikat. Zapora potrzebuje go, aby zaufać certyfikatowi."
         }
       },
       "preview_syslog": {
@@ -216,6 +236,19 @@
       "preview_syslog_tls": {
         "title": "Dodać ten serwer syslog?",
         "description": "Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez TLS (szyfrowane)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n- Urząd certyfikacji `HomeAssistant_syslog_…` w **Certificates > Certificate authorities**, utworzony tylko dla tego serwera\n\nPozostałe serwery syslog pozostają bez zmian. Serwer dodany wcześniej przez Home Assistant zostanie zastąpiony. Home Assistant usunie także to, jeśli wyłączysz to w opcjach albo usuniesz integrację razem z jej kontem.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "preview_netflow": "Dalej do NetFlow",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "scope_rights": "Wróć do wyboru",
+          "syslog_missing": "Wróć do wyboru",
+          "reception_only": "Wróć do wyboru"
+        }
+      },
+      "preview_syslog_own": {
+        "title": "Dodać ten serwer syslog?",
+        "description": "Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez TLS (szyfrowane)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n- Twój urząd certyfikacji, jako `HomeAssistant_syslog_…` w **Certificates > Certificate authorities**, chyba że Home Assistant dodał go już wcześniej\n\nPozostałe serwery syslog pozostają bez zmian. Serwer dodany wcześniej przez Home Assistant zostanie zastąpiony. Home Assistant usunie także to, jeśli wyłączysz to w opcjach albo usuniesz integrację razem z jej kontem.",
         "menu_options": {
           "write": "Zapisz to na zaporze",
           "preview_netflow": "Dalej do NetFlow",
@@ -562,7 +595,16 @@
       "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten.",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
       "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
-      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło.",
+      "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
+      "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
+      "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
+      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC.",
+      "own_certificate_other_key": "Ten klucz nie należy do certyfikatu.",
+      "own_certificate_other_authority": "Certyfikat nie został podpisany przez ten urząd certyfikacji. Urząd pośredni nie jest obsługiwany.",
+      "own_certificate_dates": "Dziś nieważny. Sprawdź, od kiedy i do kiedy obowiązuje.",
+      "own_certificate_address": "Nazwa pospolita (CN) certyfikatu musi brzmieć dokładnie {address}.",
+      "own_certificate_usage": "Certyfikat nie jest przeznaczony dla serwera. Potrzebuje rozszerzonego użycia klucza \"serverAuth\"."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -946,12 +988,14 @@
         "title": "Syslog",
         "menu_options": {
           "syslog_firewall": "Skonfiguruj, także na zaporze",
+          "syslog_replace": "Wymień certyfikat",
           "syslog_off": "Wyłącz, także na zaporze",
           "syslog_here": "Tylko w Home Assistant",
           "back": "Wstecz"
         },
         "menu_option_descriptions": {
           "syslog_firewall": "Dodaje serwer albo zmienia ten dodany przez Home Assistant, po podglądzie. Jednorazowo pyta o administratora.",
+          "syslog_replace": "Nowe pliki od tego samego urzędu certyfikacji. Na zaporze nic się nie zmienia.",
           "syslog_off": "Usuwa serwer dodany przez Home Assistant i kończy odbiór. Jednorazowo pyta o administratora.",
           "syslog_here": "Włącz, wyłącz lub zmień port. Serwer na zaporze pozostaje bez zmian.",
           "back": "Do menu opcji; nic się nie zmienia."
@@ -975,17 +1019,55 @@
       },
       "syslog_tls": {
         "title": "Syslog: TLS",
-        "description": "Zapora wysyła tylko do certyfikatu z adresem, pod którym zna Home Assistant. Home Assistant tworzy go dla tego adresu; następna strona pokazuje, co zaimportować na zaporze.",
+        "description": "Zapora wysyła tylko do certyfikatu z adresem, pod którym zna Home Assistant. Home Assistant tworzy go dla tego adresu albo przesyłasz własny. Ostatnia strona pokazuje, co zrobić na zaporze.",
         "data": {
-          "address": "Adres IP Home Assistant"
+          "address": "Adres IP Home Assistant",
+          "certificate": "Certyfikat TLS"
         },
         "data_description": {
-          "address": "Adres IPv4, pod którym zapora łączy się z Home Assistant. Nowy adres wymaga nowego certyfikatu na zaporze."
+          "address": "Adres IPv4, pod którym zapora łączy się z Home Assistant. Nowy adres wymaga nowego certyfikatu na zaporze.",
+          "certificate": "Własny ma sens, jeśli masz już w domu urząd certyfikacji. Następna strona poprosi wtedy o pliki."
+        }
+      },
+      "own_certificate": {
+        "title": "Własny certyfikat",
+        "description": "Nazwa pospolita (CN) certyfikatu musi brzmieć **{address}**; to adres, na który wysyła zapora. Certyfikat musi pochodzić bezpośrednio od urzędu certyfikacji, który przesyłasz.\n\nHome Assistant zapisuje certyfikat i jego klucz i używa ich tylko do otwarcia portu syslog. Klucz urzędu nie jest potrzebny; zachowaj go dla siebie.",
+        "data": {
+          "certificate_file": "Certyfikat",
+          "key_file": "Klucz prywatny",
+          "key_password": "Hasło klucza",
+          "authority_file": "Certyfikat urzędu"
+        },
+        "data_description": {
+          "certificate_file": "Plik PEM, zwykle .pem lub .crt.",
+          "key_file": "Plik PEM należący do certyfikatu, RSA o długości co najmniej 2048 bitów lub EC.",
+          "key_password": "Tylko jeśli plik klucza jest zaszyfrowany.",
+          "authority_file": "Plik PEM urzędu, który podpisał certyfikat. Zapora potrzebuje go, aby zaufać certyfikatowi."
+        }
+      },
+      "syslog_replace": {
+        "title": "Wymień certyfikat",
+        "description": "Prześlij nowy certyfikat od tego samego urzędu certyfikacji. Nazwa pospolita (CN) musi znów brzmieć **{address}**. Na zaporze nic się nie zmienia.\n\nPo wybraniu **Zapisz i zamknij** zapora może potrzebować do 45 minut, aby połączyć się ponownie. Połączy się od razu, jeśli ponownie zapiszesz na niej serwer syslog w **System services > Log settings**.",
+        "data": {
+          "certificate_file": "Certyfikat",
+          "key_file": "Klucz prywatny",
+          "key_password": "Hasło klucza",
+          "authority_file": "Certyfikat urzędu"
+        },
+        "data_description": {
+          "certificate_file": "Plik PEM, zwykle .pem lub .crt.",
+          "key_file": "Plik PEM należący do certyfikatu, RSA o długości co najmniej 2048 bitów lub EC.",
+          "key_password": "Tylko jeśli plik klucza jest zaszyfrowany.",
+          "authority_file": "Plik PEM urzędu, który podpisał certyfikat. Zapora potrzebuje go, aby zaufać certyfikatowi."
         }
       },
       "syslog_ca": {
         "title": "Syslog: na zaporze",
         "description": "1. Zapisz ten tekst jako plik, na przykład `homeassistant-syslog.pem`. To urząd certyfikacji utworzony tylko do tego celu; nie zawiera tajnych danych.\n\n```\n{certificate}\n```\n\n2. Zaimportuj go na zaporze w **Certificates > Certificate authorities > Add**.\n3. Przejdź tutaj dalej i wybierz **Zapisz i zamknij**. Zapora łączy się, gdy jej serwer syslog zostanie zapisany, więc Home Assistant musi najpierw nasłuchiwać.\n4. Następnie dodaj serwer syslog w **System services > Log settings**: adres IP **{address}**, port **{port}**, **Secure log transmission** włączone, format **Standard syslog protocol**. Zaznacz dla niego **Admin events**."
+      },
+      "syslog_ca_own": {
+        "title": "Syslog: na zaporze",
+        "description": "1. Jeśli zapora nie zna jeszcze twojego urzędu certyfikacji, zaimportuj jego certyfikat w **Certificates > Certificate authorities > Add**.\n2. Przejdź tutaj dalej i wybierz **Zapisz i zamknij**. Zapora łączy się, gdy jej serwer syslog zostanie zapisany, więc Home Assistant musi najpierw nasłuchiwać.\n3. Następnie dodaj serwer syslog w **System services > Log settings**: adres IP **{address}**, port **{port}**, **Secure log transmission** włączone, format **Standard syslog protocol**. Zaznacz dla niego **Admin events**."
       },
       "netflow": {
         "title": "NetFlow",
@@ -1066,7 +1148,17 @@
       "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
       "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10.",
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
-      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
+      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło.",
+      "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
+      "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
+      "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
+      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC.",
+      "own_certificate_other_key": "Ten klucz nie należy do certyfikatu.",
+      "own_certificate_other_authority": "Certyfikat nie został podpisany przez ten urząd certyfikacji. Urząd pośredni nie jest obsługiwany.",
+      "own_certificate_dates": "Dziś nieważny. Sprawdź, od kiedy i do kiedy obowiązuje.",
+      "own_certificate_address": "Nazwa pospolita (CN) certyfikatu musi brzmieć dokładnie {address}.",
+      "own_certificate_usage": "Certyfikat nie jest przeznaczony dla serwera. Potrzebuje rozszerzonego użycia klucza \"serverAuth\".",
+      "own_certificate_new_authority": "Inny urząd certyfikacji niż dotąd, którego zapora może nie znać. Aby go zmienić, wybierz na poprzedniej stronie \"Skonfiguruj, także na zaporze\" lub \"Tylko w Home Assistant\"."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
@@ -1597,6 +1689,10 @@
       "title": "Brak syslog z {title}",
       "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji.\n\nZapora łączy się od razu po zapisaniu na niej serwera syslog, w przeciwnym razie tylko co 45 minut. Musi znać urząd certyfikacji Home Assistant (opcje integracji, **Syslog**), a adres serwera musi być taki jak w certyfikacie."
     },
+    "syslog_certificate_expiring": {
+      "title": "{title}: certyfikat syslog jest ważny do {until}",
+      "description": "Twój własny certyfikat dla syslog przez TLS lub jego urząd certyfikacji jest ważny do {until}. Potem zapora nie będzie już wysyłać wierszy dziennika do Home Assistant.\n\nUtwórz nowy certyfikat w tym samym urzędzie certyfikacji i prześlij go w opcjach integracji w **Syslog > Wymień certyfikat**. Jeśli wygasa sam urząd, skonfiguruj tam syslog od nowa."
+    },
     "syslog_port_unavailable": {
       "title": "Syslog nie jest odbierany z {title}",
       "description": "Home Assistant nie mógł otworzyć portu {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **Syslog** i wpisz ten sam port na zaporze."
@@ -1852,6 +1948,13 @@
       "options": {
         "udp": "UDP (zwykle port 5140)",
         "tls": "TLS, szyfrowany (zwykle port 6514)"
+      }
+    },
+    "syslog_certificate": {
+      "options": {
+        "kept": "Zachowaj własny certyfikat",
+        "made": "Home Assistant utworzy certyfikat",
+        "own": "Prześlij własny certyfikat"
       }
     },
     "setup_next_syslog": {

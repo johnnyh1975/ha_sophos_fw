@@ -88,6 +88,7 @@ from .const import (
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .netflow_servers import NoPlaceError, with_server
+from .own_certificate import OwnCertificateError, Uploads, page_schema
 from .parental import children_in_the_way
 from .port_forwards import timed_forwards
 from .provisioning import (
@@ -133,7 +134,7 @@ from .syslog_receiver import (
     async_source,
     port_errors,
 )
-from .syslog_tls import make_certificate
+from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, own_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -156,6 +157,9 @@ MODE_VIEW, MODE_SWITCH = "view", "switch"
 WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN = "create", "no_snmp", "own_account", "admin"
 NEXT_RETRY, NEXT_FINISH = "retry", "finish"
 KEEP_ZONES = "none"
+#: Whose certificate syslog over TLS uses, also in the options.
+CERTIFICATE_FROM = "certificate"
+CERTIFICATE_MADE, CERTIFICATE_OWN, CERTIFICATE_KEPT = "made", "own", "kept"
 
 SNMP_AUTH, SNMP_PRIV = "sha256", "aes"
 
@@ -332,11 +336,11 @@ class SetupWork:
             iter((await async_test_netflow_port(self._entry, port, source)).values()), None
         )
 
-    async def _open_syslog(self, plan: SyslogPlan) -> tuple[SyslogPort, dict[str, str] | None]:
+    async def _open_syslog(self, plan: SyslogPlan) -> tuple[SyslogPort, dict[str, Any] | None]:
         assert self.provisioner is not None
         address = self.provisioner.plan.address
-        certificate = None
-        if plan.transport == SYSLOG_TLS:
+        certificate = None if plan.certificate is None else dict(plan.certificate)
+        if plan.transport == SYSLOG_TLS and certificate is None:
             certificate = await self._hass.async_add_executor_job(make_certificate, address)
         source = await self._source(CONF_SYSLOG_SOURCE)
         # An entry made a moment ago has the port itself by now, with another
@@ -486,6 +490,8 @@ class AccountSetupFlow(ConfigFlow):
         self._chosen: dict[str, Any] | None = None
         self._received: dict[str, Any] | None = None  # transport and ports
         self._transport = SYSLOG_UDP  # chosen on the page before the port
+        self._uploads = Uploads()
+        self._own_certificate: Mapping[str, Any] | None = None
         self._plan: Plan | None = None
         self._netflow_preview = False  # besides syslog, or on its own
         self._others = ""  # the NetFlow servers that stay
@@ -846,6 +852,7 @@ class AccountSetupFlow(ConfigFlow):
         if seen is None or self._work is None or (only is None and self._plan is None):
             return self.async_abort(reason="setup_expired")
         if user_input is None:  # also the way back from a preview
+            self._own_certificate = None  # other files may be wanted
             return self._show_first()
         user_input = {**user_input, CONF_SYSLOG_TRANSPORT: self._transport}
         self._received = user_input  # also for the way back
@@ -858,8 +865,47 @@ class AccountSetupFlow(ConfigFlow):
             self._plan = Plan(self._own_account_data().get(CONF_ACCOUNT_NAME) or "",
                               self._own_account_data().get(CONF_ACCOUNT_PROFILE) or "",
                               self._address)
+        assert self._plan is not None
+        stored, wanted = self._stored_certificate(), user_input.get(CERTIFICATE_FROM)
+        if wanted in (None, CERTIFICATE_MADE):
+            self._own_certificate = None
+        elif wanted == CERTIFICATE_KEPT and own_for(stored, self._plan.address):
+            self._own_certificate = stored
+        elif not own_for(self._own_certificate, self._plan.address):
+            # After an error of this page the files are here already.
+            return await self.async_step_own_certificate()
+        return await self._async_plan_servers()
+
+    async def async_step_own_certificate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The files of a certificate the user has made."""
+        if (page := self._gone_on()) is not None:  # sent twice
+            return await page
         plan = self._plan
-        assert plan is not None
+        if plan is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._own_certificate = await self._uploads.async_certificate(
+                    self.hass, user_input, plan.address
+                )
+            except OwnCertificateError as err:
+                errors[err.field] = err.key
+            else:
+                return await self._async_plan_servers()
+        return self.async_show_form(
+            step_id="own_certificate", data_schema=page_schema(user_input or {}, errors), errors=errors,
+            description_placeholders={"address": plan.address},
+        )
+
+    async def _async_plan_servers(self) -> ConfigFlowResult:
+        """What the pages before asked for, checked against the firewall."""
+        plan, seen, only = self._plan, self._survey, self._only_server()
+        user_input = self._received
+        if plan is None or seen is None or user_input is None:
+            return self.async_abort(reason="setup_expired")
         wants_syslog, wants_netflow = self._servers_wanted()
         syslog = user_input if wants_syslog else None
         netflow = user_input if wants_netflow else None
@@ -924,6 +970,8 @@ class AccountSetupFlow(ConfigFlow):
             if received.pop(CONF_SYSLOG_TRANSPORT, None) != self._transport:
                 received.pop(CONF_SYSLOG_PORT, None)  # it was for the other one
             fields[vol.Required(CONF_SYSLOG_PORT, default=port)] = _port_field()
+            if self._transport == SYSLOG_TLS:
+                fields.update(certificate_field(self._stored_certificate()))
         if netflow:
             fields.update(_netflow_fields(self._preselected_netflow()[1]))
         only = self._only_server()
@@ -1041,16 +1089,26 @@ class AccountSetupFlow(ConfigFlow):
         entry = self._existing_entry()
         return {} if entry is None else entry.data.get(CONF_ACCOUNT) or {}
 
+    def _stored_certificate(self) -> Mapping[str, Any]:
+        """The certificate the existing entry uses, or nothing."""
+        entry = self._existing_entry()
+        return {} if entry is None else entry.options.get(CONF_SYSLOG_TLS) or {}
+
     async def _async_syslog_plan(
         self, address: str, entered: Mapping[str, Any]
     ) -> tuple[SyslogPlan, bool]:
         """The syslog server to add, and whether the one of today stays instead."""
         assert self._work is not None
         servers = await syslog_servers(self._work.admin)
+        own = self._own_certificate if entered[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS else None
+        # With the same CA as before the firewall trusts it already.
+        same = own is not None and own[AUTHORITY] == self._stored_certificate().get(AUTHORITY)
         plan = SyslogPlan(
             entered[CONF_SYSLOG_TRANSPORT], _syslog_port(entered),
             syslog_server_name(servers),
             replaces=self._own_account_data().get(CONF_ACCOUNT_SYSLOG_SERVER),
+            certificate=own,
+            authority=self._own_account_data().get(CONF_ACCOUNT_SYSLOG_CA) if same else None,
         )
         keeps = kept_server(plan, address, servers) is not None
         return replace(plan, keeps=keeps), keeps
@@ -1111,9 +1169,12 @@ class AccountSetupFlow(ConfigFlow):
         plan = self._plan
         if plan is None or plan.syslog is None:
             return self.async_abort(reason="setup_expired")
-        tls = plan.syslog.transport == SYSLOG_TLS
         return self.async_show_menu(
-            step_id="preview_syslog_tls" if tls else "preview_syslog",
+            step_id=(
+                "preview_syslog" if plan.syslog.transport != SYSLOG_TLS
+                else "preview_syslog_tls" if plan.syslog.certificate is None
+                else "preview_syslog_own"
+            ),
             menu_options=[
                 "preview_netflow" if self._netflow_preview else "write",
                 self._scope_step() if self._finished() is None else "syslog_missing",
@@ -1128,6 +1189,12 @@ class AccountSetupFlow(ConfigFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The same with the certificate."""
+        return await self.async_step_preview_syslog()
+
+    async def async_step_preview_syslog_own(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same with the user's own."""
         return await self.async_step_preview_syslog()
 
     async def async_step_preview_netflow(
@@ -1676,6 +1743,16 @@ def own_port(transport: str, port: int) -> int | None:
 def _syslog_port(entered: Mapping[str, Any]) -> int:
     """The port that was entered, or the suggested one of the transport."""
     return int(entered.get(CONF_SYSLOG_PORT) or SUGGESTED_SYSLOG_PORT[entered[CONF_SYSLOG_TRANSPORT]])
+
+
+def certificate_field(stored: Mapping[str, Any]) -> dict[vol.Marker, Any]:
+    """Made by Home Assistant, or the user's own; the one in use can stay."""
+    options: tuple[str, ...] = (CERTIFICATE_MADE, CERTIFICATE_OWN)
+    if own_for(stored, stored.get(ADDRESS, "")):
+        options = (CERTIFICATE_KEPT, *options)
+    return {
+        vol.Required(CERTIFICATE_FROM, default=options[0]): choice(options, "syslog_certificate"),
+    }
 
 
 def _transport_field(transport: str) -> dict[vol.Marker, Any]:

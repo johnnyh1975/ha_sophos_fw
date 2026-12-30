@@ -184,10 +184,17 @@ from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
+from .own_certificate import FILE_AUTHORITY, OwnCertificateError, Uploads, page_schema
 from .parental import children_in_the_way, overlaps, stranded
 from .port_forwards import timed_forwards
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
-from .setup_flow import own_ipv4
+from .setup_flow import (
+    CERTIFICATE_FROM,
+    CERTIFICATE_KEPT,
+    CERTIFICATE_MADE,
+    certificate_field,
+    own_ipv4,
+)
 from .setup_journal import async_raise_leftovers
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
 from .sophos_client import (
@@ -197,7 +204,7 @@ from .sophos_client import (
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .syslog_receiver import async_source, async_test_port
-from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, usable_for
+from .syslog_tls import ADDRESS, AUTHORITY, OWN, make_certificate, own_for, usable_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1113,6 +1120,9 @@ class SophosOptionsFlow(OptionsFlow):
         self._working: dict[str, Any] | None = None
         # The syslog page, until the pages for TLS are done too.
         self._syslog: dict[str, Any] = {}
+        # The user's own certificate, and the address it has to be for.
+        self._uploads = Uploads()
+        self._certificate_address = ""
         # The options this flow started from.
         self._before: dict[str, Any] = {}
         # Rules and MAC hosts read for the parental-control page, once a flow.
@@ -1880,8 +1890,13 @@ class SophosOptionsFlow(OptionsFlow):
     def _show_server_menu(self, kind: str) -> ConfigFlowResult:
         entry = self.hass.config_entries.async_get_entry(self._config_entry_id)
         off = [f"{kind}_off"] if entry is not None and own_server(entry, kind) else []
+        options = self._options
+        renew = ["syslog_replace"] if (
+            kind == "syslog" and options.get(CONF_SYSLOG_TRANSPORT) == SYSLOG_TLS
+            and (options.get(CONF_SYSLOG_TLS) or {}).get(OWN)
+        ) else []
         return self.async_show_menu(
-            step_id=kind, menu_options=[f"{kind}_firewall", *off, f"{kind}_here", "back"]
+            step_id=kind, menu_options=[f"{kind}_firewall", *renew, *off, f"{kind}_here", "back"]
         )
 
     async def async_step_netflow(
@@ -2110,28 +2125,91 @@ class SophosOptionsFlow(OptionsFlow):
             except ValueError:
                 errors["address"] = "syslog_tls_address"
             else:
-                if not usable_for(stored, address):
+                wanted = user_input[CERTIFICATE_FROM]
+                keeps = wanted == CERTIFICATE_KEPT and own_for(stored, address)
+                if wanted != CERTIFICATE_MADE and not keeps:
+                    self._certificate_address = address
+                    return await self.async_step_own_certificate()
+                if not keeps and not usable_for(stored, address):
                     stored = await self.hass.async_add_executor_job(make_certificate, address)
-                # The fields are on the page before: here it is an error of the page.
-                for error in (await async_test_port(
-                    self.hass, self.config_entry, self._syslog[CONF_SYSLOG_PORT],
-                    self._syslog[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
-                    stored,
-                )).values():
-                    errors["base"] = error
+                assert stored is not None
+                errors = await self._async_test_tls(stored)
                 if not errors:
                     self._syslog[CONF_SYSLOG_TLS] = stored
                     return await self.async_step_syslog_ca()
         return self.async_show_form(
             step_id="syslog_tls",
-            data_schema=vol.Schema({vol.Required("address", default=shown or ""): str}),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema({
+                vol.Required("address", default=shown or ""): str,
+                **certificate_field(stored or {}),
+            }), user_input),
             errors=errors,
         )
+
+    async def _async_test_tls(self, certificate: Mapping[str, Any]) -> dict[str, str]:
+        """Open the port with it. Its fields are on an earlier page, so an
+        error is one of the page."""
+        host = str(self.config_entry.data[CONF_HOST])
+        found = await async_test_port(
+            self.hass, self.config_entry, self._syslog[CONF_SYSLOG_PORT],
+            self._syslog[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+            certificate,
+        )
+        return {"base": error for error in found.values()}
+
+    async def async_step_syslog_replace(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """New files for the user's own certificate, from the same CA: nothing
+        changes on the firewall."""
+        errors: dict[str, str] = {}
+        stored = self._options[CONF_SYSLOG_TLS]
+        if user_input is not None:
+            try:
+                own = await self._uploads.async_certificate(
+                    self.hass, user_input, stored[ADDRESS]
+                )
+                if own[AUTHORITY] == stored[AUTHORITY]:
+                    return await self._update({CONF_SYSLOG_TLS: own})
+                # The firewall does not know it: that is "Set up".
+                errors[FILE_AUTHORITY] = "own_certificate_new_authority"
+            except OwnCertificateError as err:
+                errors[err.field] = err.key
+        return self._show_own_certificate("syslog_replace", stored[ADDRESS], errors, user_input)
+
+    def _show_own_certificate(
+        self, step_id: str, address: str, errors: dict[str, str],
+        sent: Mapping[str, Any] | None,
+    ) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id=step_id, data_schema=page_schema(sent or {}, errors), errors=errors,
+            description_placeholders={"address": address},
+        )
+
+    async def async_step_own_certificate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The files of a certificate the user has made."""
+        errors: dict[str, str] = {}
+        address = self._certificate_address
+        if user_input is not None:
+            try:
+                own = await self._uploads.async_certificate(self.hass, user_input, address)
+            except OwnCertificateError as err:
+                errors[err.field] = err.key
+            else:
+                errors = await self._async_test_tls(own)
+                if not errors:
+                    self._syslog[CONF_SYSLOG_TLS] = own
+                    return await self.async_step_syslog_ca_own()
+        return self._show_own_certificate("own_certificate", address, errors, user_input)
 
     async def async_step_syslog_ca(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """The CA to import on the firewall, and what to enter there."""
+        if user_input is None and self._syslog[CONF_SYSLOG_TLS].get(OWN):
+            return await self.async_step_syslog_ca_own()
         if user_input is not None:
             return await self._update(self._syslog)
         tls = self._syslog[CONF_SYSLOG_TLS]
@@ -2140,6 +2218,20 @@ class SophosOptionsFlow(OptionsFlow):
             description_placeholders={
                 "address": tls[ADDRESS], "port": str(self._syslog[CONF_SYSLOG_PORT]),
                 "certificate": tls[AUTHORITY].strip(),
+            },
+        )
+
+    async def async_step_syslog_ca_own(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same with the user's own CA: they have the file."""
+        if user_input is not None:
+            return await self._update(self._syslog)
+        return self.async_show_form(
+            step_id="syslog_ca_own", data_schema=vol.Schema({}),
+            description_placeholders={
+                "address": self._syslog[CONF_SYSLOG_TLS][ADDRESS],
+                "port": str(self._syslog[CONF_SYSLOG_PORT]),
             },
         )
 

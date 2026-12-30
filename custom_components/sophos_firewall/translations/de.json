@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog: Übertragung"
         },
         "data_description": {
-          "syslog_transport": "UDP ist nicht verschlüsselt. TLS ist verschlüsselt; Home Assistant erstellt ein Zertifikat und importiert dessen Zertifizierungsstelle auf der Firewall. Nach einem Neustart von Home Assistant fehlen bei TLS die Zeilen von bis zu 45 Minuten."
+          "syslog_transport": "UDP ist nicht verschlüsselt. TLS ist verschlüsselt und braucht ein Zertifikat: Home Assistant erstellt eines, oder du lädst ein eigenes hoch. Nach einem Neustart von Home Assistant fehlen bei TLS die Zeilen von bis zu 45 Minuten."
         }
       },
       "reception": {
@@ -179,10 +179,12 @@
         "description": "An diese Ports von Home Assistant sendet die Firewall. Was auf der Firewall neu dazukommt, wird vor dem Schreiben gezeigt.",
         "data": {
           "syslog_port": "Syslog: Port",
+          "certificate": "TLS-Zertifikat",
           "netflow_port": "NetFlow: Port"
         },
         "data_description": {
           "syslog_port": "Üblich sind 5140 für UDP und 6514 für TLS. Ports unter 1024 brauchen oft besondere Rechte.",
+          "certificate": "Ein eigenes ist sinnvoll, wenn es für dein Zuhause schon eine Zertifizierungsstelle gibt. Die nächste Seite fragt dann nach den Dateien.",
           "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
         }
       },
@@ -192,12 +194,30 @@
         "data": {
           "address": "IPv4-Adresse dieses Home Assistant",
           "syslog_port": "Syslog: Port",
+          "certificate": "TLS-Zertifikat",
           "netflow_port": "NetFlow: Port"
         },
         "data_description": {
           "address": "An diese Adresse sendet die Firewall. In einem Container oder hinter einem weiteren Router die eintragen, die die Firewall sieht.",
           "syslog_port": "Üblich sind 5140 für UDP und 6514 für TLS. Ports unter 1024 brauchen oft besondere Rechte.",
+          "certificate": "Ein eigenes ist sinnvoll, wenn es für dein Zuhause schon eine Zertifizierungsstelle gibt. Die nächste Seite fragt dann nach den Dateien.",
           "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
+        }
+      },
+      "own_certificate": {
+        "title": "Eigenes Zertifikat",
+        "description": "Der Name (CN) des Zertifikats muss **{address}** sein, die Adresse, an die die Firewall sendet. Es muss direkt von der Zertifizierungsstelle stammen, die du hochlädst.\n\nHome Assistant speichert das Zertifikat und seinen Schlüssel und öffnet damit nur den Syslog-Port. Der Schlüssel der Zertifizierungsstelle wird nicht gebraucht; behalte ihn für dich.",
+        "data": {
+          "certificate_file": "Zertifikat",
+          "key_file": "Privater Schlüssel",
+          "key_password": "Passwort des Schlüssels",
+          "authority_file": "Zertifikat der Zertifizierungsstelle"
+        },
+        "data_description": {
+          "certificate_file": "PEM-Datei, meist .pem oder .crt.",
+          "key_file": "PEM-Datei, die zum Zertifikat gehört, RSA mit mindestens 2048 Bit oder EC.",
+          "key_password": "Nur wenn die Schlüsseldatei verschlüsselt ist.",
+          "authority_file": "PEM-Datei der Zertifizierungsstelle, die das Zertifikat signiert hat. Die Firewall braucht sie, um dem Zertifikat zu vertrauen."
         }
       },
       "preview_syslog": {
@@ -216,6 +236,19 @@
       "preview_syslog_tls": {
         "title": "Diesen Syslog-Server anlegen?",
         "description": "Home Assistant legt auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Zertifizierungsstelle `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, nur für diesen Server erstellt\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Einen Server, den Home Assistant früher angelegt hat, ersetzt der neue. Beim Ausschalten in den Optionen oder beim Entfernen der Integration zusammen mit ihrem Konto entfernt Home Assistant auch das wieder.",
+        "menu_options": {
+          "write": "Auf die Firewall schreiben",
+          "preview_netflow": "Weiter zu NetFlow",
+          "scope": "Zurück zur Auswahl",
+          "scope_existing": "Zurück zur Auswahl",
+          "scope_rights": "Zurück zur Auswahl",
+          "syslog_missing": "Zurück zur Auswahl",
+          "reception_only": "Zurück zur Auswahl"
+        }
+      },
+      "preview_syslog_own": {
+        "title": "Diesen Syslog-Server anlegen?",
+        "description": "Home Assistant legt auf der Firewall an:\n\n- Syslog-Server `{name}` unter **Systemdienste > Protokolleinstellungen**\n- Er sendet an `{address}`, Port {port}, über TLS (verschlüsselt)\n- Er bekommt nur die **Admin-Ereignisse**, alle anderen Protokolltypen bleiben aus\n- Facility `DAEMON`, Schweregrad `Information`, Format `Standard syslog protocol`\n- Deine Zertifizierungsstelle, als `HomeAssistant_syslog_…` unter **Zertifikate > Zertifizierungsstellen**, falls Home Assistant sie nicht schon früher angelegt hat\n\nDeine anderen Syslog-Server bleiben, wie sie sind. Einen Server, den Home Assistant früher angelegt hat, ersetzt der neue. Beim Ausschalten in den Optionen oder beim Entfernen der Integration zusammen mit ihrem Konto entfernt Home Assistant auch das wieder.",
         "menu_options": {
           "write": "Auf die Firewall schreiben",
           "preview_netflow": "Weiter zu NetFlow",
@@ -562,7 +595,16 @@
       "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen.",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
       "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
-      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen.",
+      "own_certificate_unreadable": "Diese Datei ist nicht lesbar. Sie muss im PEM-Format sein und mit \"-----BEGIN\" beginnen.",
+      "own_certificate_upload_again": "Diese Datei ist nicht mehr da. Bitte noch einmal auswählen.",
+      "own_certificate_password": "Der Schlüssel ließ sich nicht öffnen. Das Passwort prüfen; es wird nur gebraucht, wenn der Schlüssel verschlüsselt ist. Die Dateien sind noch da.",
+      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC sein.",
+      "own_certificate_other_key": "Dieser Schlüssel gehört nicht zum Zertifikat.",
+      "own_certificate_other_authority": "Das Zertifikat wurde nicht von dieser Zertifizierungsstelle signiert. Eine Stelle dazwischen wird nicht unterstützt.",
+      "own_certificate_dates": "Heute nicht gültig. Prüfen, von wann bis wann es gilt.",
+      "own_certificate_address": "Der Name (CN) des Zertifikats muss genau {address} sein.",
+      "own_certificate_usage": "Das Zertifikat ist nicht für einen Server gemacht. Es braucht die erweiterte Schlüsselverwendung \"serverAuth\"."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -946,12 +988,14 @@
         "title": "Syslog",
         "menu_options": {
           "syslog_firewall": "Einrichten, auch auf der Firewall",
+          "syslog_replace": "Zertifikat ersetzen",
           "syslog_off": "Ausschalten, auch auf der Firewall",
           "syslog_here": "Nur in Home Assistant",
           "back": "Zurück"
         },
         "menu_option_descriptions": {
           "syslog_firewall": "Legt den Server an oder ändert den, den Home Assistant angelegt hat, nach einer Vorschau. Fragt einmal nach einem Administrator.",
+          "syslog_replace": "Neue Dateien von derselben Zertifizierungsstelle. Auf der Firewall ändert sich nichts.",
           "syslog_off": "Entfernt den Server, den Home Assistant angelegt hat, und beendet den Empfang. Fragt einmal nach einem Administrator.",
           "syslog_here": "Ein- und ausschalten oder den Port ändern. Der Server auf der Firewall bleibt, wie er ist.",
           "back": "Zum Optionsmenü; nichts wird geändert."
@@ -975,17 +1019,55 @@
       },
       "syslog_tls": {
         "title": "Syslog: TLS",
-        "description": "Die Firewall sendet nur an ein Zertifikat mit der Adresse, unter der sie Home Assistant kennt. Home Assistant erstellt es für diese Adresse; die nächste Seite zeigt, was auf der Firewall zu importieren ist.",
+        "description": "Die Firewall sendet nur an ein Zertifikat mit der Adresse, unter der sie Home Assistant kennt. Home Assistant erstellt es für diese Adresse, oder du lädst ein eigenes hoch. Die letzte Seite zeigt, was auf der Firewall zu tun ist.",
         "data": {
-          "address": "IP-Adresse von Home Assistant"
+          "address": "IP-Adresse von Home Assistant",
+          "certificate": "TLS-Zertifikat"
         },
         "data_description": {
-          "address": "Die IPv4-Adresse, unter der die Firewall Home Assistant erreicht. Eine neue Adresse braucht ein neues Zertifikat auf der Firewall."
+          "address": "Die IPv4-Adresse, unter der die Firewall Home Assistant erreicht. Eine neue Adresse braucht ein neues Zertifikat auf der Firewall.",
+          "certificate": "Ein eigenes ist sinnvoll, wenn es für dein Zuhause schon eine Zertifizierungsstelle gibt. Die nächste Seite fragt dann nach den Dateien."
+        }
+      },
+      "own_certificate": {
+        "title": "Eigenes Zertifikat",
+        "description": "Der Name (CN) des Zertifikats muss **{address}** sein, die Adresse, an die die Firewall sendet. Es muss direkt von der Zertifizierungsstelle stammen, die du hochlädst.\n\nHome Assistant speichert das Zertifikat und seinen Schlüssel und öffnet damit nur den Syslog-Port. Der Schlüssel der Zertifizierungsstelle wird nicht gebraucht; behalte ihn für dich.",
+        "data": {
+          "certificate_file": "Zertifikat",
+          "key_file": "Privater Schlüssel",
+          "key_password": "Passwort des Schlüssels",
+          "authority_file": "Zertifikat der Zertifizierungsstelle"
+        },
+        "data_description": {
+          "certificate_file": "PEM-Datei, meist .pem oder .crt.",
+          "key_file": "PEM-Datei, die zum Zertifikat gehört, RSA mit mindestens 2048 Bit oder EC.",
+          "key_password": "Nur wenn die Schlüsseldatei verschlüsselt ist.",
+          "authority_file": "PEM-Datei der Zertifizierungsstelle, die das Zertifikat signiert hat. Die Firewall braucht sie, um dem Zertifikat zu vertrauen."
+        }
+      },
+      "syslog_replace": {
+        "title": "Zertifikat ersetzen",
+        "description": "Ein neues Zertifikat derselben Zertifizierungsstelle hochladen. Der Name (CN) muss wieder **{address}** sein. Auf der Firewall ändert sich nichts.\n\nNach **Speichern und schließen** kann es bis zu 45 Minuten dauern, bis sich die Firewall wieder verbindet. Sie verbindet sich sofort, wenn du dort den Syslog-Server unter **Systemdienste > Protokolleinstellungen** noch einmal speicherst.",
+        "data": {
+          "certificate_file": "Zertifikat",
+          "key_file": "Privater Schlüssel",
+          "key_password": "Passwort des Schlüssels",
+          "authority_file": "Zertifikat der Zertifizierungsstelle"
+        },
+        "data_description": {
+          "certificate_file": "PEM-Datei, meist .pem oder .crt.",
+          "key_file": "PEM-Datei, die zum Zertifikat gehört, RSA mit mindestens 2048 Bit oder EC.",
+          "key_password": "Nur wenn die Schlüsseldatei verschlüsselt ist.",
+          "authority_file": "PEM-Datei der Zertifizierungsstelle, die das Zertifikat signiert hat. Die Firewall braucht sie, um dem Zertifikat zu vertrauen."
         }
       },
       "syslog_ca": {
         "title": "Syslog: auf der Firewall",
         "description": "1. Diesen Text als Datei speichern, zum Beispiel `homeassistant-syslog.pem`. Es ist eine nur dafür erstellte Zertifizierungsstelle; sie enthält kein Geheimnis.\n\n```\n{certificate}\n```\n\n2. Auf der Firewall unter **Zertifikate > Zertifizierungsstellen > Hinzufügen** importieren.\n3. Hier weitergehen und **Speichern und schließen** wählen. Die Firewall verbindet sich, wenn ihr Syslog-Server gespeichert wird; Home Assistant muss also zuerst lauschen.\n4. Danach unter **Systemdienste > Protokolleinstellungen** den Syslog-Server anlegen: IP-Adresse **{address}**, Port **{port}**, **Sichere Protokollübertragung** an, Format **Standard syslog protocol**. Dafür **Admin-Ereignisse** anhaken."
+      },
+      "syslog_ca_own": {
+        "title": "Syslog: auf der Firewall",
+        "description": "1. Kennt die Firewall deine Zertifizierungsstelle noch nicht, deren Zertifikat unter **Zertifikate > Zertifizierungsstellen > Hinzufügen** importieren.\n2. Hier weitergehen und **Speichern und schließen** wählen. Die Firewall verbindet sich, wenn ihr Syslog-Server gespeichert wird; Home Assistant muss also zuerst lauschen.\n3. Danach unter **Systemdienste > Protokolleinstellungen** den Syslog-Server anlegen: IP-Adresse **{address}**, Port **{port}**, **Sichere Protokollübertragung** an, Format **Standard syslog protocol**. Dafür **Admin-Ereignisse** anhaken."
       },
       "netflow": {
         "title": "NetFlow",
@@ -1066,7 +1148,17 @@
       "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
-      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
+      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen.",
+      "own_certificate_unreadable": "Diese Datei ist nicht lesbar. Sie muss im PEM-Format sein und mit \"-----BEGIN\" beginnen.",
+      "own_certificate_upload_again": "Diese Datei ist nicht mehr da. Bitte noch einmal auswählen.",
+      "own_certificate_password": "Der Schlüssel ließ sich nicht öffnen. Das Passwort prüfen; es wird nur gebraucht, wenn der Schlüssel verschlüsselt ist. Die Dateien sind noch da.",
+      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC sein.",
+      "own_certificate_other_key": "Dieser Schlüssel gehört nicht zum Zertifikat.",
+      "own_certificate_other_authority": "Das Zertifikat wurde nicht von dieser Zertifizierungsstelle signiert. Eine Stelle dazwischen wird nicht unterstützt.",
+      "own_certificate_dates": "Heute nicht gültig. Prüfen, von wann bis wann es gilt.",
+      "own_certificate_address": "Der Name (CN) des Zertifikats muss genau {address} sein.",
+      "own_certificate_usage": "Das Zertifikat ist nicht für einen Server gemacht. Es braucht die erweiterte Schlüsselverwendung \"serverAuth\".",
+      "own_certificate_new_authority": "Eine andere Zertifizierungsstelle als bisher, die die Firewall vielleicht nicht kennt. Zum Wechseln auf der Seite davor \"Einrichten, auch auf der Firewall\" oder \"Nur in Home Assistant\" wählen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -1597,6 +1689,10 @@
       "title": "Kein Syslog von {title}",
       "description": "Die Firewall hat seit über {minutes} Minuten keine Protokollzeilen an Port {port} gesendet. Fehlgeschlagene Anmeldungen werden deshalb nicht gemeldet.\n\nAuf der Firewall unter **Systemdienste > Protokolleinstellungen** den Syslog-Server prüfen: Er braucht die IP-Adresse von Home Assistant, Port {port} und den Haken bei **Admin-Ereignisse**. Wird Syslog nicht mehr gebraucht, lässt es sich in den Optionen der Integration ausschalten.\n\nDie Firewall verbindet sich sofort, wenn der Syslog-Server dort gespeichert wird, sonst nur alle 45 Minuten. Sie muss die Zertifizierungsstelle von Home Assistant kennen (Optionen der Integration, **Syslog**), und die Adresse des Servers muss dort die aus dem Zertifikat sein."
     },
+    "syslog_certificate_expiring": {
+      "title": "{title}: Syslog-Zertifikat gilt bis {until}",
+      "description": "Dein eigenes Zertifikat für Syslog über TLS oder seine Zertifizierungsstelle gilt bis {until}. Danach sendet die Firewall ihre Protokollzeilen nicht mehr an Home Assistant.\n\nMit derselben Zertifizierungsstelle ein neues Zertifikat erstellen und in den Optionen der Integration unter **Syslog > Zertifikat ersetzen** hochladen. Läuft die Zertifizierungsstelle selbst ab, Syslog dort neu einrichten."
+    },
     "syslog_port_unavailable": {
       "title": "Kein Syslog-Empfang von {title}",
       "description": "Home Assistant konnte Port {port} nicht öffnen. Meist nutzt ihn ein anderes Programm. In den Optionen der Integration unter **Syslog** einen anderen Port wählen und denselben Port auf der Firewall eintragen."
@@ -1852,6 +1948,13 @@
       "options": {
         "udp": "UDP (üblich: Port 5140)",
         "tls": "TLS, verschlüsselt (üblich: Port 6514)"
+      }
+    },
+    "syslog_certificate": {
+      "options": {
+        "kept": "Eigenes Zertifikat behalten",
+        "made": "Home Assistant erstellt eines",
+        "own": "Eigenes Zertifikat hochladen"
       }
     },
     "setup_next_syslog": {

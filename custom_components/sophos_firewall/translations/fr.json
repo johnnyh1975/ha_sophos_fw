@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog : transport"
         },
         "data_description": {
-          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré ; Home Assistant crée un certificat et importe son autorité sur le pare-feu. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes."
+          "syslog_transport": "UDP n'est pas chiffré. TLS est chiffré et exige un certificat : Home Assistant en crée un, ou vous envoyez le vôtre. Après un redémarrage de Home Assistant, TLS perd jusqu'à 45 minutes de lignes."
         }
       },
       "reception": {
@@ -179,10 +179,12 @@
         "description": "Le pare-feu envoie vers ces ports de Home Assistant. Ce qui est ajouté sur le pare-feu est affiché avant d'être écrit.",
         "data": {
           "syslog_port": "Syslog : port",
+          "certificate": "Certificat TLS",
           "netflow_port": "NetFlow : port"
         },
         "data_description": {
           "syslog_port": "Les ports habituels sont 5140 pour UDP et 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "certificate": "Le vôtre est utile si vous avez déjà une autorité de certification pour votre domicile. La page suivante demande alors les fichiers.",
           "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
         }
       },
@@ -192,12 +194,30 @@
         "data": {
           "address": "Adresse IPv4 de ce Home Assistant",
           "syslog_port": "Syslog : port",
+          "certificate": "Certificat TLS",
           "netflow_port": "NetFlow : port"
         },
         "data_description": {
           "address": "Le pare-feu envoie à cette adresse. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
           "syslog_port": "Les ports habituels sont 5140 pour UDP et 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "certificate": "Le vôtre est utile si vous avez déjà une autorité de certification pour votre domicile. La page suivante demande alors les fichiers.",
           "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+        }
+      },
+      "own_certificate": {
+        "title": "Votre propre certificat",
+        "description": "Le nom commun (CN) du certificat doit être **{address}**, l'adresse à laquelle le pare-feu envoie. Il doit venir directement de l'autorité de certification que vous envoyez.\n\nHome Assistant enregistre le certificat et sa clé et ne s'en sert que pour ouvrir le port syslog. La clé de l'autorité n'est pas nécessaire ; gardez-la pour vous.",
+        "data": {
+          "certificate_file": "Certificat",
+          "key_file": "Clé privée",
+          "key_password": "Mot de passe de la clé",
+          "authority_file": "Certificat de l'autorité"
+        },
+        "data_description": {
+          "certificate_file": "Fichier PEM, en général .pem ou .crt.",
+          "key_file": "Fichier PEM qui correspond au certificat, RSA d'au moins 2048 bits ou EC.",
+          "key_password": "Seulement si le fichier de la clé est chiffré.",
+          "authority_file": "Fichier PEM de l'autorité qui a signé le certificat. Le pare-feu en a besoin pour faire confiance au certificat."
         }
       },
       "preview_syslog": {
@@ -216,6 +236,19 @@
       "preview_syslog_tls": {
         "title": "Ajouter ce serveur syslog ?",
         "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par TLS (chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n- Autorité de certification `HomeAssistant_syslog_…` sous **Certificates > Certificate authorities**, créée uniquement pour ce serveur\n\nVos autres serveurs syslog restent tels quels. Un serveur ajouté auparavant par Home Assistant est remplacé. Home Assistant supprime aussi ceci si vous le désactivez dans les options ou supprimez l'intégration avec son compte.",
+        "menu_options": {
+          "write": "Écrire ceci sur le pare-feu",
+          "preview_netflow": "Continuer avec NetFlow",
+          "scope": "Retour aux choix",
+          "scope_existing": "Retour aux choix",
+          "scope_rights": "Retour aux choix",
+          "syslog_missing": "Retour aux choix",
+          "reception_only": "Retour aux choix"
+        }
+      },
+      "preview_syslog_own": {
+        "title": "Ajouter ce serveur syslog ?",
+        "description": "Home Assistant ajoute ceci sur le pare-feu :\n\n- Serveur syslog `{name}` sous **System services > Log settings**\n- Il envoie à `{address}`, port {port}, par TLS (chiffré)\n- Il ne reçoit que les **Admin events** ; tous les autres types de journaux restent désactivés\n- Facility `DAEMON`, gravité `Information`, format `Standard syslog protocol`\n- Votre autorité de certification, sous le nom `HomeAssistant_syslog_…` dans **Certificates > Certificate authorities**, sauf si Home Assistant l'a déjà ajoutée\n\nVos autres serveurs syslog restent tels quels. Un serveur ajouté auparavant par Home Assistant est remplacé. Home Assistant supprime aussi ceci si vous le désactivez dans les options ou supprimez l'intégration avec son compte.",
         "menu_options": {
           "write": "Écrire ceci sur le pare-feu",
           "preview_netflow": "Continuer avec NetFlow",
@@ -562,7 +595,16 @@
       "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là.",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
       "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
-      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait."
+      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait.",
+      "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
+      "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
+      "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
+      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC.",
+      "own_certificate_other_key": "Cette clé ne correspond pas au certificat.",
+      "own_certificate_other_authority": "Le certificat n'a pas été signé par cette autorité de certification. Une autorité intermédiaire n'est pas prise en charge.",
+      "own_certificate_dates": "Non valide aujourd'hui. Vérifiez les dates de validité.",
+      "own_certificate_address": "Le nom commun (CN) du certificat doit être exactement {address}.",
+      "own_certificate_usage": "Le certificat n'est pas fait pour un serveur. Il lui faut l'utilisation étendue de la clé \"serverAuth\"."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -946,12 +988,14 @@
         "title": "Syslog",
         "menu_options": {
           "syslog_firewall": "Configurer, aussi sur le pare-feu",
+          "syslog_replace": "Remplacer le certificat",
           "syslog_off": "Désactiver, aussi sur le pare-feu",
           "syslog_here": "Seulement dans Home Assistant",
           "back": "Retour"
         },
         "menu_option_descriptions": {
           "syslog_firewall": "Ajoute le serveur, ou modifie celui que Home Assistant a ajouté, après un aperçu. Demande une fois un administrateur.",
+          "syslog_replace": "Nouveaux fichiers de la même autorité de certification. Rien ne change sur le pare-feu.",
           "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "syslog_here": "Activer, désactiver ou changer le port. Le serveur sur le pare-feu reste tel quel.",
           "back": "Au menu des options ; rien n'est modifié."
@@ -975,17 +1019,55 @@
       },
       "syslog_tls": {
         "title": "Syslog: TLS",
-        "description": "Le pare-feu n'envoie qu'à un certificat portant l'adresse sous laquelle il connaît Home Assistant. Home Assistant le crée pour cette adresse ; la page suivante montre ce qu'il faut importer sur le pare-feu.",
+        "description": "Le pare-feu n'envoie qu'à un certificat portant l'adresse sous laquelle il connaît Home Assistant. Home Assistant le crée pour cette adresse, ou vous envoyez le vôtre. La dernière page montre ce qu'il faut faire sur le pare-feu.",
         "data": {
-          "address": "Adresse IP de Home Assistant"
+          "address": "Adresse IP de Home Assistant",
+          "certificate": "Certificat TLS"
         },
         "data_description": {
-          "address": "L'adresse IPv4 à laquelle le pare-feu joint Home Assistant. Une nouvelle adresse exige un nouveau certificat sur le pare-feu."
+          "address": "L'adresse IPv4 à laquelle le pare-feu joint Home Assistant. Une nouvelle adresse exige un nouveau certificat sur le pare-feu.",
+          "certificate": "Le vôtre est utile si vous avez déjà une autorité de certification pour votre domicile. La page suivante demande alors les fichiers."
+        }
+      },
+      "own_certificate": {
+        "title": "Votre propre certificat",
+        "description": "Le nom commun (CN) du certificat doit être **{address}**, l'adresse à laquelle le pare-feu envoie. Il doit venir directement de l'autorité de certification que vous envoyez.\n\nHome Assistant enregistre le certificat et sa clé et ne s'en sert que pour ouvrir le port syslog. La clé de l'autorité n'est pas nécessaire ; gardez-la pour vous.",
+        "data": {
+          "certificate_file": "Certificat",
+          "key_file": "Clé privée",
+          "key_password": "Mot de passe de la clé",
+          "authority_file": "Certificat de l'autorité"
+        },
+        "data_description": {
+          "certificate_file": "Fichier PEM, en général .pem ou .crt.",
+          "key_file": "Fichier PEM qui correspond au certificat, RSA d'au moins 2048 bits ou EC.",
+          "key_password": "Seulement si le fichier de la clé est chiffré.",
+          "authority_file": "Fichier PEM de l'autorité qui a signé le certificat. Le pare-feu en a besoin pour faire confiance au certificat."
+        }
+      },
+      "syslog_replace": {
+        "title": "Remplacer le certificat",
+        "description": "Envoyez un nouveau certificat de la même autorité de certification. Le nom commun (CN) doit de nouveau être **{address}**. Rien ne change sur le pare-feu.\n\nAprès **Enregistrer et fermer**, le pare-feu peut mettre jusqu'à 45 minutes à se reconnecter. Il se connecte aussitôt si vous y enregistrez de nouveau le serveur syslog sous **System services > Log settings**.",
+        "data": {
+          "certificate_file": "Certificat",
+          "key_file": "Clé privée",
+          "key_password": "Mot de passe de la clé",
+          "authority_file": "Certificat de l'autorité"
+        },
+        "data_description": {
+          "certificate_file": "Fichier PEM, en général .pem ou .crt.",
+          "key_file": "Fichier PEM qui correspond au certificat, RSA d'au moins 2048 bits ou EC.",
+          "key_password": "Seulement si le fichier de la clé est chiffré.",
+          "authority_file": "Fichier PEM de l'autorité qui a signé le certificat. Le pare-feu en a besoin pour faire confiance au certificat."
         }
       },
       "syslog_ca": {
         "title": "Syslog : sur le pare-feu",
         "description": "1. Enregistrez ce texte dans un fichier, par exemple `homeassistant-syslog.pem`. C'est une autorité de certification créée uniquement pour cela ; elle ne contient aucun secret.\n\n```\n{certificate}\n```\n\n2. Importez-le sur le pare-feu sous **Certificates > Certificate authorities > Add**.\n3. Continuez ici et choisissez **Enregistrer et fermer**. Le pare-feu se connecte quand son serveur syslog est enregistré ; Home Assistant doit donc écouter avant.\n4. Ajoutez ensuite le serveur syslog sous **System services > Log settings** : adresse IP **{address}**, port **{port}**, **Secure log transmission** activé, format **Standard syslog protocol**. Cochez **Admin events** pour ce serveur."
+      },
+      "syslog_ca_own": {
+        "title": "Syslog : sur le pare-feu",
+        "description": "1. Si le pare-feu ne connaît pas encore votre autorité de certification, importez son certificat sous **Certificates > Certificate authorities > Add**.\n2. Continuez ici et choisissez **Enregistrer et fermer**. Le pare-feu se connecte quand son serveur syslog est enregistré ; Home Assistant doit donc écouter avant.\n3. Ajoutez ensuite le serveur syslog sous **System services > Log settings** : adresse IP **{address}**, port **{port}**, **Secure log transmission** activé, format **Standard syslog protocol**. Cochez **Admin events** pour ce serveur."
       },
       "netflow": {
         "title": "NetFlow",
@@ -1066,7 +1148,17 @@
       "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte.",
       "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
-      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait."
+      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait.",
+      "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
+      "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
+      "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
+      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC.",
+      "own_certificate_other_key": "Cette clé ne correspond pas au certificat.",
+      "own_certificate_other_authority": "Le certificat n'a pas été signé par cette autorité de certification. Une autorité intermédiaire n'est pas prise en charge.",
+      "own_certificate_dates": "Non valide aujourd'hui. Vérifiez les dates de validité.",
+      "own_certificate_address": "Le nom commun (CN) du certificat doit être exactement {address}.",
+      "own_certificate_usage": "Le certificat n'est pas fait pour un serveur. Il lui faut l'utilisation étendue de la clé \"serverAuth\".",
+      "own_certificate_new_authority": "Une autre autorité de certification qu'avant, que le pare-feu ne connaît peut-être pas. Pour en changer, choisissez \"Configurer, aussi sur le pare-feu\" ou \"Seulement dans Home Assistant\" à la page précédente."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -1597,6 +1689,10 @@
       "title": "Pas de syslog de {title}",
       "description": "Le pare-feu n'a envoyé aucune ligne de journal au port {port} depuis plus de {minutes} minutes ; les échecs de connexion ne sont donc pas signalés.\n\nSur le pare-feu, vérifiez le serveur syslog sous **System services > Log settings** : il lui faut l'adresse IP de Home Assistant, le port {port} et **Admin events** coché. Si vous ne voulez plus du syslog, désactivez-le dans les options de l'intégration.\n\nLe pare-feu se connecte aussitôt quand le serveur syslog y est enregistré, sinon seulement toutes les 45 minutes. Il doit connaître l'autorité de certification de Home Assistant (options de l'intégration, **Syslog**), et l'adresse du serveur doit être celle du certificat."
     },
+    "syslog_certificate_expiring": {
+      "title": "{title} : certificat syslog valable jusqu'au {until}",
+      "description": "Votre propre certificat pour syslog par TLS, ou son autorité de certification, est valable jusqu'au {until}. Ensuite, le pare-feu n'envoie plus ses lignes de journal à Home Assistant.\n\nCréez un nouveau certificat avec la même autorité de certification et envoyez-le dans les options de l'intégration sous **Syslog > Remplacer le certificat**. Si l'autorité elle-même expire, configurez-y syslog de nouveau."
+    },
     "syslog_port_unavailable": {
       "title": "Syslog non reçu de {title}",
       "description": "Home Assistant n'a pas pu ouvrir le port {port}. Le plus souvent, un autre programme l'utilise. Choisissez un autre port dans les options de l'intégration, sous **Syslog**, et saisissez le même port sur le pare-feu."
@@ -1852,6 +1948,13 @@
       "options": {
         "udp": "UDP (habituel : port 5140)",
         "tls": "TLS, chiffré (habituel : port 6514)"
+      }
+    },
+    "syslog_certificate": {
+      "options": {
+        "kept": "Garder votre propre certificat",
+        "made": "Home Assistant en crée un",
+        "own": "Envoyer votre propre certificat"
       }
     },
     "setup_next_syslog": {
