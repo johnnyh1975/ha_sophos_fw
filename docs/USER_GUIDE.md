@@ -481,12 +481,12 @@ The same goes for a child that is allowed only for a while: end that first
 with a tap on their switch, otherwise the block would never come back.
 *Pause length* sets how long the pause button blocks (60 minutes by
 default); *Select per child* adds the select described below.
-Turning *Allow changes* off or removing the integration is not checked
-like this: a child blocked then stays blocked, running pauses and
-"allowed for a while" stop, and the switches, the "Internet blocked" sensor
-and the repair notices disappear. Turned on again within 7 days, an overdue
-pause or "allowed for a while" ends at once. Allow everyone
-first.
+The same check runs when all switches would go: when you turn *Allow
+changes* off, turn off reading the firewall rules or MAC hosts, or take the
+right for the rules from Home Assistant's account.
+Removing the integration is not checked like this: a child blocked then
+stays blocked, and running pauses and "allowed for a while" stop. Allow
+everyone first.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
 device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
@@ -699,8 +699,8 @@ the options only on the simulated one.
   the account's admin profile, and they count at once. If that fails, or you close
   the dialog before it is done, the old rights go back. Home Assistant makes a new
   account instead, and removes the old one, if you tick *Create a new account with
-  a new password* or enter another address under *Details*, or if the account or its
-  profile was changed by hand on the firewall. What works already (syslog, NetFlow,
+  a new password* or enter another address under *Details*, or if the account got
+  another profile on the firewall. Rights you added to the profile by hand are removed. What works already (syslog, NetFlow,
   SNMP) keeps running; its tick is only for setting it up anew. *Backup now*, for
   example: choose *View and switch* and tick *Start a backup of the firewall* under
   *Details*.
@@ -1007,7 +1007,8 @@ the account before its profile, then ignore the notice.
 
 **Repair notice "The rights of Home Assistant's account may not be the ones you chose"**
 A change of the rights was cut off, for example because Home Assistant stopped,
-or the old rights could not be written back. Choose them once more under
+the firewall never confirmed it and may still carry it out, or the old rights
+could not be written back. Choose them once more under
 *⋮ → Reconfigure → Change what Home Assistant may do*; the notice then disappears.
 
 **Repair notice "No syslog from …"**
