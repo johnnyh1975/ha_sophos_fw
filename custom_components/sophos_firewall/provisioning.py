@@ -255,6 +255,9 @@ class SyslogPlan:
     #: CA has on the firewall already, from an earlier setup.
     certificate: Mapping[str, Any] | None = field(default=None, repr=False)
     authority: str | None = None
+    #: Add it again all the same: that it is there can't be asked, and a try
+    #: that relied on it failed.
+    adds_authority: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1509,7 +1512,12 @@ class Provisioner:
             # First, or the firewall would refuse Home Assistant's certificate
             # and try again only 45 minutes later.
             outcome.syslog_certificate, self._refused_authority = certificate, None
-            outcome.syslog_ca = plan.authority or await self._add_authority(plan, certificate)
+            outcome.syslog_ca = plan.authority
+            if plan.authority is None or plan.adds_authority:
+                # Refused: then it is the one of before that the server uses,
+                # and it must not be cleaned up as an old one.
+                added = await self._add_authority(plan, certificate)
+                outcome.syslog_ca = added or plan.authority
         outcome.syslog_server = plan.name
         await self._add(
             XML_TAG_SYSLOG_SERVER, outcome.syslog_server,

@@ -132,10 +132,11 @@ def check(
     key = _private_key(key_pem, password)
     if key.public_key() != certificate.public_key():
         raise OwnCertificateError(FILE_KEY, "own_certificate_other_key")
-    # Only one that signed itself: a client that is given nothing but one in
-    # between, like OpenSSL's, looks for the one above and refuses.
+    # Only a root: a client that is given nothing but one in between, like
+    # OpenSSL's, looks for the one above and refuses. How a root signed itself
+    # does not matter, nobody relies on that (RFC 5280, 6.1).
     authority = next((
-        ca for ca in authorities if _issued(certificate, ca) and _issued(ca, ca)
+        ca for ca in authorities if ca.issuer == ca.subject and _issued(certificate, ca)
     ), None)
     if authority is None:
         raise OwnCertificateError(FILE_AUTHORITY, "own_certificate_other_authority")

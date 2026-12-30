@@ -902,9 +902,8 @@ class AccountSetupFlow(ConfigFlow):
             else:
                 if (entered := self._retry) is not None:
                     self._retry = None
-                    return await self.async_step_syslog_missing(
-                        {**entered, CERTIFICATE_FROM: CERTIFICATE_KEPT}
-                    )
+                    del entered[CERTIFICATE_FROM]  # it is in the dialog now
+                    return await self.async_step_syslog_missing(entered)
                 return await self._async_plan_servers()
         return self.async_show_form(
             step_id="own_certificate", data_schema=page_schema(user_input or {}, errors), errors=errors,
@@ -1119,13 +1118,14 @@ class AccountSetupFlow(ConfigFlow):
         own = self._own_certificate if entered[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS else None
         # What an earlier setup added; the options may have another one by now.
         there = self._own_account_data().get(CONF_ACCOUNT_SYSLOG_CA)
-        same = own is not None and not add_authority and is_named_after(there, own)
+        same = own is not None and is_named_after(there, own)
         plan = SyslogPlan(
             entered[CONF_SYSLOG_TRANSPORT], _syslog_port(entered),
             syslog_server_name(servers),
             replaces=self._own_account_data().get(CONF_ACCOUNT_SYSLOG_SERVER),
             certificate=own,
             authority=there if same else None,
+            adds_authority=same and add_authority,
         )
         keeps = kept_server(plan, address, servers) is not None
         return replace(plan, keeps=keeps), keeps
@@ -1517,12 +1517,16 @@ class AccountSetupFlow(ConfigFlow):
                 errors[CONF_SYSLOG_PORT] = "port_used_twice"
                 return self._show_syslog_missing(plan, provisioner, errors)
             if user_input[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
-                wanted = user_input.get(CERTIFICATE_FROM, CERTIFICATE_KEPT)
+                wanted = user_input.get(CERTIFICATE_FROM)
                 if wanted == CERTIFICATE_OWN:
-                    self._retry = user_input
+                    self._retry = dict(user_input)
                     return await self.async_step_own_certificate()
-                if wanted == CERTIFICATE_MADE:
-                    self._own_certificate = None
+                if wanted is not None:
+                    # The one this page offers: another may have been looked
+                    # at in a preview since.
+                    self._own_certificate = (
+                        plan.certificate if wanted == CERTIFICATE_KEPT else None
+                    )
             tried = not outcome.syslog_port_error
             errors, outcome.syslog_port_error = {}, None  # of the port before
             try:

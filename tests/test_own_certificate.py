@@ -471,6 +471,53 @@ async def test_an_authority_that_is_gone_from_the_firewall(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_a_second_try_does_not_remove_the_authority_in_use(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload
+) -> None:
+    """The first one failed for another reason, and the firewall refuses the
+    same authority again: then the server uses the one of before."""
+    entry = await entry_with_own(hass, home, upload)
+    [authority] = xml_api.records["CertificateAuthority"]
+    xml_api.send_syslog = None
+    result = await only_server(hass, entry, "syslog", "tls")
+    result = await next_page(hass, result, {
+        "syslog_port": PORT + 1000, "certificate": "kept", "address": HERE,
+    })
+    assert result["step_id"] == "syslog_missing"
+    xml_api.send_syslog = sender
+    xml_api.reject_sets = {"CertificateAuthority"}
+    await next_page(hass, result, {
+        "next": "retry", "syslog_transport": "tls", "syslog_port": PORT + 1000,
+        "certificate": "kept",
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await past_the_handover(hass)
+    assert xml_api.records["CertificateAuthority"] == [authority]
+    assert entry.data["account"]["syslog_ca"] == authority["Name"]
+    assert entry.options["syslog_port"] == PORT + 1000
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_kept_after_a_look_at_made(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload
+) -> None:
+    xml_api.reject_sets = {"CertificateAuthority"}
+    result = await to_the_files(hass)
+    certificate, key = home.issue()
+    result = await next_page(hass, result, await upload(certificate, key, home.pem))
+    xml_api.reject_sets = set()
+    again = {"next": "retry", "syslog_transport": "tls", "syslog_port": PORT + 1000}
+    result = await next_page(hass, result, {**again, "certificate": "made"}, confirm=False)
+    assert result["step_id"] == "preview_syslog_tls"
+    result = await next_page(hass, result, {"next_step_id": "syslog_missing"})
+    result = await next_page(hass, result, {**again, "certificate": "kept"})
+    assert result["step_id"] == "done"
+    [authority] = xml_api.records["CertificateAuthority"]
+    assert authority["content"].encode() == home.pem
+    await next_page(hass, result, {})
+    await past_the_handover(hass)
+
+
 async def test_the_options_have_another_authority_than_the_firewall(
     hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload
 ) -> None:
