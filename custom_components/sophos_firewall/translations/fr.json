@@ -399,11 +399,13 @@
         "data": {
           "next": "Comment continuer",
           "syslog_transport": "Transport",
-          "syslog_port": "Port"
+          "syslog_port": "Port",
+          "certificate": "Certificat TLS"
         },
         "data_description": {
           "syslog_transport": "UDP n'est pas chiffré : utilisez-le uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
-          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers."
+          "syslog_port": "Vide : 5140 pour UDP, 6514 pour TLS. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
+          "certificate": "Le vôtre est utile si vous avez déjà une autorité de certification pour votre domicile. La page suivante demande alors les fichiers."
         }
       },
       "netflow_missing": {
@@ -599,12 +601,14 @@
       "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
       "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
       "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
-      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC.",
+      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC (P-256, P-384 ou P-521).",
       "own_certificate_other_key": "Cette clé ne correspond pas au certificat.",
       "own_certificate_other_authority": "Le certificat n'a pas été signé par cette autorité de certification. Une autorité intermédiaire n'est pas prise en charge.",
       "own_certificate_dates": "Non valide aujourd'hui. Vérifiez les dates de validité.",
       "own_certificate_address": "Le nom commun (CN) du certificat doit être exactement {address}.",
-      "own_certificate_usage": "Le certificat n'est pas fait pour un serveur. Il lui faut l'utilisation étendue de la clé \"serverAuth\"."
+      "own_certificate_usage": "Le certificat n'est pas fait pour un serveur. Il lui faut l'utilisation étendue de la clé \"serverAuth\".",
+      "own_certificate_san": "Le certificat a des noms alternatifs (SAN), mais {address} n'y figure pas comme adresse IP. Ajoutez-la.",
+      "own_certificate_signature": "Le certificat est signé avec une méthode dépassée comme SHA-1. Il lui faut SHA-256 ou mieux."
     },
     "abort": {
       "already_configured": "Ce pare-feu est déjà configuré.",
@@ -1152,13 +1156,15 @@
       "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
       "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
       "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
-      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC.",
+      "own_certificate_weak_key": "La clé doit être RSA d'au moins 2048 bits, ou EC (P-256, P-384 ou P-521).",
       "own_certificate_other_key": "Cette clé ne correspond pas au certificat.",
       "own_certificate_other_authority": "Le certificat n'a pas été signé par cette autorité de certification. Une autorité intermédiaire n'est pas prise en charge.",
       "own_certificate_dates": "Non valide aujourd'hui. Vérifiez les dates de validité.",
       "own_certificate_address": "Le nom commun (CN) du certificat doit être exactement {address}.",
       "own_certificate_usage": "Le certificat n'est pas fait pour un serveur. Il lui faut l'utilisation étendue de la clé \"serverAuth\".",
-      "own_certificate_new_authority": "Une autre autorité de certification qu'avant, que le pare-feu ne connaît peut-être pas. Pour en changer, choisissez \"Configurer, aussi sur le pare-feu\" ou \"Seulement dans Home Assistant\" à la page précédente."
+      "own_certificate_new_authority": "Une autre autorité de certification qu'avant, que le pare-feu ne connaît peut-être pas. Pour en changer, choisissez \"Configurer, aussi sur le pare-feu\" ou \"Seulement dans Home Assistant\" à la page précédente.",
+      "own_certificate_san": "Le certificat a des noms alternatifs (SAN), mais {address} n'y figure pas comme adresse IP. Ajoutez-la.",
+      "own_certificate_signature": "Le certificat est signé avec une méthode dépassée comme SHA-1. Il lui faut SHA-256 ou mieux."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."

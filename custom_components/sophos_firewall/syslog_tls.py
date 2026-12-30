@@ -110,9 +110,18 @@ def authority_name(stored: Mapping[str, Any]) -> str:
     may be there already, also from another Home Assistant that adds it like
     this one: with a random part nobody removes what somebody else needs.
     """
-    authority = x509.load_pem_x509_certificate(stored[AUTHORITY].encode())
-    name = f"HomeAssistant_syslog_{authority.fingerprint(hashes.SHA256()).hex()[:12]}"
+    name = _name_of(stored)
     return f"{name}_{secrets.token_hex(3)}" if stored.get(OWN) else name
+
+
+def _name_of(stored: Mapping[str, Any]) -> str:
+    authority = x509.load_pem_x509_certificate(stored[AUTHORITY].encode())
+    return f"HomeAssistant_syslog_{authority.fingerprint(hashes.SHA256()).hex()[:12]}"
+
+
+def is_named_after(name: str | None, stored: Mapping[str, Any]) -> bool:
+    """Whether ``name`` on the firewall is the CA of ``stored``."""
+    return name is not None and name.startswith(_name_of(stored))
 
 
 def usable_for(stored: Mapping[str, Any] | None, address: str) -> bool:

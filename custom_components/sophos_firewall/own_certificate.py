@@ -7,6 +7,7 @@ because all it does then is not to connect.
 """
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -14,7 +15,7 @@ from typing import Any, Final
 import voluptuous as vol
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from homeassistant.components.file_upload import process_uploaded_file
@@ -39,6 +40,8 @@ _FILES: Final = (FILE_CERTIFICATE, FILE_KEY, FILE_AUTHORITY)
 #: No PEM of this kind is larger; the upload itself allows 100 MB.
 _MAX_BYTES: Final = 64 * 1024
 _MIN_RSA_BITS: Final = 2048
+#: The curves TLS 1.2 and 1.3 have in common (RFC 8446, 4.2.3).
+_CURVES: Final = (ec.SECP256R1, ec.SECP384R1, ec.SECP521R1)
 
 
 class OwnCertificateError(Exception):
@@ -123,11 +126,17 @@ def check(
     the certificate must come from the uploaded one itself.
     """
     certificate = _certificates(certificate_pem, FILE_CERTIFICATE)[0]
+    if isinstance(certificate.signature_hash_algorithm, (hashes.MD5, hashes.SHA1)):
+        raise OwnCertificateError(FILE_CERTIFICATE, "own_certificate_signature")
     authorities = _certificates(authority_pem, FILE_AUTHORITY)
     key = _private_key(key_pem, password)
     if key.public_key() != certificate.public_key():
         raise OwnCertificateError(FILE_KEY, "own_certificate_other_key")
-    authority = next((ca for ca in authorities if _issued(certificate, ca)), None)
+    # Only one that signed itself: a client that is given nothing but one in
+    # between, like OpenSSL's, looks for the one above and refuses.
+    authority = next((
+        ca for ca in authorities if _issued(certificate, ca) and _issued(ca, ca)
+    ), None)
     if authority is None:
         raise OwnCertificateError(FILE_AUTHORITY, "own_certificate_other_authority")
     now = now or datetime.now(UTC)
@@ -139,6 +148,8 @@ def check(
     ]
     if names != [address]:
         raise OwnCertificateError(FILE_CERTIFICATE, "own_certificate_address")
+    if not _names_address(certificate, address):
+        raise OwnCertificateError(FILE_CERTIFICATE, "own_certificate_san")
     if not _for_servers(certificate):
         raise OwnCertificateError(FILE_CERTIFICATE, "own_certificate_usage")
     return {
@@ -177,7 +188,7 @@ def _private_key(
         if password is not None:
             raise OwnCertificateError(KEY_PASSWORD, "own_certificate_password") from err
         raise OwnCertificateError(FILE_KEY, "own_certificate_unreadable") from err
-    if isinstance(key, ec.EllipticCurvePrivateKey) or (
+    if (isinstance(key, ec.EllipticCurvePrivateKey) and isinstance(key.curve, _CURVES)) or (
         isinstance(key, rsa.RSAPrivateKey) and key.key_size >= _MIN_RSA_BITS
     ):
         return key
@@ -192,6 +203,19 @@ def _issued(certificate: x509.Certificate, authority: x509.Certificate) -> bool:
     except (ValueError, TypeError, InvalidSignature, UnsupportedAlgorithm, x509.ExtensionNotFound):
         return False
     return limits.ca and all(use.key_cert_sign for use in uses)
+
+
+def _names_address(certificate: x509.Certificate, address: str) -> bool:
+    """Alternative names, if there are any, have to include it: then a client
+    may look at nothing else (RFC 6125, 6.4.4). What SFOS does is not known;
+    measured was a certificate with both."""
+    try:
+        names = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except x509.ExtensionNotFound:
+        return True
+    except ValueError:
+        return False
+    return ipaddress.ip_address(address) in names.get_values_for_type(x509.IPAddress)
 
 
 def _for_servers(certificate: x509.Certificate) -> bool:

@@ -273,8 +273,9 @@ def kept_server(
     """Our own server of an earlier setup, if it is just what is wanted.
 
     A second one would send every line twice, and its first line could not be
-    told from this one's. Over TLS there is always a new one, because the
-    certificate is new.
+    told from this one's. Over TLS there is always a new one: the firewall
+    connects when a server is saved, and otherwise only after up to 45 minutes,
+    so the line that is waited for would not come from the old one.
     """
     if plan.transport != SYSLOG_UDP or plan.replaces is None:
         return None

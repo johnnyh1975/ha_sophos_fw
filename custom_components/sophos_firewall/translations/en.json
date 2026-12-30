@@ -399,11 +399,13 @@
         "data": {
           "next": "How to go on",
           "syslog_transport": "Transport",
-          "syslog_port": "Port"
+          "syslog_port": "Port",
+          "certificate": "TLS certificate"
         },
         "data_description": {
           "syslog_transport": "UDP is not encrypted, so use it only in your own network. TLS is encrypted, but needs a certificate on the firewall, and after a restart of Home Assistant the lines of up to 45 minutes are lost.",
-          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights."
+          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "certificate": "Your own makes sense if you already run a certificate authority for your home. The next page then asks for the files."
         }
       },
       "netflow_missing": {
@@ -599,12 +601,14 @@
       "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
       "own_certificate_upload_again": "This file is no longer there. Choose it again.",
       "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
-      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC.",
+      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC (P-256, P-384 or P-521).",
       "own_certificate_other_key": "This key does not belong to the certificate.",
       "own_certificate_other_authority": "The certificate was not signed by this certificate authority. An authority in between is not supported.",
       "own_certificate_dates": "Not valid today. Check the dates it is valid from and until.",
       "own_certificate_address": "The common name (CN) of the certificate must be {address}, exactly like this.",
-      "own_certificate_usage": "The certificate is not made for a server. It needs the extended key usage \"serverAuth\"."
+      "own_certificate_usage": "The certificate is not made for a server. It needs the extended key usage \"serverAuth\".",
+      "own_certificate_san": "The certificate has alternative names (SAN), but {address} is not among them as an IP address. Add it there.",
+      "own_certificate_signature": "The certificate is signed with an outdated method such as SHA-1. It needs SHA-256 or better."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -1152,13 +1156,15 @@
       "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
       "own_certificate_upload_again": "This file is no longer there. Choose it again.",
       "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
-      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC.",
+      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC (P-256, P-384 or P-521).",
       "own_certificate_other_key": "This key does not belong to the certificate.",
       "own_certificate_other_authority": "The certificate was not signed by this certificate authority. An authority in between is not supported.",
       "own_certificate_dates": "Not valid today. Check the dates it is valid from and until.",
       "own_certificate_address": "The common name (CN) of the certificate must be {address}, exactly like this.",
       "own_certificate_usage": "The certificate is not made for a server. It needs the extended key usage \"serverAuth\".",
-      "own_certificate_new_authority": "Another certificate authority than before, which the firewall may not know. To change it, choose \"Set up, also on the firewall\" or \"Only in Home Assistant\" on the page before."
+      "own_certificate_new_authority": "Another certificate authority than before, which the firewall may not know. To change it, choose \"Set up, also on the firewall\" or \"Only in Home Assistant\" on the page before.",
+      "own_certificate_san": "The certificate has alternative names (SAN), but {address} is not among them as an IP address. Add it there.",
+      "own_certificate_signature": "The certificate is signed with an outdated method such as SHA-1. It needs SHA-256 or better."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."

@@ -52,6 +52,19 @@ pytestmark = pytest.mark.usefixtures("socket_enabled", "full_admin", "no_waiting
 
 type PrivateKey = rsa.RSAPrivateKey | ec.EllipticCurvePrivateKey
 NOW = datetime.now(UTC)
+#: cryptography no longer signs like this: openssl req -x509 -sha1, for HERE.
+SHA1 = b"""-----BEGIN CERTIFICATE-----
+MIIBfjCCASagAwIBAgIUZXQ5E7PVNkbcPJkSVLGlZD1yDjkwCQYHKoZIzj0EATAV
+MRMwEQYDVQQDDAoxOTIuMC4yLjEwMCAXDTI2MTIzMDE1NTcyMFoYDzIxMjYxMjA2
+MTU1NzIwWjAVMRMwEQYDVQQDDAoxOTIuMC4yLjEwMFkwEwYHKoZIzj0CAQYIKoZI
+zj0DAQcDQgAE+LIXFuOguoIztUnr2/Uyp7Lj+mMENLNFzlPpDyXQOkaEhb+r6dUn
+wC7s1ACa0LY9RATmHuPv52r7rhxwoNafDqNTMFEwHQYDVR0OBBYEFL0Ih+BvrQES
+UehODd34ywGW3BADMB8GA1UdIwQYMBaAFL0Ih+BvrQESUehODd34ywGW3BADMA8G
+A1UdEwEB/wQFMAMBAf8wCQYHKoZIzj0EAQNHADBEAiBhZmB2luIOT9J/fxQUF6Pr
+FNByi3KV5d7XjYTBI66P6AIgFoAER7n8tRdCqatQlIrkUe1kwIM351xUk/HiaMW6
+nVs=
+-----END CERTIFICATE-----
+"""
 SOON = NOW + timedelta(days=29)
 
 
@@ -76,12 +89,15 @@ class Home:
 
     def __init__(
         self, *, ca: bool = True, signs: bool = True,
-        until: datetime = NOW + timedelta(days=3650),
+        until: datetime = NOW + timedelta(days=3650), above: Home | None = None,
     ) -> None:
+        """``above``: one in between, signed by that one."""
         self.key = rsa_key()
-        self.name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Home CA")])
+        name = "Home CA" if above is None else "Home CA 2"
+        self.name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
         self.certificate = (
-            x509.CertificateBuilder().subject_name(self.name).issuer_name(self.name)
+            x509.CertificateBuilder().subject_name(self.name)
+            .issuer_name((above or self).name)
             .public_key(self.key.public_key()).serial_number(x509.random_serial_number())
             .not_valid_before(NOW - timedelta(days=1)).not_valid_after(until)
             .add_extension(x509.BasicConstraints(ca=ca, path_length=None), True)
@@ -93,7 +109,7 @@ class Home:
             .add_extension(
                 x509.SubjectKeyIdentifier.from_public_key(self.key.public_key()), False
             )
-            .sign(self.key, hashes.SHA256())
+            .sign((above or self).key, hashes.SHA256())
         )
         self.pem = pem(self.certificate)
 
@@ -101,6 +117,7 @@ class Home:
         self, name: str = HERE, *, key: PrivateKey | None = None,
         since: datetime = NOW - timedelta(days=1), until: datetime = NOW + timedelta(days=365),
         usage: x509.ObjectIdentifier | None = ExtendedKeyUsageOID.SERVER_AUTH,
+        san: str | None = None,
     ) -> tuple[bytes, PrivateKey]:
         key = key or rsa_key()
         builder = (
@@ -114,7 +131,7 @@ class Home:
             ), False)
         )
         try:
-            address = x509.IPAddress(ipaddress.ip_address(name))
+            address = x509.IPAddress(ipaddress.ip_address(name if san is None else san))
             builder = builder.add_extension(x509.SubjectAlternativeName([address]), False)
         except ValueError:
             pass
@@ -147,6 +164,7 @@ def test_elliptic_keys_chains_and_no_usage_are_fine(
 ) -> None:
     """The authority's file may hold more than one, a password too many is no harm."""
     certificate, key = home.issue(key=ec.generate_private_key(ec.SECP256R1()), usage=usage)
+    # ``home`` is not the first one in the file.
     stored = check(certificate + home.pem, key_pem(key), Home().pem + home.pem, "unused", HERE)
     assert stored["certificate"].encode() == certificate
     assert stored["authority"].encode() == home.pem
@@ -162,6 +180,9 @@ def test_elliptic_keys_chains_and_no_usage_are_fine(
     ({"key": "encrypted"}, "key_password", "password"),
     ({"key": "encrypted", "password": "wrong"}, "key_password", "password"),
     ({"key": "small"}, "key_file", "weak_key"),
+    ({"key": "curve"}, "key_file", "weak_key"),
+    ({"san": "192.0.2.99"}, "certificate_file", "san"),
+    ({"certificate": SHA1}, "certificate_file", "signature"),
     ({"authority": "other"}, "authority_file", "other_authority"),
     ({"authority": "itself"}, "authority_file", "other_authority"),
     ({"name": "homeassistant.example"}, "certificate_file", "address"),
@@ -172,9 +193,11 @@ def test_elliptic_keys_chains_and_no_usage_are_fine(
 def test_what_the_firewall_would_refuse_is_refused(
     home: Home, change: dict[str, Any], field: str, error: str
 ) -> None:
-    given = {k: v for k, v in change.items() if k in ("name", "until", "since", "usage")}
+    given = {k: v for k, v in change.items() if k in ("name", "until", "since", "usage", "san")}
     if change.get("key") == "small":
         given["key"] = rsa_key(1024)
+    if change.get("key") == "curve":
+        given["key"] = ec.generate_private_key(ec.SECP256K1())
     certificate, key = home.issue(**given)
     keys = {"other": lambda: key_pem(rsa_key()), "encrypted": lambda: key_pem(key, "secret")}
     sent = change.get("key")
@@ -189,6 +212,14 @@ def test_what_the_firewall_would_refuse_is_refused(
     assert (refused.value.field, refused.value.key) == (field, f"own_certificate_{error}")
 
 
+def test_without_alternative_names(home: Home) -> None:
+    """Not measured with SFOS, so it is not refused."""
+    certificate, key = home.issue(san="", usage=None)
+    names = x509.load_pem_x509_certificate(certificate).extensions
+    assert not [e for e in names if isinstance(e.value, x509.SubjectAlternativeName)]
+    assert check(certificate, key_pem(key), home.pem, None, HERE)["address"] == HERE
+
+
 def test_an_authority_that_may_not_sign_or_has_ended() -> None:
     for authority, error in (
         (Home(ca=False), "other_authority"),
@@ -200,6 +231,16 @@ def test_an_authority_that_may_not_sign_or_has_ended() -> None:
             check(certificate, key_pem(key), authority.pem, None, HERE)
         assert refused.value.field == "authority_file"
         assert refused.value.key == f"own_certificate_{error}"
+
+
+def test_an_authority_in_between(home: Home) -> None:
+    """Alone or with the one above, a client given only that one refuses."""
+    between = Home(above=home)
+    certificate, key = between.issue()
+    for file in (between.pem, between.pem + home.pem):
+        with pytest.raises(OwnCertificateError) as refused:
+            check(certificate, key_pem(key), file, None, HERE)
+        assert refused.value.key == "own_certificate_other_authority"
 
 
 # ── The pages ────────────────────────────────────────────────────────────────
@@ -404,6 +445,122 @@ async def test_the_same_authority_stays_on_the_firewall(
     assert entry.data["account"]["syslog_ca"] == authority["Name"]
     assert (entry.options["syslog_tls"] == before) is (choice == "kept")
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_authority_that_is_gone_from_the_firewall(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload
+) -> None:
+    """Whether it is there can't be asked, so another try adds it again."""
+    entry = await entry_with_own(hass, home, upload)
+    xml_api.records["CertificateAuthority"].clear()
+    result = await only_server(hass, entry, "syslog", "tls")
+    result = await next_page(hass, result, {
+        "syslog_port": PORT + 1000, "certificate": "kept", "address": HERE,
+    })
+    assert result["step_id"] == "syslog_missing"
+    check_texts(result)
+    await next_page(hass, result, {
+        "next": "retry", "syslog_transport": "tls", "syslog_port": PORT + 1000,
+        "certificate": "kept",
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await past_the_handover(hass)
+    [authority] = xml_api.records["CertificateAuthority"]
+    assert authority["content"].encode() == home.pem
+    assert entry.data["account"]["syslog_ca"] == authority["Name"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_options_have_another_authority_than_the_firewall(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload
+) -> None:
+    """"Only in Home Assistant" changes just the options."""
+    entry = await entry_with_own(hass, home, upload)
+    other = Home()
+    certificate, key = other.issue()
+    hass.config_entries.async_update_entry(entry, options={
+        **entry.options, "syslog_tls": check(certificate, key_pem(key), other.pem, None, HERE),
+    })
+    result = await only_server(hass, entry, "syslog", "tls")
+    await next_page(hass, result, {
+        "syslog_port": PORT + 1000, "certificate": "kept", "address": HERE,
+    })
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await past_the_handover(hass)
+    [authority] = xml_api.records["CertificateAuthority"]
+    assert authority["content"].encode() == other.pem
+    assert entry.data["account"]["syslog_ca"] == authority["Name"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_own_after_kept_asks_for_the_files(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = await entry_with_own(hass, home, upload)
+    result = await only_server(hass, entry, "syslog", "tls")
+    entered = {"syslog_port": PORT + 1000, "certificate": "kept", "address": HERE}
+    with monkeypatch.context() as patch:
+        patch.setattr(setup_flow, "syslog_servers", AsyncMock(side_effect=SophosAPIError("busy")))
+        result = await next_page(hass, result, entered, confirm=False)
+    assert result["errors"]
+    result = await next_page(hass, result, {**entered, "certificate": "own"}, confirm=False)
+    assert result["step_id"] == "own_certificate"
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_going_back_to_the_first_page_asks_for_the_files_again(
+    hass: HomeAssistant, xml_api: FakeSophosApi, home: Home, upload: Upload
+) -> None:
+    result = await to_the_files(hass)
+    certificate, key = home.issue()
+    result = await next_page(hass, result, await upload(certificate, key, home.pem), confirm=False)
+    result = await next_page(hass, result, {"next_step_id": "scope"})
+    result = await next_page(hass, result, first_page(syslog_scope("tls")))
+    result = await next_page(hass, result, {"syslog_transport": "tls"})
+    result = await next_page(hass, result, {"syslog_port": PORT, "certificate": "own"})
+    assert result["step_id"] == "own_certificate"
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+@pytest.mark.parametrize("choice", ["own", "made"])
+async def test_another_certificate_after_a_failure(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, home: Home, upload: Upload,
+    choice: str,
+) -> None:
+    """The account that was made by then stays."""
+    xml_api.reject_sets = {"CertificateAuthority"}
+    result = await to_the_files(hass)
+    certificate, key = home.issue()
+    result = await next_page(hass, result, await upload(certificate, key, home.pem))
+    assert result["step_id"] == "syslog_missing"
+    assert choices(result) == ["kept", "made", "own"]
+    xml_api.reject_sets = set()
+    result = await next_page(hass, result, {
+        "next": "retry", "syslog_transport": "tls", "syslog_port": PORT + 1000,
+        "certificate": choice,
+    })
+    other = Home()
+    if choice == "own":
+        assert result["step_id"] == "own_certificate"
+        result = await next_page(hass, result, await upload(*other.issue(), other.pem))
+    assert result["step_id"] == "done"
+    [authority] = xml_api.records["CertificateAuthority"]
+    assert authority["content"].encode() != home.pem
+    assert (authority["content"].encode() == other.pem) is (choice == "own")
+    await next_page(hass, result, {})
+    await past_the_handover(hass)
+
+
+def test_one_that_has_ended_asks_for_new_files(home: Home) -> None:
+    certificate, key = home.issue(until=NOW + timedelta(hours=1))
+    stored = check(certificate, key_pem(key), home.pem, None, HERE)
+    ended = {**stored, "certificate": home.issue(until=NOW - timedelta(hours=1))[0].decode()}
+    for certificate_, first in ((stored, "kept"), (ended, "own"), ({}, "made")):
+        [field] = setup_flow.certificate_field(certificate_)
+        assert field.default() == first
 
 
 async def test_from_the_own_one_to_one_home_assistant_makes(

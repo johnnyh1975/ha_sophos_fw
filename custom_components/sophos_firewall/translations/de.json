@@ -399,11 +399,13 @@
         "data": {
           "next": "Wie es weitergeht",
           "syslog_transport": "Übertragung",
-          "syslog_port": "Port"
+          "syslog_port": "Port",
+          "certificate": "TLS-Zertifikat"
         },
         "data_description": {
           "syslog_transport": "UDP ist nicht verschlüsselt, also nur im eigenen Netzwerk verwenden. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall, und nach einem Neustart von Home Assistant fehlen die Zeilen von bis zu 45 Minuten.",
-          "syslog_port": "Leer: 5140 für UDP, 6514 für TLS. Ports unter 1024 brauchen oft besondere Rechte."
+          "syslog_port": "Leer: 5140 für UDP, 6514 für TLS. Ports unter 1024 brauchen oft besondere Rechte.",
+          "certificate": "Ein eigenes ist sinnvoll, wenn es für dein Zuhause schon eine Zertifizierungsstelle gibt. Die nächste Seite fragt dann nach den Dateien."
         }
       },
       "netflow_missing": {
@@ -599,12 +601,14 @@
       "own_certificate_unreadable": "Diese Datei ist nicht lesbar. Sie muss im PEM-Format sein und mit \"-----BEGIN\" beginnen.",
       "own_certificate_upload_again": "Diese Datei ist nicht mehr da. Bitte noch einmal auswählen.",
       "own_certificate_password": "Der Schlüssel ließ sich nicht öffnen. Das Passwort prüfen; es wird nur gebraucht, wenn der Schlüssel verschlüsselt ist. Die Dateien sind noch da.",
-      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC sein.",
+      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC (P-256, P-384 oder P-521) sein.",
       "own_certificate_other_key": "Dieser Schlüssel gehört nicht zum Zertifikat.",
       "own_certificate_other_authority": "Das Zertifikat wurde nicht von dieser Zertifizierungsstelle signiert. Eine Stelle dazwischen wird nicht unterstützt.",
       "own_certificate_dates": "Heute nicht gültig. Prüfen, von wann bis wann es gilt.",
       "own_certificate_address": "Der Name (CN) des Zertifikats muss genau {address} sein.",
-      "own_certificate_usage": "Das Zertifikat ist nicht für einen Server gemacht. Es braucht die erweiterte Schlüsselverwendung \"serverAuth\"."
+      "own_certificate_usage": "Das Zertifikat ist nicht für einen Server gemacht. Es braucht die erweiterte Schlüsselverwendung \"serverAuth\".",
+      "own_certificate_san": "Das Zertifikat hat alternative Namen (SAN), aber {address} ist dort nicht als IP-Adresse dabei. Bitte ergänzen.",
+      "own_certificate_signature": "Das Zertifikat ist mit einem veralteten Verfahren wie SHA-1 signiert. Es braucht SHA-256 oder besser."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -1152,13 +1156,15 @@
       "own_certificate_unreadable": "Diese Datei ist nicht lesbar. Sie muss im PEM-Format sein und mit \"-----BEGIN\" beginnen.",
       "own_certificate_upload_again": "Diese Datei ist nicht mehr da. Bitte noch einmal auswählen.",
       "own_certificate_password": "Der Schlüssel ließ sich nicht öffnen. Das Passwort prüfen; es wird nur gebraucht, wenn der Schlüssel verschlüsselt ist. Die Dateien sind noch da.",
-      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC sein.",
+      "own_certificate_weak_key": "Der Schlüssel muss RSA mit mindestens 2048 Bit oder EC (P-256, P-384 oder P-521) sein.",
       "own_certificate_other_key": "Dieser Schlüssel gehört nicht zum Zertifikat.",
       "own_certificate_other_authority": "Das Zertifikat wurde nicht von dieser Zertifizierungsstelle signiert. Eine Stelle dazwischen wird nicht unterstützt.",
       "own_certificate_dates": "Heute nicht gültig. Prüfen, von wann bis wann es gilt.",
       "own_certificate_address": "Der Name (CN) des Zertifikats muss genau {address} sein.",
       "own_certificate_usage": "Das Zertifikat ist nicht für einen Server gemacht. Es braucht die erweiterte Schlüsselverwendung \"serverAuth\".",
-      "own_certificate_new_authority": "Eine andere Zertifizierungsstelle als bisher, die die Firewall vielleicht nicht kennt. Zum Wechseln auf der Seite davor \"Einrichten, auch auf der Firewall\" oder \"Nur in Home Assistant\" wählen."
+      "own_certificate_new_authority": "Eine andere Zertifizierungsstelle als bisher, die die Firewall vielleicht nicht kennt. Zum Wechseln auf der Seite davor \"Einrichten, auch auf der Firewall\" oder \"Nur in Home Assistant\" wählen.",
+      "own_certificate_san": "Das Zertifikat hat alternative Namen (SAN), aber {address} ist dort nicht als IP-Adresse dabei. Bitte ergänzen.",
+      "own_certificate_signature": "Das Zertifikat ist mit einem veralteten Verfahren wie SHA-1 signiert. Es braucht SHA-256 oder besser."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."

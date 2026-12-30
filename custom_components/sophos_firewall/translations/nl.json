@@ -399,11 +399,13 @@
         "data": {
           "next": "Hoe verder",
           "syslog_transport": "Transport",
-          "syslog_port": "Poort"
+          "syslog_port": "Poort",
+          "certificate": "TLS-certificaat"
         },
         "data_description": {
           "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
-          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
+          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "certificate": "Een eigen certificaat is zinvol als je thuis al een certificeringsinstantie hebt. De volgende pagina vraagt dan om de bestanden."
         }
       },
       "netflow_missing": {
@@ -599,12 +601,14 @@
       "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
       "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
       "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
-      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC.",
+      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC (P-256, P-384 of P-521).",
       "own_certificate_other_key": "Deze sleutel hoort niet bij het certificaat.",
       "own_certificate_other_authority": "Het certificaat is niet door deze certificeringsinstantie ondertekend. Een tussenliggende instantie wordt niet ondersteund.",
       "own_certificate_dates": "Vandaag niet geldig. Controleer van wanneer tot wanneer het geldig is.",
       "own_certificate_address": "De algemene naam (CN) van het certificaat moet precies {address} zijn.",
-      "own_certificate_usage": "Het certificaat is niet gemaakt voor een server. Het heeft het uitgebreide sleutelgebruik \"serverAuth\" nodig."
+      "own_certificate_usage": "Het certificaat is niet gemaakt voor een server. Het heeft het uitgebreide sleutelgebruik \"serverAuth\" nodig.",
+      "own_certificate_san": "Het certificaat heeft alternatieve namen (SAN), maar {address} staat daar niet als IP-adres bij. Voeg het toe.",
+      "own_certificate_signature": "Het certificaat is ondertekend met een verouderde methode zoals SHA-1. Het heeft SHA-256 of beter nodig."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -1152,13 +1156,15 @@
       "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
       "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
       "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
-      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC.",
+      "own_certificate_weak_key": "De sleutel moet RSA met minstens 2048 bits zijn, of EC (P-256, P-384 of P-521).",
       "own_certificate_other_key": "Deze sleutel hoort niet bij het certificaat.",
       "own_certificate_other_authority": "Het certificaat is niet door deze certificeringsinstantie ondertekend. Een tussenliggende instantie wordt niet ondersteund.",
       "own_certificate_dates": "Vandaag niet geldig. Controleer van wanneer tot wanneer het geldig is.",
       "own_certificate_address": "De algemene naam (CN) van het certificaat moet precies {address} zijn.",
       "own_certificate_usage": "Het certificaat is niet gemaakt voor een server. Het heeft het uitgebreide sleutelgebruik \"serverAuth\" nodig.",
-      "own_certificate_new_authority": "Een andere certificeringsinstantie dan voorheen, die de firewall misschien niet kent. Kies om te wisselen \"Instellen, ook op de firewall\" of \"Alleen in Home Assistant\" op de vorige pagina."
+      "own_certificate_new_authority": "Een andere certificeringsinstantie dan voorheen, die de firewall misschien niet kent. Kies om te wisselen \"Instellen, ook op de firewall\" of \"Alleen in Home Assistant\" op de vorige pagina.",
+      "own_certificate_san": "Het certificaat heeft alternatieve namen (SAN), maar {address} staat daar niet als IP-adres bij. Voeg het toe.",
+      "own_certificate_signature": "Het certificaat is ondertekend met een verouderde methode zoals SHA-1. Het heeft SHA-256 of beter nodig."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."

@@ -399,11 +399,13 @@
         "data": {
           "next": "Jak kontynuować",
           "syslog_transport": "Transport",
-          "syslog_port": "Port"
+          "syslog_port": "Port",
+          "certificate": "Certyfikat TLS"
         },
         "data_description": {
           "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
-          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "certificate": "Własny ma sens, jeśli masz już w domu urząd certyfikacji. Następna strona poprosi wtedy o pliki."
         }
       },
       "netflow_missing": {
@@ -599,12 +601,14 @@
       "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
       "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
       "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
-      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC.",
+      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC (P-256, P-384 lub P-521).",
       "own_certificate_other_key": "Ten klucz nie należy do certyfikatu.",
       "own_certificate_other_authority": "Certyfikat nie został podpisany przez ten urząd certyfikacji. Urząd pośredni nie jest obsługiwany.",
       "own_certificate_dates": "Dziś nieważny. Sprawdź, od kiedy i do kiedy obowiązuje.",
       "own_certificate_address": "Nazwa pospolita (CN) certyfikatu musi brzmieć dokładnie {address}.",
-      "own_certificate_usage": "Certyfikat nie jest przeznaczony dla serwera. Potrzebuje rozszerzonego użycia klucza \"serverAuth\"."
+      "own_certificate_usage": "Certyfikat nie jest przeznaczony dla serwera. Potrzebuje rozszerzonego użycia klucza \"serverAuth\".",
+      "own_certificate_san": "Certyfikat ma nazwy alternatywne (SAN), ale nie ma wśród nich {address} jako adresu IP. Dodaj go.",
+      "own_certificate_signature": "Certyfikat jest podpisany przestarzałą metodą, taką jak SHA-1. Potrzebuje SHA-256 lub lepszej."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -1152,13 +1156,15 @@
       "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
       "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
       "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
-      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC.",
+      "own_certificate_weak_key": "Klucz musi być RSA o długości co najmniej 2048 bitów lub EC (P-256, P-384 lub P-521).",
       "own_certificate_other_key": "Ten klucz nie należy do certyfikatu.",
       "own_certificate_other_authority": "Certyfikat nie został podpisany przez ten urząd certyfikacji. Urząd pośredni nie jest obsługiwany.",
       "own_certificate_dates": "Dziś nieważny. Sprawdź, od kiedy i do kiedy obowiązuje.",
       "own_certificate_address": "Nazwa pospolita (CN) certyfikatu musi brzmieć dokładnie {address}.",
       "own_certificate_usage": "Certyfikat nie jest przeznaczony dla serwera. Potrzebuje rozszerzonego użycia klucza \"serverAuth\".",
-      "own_certificate_new_authority": "Inny urząd certyfikacji niż dotąd, którego zapora może nie znać. Aby go zmienić, wybierz na poprzedniej stronie \"Skonfiguruj, także na zaporze\" lub \"Tylko w Home Assistant\"."
+      "own_certificate_new_authority": "Inny urząd certyfikacji niż dotąd, którego zapora może nie znać. Aby go zmienić, wybierz na poprzedniej stronie \"Skonfiguruj, także na zaporze\" lub \"Tylko w Home Assistant\".",
+      "own_certificate_san": "Certyfikat ma nazwy alternatywne (SAN), ale nie ma wśród nich {address} jako adresu IP. Dodaj go.",
+      "own_certificate_signature": "Certyfikat jest podpisany przestarzałą metodą, taką jak SHA-1. Potrzebuje SHA-256 lub lepszej."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
