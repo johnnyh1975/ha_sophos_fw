@@ -1,0 +1,591 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Answers of a real firewall: SFOS 22.0.3, API 2200.1, read by
+  @johnnyh1975 on 2026-12-29 with one <Get> per type and put into one
+  <Response> here.
+
+  Sanitised before it was saved: only values of a fixed list (Enable, LAN,
+  PortA, 1440 ...) are the firewall's own. Names, addresses, passwords and
+  every other text are placeholders such as "SSID_1"; the same value has the
+  same placeholder. So "Status_1" says that there is a text, not which.
+
+  Shortened: 5 of 17 firewall rules (order and NAT links adjusted), 3 of 12 web
+  filter policies, 2 of 4 DHCP servers with 3 of 15 leases, VLAN numbers
+  changed, login and password rules of AdminSettings left out.
+-->
+<Response APIVersion="2200.1">
+  <Login>
+    <status>Authentication Successful</status>
+  </Login>
+  <Interface transactionid="">
+    <IPv4Configuration>Enable</IPv4Configuration>
+    <IPv6Configuration>Disable</IPv6Configuration>
+    <Hardware>PortA</Hardware>
+    <Name>PortA</Name>
+    <InterfaceStatus>ON</InterfaceStatus>
+    <NetworkZone>LAN</NetworkZone>
+    <IPv4Assignment>Static</IPv4Assignment>
+    <IPv6Assignment />
+    <DHCPRapidCommit>Disable</DHCPRapidCommit>
+    <InterfaceSpeed>Auto Negotiate</InterfaceSpeed>
+    <AutoNegotiation>Enable</AutoNegotiation>
+    <FEC>Off</FEC>
+    <BreakoutMembers>0</BreakoutMembers>
+    <BreakoutSource />
+    <MTU>1500</MTU>
+    <MSS>
+      <OverrideMSS>Disable</OverrideMSS>
+      <MSSValue>MSSValue_1</MSSValue>
+    </MSS>
+    <Status>Status_1</Status>
+    <MACAddress>MACAddress_1</MACAddress>
+    <IPAddress>192.0.2.1</IPAddress>
+    <Netmask>255.255.0.0</Netmask>
+  </Interface>
+  <Interface transactionid="">
+    <IPv4Configuration>Enable</IPv4Configuration>
+    <IPv6Configuration>Disable</IPv6Configuration>
+    <Hardware>PortB</Hardware>
+    <Name>PortB</Name>
+    <InterfaceStatus>ON</InterfaceStatus>
+    <NetworkZone>WAN</NetworkZone>
+    <IPv4Assignment>Static</IPv4Assignment>
+    <IPv6Assignment />
+    <DHCPRapidCommit>Disable</DHCPRapidCommit>
+    <InterfaceSpeed>Auto Negotiate</InterfaceSpeed>
+    <AutoNegotiation>Enable</AutoNegotiation>
+    <FEC>Off</FEC>
+    <BreakoutMembers>0</BreakoutMembers>
+    <BreakoutSource />
+    <MTU>1500</MTU>
+    <MSS>
+      <OverrideMSS>Disable</OverrideMSS>
+      <MSSValue>MSSValue_1</MSSValue>
+    </MSS>
+    <Status>Status_1</Status>
+    <MACAddress>MACAddress_1</MACAddress>
+    <IPAddress>192.0.2.2</IPAddress>
+    <Netmask>255.255.255.0</Netmask>
+    <GatewayName>GatewayName_1</GatewayName>
+    <GatewayIP>192.0.2.3</GatewayIP>
+  </Interface>
+  <FirewallRule transactionid="">
+    <Name>Rule 1</Name>
+    <Description>Description_1</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>Top</Position>
+    <PolicyType>Network</PolicyType>
+    <NetworkPolicy>
+      <Action>Accept</Action>
+      <LogTraffic>Disable</LogTraffic>
+      <SkipLocalDestined>Disable</SkipLocalDestined>
+      <Schedule>All The Time</Schedule>
+      <Services>
+        <Service>Service_1</Service>
+        <Service>Service_2</Service>
+      </Services>
+      <DSCPMarking>DSCPMarking_1</DSCPMarking>
+      <WebFilter>None</WebFilter>
+      <WebCategoryBaseQoSPolicy />
+      <BlockQuickQuic>Disable</BlockQuickQuic>
+      <ScanVirus>Disable</ScanVirus>
+      <ZeroDayProtection>Disable</ZeroDayProtection>
+      <ProxyMode>Disable</ProxyMode>
+      <DecryptHTTPS>Disable</DecryptHTTPS>
+      <ApplicationControl>None</ApplicationControl>
+      <ApplicationBaseQoSPolicy />
+      <IntrusionPrevention>None</IntrusionPrevention>
+      <NDRActiveThreatIntelligence>Disable</NDRActiveThreatIntelligence>
+      <TrafficShappingPolicy>None</TrafficShappingPolicy>
+      <ScanSMTP>Enable</ScanSMTP>
+      <ScanSMTPS>Enable</ScanSMTPS>
+      <ScanIMAP>Disable</ScanIMAP>
+      <ScanIMAPS>Disable</ScanIMAPS>
+      <ScanPOP3>Disable</ScanPOP3>
+      <ScanPOP3S>Disable</ScanPOP3S>
+      <ScanFTP>Disable</ScanFTP>
+      <SourceSecurityHeartbeat>Disable</SourceSecurityHeartbeat>
+      <MinimumSourceHBPermitted>MinimumSourceHBPermitted_1</MinimumSourceHBPermitted>
+      <DestSecurityHeartbeat>Disable</DestSecurityHeartbeat>
+      <MinimumDestinationHBPermitted>MinimumSourceHBPermitted_1</MinimumDestinationHBPermitted>
+    </NetworkPolicy>
+  </FirewallRule>
+  <FirewallRule transactionid="">
+    <Name>Rule 2</Name>
+    <Description />
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <PolicyType>Network</PolicyType>
+    <After>
+      <Name>Rule 1</Name>
+    </After>
+    <NetworkPolicy>
+      <Action>Accept</Action>
+      <LogTraffic>Enable</LogTraffic>
+      <SkipLocalDestined>Disable</SkipLocalDestined>
+      <SourceZones>
+        <Zone>LAN</Zone>
+      </SourceZones>
+      <DestinationZones>
+        <Zone>LAN</Zone>
+      </DestinationZones>
+      <Schedule>All The Time</Schedule>
+      <SourceNetworks>
+        <Network>Network_1</Network>
+        <Network>Network_2</Network>
+        <Network>Network_3</Network>
+        <Network>Network_4</Network>
+        <Network>Network_5</Network>
+        <Network>Network_6</Network>
+        <Network>Network_7</Network>
+        <Network>Network_8</Network>
+      </SourceNetworks>
+      <Services>
+        <Service>Service_3</Service>
+      </Services>
+      <DestinationNetworks>
+        <Network>Network_9</Network>
+      </DestinationNetworks>
+      <DSCPMarking>DSCPMarking_1</DSCPMarking>
+      <WebFilter>None</WebFilter>
+      <WebCategoryBaseQoSPolicy />
+      <BlockQuickQuic>Disable</BlockQuickQuic>
+      <ScanVirus>Disable</ScanVirus>
+      <ZeroDayProtection>Disable</ZeroDayProtection>
+      <ProxyMode>Disable</ProxyMode>
+      <DecryptHTTPS>Disable</DecryptHTTPS>
+      <ApplicationControl>None</ApplicationControl>
+      <ApplicationBaseQoSPolicy />
+      <IntrusionPrevention>None</IntrusionPrevention>
+      <NDRActiveThreatIntelligence>Disable</NDRActiveThreatIntelligence>
+      <TrafficShappingPolicy>None</TrafficShappingPolicy>
+      <ScanSMTP>Disable</ScanSMTP>
+      <ScanSMTPS>Disable</ScanSMTPS>
+      <ScanIMAP>Disable</ScanIMAP>
+      <ScanIMAPS>Disable</ScanIMAPS>
+      <ScanPOP3>Disable</ScanPOP3>
+      <ScanPOP3S>Disable</ScanPOP3S>
+      <ScanFTP>Disable</ScanFTP>
+      <SourceSecurityHeartbeat>Disable</SourceSecurityHeartbeat>
+      <MinimumSourceHBPermitted>MinimumSourceHBPermitted_1</MinimumSourceHBPermitted>
+      <DestSecurityHeartbeat>Disable</DestSecurityHeartbeat>
+      <MinimumDestinationHBPermitted>MinimumSourceHBPermitted_1</MinimumDestinationHBPermitted>
+    </NetworkPolicy>
+  </FirewallRule>
+  <FirewallRule transactionid="">
+    <Name>Rule 3</Name>
+    <Description>Description_2</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Disable</Status>
+    <Position>After</Position>
+    <PolicyType>Network</PolicyType>
+    <After>
+      <Name>Rule 2</Name>
+    </After>
+    <NetworkPolicy>
+      <Action>Reject</Action>
+      <LogTraffic>Disable</LogTraffic>
+      <SkipLocalDestined>Disable</SkipLocalDestined>
+      <SourceZones>
+        <Zone>LAN</Zone>
+      </SourceZones>
+      <DestinationZones>
+        <Zone>LAN</Zone>
+      </DestinationZones>
+      <Schedule>All The Time</Schedule>
+      <SourceNetworks>
+        <Network>Network_7</Network>
+      </SourceNetworks>
+      <DestinationNetworks>
+        <Network>Network_7</Network>
+      </DestinationNetworks>
+    </NetworkPolicy>
+  </FirewallRule>
+  <FirewallRule transactionid="">
+    <Name>Rule 4</Name>
+    <Description />
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <PolicyType>User</PolicyType>
+    <After>
+      <Name>Rule 3</Name>
+    </After>
+    <UserPolicy>
+      <Action>Accept</Action>
+      <LogTraffic>Disable</LogTraffic>
+      <SourceZones>
+        <Zone>LAN</Zone>
+      </SourceZones>
+      <DestinationZones>
+        <Zone>WAN</Zone>
+      </DestinationZones>
+      <Schedule>All The Time</Schedule>
+      <SkipLocalDestined>Disable</SkipLocalDestined>
+      <MatchIdentity>Enable</MatchIdentity>
+      <WebFilter>None</WebFilter>
+      <WebCategoryBaseQoSPolicy />
+      <BlockQuickQuic>Disable</BlockQuickQuic>
+      <ScanVirus>Disable</ScanVirus>
+      <ZeroDayProtection>Disable</ZeroDayProtection>
+      <ProxyMode>Disable</ProxyMode>
+      <DecryptHTTPS>Disable</DecryptHTTPS>
+      <ApplicationControl>None</ApplicationControl>
+      <ApplicationBaseQoSPolicy />
+      <IntrusionPrevention>None</IntrusionPrevention>
+      <NDRActiveThreatIntelligence>Disable</NDRActiveThreatIntelligence>
+      <TrafficShappingPolicy>None</TrafficShappingPolicy>
+      <WebFilterInternetScheme>Disable</WebFilterInternetScheme>
+      <ApplicationControlInternetScheme>Disable</ApplicationControlInternetScheme>
+      <DSCPMarking>DSCPMarking_1</DSCPMarking>
+      <ScanSMTP>Disable</ScanSMTP>
+      <ScanSMTPS>Disable</ScanSMTPS>
+      <ScanIMAP>Disable</ScanIMAP>
+      <ScanIMAPS>Disable</ScanIMAPS>
+      <ScanPOP3>Disable</ScanPOP3>
+      <ScanPOP3S>Disable</ScanPOP3S>
+      <ScanFTP>Disable</ScanFTP>
+      <SourceSecurityHeartbeat>Disable</SourceSecurityHeartbeat>
+      <MinimumSourceHBPermitted>MinimumSourceHBPermitted_1</MinimumSourceHBPermitted>
+      <DestSecurityHeartbeat>Disable</DestSecurityHeartbeat>
+      <MinimumDestinationHBPermitted>MinimumSourceHBPermitted_1</MinimumDestinationHBPermitted>
+      <DataAccounting>Disable</DataAccounting>
+      <ShowCaptivePortal>Disable</ShowCaptivePortal>
+      <Identity>
+        <Member>Member_1</Member>
+      </Identity>
+    </UserPolicy>
+  </FirewallRule>
+  <FirewallRule transactionid="">
+    <Name>Rule 5</Name>
+    <Description />
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <PolicyType>Network</PolicyType>
+    <After>
+      <Name>Rule 4</Name>
+    </After>
+    <NetworkPolicy>
+      <Action>Accept</Action>
+      <LogTraffic>Enable</LogTraffic>
+      <SkipLocalDestined>Disable</SkipLocalDestined>
+      <SourceZones>
+        <Zone>LAN</Zone>
+      </SourceZones>
+      <DestinationZones>
+        <Zone>WAN</Zone>
+      </DestinationZones>
+      <Schedule>All The Time</Schedule>
+      <Exclusions>
+        <SourceZones>
+          <Zone>LAN</Zone>
+        </SourceZones>
+        <DestinationZones>
+          <Zone>WAN</Zone>
+        </DestinationZones>
+        <SourceNetworks>
+          <Network>Network_5</Network>
+        </SourceNetworks>
+      </Exclusions>
+      <DSCPMarking>DSCPMarking_1</DSCPMarking>
+      <WebFilter>WebFilter_1</WebFilter>
+      <WebCategoryBaseQoSPolicy />
+      <BlockQuickQuic>Disable</BlockQuickQuic>
+      <ScanVirus>Enable</ScanVirus>
+      <ZeroDayProtection>Enable</ZeroDayProtection>
+      <ProxyMode>Disable</ProxyMode>
+      <DecryptHTTPS>Disable</DecryptHTTPS>
+      <ApplicationControl>None</ApplicationControl>
+      <ApplicationBaseQoSPolicy />
+      <IntrusionPrevention>IntrusionPrevention_1</IntrusionPrevention>
+      <NDRActiveThreatIntelligence>Disable</NDRActiveThreatIntelligence>
+      <TrafficShappingPolicy>None</TrafficShappingPolicy>
+      <ScanSMTP>Enable</ScanSMTP>
+      <ScanSMTPS>Disable</ScanSMTPS>
+      <ScanIMAP>Enable</ScanIMAP>
+      <ScanIMAPS>Disable</ScanIMAPS>
+      <ScanPOP3>Enable</ScanPOP3>
+      <ScanPOP3S>Disable</ScanPOP3S>
+      <ScanFTP>Enable</ScanFTP>
+      <SourceSecurityHeartbeat>Disable</SourceSecurityHeartbeat>
+      <MinimumSourceHBPermitted>MinimumSourceHBPermitted_1</MinimumSourceHBPermitted>
+      <DestSecurityHeartbeat>Disable</DestSecurityHeartbeat>
+      <MinimumDestinationHBPermitted>MinimumSourceHBPermitted_1</MinimumDestinationHBPermitted>
+    </NetworkPolicy>
+  </FirewallRule>
+  <NATRule transactionid="">
+    <Name>NAT 1</Name>
+    <Description />
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>Top</Position>
+    <LinkedFirewallrule>Rule 2</LinkedFirewallrule>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>NAT 2</Name>
+    <Description>Description_5</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>Rule 1</LinkedFirewallrule>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>NAT 1</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <NATRule transactionid="">
+    <Name>NAT 3</Name>
+    <Description>Description_6</Description>
+    <IPFamily>IPv4</IPFamily>
+    <Status>Enable</Status>
+    <Position>After</Position>
+    <LinkedFirewallrule>None</LinkedFirewallrule>
+    <TranslatedDestination>Original</TranslatedDestination>
+    <TranslatedService>Original</TranslatedService>
+    <OutboundInterfaces>
+      <Interface>PortB</Interface>
+    </OutboundInterfaces>
+    <OverrideInterfaceNATPolicy>Disable</OverrideInterfaceNATPolicy>
+    <After>
+      <Name>NAT 2</Name>
+    </After>
+    <TranslatedSource>MASQ</TranslatedSource>
+  </NATRule>
+  <WebFilterPolicy transactionid="">
+    <Name>Policy 1</Name>
+    <DefaultAction>Allow</DefaultAction>
+    <EnableReporting>Enable</EnableReporting>
+    <DownloadFileSizeRestriction>0</DownloadFileSizeRestriction>
+    <DownloadFileSizeRestrictionEnabled>0</DownloadFileSizeRestrictionEnabled>
+    <GoogAppDomainList />
+    <GoogAppDomainListEnabled>0</GoogAppDomainListEnabled>
+    <YoutubeFilterIsStrict>0</YoutubeFilterIsStrict>
+    <YoutubeFilterEnabled>0</YoutubeFilterEnabled>
+    <EnforceSafeSearch>0</EnforceSafeSearch>
+    <EnforceImageLicensing>0</EnforceImageLicensing>
+    <XFFEnabled>0</XFFEnabled>
+    <Office365TenantsList />
+    <Office365DirectoryId />
+    <Office365Enabled>0</Office365Enabled>
+    <QuotaLimit>QuotaLimit_1</QuotaLimit>
+    <Description>Description_7</Description>
+  </WebFilterPolicy>
+  <WebFilterPolicy transactionid="">
+    <Name>Policy 2</Name>
+    <DefaultAction>Deny</DefaultAction>
+    <EnableReporting>Enable</EnableReporting>
+    <DownloadFileSizeRestriction>0</DownloadFileSizeRestriction>
+    <DownloadFileSizeRestrictionEnabled>0</DownloadFileSizeRestrictionEnabled>
+    <GoogAppDomainList />
+    <GoogAppDomainListEnabled>0</GoogAppDomainListEnabled>
+    <YoutubeFilterIsStrict>0</YoutubeFilterIsStrict>
+    <YoutubeFilterEnabled>0</YoutubeFilterEnabled>
+    <EnforceSafeSearch>0</EnforceSafeSearch>
+    <EnforceImageLicensing>0</EnforceImageLicensing>
+    <XFFEnabled>0</XFFEnabled>
+    <Office365TenantsList />
+    <Office365DirectoryId />
+    <Office365Enabled>0</Office365Enabled>
+    <QuotaLimit>QuotaLimit_1</QuotaLimit>
+    <Description>Description_8</Description>
+  </WebFilterPolicy>
+  <WebFilterPolicy transactionid="">
+    <Name>Policy 3</Name>
+    <DefaultAction>Allow</DefaultAction>
+    <EnableReporting>Enable</EnableReporting>
+    <DownloadFileSizeRestriction>0</DownloadFileSizeRestriction>
+    <DownloadFileSizeRestrictionEnabled>0</DownloadFileSizeRestrictionEnabled>
+    <GoogAppDomainList />
+    <GoogAppDomainListEnabled>0</GoogAppDomainListEnabled>
+    <YoutubeFilterIsStrict>0</YoutubeFilterIsStrict>
+    <YoutubeFilterEnabled>0</YoutubeFilterEnabled>
+    <EnforceSafeSearch>0</EnforceSafeSearch>
+    <EnforceImageLicensing>0</EnforceImageLicensing>
+    <XFFEnabled>0</XFFEnabled>
+    <Office365TenantsList />
+    <Office365DirectoryId />
+    <Office365Enabled>0</Office365Enabled>
+    <QuotaLimit>QuotaLimit_1</QuotaLimit>
+    <Description>Description_11</Description>
+    <RuleList>
+      <Rule>
+        <CategoryList>
+          <Category>
+            <ID>ID_27</ID>
+            <type>type_1</type>
+          </Category>
+        </CategoryList>
+        <HTTPAction>Deny</HTTPAction>
+        <HTTPSAction>Deny</HTTPSAction>
+        <FollowHTTPAction>1</FollowHTTPAction>
+        <ExceptionList>
+          <FileTypeCategory />
+        </ExceptionList>
+        <Schedule>All The Time</Schedule>
+        <PolicyRuleEnabled>1</PolicyRuleEnabled>
+        <CCLRuleEnabled>0</CCLRuleEnabled>
+      </Rule>
+      <Rule>
+        <CategoryList>
+          <Category>
+            <ID>ID_28</ID>
+            <type>type_1</type>
+          </Category>
+        </CategoryList>
+        <HTTPAction>Deny</HTTPAction>
+        <HTTPSAction>Deny</HTTPSAction>
+        <FollowHTTPAction>1</FollowHTTPAction>
+        <ExceptionList>
+          <FileTypeCategory />
+        </ExceptionList>
+        <Schedule>All The Time</Schedule>
+        <PolicyRuleEnabled>1</PolicyRuleEnabled>
+        <CCLRuleEnabled>0</CCLRuleEnabled>
+      </Rule>
+    </RuleList>
+  </WebFilterPolicy>
+  <DHCPServer transactionid="">
+    <Name>DHCP 1</Name>
+    <Status>1</Status>
+    <Interface>PortA.10</Interface>
+    <IPLease>
+      <IP>192.0.2.4-192.0.2.5</IP>
+    </IPLease>
+    <StaticLease>
+      <Lease>
+        <HostName>HostName_1</HostName>
+        <MACAddress>AA:BB:CC:00:00:01</MACAddress>
+        <IPAddress>192.0.2.6</IPAddress>
+      </Lease>
+      <Lease>
+        <HostName>HostName_2</HostName>
+        <MACAddress>AA:BB:CC:00:00:02</MACAddress>
+        <IPAddress>192.0.2.7</IPAddress>
+      </Lease>
+      <Lease>
+        <HostName>HostName_3</HostName>
+        <MACAddress>AA:BB:CC:00:00:03</MACAddress>
+        <IPAddress>192.0.2.8</IPAddress>
+      </Lease>
+    </StaticLease>
+    <ConflictDetection>Disable</ConflictDetection>
+    <LeaseForRelay>Disable</LeaseForRelay>
+    <SubnetMask>255.255.255.0</SubnetMask>
+    <DomainName />
+    <DefaultLeaseTime>1440</DefaultLeaseTime>
+    <MaxLeaseTime>2880</MaxLeaseTime>
+    <UseApplianceDNSSettings>Disable</UseApplianceDNSSettings>
+    <PrimaryDNSServer>192.0.2.21</PrimaryDNSServer>
+    <SecondaryDNSServer>192.0.2.22</SecondaryDNSServer>
+    <PrimaryWINSServer />
+    <SecondaryWINSServer />
+    <BootServer />
+    <BootFile />
+    <Gateway>192.0.2.23</Gateway>
+    <UseInterfaceIPasGateway>UseInterfaceIPasGateway_1</UseInterfaceIPasGateway>
+  </DHCPServer>
+  <DHCPServer transactionid="">
+    <Name>DHCP 2</Name>
+    <Status>1</Status>
+    <Interface>PortA.20</Interface>
+    <IPLease>
+      <IP>192.0.2.24-192.0.2.25</IP>
+    </IPLease>
+    <ConflictDetection>Disable</ConflictDetection>
+    <LeaseForRelay>Disable</LeaseForRelay>
+    <SubnetMask>255.255.255.0</SubnetMask>
+    <DomainName />
+    <DefaultLeaseTime>1440</DefaultLeaseTime>
+    <MaxLeaseTime>2880</MaxLeaseTime>
+    <UseApplianceDNSSettings>Disable</UseApplianceDNSSettings>
+    <PrimaryDNSServer>192.0.2.26</PrimaryDNSServer>
+    <SecondaryDNSServer>192.0.2.27</SecondaryDNSServer>
+    <PrimaryWINSServer />
+    <SecondaryWINSServer />
+    <BootServer />
+    <BootFile />
+    <Gateway>192.0.2.28</Gateway>
+    <UseInterfaceIPasGateway>UseInterfaceIPasGateway_1</UseInterfaceIPasGateway>
+  </DHCPServer>
+  <BackupRestore transactionid="">
+    <ScheduleBackup>
+      <BackupMode>Mail</BackupMode>
+      <BackupPrefix />
+      <FtpPath />
+      <Username />
+      <FTPServer />
+      <Password />
+      <EmailAddress>EmailAddress_1</EmailAddress>
+      <BackupFrequency>Monthly</BackupFrequency>
+      <Day />
+      <Hour>Hour_1</Hour>
+      <Minute>Hour_1</Minute>
+      <Date>Date_1</Date>
+      <EncryptionPassword>EncryptionPassword_1</EncryptionPassword>
+    </ScheduleBackup>
+  </BackupRestore>
+  <WirelessNetworks transactionid="">
+    <HardwareName>GuestAP</HardwareName>
+    <Name>GuestAP</Name>
+    <SSID>SSID_1</SSID>
+    <SecurityMode>NoEncryption</SecurityMode>
+    <Status>Enable</Status>
+    <ClientTraffic>SeparateZone</ClientTraffic>
+    <Description />
+    <FrequencyBand>2.4and5GHz</FrequencyBand>
+    <ClientIsolation>ClientIsolation_1</ClientIsolation>
+    <HideSSID>ClientIsolation_1</HideSSID>
+    <TimeBasedAccess>ClientIsolation_1</TimeBasedAccess>
+    <FastTransition>ClientIsolation_1</FastTransition>
+    <MACFiltering>None</MACFiltering>
+    <Zone>WiFi</Zone>
+    <IPAddress>192.0.2.84</IPAddress>
+    <Netmask>255.255.255.0</Netmask>
+    <InterfaceStatus>OFF</InterfaceStatus>
+  </WirelessNetworks>
+  <WirelessNetworks transactionid="">
+    <HardwareName>HardwareName_1</HardwareName>
+    <Name>HardwareName_1</Name>
+    <SSID>HardwareName_1</SSID>
+    <SecurityMode>WPA2Personal</SecurityMode>
+    <Status>Enable</Status>
+    <ClientTraffic>BridgetoAPLAN</ClientTraffic>
+    <Description />
+    <FrequencyBand>2.4GHz</FrequencyBand>
+    <ClientIsolation>ClientIsolation_1</ClientIsolation>
+    <HideSSID>ClientIsolation_1</HideSSID>
+    <TimeBasedAccess>ClientIsolation_1</TimeBasedAccess>
+    <FastTransition>ClientIsolation_1</FastTransition>
+    <MACFiltering>None</MACFiltering>
+    <Key>Key_1</Key>
+    <Encryption>Encryption_1</Encryption>
+  </WirelessNetworks>
+  <MACHost transactionid="">
+    <Status>No. of records Zero.</Status>
+  </MACHost>
+  <AdminSettings transactionid="">
+    <HostnameSettings>
+      <HostName>HostName_61</HostName>
+      <HostNameDesc />
+    </HostnameSettings>
+    <WebAdminSettings>
+      <Certificate>Certificate_1</Certificate>
+      <HTTPSport>HTTPSport_1</HTTPSport>
+      <UserPortalHTTPSPort>UserPortalHTTPSPort_1</UserPortalHTTPSPort>
+      <VPNPortalHTTPSPort>VPNPortalHTTPSPort_1</VPNPortalHTTPSPort>
+      <PortalRedirectMode>PortalRedirectMode_1</PortalRedirectMode>
+      <PortalCustomHostname />
+    </WebAdminSettings>
+    <DefaultConfigurationLanguage>DefaultConfigurationLanguage_1</DefaultConfigurationLanguage>
+  </AdminSettings>
+</Response>
