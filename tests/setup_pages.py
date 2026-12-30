@@ -98,9 +98,14 @@ async def next_page(
 ) -> Any:
     """Submit, confirm a preview, then wait through the pages with progress.
 
-    Transport and ports, given with the "details", go to the page after."""
+    Transport and ports, given with the "details", go to the pages after."""
     data, reception = split_reception(data)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    if reception and result.get("step_id") == "syslog_transport":
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"syslog_transport": reception["syslog_transport"]}
+        )
     if reception and result.get("step_id") == "reception":
         check_texts(result)
         asked = {str(key) for key in result["data_schema"].schema}

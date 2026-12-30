@@ -164,17 +164,25 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "Jak dociera syslog",
+        "description": "Port podaje się na następnej stronie.",
+        "data": {
+          "syslog_transport": "Syslog: transport"
+        },
+        "data_description": {
+          "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut."
+        }
+      },
       "reception": {
-        "title": "Jak docierają syslog i NetFlow",
+        "title": "Porty Home Assistant",
         "description": "Zapora wysyła na te porty Home Assistant. To, co zostanie dodane na zaporze, jest pokazywane przed zapisaniem.",
         "data": {
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: port",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
-          "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "syslog_port": "Zwykle 5140 dla UDP i 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
           "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
         }
       },
@@ -183,14 +191,12 @@
         "description": "Konfigurowany jest tylko ten serwer; nic innego się nie zmienia. To, co zostanie dodane na zaporze, jest pokazywane przed zapisaniem.",
         "data": {
           "address": "Adres IPv4 tej instancji Home Assistant",
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: port",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "address": "Zapora wysyła na ten adres. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
-          "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
-          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "syslog_port": "Zwykle 5140 dla UDP i 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
           "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
         }
       },
@@ -1767,8 +1773,8 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (szyfrowany)"
+        "udp": "UDP (zwykle port 5140)",
+        "tls": "TLS, szyfrowany (zwykle port 6514)"
       }
     },
     "setup_next_syslog": {

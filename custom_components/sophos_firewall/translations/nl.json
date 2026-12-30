@@ -164,17 +164,25 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "Hoe syslog binnenkomt",
+        "description": "De poort volgt op de volgende pagina.",
+        "data": {
+          "syslog_transport": "Syslog: transport"
+        },
+        "data_description": {
+          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren."
+        }
+      },
       "reception": {
-        "title": "Hoe syslog en NetFlow binnenkomen",
+        "title": "Poorten van Home Assistant",
         "description": "De firewall verzendt naar deze poorten van Home Assistant. Wat er op de firewall bij komt, wordt getoond voordat het wordt geschreven.",
         "data": {
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: poort",
           "netflow_port": "NetFlow: poort"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
           "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
         }
       },
@@ -183,14 +191,12 @@
         "description": "Alleen deze server wordt ingesteld; verder verandert er niets. Wat er op de firewall bij komt, wordt getoond voordat het wordt geschreven.",
         "data": {
           "address": "IPv4-adres van deze Home Assistant",
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: poort",
           "netflow_port": "NetFlow: poort"
         },
         "data_description": {
           "address": "De firewall verzendt naar dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
-          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
           "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
         }
       },
@@ -1767,8 +1773,8 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (versleuteld)"
+        "udp": "UDP (meestal poort 5140)",
+        "tls": "TLS, versleuteld (meestal poort 6514)"
       }
     },
     "setup_next_syslog": {

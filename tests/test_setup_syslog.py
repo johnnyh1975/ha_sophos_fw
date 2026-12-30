@@ -20,7 +20,6 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-import voluptuous as vol
 from aiohttp import FormData
 from homeassistant import config_entries
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry, ConfigEntryState
@@ -48,6 +47,7 @@ from .setup_pages import (
     HERE,
     RECEPTION_FIELDS,
     close,
+    default,
     first_page,
     login,
     names,
@@ -241,12 +241,16 @@ async def test_the_preview_shows_what_is_written(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], first_page(syslog_scope(transport))
     )
+    assert result["step_id"] == "syslog_transport"
+    assert {str(k): k.default() for k in result["data_schema"].schema} == {
+        "syslog_transport": transport
+    }
+    result = await next_page(hass, result, {"syslog_transport": transport})
     assert result["step_id"] == "reception"
-    shown = {str(k): k.description["suggested_value"] for k in result["data_schema"].schema}
-    assert shown == {"syslog_port": PORT, "syslog_transport": transport}
+    assert _shown_port(result) == PORT
     assert names(xml_api) == before
 
-    result = await next_page(hass, result, {"syslog_transport": transport, "syslog_port": PORT})
+    result = await next_page(hass, result, {"syslog_port": PORT})
     assert result["step_id"] == "done"
     assert made(xml_api)[:2] == ["homeassistant", "HomeAssistant_2"]
     await close(hass, result)
@@ -301,7 +305,8 @@ async def test_sent_twice(
     result = await login(hass)
     flow, flow_id = hass.config_entries.flow, result["flow_id"]
     await flow.async_configure(flow_id, first_page(syslog_scope()))
-    entered = {"syslog_transport": "udp", "syslog_port": PORT}
+    await flow.async_configure(flow_id, {"syslog_transport": "udp"})
+    entered = {"syslog_port": PORT}
     xml_api.delay = 0.05
     first = hass.async_create_task(flow.async_configure(flow_id, entered))
     await asyncio.sleep(0.02)
@@ -582,21 +587,29 @@ async def test_the_options_lead_to_the_pages_that_change_the_firewall(
     shown = await flows.async_configure(flow_id)
     assert shown["step_id"] == "server_login"
     shown = await next_page(hass, shown, {"username": "admin", "password": PASSWORD})
+    if page == "syslog":
+        assert shown["step_id"] == "syslog_transport"
+        shown = await next_page(hass, shown, {"syslog_transport": "tls"})
     assert shown["step_id"] == "reception_only"
     fields = {str(k) for k in shown["data_schema"].schema}
     assert fields == {"address"} | (
-        {"syslog_transport", "syslog_port"} if page == "syslog" else {"netflow_port"}
+        {"syslog_port"} if page == "syslog" else {"netflow_port"}
     )
     flows.async_abort(flow_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def only_server(hass: HomeAssistant, entry: ConfigEntry, kind: str) -> Any:
+async def only_server(
+    hass: HomeAssistant, entry: ConfigEntry, kind: str, transport: str = "udp"
+) -> Any:
     """From the options to the page for one server alone."""
     result = await start_reconfigure_for(hass, entry, kind)
     assert result["step_id"] == "server_login"
     result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    if kind == "syslog":
+        assert result["step_id"] == "syslog_transport"
+        result = await next_page(hass, result, {"syslog_transport": transport})
     assert result["step_id"] == "reception_only"
     return result
 
@@ -622,16 +635,23 @@ async def test_syslog_alone_leaves_the_account(
         result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
         assert result["reason"] == "syslog_off_done"
         assert not made(xml_api)
-    result = await only_server(hass, entry, "syslog")
-    shown = {str(k): k.default() for k in result["data_schema"].schema if k != "syslog_port"}
-    assert shown["syslog_transport"] == "tls"
-    entered = {"syslog_transport": "tls", "syslog_port": PORT + 1000, "address": HERE}
+    result = await start_reconfigure_for(hass, entry, "syslog")
+    result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
+    assert _shown_transport(result) == "tls"
+    result = await next_page(hass, result, {"syslog_transport": "tls"})
+    assert _shown_port(result) == PORT  # the one of today
+    entered = {"syslog_port": PORT + 1000, "address": HERE}
     writes = [request for request in xml_api.requests if request[0] != "get"]
     result = await next_page(hass, result, entered, confirm=False)
     assert result["step_id"] == "preview_syslog_tls"
     assert [request for request in xml_api.requests if request[0] != "get"] == writes
     # Back to the page, which still has what was entered.
     result = await next_page(hass, result, {"next_step_id": "reception_only"})
+    assert _shown_transport(result) == "tls"
+    # For the other transport it is not the port that was typed.
+    other = await next_page(hass, result, {"syslog_transport": "udp"})
+    assert _shown_port(other) == 5140
+    result = await next_page(hass, await _again(hass, other), {"syslog_transport": "tls"})
     assert _shown_port(result) == PORT + 1000
     result = await next_page(hass, result, entered)
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "syslog_set_up")
@@ -665,7 +685,7 @@ async def test_syslog_alone_with_a_login_of_the_users_own(
     await setup_entry(hass, entry)
     before, accounts = dict(entry.data), names(xml_api)
     result = await only_server(hass, entry, "syslog")
-    entered = {"syslog_transport": "udp", "syslog_port": PORT, "address": HERE}
+    entered = {"syslog_port": PORT, "address": HERE}
     result = await next_page(hass, result, entered)
     assert result["reason"] == "syslog_set_up"
     await past_the_handover(hass)
@@ -691,7 +711,7 @@ async def test_syslog_alone_that_fails_changes_nothing(
     entry = await own_entry(hass, "udp")
     data, options = dict(entry.data), dict(entry.options)
     result = await only_server(hass, entry, "syslog")
-    entered = {"syslog_transport": "udp", "syslog_port": PORT + 1000, "address": "not one"}
+    entered = {"syslog_port": PORT + 1000, "address": "not one"}
     result = await next_page(hass, result, entered)
     assert (result["step_id"], result["errors"]) == ("reception_only", {"base": "address_needed"})
     xml_api.send_syslog = None
@@ -713,12 +733,16 @@ async def test_the_reception_is_asked_for_only_with_a_tick(
     result = await login(hass)
     details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
     assert not {str(k) for k in details.schema.schema} & set(RECEPTION_FIELDS)
-    both = ("syslog_transport", "syslog_port", "netflow_port")
+    both = ("syslog_port", "netflow_port")
     for ticks, fields in (
-        ({"syslog": True}, both[:2]), ({"netflow": True}, both[2:]),
+        ({"syslog": True}, both[:1]), ({"netflow": True}, both[1:]),
         ({"syslog": True, "netflow": True}, both),
     ):
         page = await next_page(hass, result, first_page(scope(**ticks)))
+        if "syslog" in ticks:
+            assert page["step_id"] == "syslog_transport"
+            assert tuple(str(k) for k in page["data_schema"].schema) == ("syslog_transport",)
+            page = await next_page(hass, page, {"syslog_transport": "udp"})
         assert page["step_id"] == "reception"
         assert tuple(str(k) for k in page["data_schema"].schema) == fields
         await close(hass, page)
@@ -1376,11 +1400,21 @@ async def test_a_certificate_stored_despite_the_error_is_removed(
 # ── The suggested port ───────────────────────────────────────────────────────
 
 
+def _shown_transport(result: Any) -> Any:
+    assert result["step_id"] == "syslog_transport"
+    return next(iter(result["data_schema"].schema)).default()
+
+
+async def _again(hass: HomeAssistant, result: Any) -> Any:
+    """The page as the dialog gets it when it is opened again."""
+    return await hass.config_entries.flow.async_configure(result["flow_id"])
+
+
 def _shown_port(result: Any) -> Any:
     """What the form has in the field, None if it is empty."""
     key = next(k for k in result["data_schema"].schema if k == "syslog_port")
-    assert key.default is vol.UNDEFINED
-    return (key.description or {}).get("suggested_value")
+    suggested = (key.description or {}).get("suggested_value")
+    return default(key) if suggested is None else suggested
 
 
 @pytest.mark.parametrize(
@@ -1394,16 +1428,17 @@ async def test_the_port_follows_the_transport_unless_entered(
     result = await login(hass)
     chosen = first_page(syslog_scope())
     result = await next_page(hass, result, chosen)
-    assert _shown_port(result) is None
-    wanted = {"syslog_transport": transport}
-    if entered is not None:
-        wanted["syslog_port"] = entered
-    result = await next_page(hass, result, wanted, confirm=False)
+    result = await next_page(hass, result, {"syslog_transport": transport})
+    # Filled in, not left to a help text (test on a real firewall, 30.12.2026).
+    assert _shown_port(result) == setup_flow.SUGGESTED_SYSLOG_PORT[transport]
+    result = await next_page(hass, result, {"syslog_port": entered or int(port)}, confirm=False)
     assert result["step_id"].startswith("preview_syslog")
     assert result["description_placeholders"]["port"] == port
     result = await next_page(hass, result, {"next_step_id": "scope"})
     result = await next_page(hass, result, chosen)
-    assert _shown_port(result) == entered
+    assert _shown_transport(result) == transport
+    result = await next_page(hass, result, {"syslog_transport": transport})
+    assert _shown_port(result) == int(port)
 
 
 @pytest.mark.parametrize(

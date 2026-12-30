@@ -164,17 +164,25 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "How syslog arrives",
+        "description": "The next page asks for the port.",
+        "data": {
+          "syslog_transport": "Syslog: transport"
+        },
+        "data_description": {
+          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes."
+        }
+      },
       "reception": {
-        "title": "How syslog and NetFlow arrive",
+        "title": "Ports of Home Assistant",
         "description": "The firewall sends to these ports of Home Assistant. What is added on the firewall is shown before it is written.",
         "data": {
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: port",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
-          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "syslog_port": "5140 is usual for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
           "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
         }
       },
@@ -183,14 +191,12 @@
         "description": "Only this server is set up; nothing else changes. What is added on the firewall is shown before it is written.",
         "data": {
           "address": "This Home Assistant's IPv4 address",
-          "syslog_transport": "Syslog: transport",
           "syslog_port": "Syslog: port",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "address": "The firewall sends to this address. In a container or behind another router, enter the one the firewall sees.",
-          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes.",
-          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "syslog_port": "5140 is usual for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
           "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
         }
       },
@@ -1767,8 +1773,8 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (encrypted)"
+        "udp": "UDP (usually port 5140)",
+        "tls": "TLS, encrypted (usually port 6514)"
       }
     },
     "setup_next_syslog": {
