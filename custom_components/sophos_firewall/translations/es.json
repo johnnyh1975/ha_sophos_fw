@@ -435,14 +435,20 @@
           "mode": "Home Assistant puede",
           "allow_zone": "Permitir SNMP en la zona {zone}",
           "snmp": "Crear también un usuario SNMPv3",
+          "snmp_again": "SNMP ya funciona: crear un nuevo usuario SNMPv3",
           "syslog": "Avisar de inicios de sesión fallidos de administradores (syslog)",
-          "netflow": "Recibir NetFlow"
+          "syslog_again": "Syslog ya está configurado: configurarlo de nuevo",
+          "netflow": "Recibir NetFlow",
+          "netflow_again": "NetFlow ya está configurado: configurarlo de nuevo"
         },
         "data_description": {
           "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
           "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está.",
+          "snmp_again": "Sin esta casilla, SNMP sigue funcionando igual. Con ella, el nuevo usuario `{snmp_user}` sustituye al acceso SNMP usado hasta ahora.",
           "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant. La página siguiente pregunta el transporte y el puerto. Sin esto, syslog queda como está.",
-          "netflow": "Añade en el firewall un servidor NetFlow que envía a Home Assistant. Por ahora un sensor solo muestra si llega NetFlow. Sin esto, NetFlow queda como está."
+          "syslog_again": "Sin esta casilla, syslog sigue funcionando igual. Con ella, el firewall recibe un nuevo servidor syslog para Home Assistant, y se elimina el que Home Assistant añadió antes. La página siguiente pregunta el transporte.",
+          "netflow": "Añade en el firewall un servidor NetFlow que envía a Home Assistant. Por ahora un sensor solo muestra si llega NetFlow. Sin esto, NetFlow queda como está.",
+          "netflow_again": "Sin esta casilla, NetFlow sigue funcionando igual. Con ella, el firewall recibe un nuevo servidor NetFlow para Home Assistant, y se elimina el que Home Assistant añadió antes."
         },
         "sections": {
           "details": {

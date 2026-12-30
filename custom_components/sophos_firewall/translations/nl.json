@@ -435,14 +435,20 @@
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
           "snmp": "Ook een SNMPv3-gebruiker aanmaken",
+          "snmp_again": "SNMP werkt al: nieuwe SNMPv3-gebruiker aanmaken",
           "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)",
-          "netflow": "NetFlow ontvangen"
+          "syslog_again": "Syslog is al ingesteld: opnieuw instellen",
+          "netflow": "NetFlow ontvangen",
+          "netflow_again": "NetFlow is al ingesteld: opnieuw instellen"
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
           "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
           "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
-          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is."
+          "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",
+          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is.",
+          "netflow_again": "Zonder dit vinkje blijft NetFlow ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe NetFlow-server voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd."
         },
         "sections": {
           "details": {
