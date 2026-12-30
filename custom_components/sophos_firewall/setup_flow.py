@@ -427,6 +427,10 @@ async def _survey_when_clean(
     return Survey(restricted=False) if nothing else await survey(work.admin, address)
 
 
+#: Ends the name of a tick for something that works already.
+_AGAIN = "_again"
+
+
 class AccountSetupFlow(ConfigFlow):
     """The pages from the admin login to the new account."""
 
@@ -687,6 +691,7 @@ class AccountSetupFlow(ConfigFlow):
         profile = free_name(PROFILE_NAME, seen.profiles, " ")
         snmp_user = free_name(SNMP_USER_NAME, seen.snmp_users, "-")
         if user_input is not None:
+            user_input = {key.removesuffix(_AGAIN): value for key, value in user_input.items()}
             way = user_input["other_ways"]["way"] if existing is None else (
                 WAY_CREATE if user_input["snmp"] else WAY_NO_SNMP
             )
@@ -728,10 +733,12 @@ class AccountSetupFlow(ConfigFlow):
         timed: Sequence[str] = (),
     ) -> ConfigFlowResult:
         existing = self._existing_entry()
+        shown = user_input or self._chosen or {}
         return self.async_show_form(
             step_id=self._scope_step(),
             data_schema=self.add_suggested_values_to_schema(
-                self._scope_schema(seen), user_input or self._chosen
+                self._scope_schema(seen),
+                {**shown, **{key + _AGAIN: value for key, value in shown.items()}},
             ),
             errors=errors,
             description_placeholders={
@@ -986,14 +993,25 @@ class AccountSetupFlow(ConfigFlow):
 
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
-        existing = self._existing_entry() is not None
+        entry = self._existing_entry()
+        existing = entry is not None
+        options = {} if entry is None else entry.options
+
+        def tick(kind: str, works: bool, preselected: bool) -> None:
+            # An empty tick next to something that works reads as "off" (test on
+            # a real firewall, 30.12.2026). A label can't change with the state,
+            # so there it is another field, with a label that says so.
+            name = kind + _AGAIN if works else kind
+            fields[vol.Required(name, default=preselected)] = bool
+
         fields: dict[vol.Marker, Any] = {
             vol.Required("mode", default=mode): choice((MODE_VIEW, MODE_SWITCH), "setup_mode"),
         }
         if existing:
-            fields[vol.Required("snmp", default=snmp)] = bool
-        fields[vol.Required("syslog", default=self._preselected_syslog()[0])] = bool
-        fields[vol.Required("netflow", default=self._preselected_netflow()[0])] = bool
+            tick("snmp", options.get(CONF_SNMP_ENABLED, False)
+                 and options.get(CONF_SNMP_PROTOCOL) == SNMP_V3, snmp)
+        tick("syslog", options.get(CONF_SYSLOG_ENABLED, False), self._preselected_syslog()[0])
+        tick("netflow", options.get(CONF_NETFLOW_ENABLED, False), self._preselected_netflow()[0])
         if seen.zone_needs_snmp:
             # A change to something that is there: only with a tick of its own.
             fields[vol.Required("allow_zone", default=False)] = bool
