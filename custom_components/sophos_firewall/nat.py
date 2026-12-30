@@ -33,7 +33,8 @@ zones, so neither tells it apart (#106 review; no field data of such a rule).
 What is exposed is a server (the translated destination, a host object)
 and a service (the original service, which is what arrives from outside;
 ``TranslatedService`` is only shown). It is open while at least one enabled
-forward or loopback rule translates that service to that server. Original
+forward or loopback rule translates that service to that server, and
+unknown while none is known to be on but one has an unknown status. Original
 destinations are not compared: a forward and its loopback rule can differ
 there (#67).
 """
@@ -73,6 +74,16 @@ def classify_nat_rule(
     return KIND_SOURCE if source else KIND_OTHER
 
 
+def _any_enabled(rules: Iterable[NatRule]) -> bool | None:
+    """Whether at least one rule is on; None when none is known to be on but
+    the status of one is unknown, so a forward that may be open is never
+    called closed."""
+    states = {rule.enabled for rule in rules}
+    if True in states:
+        return True
+    return None if None in states else False
+
+
 @dataclass(frozen=True, slots=True)
 class ExposedService:
     """A server and a service the NAT rules forward to it."""
@@ -82,8 +93,8 @@ class ExposedService:
     rules: tuple[NatRule, ...]
 
     @property
-    def is_open(self) -> bool:
-        return any(rule.enabled for rule in self.rules)
+    def is_open(self) -> bool | None:
+        return _any_enabled(self.rules)
 
     @property
     def unique_suffix(self) -> str:
@@ -130,8 +141,8 @@ class ForwardedServer:
     rules: tuple[NatRule, ...]
 
     @property
-    def is_open(self) -> bool:
-        return any(rule.enabled for rule in self.rules)
+    def is_open(self) -> bool | None:
+        return _any_enabled(self.rules)
 
     @property
     def services(self) -> tuple[str, ...]:
