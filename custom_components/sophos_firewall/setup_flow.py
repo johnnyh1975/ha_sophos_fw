@@ -456,6 +456,7 @@ class AccountSetupFlow(ConfigFlow):
         # The choices, and what the preview shows: exactly what is written.
         self._chosen: dict[str, Any] | None = None
         self._received: dict[str, Any] | None = None  # transport and ports
+        self._transport = SYSLOG_UDP  # chosen on the page before the port
         self._plan: Plan | None = None
         self._netflow_preview = False  # besides syslog, or on its own
         self._others = ""  # the NetFlow servers that stay
@@ -717,7 +718,7 @@ class AccountSetupFlow(ConfigFlow):
                 if timed:
                     errors["base"] = "port_forward_timer_running"
                 elif user_input["syslog"] or user_input["netflow"]:
-                    return self._show_reception({})
+                    return self._show_first()
                 else:
                     return await self._async_preview(plan, None, None)
         return self._show_scope(seen, errors, user_input, timed)
@@ -760,9 +761,9 @@ class AccountSetupFlow(ConfigFlow):
     async def async_step_reception(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Transport and ports, only of what was ticked.
+        """The ports, only of what was ticked.
 
-        A page of its own, because a form can't show a field when a tick is
+        On pages of their own, because a form can't show a field when a tick is
         set: at the end of the page before, a user looking for TLS did not
         find it (test on a real firewall, 30.12.2026).
         """
@@ -771,8 +772,9 @@ class AccountSetupFlow(ConfigFlow):
         seen, only = self._survey, self._only_server()
         if seen is None or self._work is None or (only is None and self._plan is None):
             return self.async_abort(reason="setup_expired")
-        if user_input is None:
-            return self._show_reception({})
+        if user_input is None:  # also the way back from a preview
+            return self._show_first()
+        user_input = {**user_input, CONF_SYSLOG_TRANSPORT: self._transport}
         self._received = user_input  # also for the way back
         if only is not None:
             try:
@@ -811,12 +813,44 @@ class AccountSetupFlow(ConfigFlow):
         """The same for one server and nothing else."""
         return await self.async_step_reception(user_input)
 
+    async def async_step_syslog_transport(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """UDP or TLS, before the port.
+
+        A form can't change one field when another one changes, and an empty
+        port field left open which one it would be (test on a real firewall,
+        30.12.2026). So the port comes after, with the usual one filled in.
+        """
+        if (page := self._gone_on()) is not None:  # sent twice
+            return await page
+        if self._survey is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        if user_input is None:
+            return self._show_first()
+        self._transport = user_input[CONF_SYSLOG_TRANSPORT]
+        return self._show_reception({})
+
+    def _show_first(self) -> ConfigFlowResult:
+        """The first page about the reception: the transport, if there is one."""
+        if not self._servers_wanted()[0]:
+            return self._show_reception({})
+        shown = (self._received or {}).get(CONF_SYSLOG_TRANSPORT, self._preselected_syslog()[1])
+        return self.async_show_form(
+            step_id="syslog_transport", data_schema=vol.Schema(_transport_field(shown))
+        )
+
     def _show_reception(self, errors: dict[str, str]) -> ConfigFlowResult:
         fields: dict[vol.Marker, Any] = {}
         syslog, netflow = self._servers_wanted()
+        received = dict(self._received or {})
         if syslog:
             _, transport, port = self._preselected_syslog()
-            fields.update(_syslog_fields(transport, port))
+            if transport != self._transport or port is None:
+                port = SUGGESTED_SYSLOG_PORT[self._transport]
+            if received.pop(CONF_SYSLOG_TRANSPORT, None) != self._transport:
+                received.pop(CONF_SYSLOG_PORT, None)  # it was for the other one
+            fields[vol.Required(CONF_SYSLOG_PORT, default=port)] = _port_field()
         if netflow:
             fields.update(_netflow_fields(self._preselected_netflow()[1]))
         only = self._only_server()
@@ -824,7 +858,7 @@ class AccountSetupFlow(ConfigFlow):
             fields[vol.Required("address", default=self._address or "")] = str
         return self.async_show_form(
             step_id="reception" if only is None else "reception_only",
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), self._received),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), received),
             errors=errors,
         )
 
@@ -1507,10 +1541,14 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
 
 def _netflow_fields(port: int) -> dict[vol.Marker, Any]:
     return {
-        vol.Required(CONF_NETFLOW_PORT, default=port): NumberSelector(NumberSelectorConfig(
-            min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
-        )),
+        vol.Required(CONF_NETFLOW_PORT, default=port): _port_field(),
     }
+
+
+def _port_field() -> NumberSelector:
+    return NumberSelector(NumberSelectorConfig(
+        min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
+    ))
 
 
 def own_port(transport: str, port: int) -> int | None:
@@ -1524,18 +1562,23 @@ def _syslog_port(entered: Mapping[str, Any]) -> int:
     return int(entered.get(CONF_SYSLOG_PORT) or SUGGESTED_SYSLOG_PORT[entered[CONF_SYSLOG_TRANSPORT]])
 
 
-def _syslog_fields(transport: str, port: int | None) -> dict[vol.Marker, Any]:
+def _transport_field(transport: str) -> dict[vol.Marker, Any]:
     return {
         vol.Required(CONF_SYSLOG_TRANSPORT, default=transport): choice(
             (SYSLOG_UDP, SYSLOG_TLS), "syslog_transport"
         ),
+    }
+
+
+def _syslog_fields(transport: str, port: int | None) -> dict[vol.Marker, Any]:
+    """Both on one page, where something went wrong with them."""
+    return {
+        **_transport_field(transport),
         # Empty rather than a number that would be wrong for the other transport:
         # a form can't change one field when another one changes.
         vol.Optional(
             CONF_SYSLOG_PORT, description={"suggested_value": port}
-        ): NumberSelector(NumberSelectorConfig(
-            min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
-        )),
+        ): _port_field(),
     }
 
 
