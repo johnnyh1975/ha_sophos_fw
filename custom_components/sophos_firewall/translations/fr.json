@@ -96,7 +96,7 @@
         "menu_option_descriptions": {
           "reconfigure_connection": "Adresse, port, certificat ou un autre identifiant.",
           "new_account": "Avec les seuls droits nécessaires ; configure aussi syslog et NetFlow si vous le souhaitez. Demande une fois un administrateur.",
-          "change_account": "Droits, SNMP, syslog et NetFlow sur le pare-feu. Le compte est recréé. Demande une fois un administrateur.",
+          "change_account": "Droits, SNMP, syslog et NetFlow sur le pare-feu. Demande une fois un administrateur.",
           "syslog_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "netflow_off": "Supprime le serveur ajouté par Home Assistant et arrête la réception. Demande une fois un administrateur.",
           "remove_account": "Supprime ce pare-feu de Home Assistant et le compte du pare-feu."
@@ -208,6 +208,7 @@
           "preview_netflow": "Continuer avec NetFlow",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
+          "scope_rights": "Retour aux choix",
           "syslog_missing": "Retour aux choix",
           "reception_only": "Retour aux choix"
         }
@@ -220,6 +221,7 @@
           "preview_netflow": "Continuer avec NetFlow",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
+          "scope_rights": "Retour aux choix",
           "syslog_missing": "Retour aux choix",
           "reception_only": "Retour aux choix"
         }
@@ -231,6 +233,7 @@
           "write": "Écrire ceci sur le pare-feu",
           "scope": "Retour aux choix",
           "scope_existing": "Retour aux choix",
+          "scope_rights": "Retour aux choix",
           "netflow_missing": "Retour aux choix",
           "reception_only": "Retour aux choix"
         }
@@ -241,6 +244,14 @@
         "menu_options": {
           "look_again": "Réessayer",
           "own_account": "Utiliser un compte que j'ai créé"
+        }
+      },
+      "refused_rights": {
+        "title": "Les droits n'ont pas pu être modifiés",
+        "description": "La modification a échoué :\n\n{error}\n\nHome Assistant a annulé ses modifications. Si les anciens droits n'ont pas pu être rétablis, un message sous **Paramètres > Réparations** l'indique.",
+        "menu_options": {
+          "look_again": "Réessayer",
+          "renew_account": "Créer un nouveau compte avec ces droits"
         }
       },
       "refused_login": {
@@ -389,6 +400,14 @@
           "password": "Mot de passe"
         }
       },
+      "change_login": {
+        "title": "Identifiant administrateur",
+        "description": "Pour modifier ce que Home Assistant peut faire sur le pare-feu à {host}, saisissez un administrateur complet. Cet identifiant n'est utilisé que maintenant et n'est pas enregistré. À la page suivante, vous choisissez ce qui doit changer.",
+        "data": {
+          "username": "Nom d'utilisateur",
+          "password": "Mot de passe"
+        }
+      },
       "server_login": {
         "title": "Connexion administrateur",
         "description": "Pour configurer le serveur sur le pare-feu {host}, saisissez un administrateur complet. Cette connexion ne sert que maintenant et n'est pas enregistrée. Le compte utilisé par Home Assistant reste tel quel.",
@@ -470,6 +489,49 @@
         },
         "description": "Home Assistant crée un nouveau compte avec les seuls droits nécessaires, le vérifie, puis l'utilise à la place de `{old_account}` :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n\nUn compte créé auparavant par Home Assistant est ensuite supprimé. Tout autre compte reste sur le pare-feu. En cas d'échec, rien ne change."
       },
+      "scope_rights": {
+        "title": "Que peut faire Home Assistant ?",
+        "data": {
+          "mode": "Home Assistant peut",
+          "allow_zone": "Autoriser SNMP dans la zone {zone}",
+          "snmp": "Créer aussi un utilisateur SNMPv3",
+          "snmp_again": "SNMP fonctionne déjà : créer un nouvel utilisateur SNMPv3",
+          "syslog": "Signaler les échecs de connexion des administrateurs (syslog)",
+          "syslog_again": "Syslog est déjà configuré : le configurer à nouveau",
+          "netflow": "Recevoir le NetFlow",
+          "netflow_again": "NetFlow est déjà configuré : le configurer à nouveau"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
+          "snmp_again": "Sans cette case, SNMP continue sans changement. Avec elle, le nouvel utilisateur `{snmp_user}` remplace l'accès SNMP utilisé jusqu'ici.",
+          "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
+          "syslog_again": "Sans cette case, syslog continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur syslog pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé. La page suivante demande le transport.",
+          "netflow": "Ajoute sur le pare-feu un serveur NetFlow qui envoie à Home Assistant. Pour l'instant, un capteur indique seulement si NetFlow arrive. Sans cela, NetFlow reste tel quel.",
+          "netflow_again": "Sans cette case, NetFlow continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur NetFlow pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé."
+        },
+        "sections": {
+          "details": {
+            "name": "Détails",
+            "description": "Ces cases ne comptent que si Home Assistant peut aussi commander. Une fonction omise peut être ajoutée plus tard avec un identifiant d'administrateur.",
+            "data": {
+              "rules": "Règles de pare-feu et NAT, contrôle parental",
+              "objects": "Groupes d'hôtes IP et listes MAC",
+              "web_filter": "Filtre web et groupes d'URL",
+              "wireless": "Réseaux Wi-Fi",
+              "vpn": "Connexions VPN",
+              "backup": "Lancer une sauvegarde du pare-feu",
+              "address": "Adresse IPv4 de ce Home Assistant",
+              "renew": "Créer un nouveau compte avec un nouveau mot de passe"
+            },
+            "data_description": {
+              "address": "Le compte ne peut se connecter que depuis cette adresse. Avec une autre adresse, Home Assistant crée un nouveau compte, puis supprime celui-ci. Dans un conteneur ou derrière un autre routeur, saisissez celle que voit le pare-feu.",
+              "renew": "Nouveau : compte `{account}` avec le profil d'administrateur `{profile}`. Home Assistant le vérifie, puis l'utilise et supprime l'actuel."
+            }
+          }
+        },
+        "description": "Home Assistant garde son compte `{old_account}` et modifie les droits dans son profil d'administrateur `{old_profile}`. Les nouveaux droits s'appliquent aussitôt.\n\nEn cas d'échec, Home Assistant rétablit les anciens droits."
+      },
       "untested": {
         "title": "Cette version n'a pas encore été testée",
         "description": "Le pare-feu indique la version d'API {version}. Personne n'a encore essayé l'intégration avec elle. Rien n'est bloqué.\n\nSi quelque chose ne fonctionne pas, le fichier de diagnostic du menu de l'intégration est utile : joignez-le à un ticket sur GitHub."
@@ -505,6 +567,7 @@
       "reauth_successful": "La réauthentification a réussi.",
       "reconfigure_successful": "Connexion mise à jour.",
       "account_changed": "Terminé. Home Assistant utilise maintenant son nouveau compte, et les réglages sont enregistrés.",
+      "rights_changed": "Terminé. Ce que Home Assistant peut faire est à jour sur le pare-feu. Il garde son compte, et les réglages sont enregistrés.",
       "setup_expired": "Cette boîte de dialogue n'est plus active. Si elle avait créé quelque chose sur le pare-feu, Home Assistant l'annule. Recommencez.",
       "account_removed": "Le pare-feu est en cours de suppression de Home Assistant. Si quelque chose n'a pas pu être supprimé du pare-feu, un message sous Paramètres > Réparations l'indique.",
       "syslog_off_done": "Syslog est désactivé et son serveur est supprimé du pare-feu.",
@@ -528,6 +591,7 @@
       "look": "Lecture du pare-feu. Cela peut prendre une minute.",
       "check_login": "Vérification de ce que ce compte peut lire. Cela prend de 10 à 30 secondes.",
       "create_account": "Création du profil et du compte. Le pare-feu peut prendre une minute pour chacun.",
+      "set_rights": "Modification des droits du compte. Le pare-feu peut prendre une minute.",
       "check_account": "Connexion avec le nouveau compte et vérification de ses droits.",
       "set_up_snmp": "Configuration de SNMP et attente de sa première réponse.",
       "undo": "Une étape a échoué. Annulation de ce qui a été créé.",
@@ -1510,6 +1574,10 @@
     "netflow_servers_lost": {
       "title": "Des serveurs NetFlow manquent sur le Sophos Firewall",
       "description": "Après la modification par Home Assistant de la liste des serveurs NetFlow du Sophos Firewall à {host}, ceux-ci manquaient :\n\n{objects}\n\nVérifiez la liste dans la console web du pare-feu et ajoutez-les de nouveau si nécessaire : le nom, puis entre parenthèses l'adresse IP et le port. Ignorez ensuite ce message."
+    },
+    "rights_unsure": {
+      "title": "Les droits du compte de Home Assistant ne sont peut-être pas ceux choisis",
+      "description": "Une modification des droits sur le Sophos Firewall à {host} a été interrompue ou n'a pas pu être annulée. Ce profil d'administrateur autorise peut-être plus ou moins que ce que vous avez choisi :\n\n{objects}\n\nOuvrez le menu de l'intégration, choisissez **Reconfigurer**, puis **Modifier ce que Home Assistant peut faire**, et choisissez de nouveau les droits. Ce message disparaît ensuite."
     },
     "after_update": {
       "title": "{title} : quelque chose ne fonctionne plus depuis la mise à jour",

@@ -105,7 +105,7 @@ async def test_login_sent_twice(hass: HomeAssistant, xml_api: FakeSophosApi) -> 
     await asyncio.gather(*(flow.async_configure(result["flow_id"], ADMIN) for _ in range(2)))
     await _settle(hass)
     result = await flow.async_configure(result["flow_id"])
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     await close(hass, result)
 
 
