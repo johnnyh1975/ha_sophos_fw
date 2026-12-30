@@ -76,7 +76,7 @@ from .mac_hosts import (
     mac_host_device_info,
 )
 from .parental import blocked_by, lists_with, parental_devices, parental_rule
-from .nat import ExposedService, nat_items
+from .nat import nat_items
 from .nat import ForwardedServer
 from .port_forwards import (
     PortForwardFollower,
@@ -719,19 +719,20 @@ class SophosOpenPortForwardsSensor(SophosXmlEntity, SensorEntity):
         """The device name ("Port forwards") is prepended by Home Assistant."""
         return "open"
 
-    def _open(self) -> list[ExposedService] | None:
-        items = nat_items(self.xml.nat_rules)
-        return None if items is None else [item for item in items.values() if item.is_open]
-
     @property
     def native_value(self) -> StateType:
-        found = self._open()
-        return None if found is None else len(found)
+        items = nat_items(self.xml.nat_rules)
+        if items is None:
+            return None
+        states = [item.is_open for item in items.values()]
+        return None if None in states else states.count(True)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        found = self._open() or []
-        return {"open": [f"{item.server} · {item.service}" for item in found]}
+        items = nat_items(self.xml.nat_rules) or {}
+        return {
+            "open": [f"{item.server} · {item.service}" for item in items.values() if item.is_open]
+        }
 
 
 CLOSES_AT_PREFIX = "natcloses_"
