@@ -410,9 +410,13 @@ class ExistingAccountFlow(AccountSetupFlow):
         stored = {**entry.data, **data, CONF_ACCOUNT: account}
         if CONF_CERTIFICATE_SHA256 not in data:  # verification was turned on
             stored.pop(CONF_CERTIFICATE_SHA256, None)
+        # A new account had its page with these; the one that stays has none.
+        unreadable = work.provisioner.outcome.missing if stays and work.provisioner else ()
         return self._async_replace(
             entry, stored, changed, retired, work,
-            "rights_changed" if stays else "account_changed",
+            "account_changed" if not stays
+            else "rights_changed_partly" if unreadable else "rights_changed",
+            {"areas": "\n".join(f"- {area}" for area in unreadable)} if unreadable else None,
         )
 
     async def _async_store_server(
@@ -441,6 +445,7 @@ class ExistingAccountFlow(AccountSetupFlow):
     def _async_replace(
         self, entry: ConfigEntry, data: dict[str, Any], options: dict[str, Any],
         retired: Objects, work: SetupWork, done: str,
+        placeholders: Mapping[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Store the change, then remove what is not used any more."""
 
@@ -452,7 +457,7 @@ class ExistingAccountFlow(AccountSetupFlow):
 
         async_clean_up(self.hass, work, replaced())
         return self._async_update_and_finish(
-            entry, done=done, data=data, options=options
+            entry, done=done, placeholders=placeholders, data=data, options=options
         )
 
     def _kept_snmp_user(self) -> str | None:

@@ -13,13 +13,15 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.sophos_firewall import setup_flow, setup_journal
-from custom_components.sophos_firewall.provisioning import SophosAdminClient
+from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.provisioning import Provisioner, SophosAdminClient
 from custom_components.sophos_firewall.sophos_client import SophosClient
 
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, FakeSophosApi
 from .setup_pages import HERE, STRINGS, close, default, names, next_page
 from .test_account_flow import ADMIN, _open, _own_account, _scope, _settle
+from .test_parental import KIDS, RULE, _add_rule, _switch
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
@@ -225,6 +227,50 @@ async def test_a_lost_answer_is_read_back(hass: HomeAssistant, xml_api: FakeSoph
     assert _profile(xml_api)["Firewall"] == "Read-Write"
 
 
+@pytest.mark.parametrize("late", [False, True])
+async def test_new_rights_the_firewall_never_confirmed_are_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, late: bool
+) -> None:
+    """Without an answer and with the old rights on every read-back, the
+    firewall may still carry the write out (#46): the notice stays."""
+    entry = await _entry(hass, xml_api)
+    page = await _to_page(hass, entry)
+    xml_api.timeout_sets = xml_api.ignore_sets = {"AdministrationProfile"}
+    real = Provisioner.undo
+
+    async def undo(self: Provisioner) -> Any:
+        xml_api.timeout_sets = xml_api.ignore_sets = set()
+        if late:  # carried out before it is taken back: then it can be
+            _profile(xml_api)["Firewall"] = "Read-Write"
+        return await real(self)
+
+    with patch.object(Provisioner, "undo", undo):
+        result = await next_page(hass, page, _page())
+    assert result["step_id"] == "refused_rights"
+    assert _profile(xml_api)["Firewall"] == "Read-Only"
+    assert len(_notices(hass)) == (0 if late else 1)
+    # Chosen again: then it is known what the profile allows.
+    result = await next_page(hass, result, {"next_step_id": "look_again"})
+    result = await next_page(hass, result, _page())
+    assert result["reason"] == "rights_changed"
+    await _settle(hass)
+    assert not _notices(hass)
+
+
+async def test_areas_the_account_cannot_read_are_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _entry(hass, xml_api)
+    page = await _to_page(hass, entry)
+    with patch.object(SophosClient, "check_rights", return_value=({}, ("Network > DHCP",))):
+        result = await next_page(hass, page, _page())
+    assert result["reason"] == "rights_changed_partly"
+    assert result["description_placeholders"] == {"areas": "- Network > DHCP"}
+    assert "{areas}" in STRINGS["config"]["abort"]["rights_changed_partly"]
+    await _settle(hass)
+    assert entry.data["account"]["functions"] == ["rules"]
+
+
 async def test_closed_while_the_rights_change(hass: HomeAssistant, xml_api: FakeSophosApi) -> None:
     entry = await _entry(hass, xml_api)
     before, data = copy.deepcopy(_profile(xml_api)), dict(entry.data)
@@ -287,6 +333,7 @@ async def test_changed_meanwhile_by_somebody_else(
     assert result["step_id"] == "refused_rights"
     assert _profile(xml_api)["Objects"] == "Read-Write"
     assert xml_api.count("set", "AdministrationProfile") == 1
+    assert _notices(hass)  # they are not the ones chosen here either
     await close(hass, result)
 
 
@@ -373,4 +420,35 @@ async def test_the_browser_asks_once_for_the_end(
     result = await next_page(hass, page, _page())
     assert result["reason"] == "rights_changed"
     assert len(told) == 1
+    await _settle(hass)
+
+
+@pytest.mark.parametrize("scope", [{"mode": "view"}, {"details": {"rules": False}}])
+@pytest.mark.parametrize("timed", [False, True])
+async def test_the_rules_right_stays_while_a_child_needs_its_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi, scope: dict[str, Any], timed: bool
+) -> None:
+    """Without it a blocked child would stay offline, and one allowed for a
+    while would never be blocked again."""
+    _add_rule(xml_api)
+    entry = await _entry(
+        hass, xml_api, functions=("rules",), areas={**READS, "Firewall": "Read-Write"},
+        write_access=True, poll_xml_mac_hosts=True, parental_rule=RULE,
+        parental_devices=["Kids Devices"],
+    )
+    await _switch(hass, KIDS, False)
+    if timed:
+        await hass.services.async_call(DOMAIN, "set_internet_access", {
+            "entity_id": KIDS, "allowed": True, "duration": "01:00:00",
+        }, blocking=True)
+        await _settle(hass)
+    result = await next_page(hass, await _to_page(hass, entry), _page(**scope))
+    error = "parental_timer_running" if timed else "parental_still_blocked"
+    assert (result["step_id"], result["errors"]) == ("scope_rights", {"base": error})
+    assert result["description_placeholders"]["names"] == "Kids Devices"
+    assert "{names}" in STRINGS["config"]["error"][error]
+    assert _profile(xml_api)["Firewall"] == "Read-Write"
+    await _switch(hass, KIDS, True)
+    result = await next_page(hass, result, _page(**scope))
+    assert result["reason"] == "rights_changed"
     await _settle(hass)
