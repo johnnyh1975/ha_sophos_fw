@@ -165,8 +165,8 @@ what it will create:
 
 With syslog ticked, the next page asks for UDP or TLS. The page after has the
 ports, with the usual ones filled in: 5140 for syslog over UDP, 6514 over TLS and
-2055 for NetFlow. Then a page for each shows exactly what Home Assistant will add on the firewall. Nothing is
-written before you confirm it.
+2055 for NetFlow. Then a page for each shows exactly what Home Assistant will add
+on the firewall. Nothing is written before you confirm it.
 
 <img src="images/setup-transport.png" alt="How syslog arrives: UDP or TLS" width="450">
 
@@ -339,10 +339,10 @@ what it may change; add more under
 [*Reconfigure*](#change-the-connection-or-the-account). If that account may only
 read, the page leads there itself.
 
-**Backup now** ⚗️ is a button that makes the firewall back up at once, with the
+**Backup now** is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
-request was tested on real firewalls with FTP and e-mail, the button itself not
-yet. With e-mail, the firewall reports success even if the mail does not arrive:
+request was tested on real firewalls with FTP and e-mail, the button itself
+on SFOS 22.0.3 with e-mail. With e-mail, the firewall reports success even if the mail does not arrive:
 send a test mail first, under *Administration → Notification settings*, and look
 for the first backup yourself.
 The built-in mail server delivers directly over port 25, which often fails from a
