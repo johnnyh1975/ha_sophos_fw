@@ -18,9 +18,11 @@ import ipaddress
 import logging
 import socket
 from collections.abc import Callable, Coroutine, Mapping
+from dataclasses import replace
 from typing import Any
 
 import voluptuous as vol
+from aio_syslog_netflow import AioSyslogNetflowError
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
@@ -32,6 +34,9 @@ from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant, callback
 from homeassistant.data_entry_flow import AbortFlow, UnknownFlow, section
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -45,6 +50,8 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_SYSLOG_CA,
+    CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_CERTIFICATE_SHA256,
     CONF_FIREWALL_NAME,
     CONF_SNMP_ENABLED,
@@ -54,11 +61,19 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_PRIV_PROTOCOL,
     CONF_SNMP_V3_USER,
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
+    CONF_SYSLOG_TRANSPORT,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DOMAIN,
     SNMP_V3,
+    SUGGESTED_SYSLOG_PORT,
+    SYSLOG_TLS,
+    SYSLOG_UDP,
     TESTED_API_VERSIONS,
     XML_TAG_FIREWALL_RULE,
     XML_TAG_INTERFACE,
@@ -74,8 +89,14 @@ from .provisioning import (
     Provisioner,
     SophosAdminClient,
     Survey,
+    SyslogPlan,
+    SyslogPort,
+    SyslogPortError,
     free_name,
+    kept_server,
     survey,
+    syslog_server_name,
+    syslog_servers,
 )
 from .request_slot import request_slot, setup_slot
 from .rights import WriteFunction
@@ -87,7 +108,15 @@ from .setup_journal import (
     async_raise_leftovers,
 )
 from .snmp_client import snmp_client_from_options
-from .sophos_client import SophosClient, SophosError
+from .sophos_client import SophosClient, SophosConnectionError, SophosError
+from .syslog_receiver import (
+    FirstLine,
+    async_end_keeping,
+    async_keep_open,
+    async_source,
+    port_errors,
+)
+from .syslog_tls import make_certificate
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -133,9 +162,14 @@ class SetupWork:
     """The admin login of one dialog: its sessions, and what it created."""
 
     def __init__(
-        self, hass: HomeAssistant, connection: Mapping[str, Any], *, slot: asyncio.Semaphore
+        self, hass: HomeAssistant, connection: Mapping[str, Any], *, slot: asyncio.Semaphore,
+        entry: ConfigEntry | None = None,
     ) -> None:
         self._hass = hass
+        #: The entry that is changed, and whether its syslog had to stop.
+        self._entry = entry
+        self._syslog_paused = False
+        self._first_line: FirstLine | None = None
         self.connection = dict(connection)
         self._sessions = [self._session()]
         self.admin = SophosAdminClient(self._sessions[0], *self._login(
@@ -165,6 +199,7 @@ class SetupWork:
         self._record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_SETUP)
         self.provisioner = Provisioner(
             self.admin, plan, login=self._new_account, ask_snmp=self._ask_snmp,
+            open_syslog=self._open_syslog,
             note=self._record.note,
         )
         return self.provisioner
@@ -242,8 +277,67 @@ class SetupWork:
         finally:
             client.close()
 
+    async def _open_syslog(self, plan: SyslogPlan) -> tuple[SyslogPort, dict[str, str] | None]:
+        assert self.provisioner is not None
+        address = self.provisioner.plan.address
+        certificate = None
+        if plan.transport == SYSLOG_TLS:
+            certificate = await self._hass.async_add_executor_job(make_certificate, address)
+        # The entry may know that the firewall sends from another address.
+        stored = None if self._entry is None else self._entry.options.get(CONF_SYSLOG_SOURCE)
+        source = stored or await async_source(self._hass, self.connection[CONF_HOST])
+        # An entry made a moment ago has the port itself by now, with another
+        # certificate than the one that comes next.
+        await async_end_keeping(self._hass, plan.port)
+        if plan.transport == SYSLOG_TLS:
+            await self._pause_syslog(plan.port)
+        port = FirstLine()
+        try:
+            await port.async_open(self._hass, plan.port, source, certificate)
+        except (AioSyslogNetflowError, OSError) as err:
+            _LOGGER.warning("Port %s for syslog could not be opened: %s", plan.port, err)
+            key = "unknown"  # the files for the certificate could not be written
+            if isinstance(err, AioSyslogNetflowError):
+                key = next(iter(port_errors(err).values()))
+            raise SyslogPortError(key) from err
+        self._first_line = port
+        return port, certificate
+
+    async def _pause_syslog(self, port: int) -> None:
+        """Close the entry's own TLS port: with another certificate it can't be
+        shared. Any other port stays: the firewall's connection would be back
+        only after up to 45 minutes."""
+        if self._entry is None:
+            return
+        options = self._entry.options
+        if not options.get(CONF_SYSLOG_ENABLED, False) or (
+            options.get(CONF_SYSLOG_TRANSPORT), options.get(CONF_SYSLOG_PORT)
+        ) != (SYSLOG_TLS, port):
+            return
+        self._syslog_paused = True  # also for an entry that starts meanwhile
+        if self._entry.state is not ConfigEntryState.LOADED:
+            return
+        receiver = self._entry.runtime_data.syslog
+        if receiver is not None:
+            await receiver.async_close()
+
+    @callback
+    def hand_over_syslog(self) -> None:
+        """The entry that is stored next takes the open port over."""
+        self._syslog_paused = False  # it reloads for its new account
+        if self._first_line is not None and self.provisioner is not None:
+            if self.provisioner.syslog_port is self._first_line:
+                async_keep_open(self._hass, self._first_line)
+            self.provisioner.syslog_port = None
+
     async def close(self) -> None:
         """Close the sessions; the admin password goes with this object."""
+        if self.provisioner is not None:
+            await self.provisioner.close_syslog_port()
+        entry, paused = self._entry, self._syslog_paused
+        self._syslog_paused = False
+        if paused and entry is not None and entry.state is ConfigEntryState.LOADED:
+            self._hass.config_entries.async_schedule_reload(entry.entry_id)
         for session in self._sessions:
             await session.close()
 
@@ -322,6 +416,9 @@ class AccountSetupFlow(ConfigFlow):
         # The task the dialog waits with, and the phase it shows.
         self._waiter: asyncio.Task[Any] | None = None
         self._phase, self._reached = "", 0.0
+        # The choices, and what the preview shows: exactly what is written.
+        self._chosen: dict[str, Any] | None = None
+        self._plan: Plan | None = None
         self._after_undo = "refused"
         self._error = ""
         self._forgotten: CALLBACK_TYPE | None = None
@@ -469,7 +566,9 @@ class AccountSetupFlow(ConfigFlow):
         if self._gone:  # nobody would close the work any more
             return self.async_abort(reason="setup_expired")
         self._connection = connection
-        self._work = SetupWork(self.hass, connection, slot=self._slot(connection))
+        self._work = SetupWork(
+            self.hass, connection, slot=self._slot(connection), entry=self._existing_entry()
+        )
         return await self.async_step_look()
 
     async def async_step_look(
@@ -544,18 +643,38 @@ class AccountSetupFlow(ConfigFlow):
                 errors["base"] = "address_needed"
             else:
                 self._address = address  # also for another try
+                self._chosen = user_input  # also for the way back
                 switching = user_input["mode"] == MODE_SWITCH
                 functions = frozenset(
                     f for f in WriteFunction if switching and details[f.value]
                 )
-                return await self._async_create(Plan(
+                self._plan = plan = Plan(
                     account, profile, address, functions,
                     snmp_user=None if way == WAY_NO_SNMP else snmp_user,
                     snmp_zone=seen.zone if user_input.get("allow_zone") else None,
-                ))
+                )
+                if not user_input["syslog"]:
+                    return await self.async_step_write()
+                try:
+                    syslog, kept = await self._async_syslog_plan(address, details)
+                except SophosError as err:
+                    _LOGGER.warning("The syslog servers could not be read: %s", err)
+                    errors["base"] = (
+                        "cannot_connect" if isinstance(err, SophosConnectionError)
+                        else "servers_unreadable"
+                    )
+                else:
+                    if (page := self._gone_on()) is not None:
+                        return await page
+                    self._plan = replace(plan, syslog=syslog)
+                    if kept:  # nothing to write for it
+                        return await self.async_step_write()
+                    return await self.async_step_preview_syslog()
         return self.async_show_form(
-            step_id="scope" if existing is None else "scope_existing",
-            data_schema=self.add_suggested_values_to_schema(self._scope_schema(seen), user_input),
+            step_id=self._scope_step(),
+            data_schema=self.add_suggested_values_to_schema(
+                self._scope_schema(seen), user_input or self._chosen
+            ),
             errors=errors,
             description_placeholders={
                 "account": account, "profile": profile, "snmp_user": snmp_user,
@@ -575,6 +694,40 @@ class AccountSetupFlow(ConfigFlow):
         }
         return MODE_VIEW, {f: there.get(f, True) for f in WriteFunction}, True
 
+    def _preselected_syslog(self) -> tuple[bool, str, int | None]:
+        """Whether to set up syslog, over what and on which port, None for the
+        suggested one of the transport."""
+        return False, SYSLOG_UDP, None
+
+    def _scope_step(self) -> str:
+        return "scope" if self._existing_entry() is None else "scope_existing"
+
+    def _gone_on(self) -> Coroutine[Any, Any, ConfigFlowResult] | None:
+        """The page to show instead, if the dialog was sent twice and the other
+        one is already creating things."""
+        if self._waiter is not None:
+            return self.async_step_create()
+        if self._finished() is not None:
+            return self.async_step_result()
+        return None
+
+    async def _async_syslog_plan(
+        self, address: str, entered: Mapping[str, Any]
+    ) -> tuple[SyslogPlan, bool]:
+        """The syslog server to add, and whether the one of today stays instead."""
+        assert self._work is not None
+        servers = await syslog_servers(self._work.admin)
+        account: Mapping[str, Any] = {}
+        if (entry := self._existing_entry()) is not None:
+            account = entry.data.get(CONF_ACCOUNT) or {}
+        plan = SyslogPlan(
+            entered[CONF_SYSLOG_TRANSPORT], _syslog_port(entered),
+            syslog_server_name(servers),
+            replaces=account.get(CONF_ACCOUNT_SYSLOG_SERVER),
+        )
+        keeps = kept_server(plan, address, servers) is not None
+        return replace(plan, keeps=keeps), keeps
+
     def _scope_schema(self, seen: Survey) -> vol.Schema:
         mode, functions, snmp = self._preselected(seen)
         existing = self._existing_entry() is not None
@@ -583,12 +736,17 @@ class AccountSetupFlow(ConfigFlow):
         }
         if existing:
             fields[vol.Required("snmp", default=snmp)] = bool
+        syslog, transport, port = self._preselected_syslog()
+        fields[vol.Required("syslog", default=syslog)] = bool
         if seen.zone_needs_snmp:
             # A change to something that is there: only with a tick of its own.
             fields[vol.Required("allow_zone", default=False)] = bool
+        details: dict[vol.Marker, Any] = {
+            vol.Required(f.value, default=on): bool for f, on in functions.items()
+        }
+        details[vol.Required("address", default=self._address or "")] = str
         fields[vol.Required("details")] = section(vol.Schema({
-            **{vol.Required(f.value, default=on): bool for f, on in functions.items()},
-            vol.Required("address", default=self._address or ""): str,
+            **details, **_syslog_fields(transport, port),
         }), {"collapsed": self._address is not None})
         if existing:
             return vol.Schema(fields)
@@ -598,6 +756,49 @@ class AccountSetupFlow(ConfigFlow):
             ),
         }), {"collapsed": True})
         return vol.Schema(fields)
+
+    # ── Page: what the firewall gets for syslog ───────────────────────────────
+
+    async def async_step_preview_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Exactly what will be written, before anything is (#252)."""
+        plan = self._plan
+        if plan is None or plan.syslog is None:
+            return self.async_abort(reason="setup_expired")
+        tls = plan.syslog.transport == SYSLOG_TLS
+        return self.async_show_menu(
+            step_id="preview_syslog_tls" if tls else "preview_syslog",
+            menu_options=[
+                "write", self._scope_step() if self._finished() is None else "syslog_missing"
+            ],
+            description_placeholders={
+                "name": plan.syslog.name, "address": plan.address,
+                "port": str(plan.syslog.port),
+            },
+        )
+
+    async def async_step_preview_syslog_tls(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same with the certificate."""
+        return await self.async_step_preview_syslog()
+
+    async def async_step_write(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The preview is confirmed, or there is nothing it would add."""
+        if self._waiter is not None:  # sent twice
+            return await self.async_step_create()
+        plan, self._plan = self._plan, None
+        if plan is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        if (provisioner := self._work.provisioner) is None:
+            return await self._async_create(plan)
+        # The account is there; only syslog is tried again.
+        provisioner.change_syslog(plan.syslog)
+        self._phases = [("set_up_syslog", 1.0, provisioner.set_up_syslog)]
+        return await self.async_step_create()
 
     # ── Page: working ─────────────────────────────────────────────────────────
 
@@ -609,7 +810,9 @@ class AccountSetupFlow(ConfigFlow):
             ("check_account", 0.7, provisioner.check_account),
         ]
         if plan.snmp_user is not None:
-            self._phases.append(("set_up_snmp", 1.0, provisioner.set_up_snmp))
+            self._phases.append(("set_up_snmp", 0.8, provisioner.set_up_snmp))
+        if plan.syslog is not None:
+            self._phases.append(("set_up_syslog", 1.0, provisioner.set_up_syslog))
         return await self.async_step_create()
 
     async def async_step_create(
@@ -738,7 +941,62 @@ class AccountSetupFlow(ConfigFlow):
             )
         if provisioner.plan.snmp_user is not None and not provisioner.outcome.snmp_works:
             return await self.async_step_snmp_missing()
+        return await self._async_after_snmp()
+
+    async def _async_after_snmp(self) -> ConfigFlowResult:
+        provisioner = self._finished()
+        if (
+            provisioner is not None and provisioner.plan.syslog is not None
+            and not provisioner.outcome.syslog_works
+        ):
+            return await self.async_step_syslog_missing()
         return await self.async_step_done()
+
+    async def async_step_syslog_missing(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The account is good, syslog doesn't arrive: try again or go on."""
+        provisioner = self._finished()
+        if provisioner is None or provisioner.plan.syslog is None:
+            return self.async_abort(reason="setup_expired")
+        if user_input is not None:
+            if user_input["next"] == NEXT_FINISH:
+                provisioner.change_syslog(None)
+                return await self.async_step_done()
+            provisioner.outcome.syslog_port_error = None  # of the port before
+            try:
+                syslog, kept = await self._async_syslog_plan(
+                    provisioner.plan.address, user_input
+                )
+            except SophosError as err:
+                _LOGGER.warning("The syslog servers could not be read: %s", err)
+                provisioner.outcome.syslog_error = str(err)
+            else:
+                if self._waiter is not None:  # sent twice
+                    return await self.async_step_create()
+                self._plan = replace(provisioner.plan, syslog=syslog)
+                if kept or syslog == provisioner.plan.syslog:  # already seen
+                    return await self.async_step_write()
+                return await self.async_step_preview_syslog()
+        plan, outcome = provisioner.plan.syslog, provisioner.outcome
+        return self.async_show_form(
+            step_id="syslog_missing",
+            data_schema=vol.Schema({
+                vol.Required("next", default=NEXT_RETRY): choice(
+                    (NEXT_RETRY, NEXT_FINISH), "setup_next_syslog"
+                ),
+                # A port with an error is shown, so it's clear which one is meant.
+                **_syslog_fields(
+                    plan.transport,
+                    plan.port if outcome.syslog_port_error
+                    else own_port(plan.transport, plan.port),
+                ),
+            }),
+            errors={CONF_SYSLOG_PORT: outcome.syslog_port_error} if outcome.syslog_port_error else {},
+            description_placeholders={
+                "error": outcome.syslog_error or "–", "address": provisioner.plan.address,
+            },
+        )
 
     async def async_step_untested(
         self, user_input: dict[str, Any] | None = None
@@ -816,12 +1074,18 @@ class AccountSetupFlow(ConfigFlow):
                     CONF_ACCOUNT_FUNCTIONS: sorted(plan.functions),
                 },
             }
+            if outcome.syslog_works:
+                data[CONF_ACCOUNT].update({
+                    CONF_ACCOUNT_SYSLOG_SERVER: outcome.syslog_server,
+                    CONF_ACCOUNT_SYSLOG_CA: outcome.syslog_ca,
+                })
             if self._survey is not None and self._survey.hostname:
                 data[CONF_FIREWALL_NAME] = self._survey.hostname
             # From here on it is not taken back any more.
             options = _options(plan, outcome)
             work, self._work = self._work, None
             assert work is not None
+            work.hand_over_syslog()
             if plan.snmp_user is not None:
                 seen = self._survey
                 work.snmp_zone = plan.snmp_zone or (None if seen is None else seen.zone)
@@ -834,6 +1098,7 @@ class AccountSetupFlow(ConfigFlow):
             description_placeholders={
                 "account": plan.account, "profile": plan.profile,
                 "snmp_user": plan.snmp_user or self._kept_snmp_user() or "–",
+                "syslog_server": outcome.syslog_server or "–",
                 "rules": str(outcome.found.get(XML_TAG_FIREWALL_RULE, "–")),
                 "interfaces": str(outcome.found.get(XML_TAG_INTERFACE, "–")),
                 "areas": "\n".join(f"- {area}" for area in outcome.missing),
@@ -856,7 +1121,42 @@ def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:
     }
     if plan.snmp_user is not None:
         options.update(snmp_settings(plan.snmp_user, outcome.auth_password, outcome.priv_password))
+    if outcome.syslog_works and plan.syslog is not None:
+        options.update({
+            CONF_SYSLOG_ENABLED: True,
+            CONF_SYSLOG_TRANSPORT: plan.syslog.transport,
+            CONF_SYSLOG_PORT: plan.syslog.port,
+            CONF_SYSLOG_SOURCE: "",  # the firewall's own address
+        })
+        if outcome.syslog_certificate is not None:
+            options[CONF_SYSLOG_TLS] = outcome.syslog_certificate
     return options
+
+
+def own_port(transport: str, port: int) -> int | None:
+    """The syslog port, or None if it is just the suggested one: the field stays
+    empty then, and follows the transport."""
+    return None if port == SUGGESTED_SYSLOG_PORT[transport] else port
+
+
+def _syslog_port(entered: Mapping[str, Any]) -> int:
+    """The port that was entered, or the suggested one of the transport."""
+    return int(entered.get(CONF_SYSLOG_PORT) or SUGGESTED_SYSLOG_PORT[entered[CONF_SYSLOG_TRANSPORT]])
+
+
+def _syslog_fields(transport: str, port: int | None) -> dict[vol.Marker, Any]:
+    return {
+        vol.Required(CONF_SYSLOG_TRANSPORT, default=transport): choice(
+            (SYSLOG_UDP, SYSLOG_TLS), "syslog_transport"
+        ),
+        # Empty rather than a number that would be wrong for the other transport:
+        # a form can't change one field when another one changes.
+        vol.Optional(
+            CONF_SYSLOG_PORT, description={"suggested_value": port}
+        ): NumberSelector(NumberSelectorConfig(
+            min=1, max=65535, step=1, mode=NumberSelectorMode.BOX
+        )),
+    }
 
 
 def choice(options: tuple[str, ...], translation_key: str) -> SelectSelector:

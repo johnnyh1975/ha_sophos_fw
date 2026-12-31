@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow, section
@@ -30,12 +31,17 @@ def names(api: FakeSophosApi) -> dict[str, list[str]]:
     return {tag: [rec["Name"] for rec in api.records[tag]] for tag in MADE}
 
 
+def default(key: Any) -> Any:
+    """What a field starts with; None if it has no default."""
+    return None if key.default is vol.UNDEFINED else key.default()
+
+
 def scope(**changes: Any) -> dict[str, Any]:
     """What the form sends, with the zone's tick set."""
-    details = {**ALL, "address": HERE}
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "allow_zone": True, "details": details,
             "other_ways": {"way": way}, **changes}
 
 
@@ -67,9 +73,16 @@ def check_texts(result: Any, flow: str = "config") -> None:
             assert texts["data"][str(key)]
 
 
-async def next_page(hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None) -> Any:
-    """Submit, then wait through the pages with progress."""
+async def next_page(
+    hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
+) -> Any:
+    """Submit, confirm a preview, then wait through the pages with progress."""
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    if confirm and result.get("step_id", "").startswith("preview_"):
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "write"}
+        )
     return await through_progress(hass, result)
 
 
