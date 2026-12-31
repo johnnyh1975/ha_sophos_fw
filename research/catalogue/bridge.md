@@ -14,6 +14,22 @@ Part of the research library (#300). Recordings named here are kept locally unti
   - Traffic between bridge members needs a firewall rule between the members' zones, e.g. LAN to LAN (Sophos Admin Help 21.0, "Bridge interfaces"). The wizard doesn't create one: a Mac on Port1 couldn't reach the Pi on Port11 (XGS136, 22.0.3, 31 Dec 2026).
   - Verdict for the integration: a hint with a link, not a fix. The risk of locking the user out is too high for an automatic change. If it ever becomes a setup step, the LAN to LAN rule has to exist before the bridge is created (see *Fix*).
 
+## Risks while creating or changing a bridge, and how to mitigate them
+
+From community reports, not from Sophos documentation. None of them reproduced on the XGS yet.
+
+| Risk | Reported | Mitigation |
+|---|---|---|
+| **The session through a member port drops** when the bridge is created: the port's address moves to the bridge. | [Community: configure a bridge](https://community.sophos.com/sophos-xg-firewall/f/discussions/147345/how-to-configure-a-bridge) | First set up an unused port as a separate configuration network, with admin access allowed in its zone. Configure from there, then move back. A setup step must never include the port Home Assistant or the user's browser is on. |
+| **Editing an existing bridge takes the whole bridge down** for a while, including every device on it. | [Community: bridge editing causes network to go down](https://community.sophos.com/sophos-xg-firewall/f/discussions/146193/xg-bridge-editing-causes-network-to-go-down) | Treat adding a member as an outage: say so before, and do it at a quiet time. For Home Assistant on the bridge, the write may time out because its own connection drops, so read back as usual (`CLAUDE.md`) and never resend. |
+| **Web admin locked out** after the change. | [Community: lost access after creating a bridge](https://community.sophos.com/sophos-xg-firewall/f/discussions/142948/lost-access-internet-after-creating-a-bridge), [deleted the bridge's interfaces without console](https://community.sophos.com/xg-firewall/f/discussions/120625/mistakenly-deleted-the-interfaces-added-in-the-bridge-pair-br0-without-having-wan-port-access-or-console-access) | Have the console ready. The reported way back is `system appliance_access enable` in the Device Console. The XGS136's console is the front Micro-USB port, and it needs a data cable, not a charging-only one. |
+| **No console, no access:** the reported way out is a factory reset and restoring a backup. | Same threads | Take and keep a configuration backup before any interface change. |
+| **Members can't be taken out one by one;** users report removing the bridge configuration instead. | Same threads | Undo is all or nothing: plan it as removing the bridge and giving the LAN port its address back. |
+| **Devices on different member ports can't reach each other.** | Sophos Admin Help 21.0, "Bridge interfaces"; measured on the XGS | The LAN to LAN rule first (see *Fix*). |
+| A restart restored connections in one reported case. | Community, same threads | A last resort, not a plan. |
+
+Also reported, not relevant to the XGS136: newer XGS models with built-in Wi-Fi can't bridge their local Wi-Fi, only route it. To check before a card about an XGS136w.
+
 ## Why at home
 
 An XGS desktop has several LAN ports, but the wizard puts only Port1 in the LAN unless more are picked. Families usually expect any LAN port to work, like on an ISP router.
@@ -89,7 +105,7 @@ None known to be API-only. The safest way today is the wizard, on a factory fire
 
 - Read, change and write back the whole record (CLAUDE.md), and read back after a timeout.
 - Adding a member to an existing bridge is an update of the whole `BridgePair`.
-- Never make the port of the current session a member in the same step.
+- Never make the port of the current session a member in the same step, and keep a configuration network on an unused port (see *Risks*).
 - **The LAN to LAN rule comes first.** A bridge alone doesn't let devices on different member ports reach each other: the rule between the members' zones is required (Sophos Admin Help 21.0, "Bridge interfaces"), and the wizard doesn't create it (measured, XGS136, SFOS 22.0.3).
   - As a setup step, the order would be: check for the rule, create it if missing, read it back, and only then create or extend the bridge.
   - Otherwise the user loses access across ports the moment the bridge exists, e.g. a browser on Port1 can't reach Home Assistant on Port11. That is exactly what happened on the XGS.
