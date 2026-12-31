@@ -14,6 +14,7 @@ option and, when a user calls them, an administrator, like the switches.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import ipaddress
 import logging
@@ -494,8 +495,8 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
     loaded entry. From devices and areas only those switches are taken, as
     Home Assistant's own entity actions do: a child's device also holds its
     pause button and MAC address sensor (#192 review, finding 4). The
-    switches then write one after another (the client's request slot) and
-    each undoes its change when the time is up.
+    children of one block rule are written in one write (#268), and each
+    undoes its change when the time is up.
     """
     registry = er.async_get(hass)
     named = set(call.data.get(ATTR_ENTITY_ID) or ())
@@ -529,10 +530,13 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         await async_require_admin(hass, call.context, switch.coordinator.config_entry)
     allowed: bool = call.data[ATTR_ALLOWED]
     duration: timedelta | None = call.data.get(ATTR_DURATION)
-    results = await asyncio.gather(
-        *(switch.async_set_access(allowed, duration, call.context) for switch in switches),
-        return_exceptions=True,
-    )
+    # All changes are queued before a writer runs, so the children of one
+    # rule meet in one write (#268 review, point 1).
+    with contextlib.ExitStack() as stack:
+        for writer in {switch.access_writer for switch in switches}:
+            stack.enter_context(writer.held())
+        changes = [switch.async_begin_access(allowed, duration, call.context) for switch in switches]
+    results = await asyncio.gather(*changes, return_exceptions=True)
     failed = [result for result in results if isinstance(result, BaseException)]
     if not failed:
         return
@@ -541,7 +545,7 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         if not isinstance(result, BaseException)
     ]
     if not done:
-        raise failed[0]
+        raise _one_error_for_all(failed)
     # Some went through: say which, so nobody assumes nothing changed
     # (#192 review, finding 7). Those keep their change and their timer.
     raise HomeAssistantError(
@@ -549,6 +553,37 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         translation_key="internet_access_partly",
         translation_placeholders={"done": ", ".join(done), "error": str(failed[0])},
     ) from failed[0]
+
+
+def _one_error_for_all(failed: list[BaseException]) -> BaseException:
+    """Every switch failed. For the same reason: the switches' own message
+    with all their names, not the first of three (#268 review, point 4); it
+    claims nothing about the state and keeps the texts for a missing right
+    and a rejected login (#306 review, point 2). Else the first error."""
+
+    first = failed[0]
+    errors = [
+        err for err in failed
+        if isinstance(err, HomeAssistantError) and "name" in (err.translation_placeholders or {})
+    ]
+    if len(failed) == 1 or len(errors) < len(failed):
+        return first
+
+    def reason(err: HomeAssistantError) -> tuple[str | None, tuple[tuple[str, str], ...]]:
+        others = (err.translation_placeholders or {}).items()
+        return err.translation_key, tuple(sorted((k, v) for k, v in others if k != "name"))
+
+    if len({reason(err) for err in errors}) > 1:
+        return first
+    head = errors[0]
+    names = ", ".join((err.translation_placeholders or {})["name"] for err in errors)
+    combined = HomeAssistantError(
+        translation_domain=head.translation_domain,
+        translation_key=head.translation_key,
+        translation_placeholders={**(head.translation_placeholders or {}), "name": names},
+    )
+    combined.__cause__ = head.__cause__
+    return combined
 
 
 async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
