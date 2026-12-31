@@ -973,6 +973,7 @@ async def test_the_port_follows_the_transport_unless_entered(
     assert result["description_placeholders"]["port"] == port
     result = await next_page(hass, result, {"next_step_id": "scope"})
     assert _shown_port(result) == entered
+    await close(hass, result)
 
 
 @pytest.mark.parametrize(
