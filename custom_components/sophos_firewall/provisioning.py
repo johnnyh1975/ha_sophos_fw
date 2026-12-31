@@ -961,9 +961,11 @@ class Provisioner:
                 await self._admin.allow_snmp_in_zone(other, False)
                 self._opened_zones.remove(other)
             if zone is not None and not await self._admin.snmp_allowed_in(zone):
-                if zone not in self._opened_zones:
+                if zone in self._opened_zones:  # by an earlier try
+                    await self._save()
+                else:
                     self._opened_zones.append(zone)
-                await self._save()
+                    await self._save_new(lambda: self._opened_zones.remove(zone))
                 await self._open_zone(zone)
         except SophosError as err:
             _LOGGER.warning("SNMP could not be set up on the firewall: %s", err)
@@ -1005,8 +1007,11 @@ class Provisioner:
 
     async def _switch_agent_on(self) -> None:
         async def note() -> None:
+            def forget() -> None:
+                self._agent_switched = False
+
             self._agent_switched = True
-            await self._save()
+            await self._save_new(forget)
 
         try:
             await self._admin.switch_snmp_agent(True, note)
@@ -1110,8 +1115,7 @@ class Provisioner:
             outcome.syslog_certificate = certificate
             outcome.syslog_ca = authority_name(certificate)
             authority = (XML_TAG_CA, outcome.syslog_ca)
-            self.created.append(authority)
-            await self._save()
+            await self._note_new(authority)
             try:
                 await self._admin.add_authority(outcome.syslog_ca, certificate[AUTHORITY])
             except SophosWriteError as err:
@@ -1155,12 +1159,21 @@ class Provisioner:
         if port is not None:
             await port.async_close()
 
-    async def _add(self, tag: str, name: str, body: str) -> None:
-        # Noted before it is sent: if the answer gets lost it may exist.
-        item = (tag, name)
+    async def _note_new(self, item: tuple[str, str]) -> None:
+        """Before it is sent: if the answer gets lost it may exist."""
         self.created.append(item)
-        self._unseen.add(item)
-        await self._save()
+        if item[0] != XML_TAG_CA:  # can't be read back
+            self._unseen.add(item)
+
+        def forget() -> None:
+            self.created.remove(item)
+            self._unseen.discard(item)
+
+        await self._save_new(forget)
+
+    async def _add(self, tag: str, name: str, body: str) -> None:
+        item = (tag, name)
+        await self._note_new(item)
         try:
             await self._admin.add(tag, name, body)
         except SophosWriteError as err:  # refused, and not there
@@ -1197,6 +1210,15 @@ class Provisioner:
                 if item not in needed and item[0] not in (XML_TAG_SNMP_AGENT, XML_TAG_ZONE)
             ]
         return [item for item in self.touched if item not in needed]
+
+    async def _save_new(self, forget: Callable[[], None]) -> None:
+        """Save something new. Not written down, it won't be sent, so there is
+        nothing to undo either."""
+        try:
+            await self._save()
+        except Exception:
+            forget()
+            raise
 
     async def _save(self) -> None:
         if self._note is not None:
