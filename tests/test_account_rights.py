@@ -10,6 +10,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import EVENT_DATA_ENTRY_FLOW_PROGRESSED
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
+from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.sophos_firewall import setup_flow, setup_journal
@@ -452,3 +454,24 @@ async def test_the_rules_right_stays_while_a_child_needs_its_switch(
     result = await next_page(hass, result, _page(**scope))
     assert result["reason"] == "rights_changed"
     await _settle(hass)
+
+
+async def test_rights_that_are_not_written_down_are_not_changed(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Disk full, as Home Assistant 2027.1 reports it (test_full_disk.py)."""
+    entry = await _entry(hass, xml_api)
+    page = await _to_page(hass, entry)
+    before = copy.deepcopy(_profile(xml_api))
+
+    async def async_save(*_: Any) -> None:
+        raise WriteError("Saving file failed: [Errno 28] No space left on device")
+
+    monkeypatch.setattr(Store, "async_save", async_save)
+    result = await next_page(hass, page, _page())
+    assert result["step_id"].startswith("refused")
+    await close(hass, result)
+    await _settle(hass)
+    assert _profile(xml_api) == before
+    assert xml_api.count("set", "AdministrationProfile") == 0
+    assert not _notices(hass)

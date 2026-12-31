@@ -66,6 +66,7 @@ from .sophos_client import (
     SophosError,
     TypeAnswer,
 )
+from .storage import async_save_or_log
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -287,7 +288,7 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
         # The same problem after a later update is a new one then.
         known = await _store(hass).async_load() or {}
         if known.get(entry.entry_id, {}).pop(_FOUND, None) is not None:
-            await _store(hass).async_save(known)
+            await async_save_or_log(_store(hass), known)
     return check
 
 
@@ -334,7 +335,7 @@ async def async_forget(hass: HomeAssistant, entry: ConfigEntry) -> None:
     hass.data.get(_LAST, {}).pop(entry.entry_id, None)
     known = await _store(hass).async_load() or {}
     if known.pop(entry.entry_id, None) is not None:
-        await _store(hass).async_save(known)
+        await async_save_or_log(_store(hass), known)
 
 
 async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> None:
@@ -379,7 +380,7 @@ async def async_watch_version(hass: HomeAssistant, entry: SophosConfigEntry) -> 
                         async_raise_issue(hass, entry, ISSUE_AFTER_UPDATE, version=version)
             seen.update(versions)
             stored = await _store(hass).async_load() or {}
-            await _store(hass).async_save({
+            await async_save_or_log(_store(hass), {
                 **stored, entry.entry_id: {**stored.get(entry.entry_id, {}), **seen, **found},
             })
         finally:
