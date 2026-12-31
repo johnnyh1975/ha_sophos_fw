@@ -344,8 +344,17 @@ opposite is written back, as with the pause button. It returns nothing.
 From areas and devices only the *Internet access* switches are taken; an
 entity named directly that isn't one stops the call before anything is
 written, and so does a caller missing the rights for any target (each
-entry's *Also allowed for* list). If some switches change and others fail,
-the error names the ones that changed; they keep their change and timer.
+entry's *Also allowed for* list). The children of one firewall are written
+together, in one change of the block rule, not one after another (⚗️ not
+timed on a real firewall yet,
+[#268](https://github.com/johnnyh1975/ha_sophos_fw/issues/268)). If the
+firewall refuses that write, each child is written once on its own, so only
+the one it refuses fails (not after a timeout, a rejected login or a missing
+right). If every child fails for the same reason, the error names them all.
+If some switches change and
+others fail (another firewall, or a write that timed out and whose read-back
+shows only some), the error names the ones that changed; they keep their
+change and timer.
 
 **`set_port_forward`** ⚗️ opens or closes the port forwards to one server
 ([port forwards](#port-forwards)). It takes `config_entry_id`, `port_forward`
@@ -469,6 +478,12 @@ the firewall confirms it. Turning *Allow changes* off removes the switches,
 and their running timers stop. Home Assistant keeps their restore data for 7
 days: if *Allow changes* is turned on again within that time, an overdue
 timer runs at once and writes its end state.
+
+**Several children at once.** The *Internet access* switches of one block
+rule share one writer. Taps that wait while another request is with the
+firewall go out together, as one write; a tap while nothing else is waiting
+goes out at once, on its own. Each switch still shows its own target,
+result and logbook entry, and flips back on its own if its write fails.
 
 **Known limitation:** an end write the firewall keeps refusing (for example
 because the rule was renamed on the firewall) is retried after every
