@@ -32,6 +32,7 @@ from .const import (
     XML_TAG_USER,
     XML_TAG_ZONE,
 )
+from .storage import async_save_or_log
 
 #: Texts of the notices: from a setup that was given up, or from an account
 #: that is no longer used.
@@ -74,7 +75,7 @@ class _Journal:
             self.loaded = True
 
     async def save(self) -> None:
-        await self.store.async_save(self.records)
+        await async_save_or_log(self.store, self.records)
 
 
 _JOURNAL: HassKey[_Journal] = HassKey(f"{DOMAIN}_setup_journal")
@@ -94,22 +95,30 @@ class JournalRecord:
         self._id = f"{text}_{ulid_now()}"
         self._host, self._text = host, text
 
-    async def note(self, objects: Objects) -> None:
-        """These may be on the firewall from now on; none: forget the record."""
+    async def note(self, objects: Objects, *, required: bool = True) -> None:
+        """These may be on the firewall from now on; none: forget the record.
+
+        Raises WriteError if something new can't be written down: then it must
+        not be created. ``required=False`` is for work that has to go on.
+        """
         journal = self._journal
         await journal.load()
         journal.active.add(self._id)
+        known = journal.records.get(self._id, {}).get("objects", [])
         if objects:
             journal.records[self._id] = {
                 "host": self._host, "text": self._text, "objects": [list(o) for o in objects],
             }
         elif journal.records.pop(self._id, None) is None:
             return
-        await journal.save()
+        if required and any(list(item) not in known for item in objects):
+            await journal.store.async_save(journal.records)
+        else:
+            await journal.save()
 
     async def finish(self, left: Objects) -> None:
         """The work is over; what stays becomes a notice."""
-        await self.note(left)
+        await self.note(left, required=False)
         self._journal.active.discard(self._id)
         if left:
             _raise(self._journal.hass, self._id, self._host, self._text, left)

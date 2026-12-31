@@ -890,12 +890,20 @@ class Provisioner:
                 self.outcome.snmp_works = True
                 return
 
-    async def _add(self, tag: str, name: str, body: str) -> None:
-        # Noted before it is sent: if the answer gets lost it may exist.
-        item = (tag, name)
+    async def _note_new(self, item: tuple[str, str]) -> None:
+        """Before it is sent: if the answer gets lost it may exist."""
         self.created.append(item)
         self._unseen.add(item)
-        await self._save()
+        try:
+            await self._save()
+        except Exception:  # not written down, so it won't be sent
+            self.created.remove(item)
+            self._unseen.discard(item)
+            raise
+
+    async def _add(self, tag: str, name: str, body: str) -> None:
+        item = (tag, name)
+        await self._note_new(item)
         try:
             await self._admin.add(tag, name, body)
         except SophosWriteError as err:  # refused, and not there
