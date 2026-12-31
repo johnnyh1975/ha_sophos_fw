@@ -1383,12 +1383,24 @@ class SophosClient:
     async def set_internet_access(
         self, rule: str, network: str, allowed: bool, *, slot_held: bool = False
     ) -> bool:
-        """Block a MAC host or MAC list in the parental-control rule, or allow it.
+        """Block or allow one MAC host or MAC list (``set_internet_access_of``).
+
+        Returns False if the firewall already had the target.
+        """
+        return bool(
+            await self.set_internet_access_of(rule, {network: allowed}, slot_held=slot_held)
+        )
+
+    async def set_internet_access_of(
+        self, rule: str, targets: Mapping[str, bool], *, slot_held: bool = False
+    ) -> list[str]:
+        """Block MAC hosts or MAC lists in the parental-control rule, or allow
+        them, all in one write (#268). ``targets`` maps each to ``allowed``.
 
         The rule is the integration's own (agreed in #175): its source
         networks are the blocked objects and its status follows them, both in
         the one read-modify-write:
-        - blocking puts ``network`` into the sources and enables the rule;
+        - blocking puts the network into the sources and enables the rule;
         - allowing takes it out; when no source is left, the rule is
           disabled and its <SourceNetworks> block dropped.
         The rule is never left enabled without sources: SFOS stores a rule
@@ -1403,9 +1415,17 @@ class SophosClient:
         22.0.1 MR-1 this method, run against the rule and MAC list that
         create_block_rule and create_mac_list made, blocked the device in the
         list within 5 s and let it through again after the allow (field data
-        #193). Returns False if the firewall already had the target.
+        #193). Several networks in the sources are what the switches
+        produce one by one already (#175, #193); writing them in one update
+        is the same record shape. Not timed on a real firewall yet (#268).
+
+        Returns the networks the write changed; one the firewall already
+        had at its target is left out. When the write fails after it may
+        have changed something (a timeout whose read-back never showed all
+        targets, or a write confirmed but not visible), the error carries
+        which networks the last read-back showed at their target
+        (``SophosError.partial``), so each caller gets its own result.
         """
-        blocked = not allowed
 
         def sources(elem: ET.Element) -> list[str]:
             block = _rule_policy(elem).find("SourceNetworks")
@@ -1416,49 +1436,65 @@ class SophosClient:
         def enabled(elem: ET.Element) -> bool:
             return (_child_text(elem, "Status") or "").lower() == "enable"
 
-        def done(elem: ET.Element) -> bool:
+        def at_target(elem: ET.Element, network: str) -> bool:
             current = sources(elem)
-            if blocked:
+            if not targets[network]:
                 return network in current and enabled(elem)
             return network not in current and (bool(current) or not enabled(elem))
 
+        todo: list[str] = []
+
         def change(elem: ET.Element) -> bool:
-            if done(elem):
+            todo[:] = [network for network in targets if not at_target(elem, network)]
+            if not todo:
                 return False
             status = elem.find("Status")
             if status is None:
                 raise SophosAPIError(f"FirewallRule {rule!r} has no <Status> element")
             policy = _rule_policy(elem)
             block = policy.find("SourceNetworks")
-            if blocked:
+            for network in todo:
+                if targets[network]:
+                    if block is not None:
+                        for entry in block.findall("Network"):
+                            if (entry.text or "").strip() == network:
+                                block.remove(entry)
+                    continue
                 if block is None:
                     block = ET.SubElement(policy, "SourceNetworks")
                 if network not in sources(elem):
                     ET.SubElement(block, "Network").text = network
                 status.text = "Enable"
-                return True
-            if block is not None:
-                for entry in block.findall("Network"):
-                    if (entry.text or "").strip() == network:
-                        block.remove(entry)
             if not sources(elem):
                 if block is not None:
                     policy.remove(block)
                 status.text = "Disable"
             return True
 
-        changed = True
+        # The record as the last read-back after the write showed it.
+        seen: ET.Element | None = None
 
-        def tracked(elem: ET.Element) -> bool:
-            nonlocal changed
-            changed = change(elem)
-            return changed
+        def done(elem: ET.Element) -> bool:
+            nonlocal seen
+            seen = elem
+            return all(at_target(elem, network) for network in targets)
 
-        await self._modify_record(
-            XML_TAG_FIREWALL_RULE, rule, tracked, verify=done, slot_held=slot_held
+        try:
+            await self._modify_record(
+                XML_TAG_FIREWALL_RULE, rule, change, verify=done, slot_held=slot_held
+            )
+        except SophosError as err:
+            if seen is not None and todo:
+                err.partial = PartialWrite(
+                    tuple(n for n in todo if at_target(seen, n)),
+                    tuple(n for n in todo if not at_target(seen, n)),
+                )
+            raise
+        _LOGGER.debug(
+            "Parental rule %r: %s", rule,
+            ", ".join(f"{n!r} {'allowed' if targets[n] else 'blocked'}" for n in todo) or "unchanged",
         )
-        _LOGGER.debug("Parental rule %r: %r %s", rule, network, "blocked" if blocked else "allowed")
-        return changed
+        return list(todo)
 
     # ── URL groups: block / unblock a site ────────────────────────────────────
 
