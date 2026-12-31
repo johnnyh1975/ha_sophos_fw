@@ -20,6 +20,8 @@ Options (#71)
     snmp            a menu: SNMPv3 / SNMPv2c / without SNMP, as in setup
     write_access    one switch
     data            the data sources by topic, the intervals collapsed
+    syslog          receive the firewall's syslog, and on which port (#125)
+    syslog_tls      … over TLS: Home Assistant's address, then its certificate
 
 Each page keeps every other option. The option keys
 are the ones from before the menu, so entries need no migration.
@@ -27,6 +29,7 @@ are the ones from before the menu, so entries need no migration.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
@@ -112,6 +115,11 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_PRIV_PROTOCOL,
     CONF_SNMP_V3_USER,
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
+    CONF_SYSLOG_TRANSPORT,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     CONFIG_ENTRY_VERSION,
@@ -141,6 +149,7 @@ from .const import (
     DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PRIV_PROTOCOL,
+    DEFAULT_SYSLOG_PORT,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
     DOMAIN,
@@ -150,6 +159,8 @@ from .const import (
     SNMP_PRIV_PROTOCOLS,
     SNMP_V2C,
     SNMP_V3,
+    SYSLOG_TLS,
+    SYSLOG_UDP,
     SNMP_V3_KEYS,
 )
 from . import certificate
@@ -169,6 +180,8 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
+from .syslog_receiver import async_source, async_test_port
+from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, usable_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -839,7 +852,8 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             # not. Nobody but the firewall is to see generated passwords.
             secret = {
                 key: options.pop(key)
-                for key in (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY) if key in options
+                for key in (CONF_SNMP_V3_AUTH_KEY, CONF_SNMP_V3_PRIV_KEY, CONF_SYSLOG_TLS)
+                if key in options
             }
             if secret:
                 data = {**data, CONF_SETUP_SECRETS: secret}
@@ -1019,6 +1033,7 @@ OPTION_PAGES: dict[str, tuple[str, ...]] = {
     "parental_control": ("parental_",),
     "data": ("poll_", "interval_"),
     "snmp": ("snmp_",),
+    "syslog": ("syslog_",),
 }
 
 
@@ -1032,6 +1047,10 @@ def _option_defaults() -> dict[str, Any]:
         CONF_PARENTAL_DEVICES: [],
         CONF_PARENTAL_PAUSE_MINUTES: DEFAULT_PARENTAL_PAUSE_MINUTES,
         CONF_PARENTAL_SELECT: False,
+        CONF_SYSLOG_ENABLED: False,
+        CONF_SYSLOG_PORT: DEFAULT_SYSLOG_PORT,
+        CONF_SYSLOG_SOURCE: "",
+        CONF_SYSLOG_TRANSPORT: SYSLOG_UDP,
     }
     _data_sections(True, defaults.setdefault, intervals_open=False)
     return defaults
@@ -1052,6 +1071,8 @@ class SophosOptionsFlow(OptionsFlow):
 
     def __init__(self) -> None:
         self._working: dict[str, Any] | None = None
+        # The syslog page, until the pages for TLS are done too.
+        self._syslog: dict[str, Any] = {}
         # The options this flow started from.
         self._before: dict[str, Any] = {}
         # Rules and MAC hosts read for the parental-control page, once a flow.
@@ -1794,6 +1815,111 @@ class SophosOptionsFlow(OptionsFlow):
             ),
             errors=errors,
             description_placeholders=placeholders,
+        )
+
+    async def async_step_syslog(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Receive the firewall's syslog or not (#125).
+
+        When it is switched on, the port is opened for a moment as a test;
+        over TLS on the next page, where the certificate is made.
+        """
+        shown: Mapping[str, Any] = self._options
+        host = str(self.config_entry.data[CONF_HOST])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {
+                CONF_SYSLOG_ENABLED: user_input[CONF_SYSLOG_ENABLED],
+                CONF_SYSLOG_PORT: int(user_input[CONF_SYSLOG_PORT]),
+                CONF_SYSLOG_SOURCE: (user_input.get(CONF_SYSLOG_SOURCE) or "").strip(),
+                CONF_SYSLOG_TRANSPORT: user_input[CONF_SYSLOG_TRANSPORT],
+            }
+            if settings[CONF_SYSLOG_ENABLED]:
+                if settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
+                    self._syslog = settings
+                    return await self.async_step_syslog_tls()
+                errors = await async_test_port(
+                    self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
+                    settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+                )
+            if not errors:
+                return await self._update(settings)
+            shown = settings
+        port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
+        return self.async_show_form(
+            step_id="syslog",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_SYSLOG_ENABLED, default=shown.get(CONF_SYSLOG_ENABLED, False)
+                ): bool,
+                vol.Required(
+                    CONF_SYSLOG_TRANSPORT, default=shown.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP)
+                ): SelectSelector(SelectSelectorConfig(
+                    options=[SYSLOG_UDP, SYSLOG_TLS], translation_key="syslog_transport",
+                    mode=SelectSelectorMode.LIST,
+                )),
+                vol.Required(
+                    CONF_SYSLOG_PORT, default=shown.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)
+                ): NumberSelector(port),
+                vol.Optional(
+                    CONF_SYSLOG_SOURCE,
+                    description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE, "")},
+                ): TextSelector(),
+            }),
+            errors=errors,
+            description_placeholders={"host": host},
+        )
+
+    async def async_step_syslog_tls(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The address the firewall sends to: it has to be in the certificate."""
+        host = str(self.config_entry.data[CONF_HOST])
+        stored = self._options.get(CONF_SYSLOG_TLS)
+        errors: dict[str, str] = {}
+        if user_input is None:
+            shown = stored[ADDRESS] if stored else await self.hass.async_add_executor_job(
+                own_ipv4, host, self.config_entry.data[CONF_PORT]
+            )
+        else:
+            shown = user_input["address"].strip()
+            try:
+                address = str(ipaddress.IPv4Address(shown))
+            except ValueError:
+                errors["address"] = "syslog_tls_address"
+            else:
+                if not usable_for(stored, address):
+                    stored = await self.hass.async_add_executor_job(make_certificate, address)
+                # The fields are on the page before: here it is an error of the page.
+                for error in (await async_test_port(
+                    self.hass, self.config_entry, self._syslog[CONF_SYSLOG_PORT],
+                    self._syslog[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+                    stored,
+                )).values():
+                    errors["base"] = error
+                if not errors:
+                    self._syslog[CONF_SYSLOG_TLS] = stored
+                    return await self.async_step_syslog_ca()
+        return self.async_show_form(
+            step_id="syslog_tls",
+            data_schema=vol.Schema({vol.Required("address", default=shown or ""): str}),
+            errors=errors,
+        )
+
+    async def async_step_syslog_ca(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The CA to import on the firewall, and what to enter there."""
+        if user_input is not None:
+            return await self._update(self._syslog)
+        tls = self._syslog[CONF_SYSLOG_TLS]
+        return self.async_show_form(
+            step_id="syslog_ca", data_schema=vol.Schema({}),
+            description_placeholders={
+                "address": tls[ADDRESS], "port": str(self._syslog[CONF_SYSLOG_PORT]),
+                "certificate": tls[AUTHORITY].strip(),
+            },
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:

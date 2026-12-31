@@ -24,11 +24,15 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_SYSLOG_CA,
+    CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_SNMP_ENABLED,
     DOMAIN,
     XML_TAG_ADMIN_PROFILE,
+    XML_TAG_CA,
     XML_TAG_SNMP_AGENT,
     XML_TAG_SNMP_USER,
+    XML_TAG_SYSLOG_SERVER,
     XML_TAG_USER,
     XML_TAG_ZONE,
 )
@@ -44,6 +48,8 @@ Objects = list[tuple[str, str]]
 _WHERE: Final = {
     XML_TAG_SNMP_AGENT: "Administration > SNMP",
     XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
+    XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
+    XML_TAG_CA: "Certificates > Certificate authorities: {name}",
 }
 
 
@@ -51,6 +57,8 @@ def account_objects(account: Mapping[str, Any]) -> Objects:
     """What the setup made for this account, in the order it can be removed:
     a profile in use stays on the firewall."""
     objects = [
+        (XML_TAG_SYSLOG_SERVER, account.get(CONF_ACCOUNT_SYSLOG_SERVER)),
+        (XML_TAG_CA, account.get(CONF_ACCOUNT_SYSLOG_CA)),  # used by the server
         (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
         (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
         (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),

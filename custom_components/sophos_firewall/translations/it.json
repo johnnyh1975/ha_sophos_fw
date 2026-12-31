@@ -125,10 +125,12 @@
         "description": "Questo accesso è di un amministratore completo. Home Assistant lo usa solo per questa configurazione e non lo salva. Crea un proprio account, con i soli diritti necessari:\n\n- Account `{account}` con il profilo amministratore `{profile}`; può accedere solo dall'indirizzo di questo Home Assistant\n- Utente SNMPv3 `{snmp_user}`; il servizio SNMP viene attivato se è spento\n\nHome Assistant genera le password e le conserva. Se qualcosa non riesce, rimuove ciò che ha creato.",
         "data": {
           "mode": "Home Assistant può",
-          "allow_zone": "Consenti SNMP nella zona {zone}"
+          "allow_zone": "Consenti SNMP nella zona {zone}",
+          "syslog": "Segnalare gli accessi non riusciti degli amministratori (syslog)"
         },
         "data_description": {
-          "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona."
+          "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
+          "syslog": "Aggiunge sul firewall un server syslog che invia i suoi eventi di amministrazione a Home Assistant, in ascolto sulla porta indicata nei dettagli."
         },
         "sections": {
           "details": {
@@ -141,10 +143,14 @@
               "wireless": "Reti Wi-Fi",
               "vpn": "Connessioni VPN",
               "backup": "Avviare un backup del firewall",
-              "address": "Indirizzo IPv4 di questo Home Assistant"
+              "address": "Indirizzo IPv4 di questo Home Assistant",
+              "syslog_transport": "Syslog: trasporto",
+              "syslog_port": "Syslog: porta"
             },
             "data_description": {
-              "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall."
+              "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall.",
+              "syslog_transport": "UDP non è cifrato. TLS è cifrato; Home Assistant crea un certificato e ne importa l'autorità sul firewall. Dopo un riavvio di Home Assistant, con TLS si perdono le righe di un massimo di 45 minuti.",
+              "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
             }
           },
           "other_ways": {
@@ -154,6 +160,28 @@
               "way": "Come proseguire"
             }
           }
+        }
+      },
+      "preview_syslog": {
+        "title": "Aggiungere questo server syslog?",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite UDP (non cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n\nGli altri tuoi server syslog restano come sono. Se modifichi un account esistente, il suo server precedente viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "menu_options": {
+          "write": "Scrivi sul firewall",
+          "preview_netflow": "Continua con NetFlow",
+          "scope": "Torna alle scelte",
+          "scope_existing": "Torna alle scelte",
+          "syslog_missing": "Torna alle scelte"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Aggiungere questo server syslog?",
+        "description": "Oltre all'account, Home Assistant aggiunge sul firewall:\n\n- Server syslog `{name}` in **System services > Log settings**\n- Invia a `{address}`, porta {port}, tramite TLS (cifrato)\n- Riceve solo gli **Admin events**; tutti gli altri tipi di log restano disattivati\n- Facility `DAEMON`, gravità `Information`, formato `Standard syslog protocol`\n- Autorità di certificazione `HomeAssistant_syslog_…` in **Certificates > Certificate authorities**, creata solo per questo server\n\nGli altri tuoi server syslog restano come sono. Se modifichi un account esistente, il suo server precedente viene sostituito. Se rimuovi l'integrazione insieme al suo account, Home Assistant rimuove anche questo.",
+        "menu_options": {
+          "write": "Scrivi sul firewall",
+          "preview_netflow": "Continua con NetFlow",
+          "scope": "Torna alle scelte",
+          "scope_existing": "Torna alle scelte",
+          "syslog_missing": "Torna alle scelte"
         }
       },
       "refused": {
@@ -270,13 +298,26 @@
           "zone": "Consenti SNMP in questa zona"
         }
       },
+      "syslog_missing": {
+        "title": "Nessun syslog dal firewall",
+        "description": "L'account funziona, il syslog no:\n\n{error}\n\nHome Assistant ha rimosso ciò che aveva aggiunto. Se qualcosa non è stato rimosso, lo indica un messaggio in **Impostazioni > Riparazioni**. Se Home Assistant gira in un container, la sua porta deve essere pubblicata; il firewall deve raggiungerlo a {address}. Riprova o termina senza syslog. Puoi aggiungerlo in seguito.",
+        "data": {
+          "next": "Come proseguire",
+          "syslog_transport": "Trasporto",
+          "syslog_port": "Porta"
+        },
+        "data_description": {
+          "syslog_transport": "UDP non è cifrato, quindi usalo solo nella tua rete. TLS è cifrato, ma richiede un certificato sul firewall, e dopo un riavvio di Home Assistant si perdono le righe di un massimo di 45 minuti.",
+          "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
+        }
+      },
       "done": {
         "title": "Conferma per terminare",
-        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce"
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce"
       },
       "done_rights": {
         "title": "Conferma per terminare, con lacune",
-        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}"
+        "description": "**Non ancora terminato: scegli Invia.** Se chiudi questa finestra o la lasci aperta per 15 minuti, Home Assistant rimuove ciò che questa finestra ha creato.\n\nHome Assistant ha ora un proprio account sul firewall:\n\n- Account `{account}` con il profilo amministratore `{profile}`\n- Utente SNMPv3: {snmp_user}\n- Server syslog: {syslog_server}\n- Letti con questo account: {rules} regole firewall, {interfaces} interfacce\n\nNon riesce a leggere queste aree (nomi in inglese) anche se il suo profilo lo consente. Le relative entità non saranno disponibili; tutto il resto funziona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Accesso amministratore",
@@ -296,7 +337,7 @@
       },
       "remove_account": {
         "title": "Rimuovi l'integrazione e il suo account",
-        "description": "L'invio rimuove l'account `{account}`, il suo profilo amministratore e il suo utente SNMP dal firewall su {host}, poi questo firewall con tutte le sue entità da Home Assistant. L'operazione non si può annullare.\n\nIl servizio SNMP e le zone restano come sono. Inserisci un amministratore completo; l'accesso non viene salvato.",
+        "description": "L'invio rimuove l'account `{account}`, il suo profilo amministratore, il suo utente SNMP, e il server syslog e l'autorità di certificazione aggiunti dalla configurazione, dal firewall su {host}, poi questo firewall con tutte le sue entità da Home Assistant. L'operazione non si può annullare.\n\nIl servizio SNMP e le zone restano come sono. Inserisci un amministratore completo; l'accesso non viene salvato.",
         "data": {
           "username": "Nome utente",
           "password": "Password"
@@ -307,11 +348,13 @@
         "data": {
           "mode": "Home Assistant può",
           "allow_zone": "Consenti SNMP nella zona {zone}",
-          "snmp": "Crea anche un utente SNMPv3"
+          "snmp": "Crea anche un utente SNMPv3",
+          "syslog": "Segnalare gli accessi non riusciti degli amministratori (syslog)"
         },
         "data_description": {
           "allow_zone": "Home Assistant è in questa zona e il firewall lì non risponde ancora a SNMP. La modifica vale per tutti i dispositivi della zona; serve comunque l'utente SNMPv3. Senza, SNMP non funziona.",
-          "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è."
+          "snmp": "Utente `{snmp_user}`; il servizio SNMP viene attivato se è spento. Sostituisce l'accesso SNMP usato finora. Senza, SNMP resta com'è.",
+          "syslog": "Aggiunge sul firewall un server syslog che invia i suoi eventi di amministrazione a Home Assistant, in ascolto sulla porta indicata nei dettagli. Senza, syslog resta com'è."
         },
         "sections": {
           "details": {
@@ -324,10 +367,14 @@
               "wireless": "Reti Wi-Fi",
               "vpn": "Connessioni VPN",
               "backup": "Avviare un backup del firewall",
-              "address": "Indirizzo IPv4 di questo Home Assistant"
+              "address": "Indirizzo IPv4 di questo Home Assistant",
+              "syslog_transport": "Syslog: trasporto",
+              "syslog_port": "Syslog: porta"
             },
             "data_description": {
-              "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall."
+              "address": "L'account può accedere solo da questo indirizzo. In un container o dietro un altro router, inserisci quello che vede il firewall.",
+              "syslog_transport": "UDP non è cifrato. TLS è cifrato; Home Assistant crea un certificato e ne importa l'autorità sul firewall. Dopo un riavvio di Home Assistant, con TLS si perdono le righe di un massimo di 45 minuti.",
+              "syslog_port": "Vuoto: 5140 per UDP, 6514 per TLS. Le porte sotto la 1024 possono richiedere diritti particolari."
             }
           }
         },
@@ -351,7 +398,13 @@
       "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "invalid_host": "Host non valido: inserire un indirizzo IP o un nome host, eventualmente con :porta.",
       "address_needed": "Inserisci un indirizzo IPv4 in Dettagli, per esempio 192.0.2.10.",
-      "admin_needed": "Questo accesso non è di un amministratore completo. Ne serve uno per questa modifica sul firewall."
+      "admin_needed": "Questo accesso non è di un amministratore completo. Ne serve uno per questa modifica sul firewall.",
+      "syslog_invalid_port": "Questa porta non può essere usata.",
+      "syslog_port_in_use": "Un altro programma usa già questa porta.",
+      "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",
+      "syslog_port_used_by_other": "Un'altra integrazione è già in ascolto su questa porta con altre impostazioni.",
+      "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host.",
+      "servers_unreadable": "Il firewall risponde, ma il suo elenco di server syslog o NetFlow non si è potuto leggere senza dubbi, quindi non è stato scritto nulla. Riprova o continua senza. I dettagli sono nel registro di Home Assistant."
     },
     "abort": {
       "already_configured": "Questo firewall è già configurato.",
@@ -378,6 +431,7 @@
       "set_up_snmp": "Configurazione di SNMP e attesa della prima risposta.",
       "undo": "Qualcosa non è riuscito. Annullamento di ciò che è stato creato.",
       "remove_account": "Rimozione dell'account dal firewall.",
+      "set_up_syslog": "Configurazione del syslog e attesa della prima riga. Può richiedere due minuti.",
       "take_back_snmp": "Annullamento dell'utente SNMP e delle modifiche per SNMP."
     }
   },
@@ -390,6 +444,7 @@
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
@@ -398,6 +453,7 @@
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "snmp": "Versione e credenziali, oppure senza SNMP.",
+          "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Indica che cosa funziona e che cosa manca sul firewall. Non modifica nulla.",
           "save": "Ancora nessuna modifica: chiude soltanto la finestra di dialogo."
         }
@@ -410,6 +466,7 @@
           "parental_control": "Controllo parentale",
           "data": "Dati e intervalli",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Verifica la connessione",
           "save": "Salva e chiudi"
         },
@@ -418,6 +475,7 @@
           "parental_control": "La regola di blocco, e i bambini e i dispositivi che ricevono un interruttore «Accesso a internet». Richiede «Consenti modifiche».",
           "data": "Cosa viene letto dal firewall, e con quale frequenza.",
           "snmp": "Versione e credenziali, oppure senza SNMP.",
+          "syslog": "Ricevere il syslog del firewall: segnala gli accessi non riusciti degli amministratori.",
           "check": "Verifica le impostazioni salvate, senza le modifiche fatte qui. Non modifica nulla.",
           "save": "Applica tutte le modifiche fatte qui; l'integrazione si ricarica una sola volta."
         }
@@ -697,6 +755,36 @@
       "check_untested": {
         "title": "Questa versione non è ancora stata provata",
         "description": "Il firewall riporta la versione API {version}. Nessuno ha ancora provato l'integrazione con essa. Nulla è bloccato.\n\nSe qualcosa non funziona, è utile il file di diagnostica dal menu dell'integrazione: allegalo a una segnalazione su GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant riceve le righe di log del firewall su una porta. Sul firewall aggiungi un server syslog in **System services > Log settings** con l'indirizzo IP di Home Assistant, questa porta e il formato **Standard syslog protocol**, e seleziona **Admin events** per questo server.\n\nSe Home Assistant ha aggiunto il server syslog durante la configurazione, modificalo anche sul firewall quando cambi qualcosa qui.",
+        "data": {
+          "syslog_enabled": "Ricevi syslog",
+          "syslog_transport": "Trasporto",
+          "syslog_port": "Porta",
+          "syslog_source": "Indirizzo di invio del firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Resta in ascolto sulla porta dal prossimo salvataggio.",
+          "syslog_transport": "UDP non è cifrato, quindi usalo solo nella tua rete. TLS è cifrato, ma richiede un certificato sul firewall, e dopo un riavvio di Home Assistant si perdono le righe di un massimo di 45 minuti.",
+          "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi. Le porte sotto la 1024 possono richiedere diritti particolari.",
+          "syslog_source": "L'indirizzo IP da cui invia il firewall. Lascia vuoto per usare {host}."
+        }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "Il firewall invia solo a un certificato con l'indirizzo con cui conosce Home Assistant. Home Assistant lo crea per questo indirizzo; la pagina successiva mostra cosa importare sul firewall.",
+        "data": {
+          "address": "Indirizzo IP di Home Assistant"
+        },
+        "data_description": {
+          "address": "L'indirizzo IPv4 a cui il firewall raggiunge Home Assistant. Un nuovo indirizzo richiede un nuovo certificato sul firewall."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: sul firewall",
+        "description": "1. Salva questo testo in un file, ad esempio `homeassistant-syslog.pem`. È un'autorità di certificazione creata solo per questo; non contiene segreti.\n\n```\n{certificate}\n```\n\n2. Importalo sul firewall in **Certificates > Certificate authorities > Add**.\n3. Prosegui qui e scegli **Salva e chiudi**. Il firewall si connette quando il suo server syslog viene salvato, quindi Home Assistant deve essere già in ascolto.\n4. Poi aggiungi il server syslog in **System services > Log settings**: indirizzo IP **{address}**, porta **{port}**, **Secure log transmission** attivo, formato **Standard syslog protocol**. Seleziona **Admin events** per questo server."
       }
     },
     "error": {
@@ -723,6 +811,12 @@
       "certificate_changed": "Il firewall presenta un certificato diverso da quello confermato per esso. Se il certificato è stato sostituito, apri il menu dell'integrazione e scegli «Riconfigura» per confermare quello nuovo.",
       "certificate_not_trusted": "Home Assistant non considera attendibile il certificato del firewall. Con il certificato autofirmato del firewall, disattiva «Verifica il certificato TLS».",
       "cannot_connect": "Impossibile raggiungere il firewall. Controlla host e porta.",
+      "syslog_invalid_port": "Questa porta non può essere usata.",
+      "syslog_port_in_use": "Un altro programma usa già questa porta.",
+      "syslog_port_privileged": "Home Assistant non può aprire questa porta. Scegline una superiore a 1023.",
+      "syslog_port_used_by_other": "Un'altra integrazione è già in ascolto su questa porta con altre impostazioni.",
+      "syslog_invalid_source": "Inserisci qui l'indirizzo IP del firewall, non un nome host.",
+      "syslog_tls_address": "Inserisci un indirizzo IPv4, ad esempio 192.0.2.10.",
       "port_forward_timer_running": "{names}: aperto per un po' proprio ora. Chiudilo prima o aspetta che si chiuda; con questa modifica niente lo chiuderebbe."
     },
     "progress": {
@@ -754,6 +848,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Ricezione syslog"
       }
     },
     "button": {
@@ -985,6 +1082,27 @@
       "port_forward": {
         "name": "{name}"
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Accessi amministratore non riusciti",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Più accessi non riusciti"
+            }
+          },
+          "source_address": {
+            "name": "Indirizzo di origine"
+          },
+          "attempts": {
+            "name": "Tentativi"
+          },
+          "service": {
+            "name": "Servizio"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1207,6 +1325,22 @@
     "after_update": {
       "title": "{title}: dopo l'aggiornamento qualcosa non funziona più",
       "description": "Il firewall ora esegue {version}. Una verifica della connessione ha trovato qualcosa che non funziona.\n\nApri le opzioni dell'integrazione e scegli **Verifica la connessione**: indica che cosa non va e che cosa fare. Questo messaggio scompare quando la verifica non trova più nulla."
+    },
+    "syslog_silent": {
+      "title": "Nessun syslog da {title}",
+      "description": "Il firewall non invia righe di log alla porta {port} da più di {minutes} minuti, quindi gli accessi non riusciti non vengono segnalati.\n\nSul firewall controlla il server syslog in **System services > Log settings**: servono l'indirizzo IP di Home Assistant, la porta {port} e **Admin events** selezionato. Se Home Assistant gira in un container, la porta {port} deve essere pubblicata. Se il firewall invia da un indirizzo diverso da quello configurato, inseriscilo nelle opzioni dell'integrazione, in **Syslog**. Se non vuoi più il syslog, disattivalo nelle opzioni dell'integrazione."
+    },
+    "syslog_silent_tls": {
+      "title": "Nessun syslog da {title}",
+      "description": "Il firewall non invia righe di log alla porta {port} da più di {minutes} minuti, quindi gli accessi non riusciti non vengono segnalati.\n\nSul firewall controlla il server syslog in **System services > Log settings**: servono l'indirizzo IP di Home Assistant, la porta {port} e **Admin events** selezionato. Se non vuoi più il syslog, disattivalo nelle opzioni dell'integrazione.\n\nIl firewall si connette subito quando vi viene salvato il server syslog, altrimenti solo ogni 45 minuti. Deve conoscere l'autorità di certificazione di Home Assistant (opzioni dell'integrazione, **Syslog**) e l'indirizzo del server deve essere quello del certificato."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog non ricevuto da {title}",
+      "description": "Home Assistant non è riuscito ad aprire la porta {port}. Di solito la usa un altro programma. Scegli un'altra porta nelle opzioni dell'integrazione, in **Syslog**, e inserisci la stessa porta sul firewall."
+    },
+    "syslog_no_address": {
+      "title": "Syslog non ricevuto da {title}",
+      "description": "Il firewall è configurato con un nome host. Per accettare il suo syslog, Home Assistant ha bisogno dell'indirizzo IP da cui invia il firewall. Inseriscilo nelle opzioni dell'integrazione, in **Syslog**."
     }
   },
   "services": {
@@ -1437,6 +1571,18 @@
     "setup_zone": {
       "options": {
         "none": "Non modificare alcuna zona"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (cifrato)"
+      }
+    },
+    "setup_next_syslog": {
+      "options": {
+        "retry": "Riprova il syslog",
+        "finish": "Termina senza syslog"
       }
     }
   },

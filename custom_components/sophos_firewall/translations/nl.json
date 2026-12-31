@@ -125,10 +125,12 @@
         "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
         "data": {
           "mode": "Home Assistant mag",
-          "allow_zone": "SNMP toestaan in de zone {zone}"
+          "allow_zone": "SNMP toestaan in de zone {zone}",
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)"
         },
         "data_description": {
-          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet."
+          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details."
         },
         "sections": {
           "details": {
@@ -141,10 +143,14 @@
               "wireless": "Wifinetwerken",
               "vpn": "VPN-verbindingen",
               "backup": "Een back-up van de firewall starten",
-              "address": "IPv4-adres van deze Home Assistant"
+              "address": "IPv4-adres van deze Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: poort"
             },
             "data_description": {
-              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet."
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
+              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
             }
           },
           "other_ways": {
@@ -154,6 +160,28 @@
               "way": "Hoe verder"
             }
           }
+        }
+      },
+      "preview_syslog": {
+        "title": "Deze syslogserver toevoegen?",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "preview_netflow": "Verder naar NetFlow",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Deze syslogserver toevoegen?",
+        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "preview_netflow": "Verder naar NetFlow",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes"
         }
       },
       "refused": {
@@ -270,13 +298,26 @@
           "zone": "SNMP toestaan in deze zone"
         }
       },
+      "syslog_missing": {
+        "title": "Geen syslog van de firewall",
+        "description": "Het account werkt, syslog niet:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
+        "data": {
+          "next": "Hoe verder",
+          "syslog_transport": "Transport",
+          "syslog_port": "Poort"
+        },
+        "data_description": {
+          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
+          "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
+        }
+      },
       "done": {
         "title": "Bevestig om af te ronden",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Bevestig om af te ronden, met hiaten",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
       },
       "admin_login": {
         "title": "Beheerderslogin",
@@ -296,7 +337,7 @@
       },
       "remove_account": {
         "title": "De integratie en haar account verwijderen",
-        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel en de SNMP-gebruiker van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel, de SNMP-gebruiker, en de syslogserver en certificeringsinstantie die de configuratie heeft toegevoegd, van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
@@ -307,11 +348,13 @@
         "data": {
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
-          "snmp": "Ook een SNMPv3-gebruiker aanmaken"
+          "snmp": "Ook een SNMPv3-gebruiker aanmaken",
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)"
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is."
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details. Zonder dit blijft syslog zoals het is."
         },
         "sections": {
           "details": {
@@ -324,10 +367,14 @@
               "wireless": "Wifinetwerken",
               "vpn": "VPN-verbindingen",
               "backup": "Een back-up van de firewall starten",
-              "address": "IPv4-adres van deze Home Assistant"
+              "address": "IPv4-adres van deze Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: poort"
             },
             "data_description": {
-              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet."
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
+              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
             }
           }
         },
@@ -351,7 +398,13 @@
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
       "invalid_host": "Geen geldige host: voer een IP-adres of hostnaam in, eventueel met :poort.",
       "address_needed": "Vul onder Details een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
-      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig voor deze wijziging op de firewall."
+      "admin_needed": "Deze login is geen volledige beheerder. Die is nodig voor deze wijziging op de firewall.",
+      "syslog_invalid_port": "Deze poort kan niet worden gebruikt.",
+      "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
+      "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
+      "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
+      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
+      "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -378,6 +431,7 @@
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
       "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
       "remove_account": "Het account wordt van de firewall verwijderd.",
+      "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren.",
       "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt."
     }
   },
@@ -390,6 +444,7 @@
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -398,6 +453,7 @@
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
+          "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Nog geen wijzigingen: dit sluit alleen het dialoogvenster."
         }
@@ -410,6 +466,7 @@
           "parental_control": "Ouderlijk toezicht",
           "data": "Gegevens en intervallen",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -418,6 +475,7 @@
           "parental_control": "De blokkeerregel, en de kinderen en apparaten die een schakelaar \"Internettoegang\" krijgen. Vereist \"Wijzigingen toestaan\".",
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
+          "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
           "check": "Controleert de opgeslagen instellingen, zonder de wijzigingen van hier. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -697,6 +755,36 @@
       "check_untested": {
         "title": "Deze versie is nog niet getest",
         "description": "De firewall meldt API-versie {version}. Niemand heeft de integratie hiermee nog geprobeerd. Er is niets geblokkeerd.\n\nWerkt iets niet, dan helpt het diagnosebestand uit het menu van de integratie: voeg het toe aan een issue op GitHub."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nHeeft Home Assistant de syslogserver tijdens de installatie toegevoegd, wijzig die dan ook op de firewall als je hier iets wijzigt.",
+        "data": {
+          "syslog_enabled": "Syslog ontvangen",
+          "syslog_transport": "Transport",
+          "syslog_port": "Poort",
+          "syslog_source": "Afzenderadres van de firewall"
+        },
+        "data_description": {
+          "syslog_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
+          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
+          "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten.",
+          "syslog_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+        }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "De firewall verzendt alleen naar een certificaat met het adres waaronder hij Home Assistant kent. Home Assistant maakt het voor dit adres; de volgende pagina toont wat je op de firewall moet importeren.",
+        "data": {
+          "address": "IP-adres van Home Assistant"
+        },
+        "data_description": {
+          "address": "Het IPv4-adres waarop de firewall Home Assistant bereikt. Een nieuw adres vraagt om een nieuw certificaat op de firewall."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: op de firewall",
+        "description": "1. Sla deze tekst op als bestand, bijvoorbeeld `homeassistant-syslog.pem`. Het is een certificeringsinstantie die alleen hiervoor is gemaakt; er staat geen geheim in.\n\n```\n{certificate}\n```\n\n2. Importeer het op de firewall onder **Certificates > Certificate authorities > Add**.\n3. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n4. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
       }
     },
     "error": {
@@ -723,6 +811,12 @@
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
       "certificate_not_trusted": "Home Assistant vertrouwt het certificaat van de firewall niet. Schakel bij het zelfondertekende certificaat van de firewall \"TLS-certificaat verifiëren\" uit.",
       "cannot_connect": "Kan de firewall niet bereiken. Controleer host en poort.",
+      "syslog_invalid_port": "Deze poort kan niet worden gebruikt.",
+      "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
+      "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
+      "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
+      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
+      "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
       "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "progress": {
@@ -754,6 +848,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Syslog-ontvangst"
       }
     },
     "button": {
@@ -985,6 +1082,27 @@
       "port_forward": {
         "name": "{name}"
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Mislukte beheerdersaanmeldingen",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Meerdere mislukte aanmeldingen"
+            }
+          },
+          "source_address": {
+            "name": "Bronadres"
+          },
+          "attempts": {
+            "name": "Pogingen"
+          },
+          "service": {
+            "name": "Dienst"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1207,6 +1325,22 @@
     "after_update": {
       "title": "{title}: sinds de update werkt er iets niet meer",
       "description": "Op de firewall draait nu {version}. Een controle van de verbinding vond iets dat niet werkt.\n\nOpen de opties van de integratie en kies **Verbinding controleren**: daar staat wat er mis is en wat je kunt doen. Deze melding verdwijnt zodra de controle niets meer vindt."
+    },
+    "syslog_silent": {
+      "title": "Geen syslog van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Draait Home Assistant in een container, dan moet poort {port} gepubliceerd zijn. Verzendt de firewall vanaf een ander adres dan ingesteld, vul dat dan in bij de opties van de integratie onder **Syslog**. Wil je geen syslog meer, zet het dan uit in de opties van de integratie."
+    },
+    "syslog_silent_tls": {
+      "title": "Geen syslog van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen logregels naar poort {port} gestuurd, dus mislukte aanmeldingen worden niet gemeld.\n\nControleer op de firewall de syslogserver onder **System services > Log settings**: die heeft het IP-adres van Home Assistant, poort {port} en een vinkje bij **Admin events** nodig. Wil je geen syslog meer, zet het dan uit in de opties van de integratie.\n\nDe firewall maakt meteen verbinding wanneer de syslogserver daar wordt opgeslagen, anders pas elke 45 minuten. Hij moet de certificeringsinstantie van Home Assistant kennen (opties van de integratie, **Syslog**), en het adres van de server moet dat uit het certificaat zijn."
+    },
+    "syslog_port_unavailable": {
+      "title": "Geen syslog ontvangen van {title}",
+      "description": "Home Assistant kon poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **Syslog** en vul dezelfde poort in op de firewall."
+    },
+    "syslog_no_address": {
+      "title": "Geen syslog ontvangen van {title}",
+      "description": "De firewall is ingesteld met een hostnaam. Om de syslog te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **Syslog**."
     }
   },
   "services": {
@@ -1437,6 +1571,18 @@
     "setup_zone": {
       "options": {
         "none": "Geen zone wijzigen"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (versleuteld)"
+      }
+    },
+    "setup_next_syslog": {
+      "options": {
+        "retry": "Syslog opnieuw proberen",
+        "finish": "Afronden zonder syslog"
       }
     }
   },

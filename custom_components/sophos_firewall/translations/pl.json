@@ -125,10 +125,12 @@
         "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
         "data": {
           "mode": "Home Assistant może",
-          "allow_zone": "Zezwól na SNMP w strefie {zone}"
+          "allow_zone": "Zezwól na SNMP w strefie {zone}",
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
         },
         "data_description": {
-          "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa."
+          "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach."
         },
         "sections": {
           "details": {
@@ -141,10 +143,14 @@
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
               "backup": "Uruchamianie kopii zapasowej zapory",
-              "address": "Adres IPv4 tej instancji Home Assistant"
+              "address": "Adres IPv4 tej instancji Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: port"
             },
             "data_description": {
-              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
+              "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
+              "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
             }
           },
           "other_ways": {
@@ -154,6 +160,28 @@
               "way": "Jak kontynuować"
             }
           }
+        }
+      },
+      "preview_syslog": {
+        "title": "Dodać ten serwer syslog?",
+        "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez UDP (bez szyfrowania)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n\nPozostałe serwery syslog pozostają bez zmian. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "preview_netflow": "Dalej do NetFlow",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "syslog_missing": "Wróć do wyboru"
+        }
+      },
+      "preview_syslog_tls": {
+        "title": "Dodać ten serwer syslog?",
+        "description": "Oprócz konta Home Assistant doda na zaporze:\n\n- Serwer syslog `{name}` w **System services > Log settings**\n- Wysyła do `{address}`, port {port}, przez TLS (szyfrowane)\n- Otrzymuje tylko **Admin events**; wszystkie inne typy dzienników pozostają wyłączone\n- Facility `DAEMON`, ważność `Information`, format `Standard syslog protocol`\n- Urząd certyfikacji `HomeAssistant_syslog_…` w **Certificates > Certificate authorities**, utworzony tylko dla tego serwera\n\nPozostałe serwery syslog pozostają bez zmian. Jeśli zmieniasz istniejące konto, jego dotychczasowy serwer zostanie zastąpiony. Jeśli usuniesz integrację razem z jej kontem, Home Assistant usunie także to.",
+        "menu_options": {
+          "write": "Zapisz to na zaporze",
+          "preview_netflow": "Dalej do NetFlow",
+          "scope": "Wróć do wyboru",
+          "scope_existing": "Wróć do wyboru",
+          "syslog_missing": "Wróć do wyboru"
         }
       },
       "refused": {
@@ -270,13 +298,26 @@
           "zone": "Zezwól na SNMP w tej strefie"
         }
       },
+      "syslog_missing": {
+        "title": "Brak syslog z zapory",
+        "description": "Konto działa, syslog nie:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli czegoś nie dało się usunąć, wskazuje to komunikat w **Ustawienia > Naprawy**. Jeśli Home Assistant działa w kontenerze, jego port musi być opublikowany; zapora musi łączyć się z nim pod {address}. Spróbuj ponownie lub zakończ bez syslog. Możesz dodać go później.",
+        "data": {
+          "next": "Jak kontynuować",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port"
+        },
+        "data_description": {
+          "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
+          "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
+        }
+      },
       "done": {
         "title": "Potwierdź, aby zakończyć",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
       },
       "done_rights": {
         "title": "Potwierdź, aby zakończyć, z brakami",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -296,7 +337,7 @@
       },
       "remove_account": {
         "title": "Usuń integrację i jej konto",
-        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora i użytkownika SNMP z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
+        "description": "Zatwierdzenie usuwa konto `{account}`, jego profil administratora, użytkownika SNMP oraz dodane przy konfiguracji serwer syslog i urząd certyfikacji z zapory pod adresem {host}, a następnie tę zaporę ze wszystkimi encjami z Home Assistant. Tego nie można cofnąć.\n\nUsługa SNMP i strefy pozostają bez zmian. Podaj pełnego administratora; logowanie nie jest zapisywane.",
         "data": {
           "username": "Nazwa użytkownika",
           "password": "Hasło"
@@ -307,11 +348,13 @@
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
-          "snmp": "Utwórz też użytkownika SNMPv3"
+          "snmp": "Utwórz też użytkownika SNMPv3",
+          "syslog": "Zgłaszaj nieudane logowania administratorów (syslog)"
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian."
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach. Bez tego syslog pozostaje bez zmian."
         },
         "sections": {
           "details": {
@@ -324,10 +367,14 @@
               "wireless": "Sieci Wi-Fi",
               "vpn": "Połączenia VPN",
               "backup": "Uruchamianie kopii zapasowej zapory",
-              "address": "Adres IPv4 tej instancji Home Assistant"
+              "address": "Adres IPv4 tej instancji Home Assistant",
+              "syslog_transport": "Syslog: transport",
+              "syslog_port": "Syslog: port"
             },
             "data_description": {
-              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora."
+              "address": "Konto może się logować tylko z tego adresu. W kontenerze lub za innym routerem podaj adres, który widzi zapora.",
+              "syslog_transport": "UDP nie jest szyfrowany. TLS jest szyfrowany; Home Assistant tworzy certyfikat i importuje jego urząd na zaporze. Po ponownym uruchomieniu Home Assistant przy TLS tracone są wiersze z maksymalnie 45 minut.",
+              "syslog_port": "Puste: 5140 dla UDP, 6514 dla TLS. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień."
             }
           }
         },
@@ -351,7 +398,13 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "invalid_host": "Nieprawidłowy host: wpisz adres IP lub nazwę hosta, opcjonalnie z :port.",
       "address_needed": "Podaj adres IPv4 w sekcji Szczegóły, na przykład 192.0.2.10.",
-      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tej zmiany na zaporze."
+      "admin_needed": "To logowanie nie należy do pełnego administratora. Jest on potrzebny do tej zmiany na zaporze.",
+      "syslog_invalid_port": "Tego portu nie można użyć.",
+      "syslog_port_in_use": "Inny program używa już tego portu.",
+      "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
+      "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
+      "servers_unreadable": "Zapora odpowiada, ale jej listy serwerów syslog lub NetFlow nie dało się jednoznacznie odczytać, więc nic nie zapisano. Spróbuj ponownie lub kontynuuj bez nich. Szczegóły są w dzienniku Home Assistant."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -378,6 +431,7 @@
       "set_up_snmp": "Konfigurowanie SNMP i oczekiwanie na pierwszą odpowiedź.",
       "undo": "Coś się nie udało. Wycofywanie tego, co utworzono.",
       "remove_account": "Usuwanie konta z zapory.",
+      "set_up_syslog": "Konfigurowanie syslog i oczekiwanie na pierwszy wiersz. Może to potrwać dwie minuty.",
       "take_back_snmp": "Wycofywanie użytkownika SNMP i zmian dla SNMP."
     }
   },
@@ -390,6 +444,7 @@
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -398,6 +453,7 @@
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "snmp": "Wersja i dane logowania albo bez SNMP.",
+          "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "check": "Pokazuje, co działa, a czego brakuje na zaporze. Niczego nie zmienia.",
           "save": "Brak zmian: to tylko zamyka okno dialogowe."
         }
@@ -410,6 +466,7 @@
           "parental_control": "Kontrola rodzicielska",
           "data": "Dane i interwały",
           "snmp": "SNMP",
+          "syslog": "Syslog",
           "check": "Sprawdź połączenie",
           "save": "Zapisz i zamknij"
         },
@@ -418,6 +475,7 @@
           "parental_control": "Reguła blokująca oraz dzieci i urządzenia, które dostają przełącznik „Dostęp do internetu”. Wymaga „Zezwalaj na zmiany”.",
           "data": "Co jest odczytywane z zapory i jak często.",
           "snmp": "Wersja i dane logowania albo bez SNMP.",
+          "syslog": "Odbieranie dziennika syslog zapory: zgłasza nieudane logowania administratorów.",
           "check": "Sprawdza zapisane ustawienia, bez zmian wprowadzonych tutaj. Niczego nie zmienia.",
           "save": "Zastosowuje wszystkie zmiany wprowadzone tutaj; integracja przeładuje się raz."
         }
@@ -697,6 +755,36 @@
       "check_untested": {
         "title": "Ta wersja nie była jeszcze testowana",
         "description": "Zapora podaje wersję API {version}. Nikt jeszcze nie wypróbował z nią integracji. Nic nie jest zablokowane.\n\nJeśli coś nie działa, pomoże plik diagnostyczny z menu integracji: dołącz go do zgłoszenia na GitHubie."
+      },
+      "syslog": {
+        "title": "Syslog",
+        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nJeśli Home Assistant dodał serwer syslog podczas konfiguracji, przy zmianach tutaj zmień go także na zaporze.",
+        "data": {
+          "syslog_enabled": "Odbieraj syslog",
+          "syslog_transport": "Transport",
+          "syslog_port": "Port",
+          "syslog_source": "Adres nadawczy zapory"
+        },
+        "data_description": {
+          "syslog_enabled": "Nasłuchuje na porcie od następnego zapisania.",
+          "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
+          "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
+          "syslog_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
+        }
+      },
+      "syslog_tls": {
+        "title": "Syslog: TLS",
+        "description": "Zapora wysyła tylko do certyfikatu z adresem, pod którym zna Home Assistant. Home Assistant tworzy go dla tego adresu; następna strona pokazuje, co zaimportować na zaporze.",
+        "data": {
+          "address": "Adres IP Home Assistant"
+        },
+        "data_description": {
+          "address": "Adres IPv4, pod którym zapora łączy się z Home Assistant. Nowy adres wymaga nowego certyfikatu na zaporze."
+        }
+      },
+      "syslog_ca": {
+        "title": "Syslog: na zaporze",
+        "description": "1. Zapisz ten tekst jako plik, na przykład `homeassistant-syslog.pem`. To urząd certyfikacji utworzony tylko do tego celu; nie zawiera tajnych danych.\n\n```\n{certificate}\n```\n\n2. Zaimportuj go na zaporze w **Certificates > Certificate authorities > Add**.\n3. Przejdź tutaj dalej i wybierz **Zapisz i zamknij**. Zapora łączy się, gdy jej serwer syslog zostanie zapisany, więc Home Assistant musi najpierw nasłuchiwać.\n4. Następnie dodaj serwer syslog w **System services > Log settings**: adres IP **{address}**, port **{port}**, **Secure log transmission** włączone, format **Standard syslog protocol**. Zaznacz dla niego **Admin events**."
       }
     },
     "error": {
@@ -723,6 +811,12 @@
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
       "certificate_not_trusted": "Home Assistant nie ufa certyfikatowi zapory. Przy samopodpisanym certyfikacie zapory wyłącz „Weryfikuj certyfikat TLS”.",
       "cannot_connect": "Nie można połączyć się z zaporą. Sprawdź host i port.",
+      "syslog_invalid_port": "Tego portu nie można użyć.",
+      "syslog_port_in_use": "Inny program używa już tego portu.",
+      "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
+      "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
+      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
+      "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10.",
       "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
     },
     "progress": {
@@ -754,6 +848,9 @@
       },
       "port_forward": {
         "name": "{name}"
+      },
+      "syslog_reception": {
+        "name": "Odbiór syslog"
       }
     },
     "button": {
@@ -985,6 +1082,27 @@
       "port_forward": {
         "name": "{name}"
       }
+    },
+    "event": {
+      "failed_admin_logins": {
+        "name": "Nieudane logowania administratora",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed": "Kilka nieudanych logowań"
+            }
+          },
+          "source_address": {
+            "name": "Adres źródłowy"
+          },
+          "attempts": {
+            "name": "Próby"
+          },
+          "service": {
+            "name": "Usługa"
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -1207,6 +1325,22 @@
     "after_update": {
       "title": "{title}: po aktualizacji coś przestało działać",
       "description": "Na zaporze działa teraz {version}. Sprawdzenie połączenia wykryło coś, co nie działa.\n\nOtwórz opcje integracji i wybierz **Sprawdź połączenie**: zobaczysz, co jest nie tak i co zrobić. Ten komunikat zniknie, gdy sprawdzenie niczego nie wykryje."
+    },
+    "syslog_silent": {
+      "title": "Brak syslog z {title}",
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli Home Assistant działa w kontenerze, port {port} musi być opublikowany. Jeśli zapora wysyła z innego adresu niż skonfigurowany, wpisz go w opcjach integracji w **Syslog**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji."
+    },
+    "syslog_silent_tls": {
+      "title": "Brak syslog z {title}",
+      "description": "Zapora od ponad {minutes} minut nie wysłała żadnych wierszy dziennika na port {port}, więc nieudane logowania nie są zgłaszane.\n\nNa zaporze sprawdź serwer syslog w **System services > Log settings**: potrzebuje adresu IP Home Assistant, portu {port} i zaznaczonego **Admin events**. Jeśli syslog nie jest już potrzebny, wyłącz go w opcjach integracji.\n\nZapora łączy się od razu po zapisaniu na niej serwera syslog, w przeciwnym razie tylko co 45 minut. Musi znać urząd certyfikacji Home Assistant (opcje integracji, **Syslog**), a adres serwera musi być taki jak w certyfikacie."
+    },
+    "syslog_port_unavailable": {
+      "title": "Syslog nie jest odbierany z {title}",
+      "description": "Home Assistant nie mógł otworzyć portu {port}. Zwykle używa go inny program. Wybierz inny port w opcjach integracji w **Syslog** i wpisz ten sam port na zaporze."
+    },
+    "syslog_no_address": {
+      "title": "Syslog nie jest odbierany z {title}",
+      "description": "Zapora jest skonfigurowana z nazwą hosta. Aby przyjmować jej syslog, Home Assistant potrzebuje adresu IP, z którego wysyła zapora. Wpisz go w opcjach integracji w **Syslog**."
     }
   },
   "services": {
@@ -1437,6 +1571,18 @@
     "setup_zone": {
       "options": {
         "none": "Nie zmieniaj żadnej strefy"
+      }
+    },
+    "syslog_transport": {
+      "options": {
+        "udp": "UDP",
+        "tls": "TLS (szyfrowany)"
+      }
+    },
+    "setup_next_syslog": {
+      "options": {
+        "retry": "Spróbuj ponownie z syslog",
+        "finish": "Zakończ bez syslog"
       }
     }
   },

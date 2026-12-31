@@ -28,16 +28,27 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_SYSLOG_CA,
+    CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_CERTIFICATE_SHA256,
     CONF_SNMP_ENABLED,
     CONF_SNMP_PROTOCOL,
+    CONF_SYSLOG_ENABLED,
+    CONF_SYSLOG_PORT,
+    CONF_SYSLOG_SOURCE,
+    CONF_SYSLOG_TLS,
+    CONF_SYSLOG_TRANSPORT,
     CONF_SNMP_V3_USER,
     CONF_VERIFY_SSL,
     CONF_WRITE_ACCESS,
     DEFAULT_PORT,
+    DEFAULT_SYSLOG_PORT,
     SNMP_V3,
     SNMP_V3_KEYS,
+    SYSLOG_UDP,
+    XML_TAG_CA,
     XML_TAG_SNMP_USER,
+    XML_TAG_SYSLOG_SERVER,
 )
 from .provisioning import Survey
 from .rights import WriteFunction, own_account
@@ -48,6 +59,7 @@ from .setup_flow import (
     AccountSetupFlow,
     SetupWork,
     async_clean_up,
+    own_port,
 )
 from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
 
@@ -221,6 +233,21 @@ class ExistingAccountFlow(AccountSetupFlow):
             or options.get(CONF_SNMP_PROTOCOL) != SNMP_V3,
         )
 
+    def _preselected_syslog(self) -> tuple[bool, str, int | None]:
+        """The settings of today. Ticked only if our own server has to be made
+        anew, because the refused account may mean another address."""
+        if (entry := self._existing_entry()) is None:
+            return super()._preselected_syslog()
+        options = entry.options
+        ours = (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SYSLOG_SERVER)
+        transport = options.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP)
+        return (
+            self._login_step == "reauth_account" and ours is not None
+            and options.get(CONF_SYSLOG_ENABLED, False),
+            transport,
+            own_port(transport, int(options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))),
+        )
+
     async def _async_switch_account(
         self, data: dict[str, Any], options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
@@ -244,6 +271,26 @@ class ExistingAccountFlow(AccountSetupFlow):
             # SNMP stays as it is, and with it the user it needs.
             account[CONF_ACCOUNT_SNMP_USER] = old_snmp
             retired = [item for item in retired if item[0] != XML_TAG_SNMP_USER]
+        if CONF_ACCOUNT_SYSLOG_SERVER in account:
+            changed.update({
+                k: options[k] for k in (
+                    CONF_SYSLOG_ENABLED, CONF_SYSLOG_TRANSPORT, CONF_SYSLOG_PORT,
+                    CONF_SYSLOG_TLS,
+                ) if k in options
+            })
+            # The firewall may send from another address than its host's.
+            changed[CONF_SYSLOG_SOURCE] = entry.options.get(CONF_SYSLOG_SOURCE, "")
+            if CONF_SYSLOG_TLS not in options:  # UDP now: nobody trusts the old key
+                changed.pop(CONF_SYSLOG_TLS, None)
+        else:
+            # Syslog stays as it is, and with it what the firewall sends with.
+            retired = [
+                item for item in retired if item[0] not in (XML_TAG_SYSLOG_SERVER, XML_TAG_CA)
+            ]
+            account.update({
+                k: old[k] for k in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA)
+                if old is not None and k in old
+            })
         # An old name that was free again, because someone deleted the object on
         # the firewall, now belongs to the new account.
         retired = [item for item in retired if item not in account_objects(account)]
@@ -344,8 +391,8 @@ class ExistingAccountFlow(AccountSetupFlow):
     async def _async_without_foreign_account(self, data: dict[str, Any]) -> dict[str, Any]:
         """Let go of our account when the user entered another one.
 
-        An SNMP user that is still in use stays ours, so it is removed or
-        named later.
+        An SNMP user and a syslog server that are still in use stay ours, so
+        they are removed or named later.
         """
         entry = self._entry
         account = own_account(entry)
@@ -361,6 +408,9 @@ class ExistingAccountFlow(AccountSetupFlow):
             **account, CONF_ACCOUNT_NAME: None, CONF_ACCOUNT_PROFILE: None,
             CONF_ACCOUNT_SNMP_USER: snmp_user, CONF_ACCOUNT_FUNCTIONS: [],
         }
+        if not entry.options.get(CONF_SYSLOG_ENABLED, False):
+            for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
+                kept.pop(key, None)
         left = [item for item in account_objects(account) if item not in account_objects(kept)]
         await async_report_left(self.hass, entry.data[CONF_HOST], left, LEFT_OLD)
         rest = {k: v for k, v in data.items() if k != CONF_ACCOUNT}
