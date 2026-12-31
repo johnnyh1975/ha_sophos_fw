@@ -1464,6 +1464,7 @@ async def test_the_port_follows_the_transport_unless_entered(
     assert _shown_transport(result) == transport
     result = await next_page(hass, result, {"syslog_transport": transport})
     assert _shown_port(result) == int(port)
+    await close(hass, result)
 
 
 @pytest.mark.parametrize(
