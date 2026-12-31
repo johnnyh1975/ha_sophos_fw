@@ -165,24 +165,32 @@ async def test_an_update_is_checked_once(
     assert "never retrieved" not in caplog.text
 
 
-# Profile, account, SNMP user, authority, syslog server.
-@pytest.mark.parametrize("saves", range(5))
+OBJECTS = (
+    "AdministrationProfile", "User", "SNMPv3User", "SNMPAgentConfiguration", "Zone",
+    "CertificateAuthority", "SyslogServers",
+)
+
+
+@pytest.mark.parametrize("saves", range(len(OBJECTS)))
 async def test_what_is_not_written_down_is_not_sent(
     hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, setup_agent: FakeSnmpAgent,
     disk_full: Callable[..., None], saves: int,
 ) -> None:
-    """The first save that fails ends the setup, and everything is as before."""
+    """The first save that fails ends the setup, and everything is as before.
+
+    Each object takes one save, in this order, and only those written down
+    are sent, also when they are taken back.
+    """
     before = names(xml_api)
     page = await login(hass)
     disk_full(saves)
     result = await next_page(hass, page, scope(
-        syslog=True,
-        details={"syslog_transport": "tls", "syslog_port": PORT},
+        syslog=True, details={"syslog_transport": "tls", "syslog_port": PORT},
     ))
     assert result["step_id"] == "refused"
-    sent = xml_api.count("set", "AdministrationProfile") + xml_api.count("set", "User")
-    assert sent == min(saves, 2)
     await close(hass, result)
     await _settle(hass)
+    written = {tag for op, tag in xml_api.requests if tag and op != "get"}
+    assert written == set(OBJECTS[:saves])
     assert names(xml_api) == before
     assert not leftovers(hass)
