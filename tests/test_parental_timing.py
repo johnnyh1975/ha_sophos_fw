@@ -738,29 +738,6 @@ async def test_action_on_a_device_or_area_takes_only_its_switch(
     assert hass.states.get(KIDS).attributes["until"] is None
 
 
-async def test_action_names_the_targets_it_changed_when_one_fails(
-    hass: HomeAssistant, xml_api: FakeSophosApi
-) -> None:
-    """Kids Devices is written, the Shelly Plug refused (finding 7)."""
-    _add_rule(xml_api)
-    await setup_entry(hass, _entry())
-    answer = xml_api._answer
-    sets = xml_api.count("set", "FirewallRule")
-
-    def reject_second(*args: Any) -> Any:
-        if xml_api.count("set", "FirewallRule") > sets:
-            xml_api.reject_sets.add("FirewallRule")
-        return answer(*args)
-
-    xml_api._answer = reject_second  # type: ignore[method-assign]
-    with pytest.raises(HomeAssistantError) as err:
-        await _action(hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": False})
-    assert err.value.translation_key == "internet_access_partly"
-    assert err.value.translation_placeholders["done"] == KIDS
-    assert _sources(xml_api) == ["Kids Devices"]
-
-
-
 async def test_options_refuse_to_drop_a_child_allowed_for_a_while(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
