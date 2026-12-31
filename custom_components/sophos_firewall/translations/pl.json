@@ -307,7 +307,7 @@
       },
       "snmp_silent": {
         "title": "SNMP jeszcze nie odpowiada",
-        "description": "Konto działa, SNMP nie:\n\n{error}\n\nFirewall przyjął zmiany, ale jego usługa SNMP nie odpowiada Home Assistant ({address}). Sprawdź na firewallu w **Administration > Device access**, czy SNMP jest dozwolone dla strefy, w której jest Home Assistant, i czy nic innego nie blokuje portu UDP 161. Potem spróbuj ponownie albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Rekonfiguracja” w menu integracji.",
+        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZapora przyjęła zmiany, ale jej usługa SNMP nie odpowiada Home Assistant ({address}). Sprawdź na zaporze w **Administration > Device access**, czy SNMP jest dozwolone dla strefy, w której jest Home Assistant, i czy nic innego nie blokuje portu UDP 161. Potem spróbuj ponownie albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Rekonfiguracja” w menu integracji.",
         "data": {
           "next": "Jak kontynuować"
         }
