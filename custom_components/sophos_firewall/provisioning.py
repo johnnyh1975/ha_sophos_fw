@@ -1279,9 +1279,9 @@ class Provisioner:
     async def set_rights(self) -> None:
         """Change what the account that stays may do, then try it."""
         async def before(today: ET.Element) -> None:
-            self._old_profile, self._rights_unseen = today, True
             if self._note_rights is not None:
-                await self._note_rights(True)
+                await self._note_rights(True)  # not written down: not sent either
+            self._old_profile, self._rights_unseen = today, True
 
         try:
             await self._admin.set_rights(self.plan.profile, self.plan.functions, before)

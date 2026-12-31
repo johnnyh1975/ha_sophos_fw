@@ -24,8 +24,12 @@ from .fake_sophos import HOST, FakeSophosApi
 from .setup_pages import close, login, names, next_page, scope
 from .test_account_flow import ADMIN, _open, _own_account, _scope, _settle
 from .test_connection_check import _issue, _update_firmware
+from .test_netflow import PORT as NETFLOW_PORT
 from .test_setup_flow import leftovers
+from .test_setup_syslog import Sender, sender
+from .test_syslog import PORT
 
+__all__ = ["sender"]
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
 
@@ -160,3 +164,26 @@ async def test_an_update_is_checked_once(
     assert _issue(hass, entry) is None
     assert "Could not save sophos_firewall.versions" in caplog.text
     assert "never retrieved" not in caplog.text
+
+
+# Profile, account, SNMP user, authority, syslog server, NetFlow server.
+@pytest.mark.parametrize("saves", range(6))
+async def test_what_is_not_written_down_is_not_sent(
+    hass: HomeAssistant, xml_api: FakeSophosApi, sender: Sender, setup_agent: FakeSnmpAgent,
+    disk_full: Callable[..., None], saves: int,
+) -> None:
+    """The first save that fails ends the setup, and everything is as before."""
+    before, netflow = names(xml_api), list(xml_api.netflow)
+    page = await login(hass)
+    disk_full(saves)
+    result = await next_page(hass, page, scope(
+        syslog=True, netflow=True,
+        details={"syslog_transport": "tls", "syslog_port": PORT, "netflow_port": NETFLOW_PORT},
+    ))
+    assert result["step_id"] == "refused"
+    sent = xml_api.count("set", "AdministrationProfile") + xml_api.count("set", "User")
+    assert sent == min(saves, 2)
+    await close(hass, result)
+    await _settle(hass)
+    assert (names(xml_api), xml_api.netflow) == (before, netflow)
+    assert not leftovers(hass)
