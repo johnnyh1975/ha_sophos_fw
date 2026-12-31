@@ -21,6 +21,8 @@ updates:
       # Follows the pin in Home Assistant core's snmp manifest and is
       # bumped by hand with it; closing #75 only skipped one version.
       - dependency-name: "pysnmp"
+      # Pinned exactly in manifest.json (#125): both move together, by hand.
+      - dependency-name: "aio-syslog-netflow"
     # Wait a week before proposing a new version, so that a compromised or
     # broken release has time to be noticed and pulled first.
     cooldown:

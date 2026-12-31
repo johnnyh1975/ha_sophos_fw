@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import copy
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
-from aiohttp import ClientSession, ServerDisconnectedError, ServerFingerprintMismatch
+from aiohttp import ClientSession, FormData, ServerDisconnectedError, ServerFingerprintMismatch
 from yarl import URL
 
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -160,6 +161,8 @@ MANDATORY: dict[str, tuple[str, ...]] = {
     "WebFilterPolicy": ("Name", "DefaultAction", "DownloadFileSizeRestriction"),
     "IPHost": ("Name", "HostType", "IPAddress"),
     "SNMPv3User": ("Username",),
+    # Fields as sent and accepted, SFOS 22.0.3 (26.12.2026).
+    "SyslogServers": ("Name", "ServerAddress", "Port", "Facility", "SeverityLevel", "Format"),
     "SNMPAgentConfiguration": ("Name", "Location", "ContactPerson"),
 }
 # Tags whose names must be unique across each other (field data, #52).
@@ -305,6 +308,9 @@ class FakeSophosApi:
         self.session: ClientSession | None = None
         self._closing: dict[int, asyncio.Event] = {}
         self.on_closed_session = 0  # requests made on a closed session
+        # Sends the line of a login to every syslog server with admin events
+        # ticked, the certificates of the CAs it trusts with it (#125).
+        self.send_syslog: Callable[[dict[str, Any], str], None] | None = None
         # The certificate the firewall presents, whether Home Assistant's
         # trust store verifies it, whether a TLS handshake works at all,
         # and how often it was read (certificate pinning, #151).
@@ -397,6 +403,9 @@ class FakeSophosApi:
     def _answer(self, url: URL, data: Any) -> AiohttpClientMockResponse:
         if self.exc is not None:
             raise self.exc
+        uploads: dict[str, tuple[str, str]] = {}  # part → (file name, content)
+        if isinstance(data, FormData):
+            data, uploads = _parts(data)
         request = ET.fromstring(data["reqxml"])
         user = request.findtext("Login/Username")
         password = request.findtext("Login/Password")
@@ -424,11 +433,15 @@ class FakeSophosApi:
             self.rejected_logins += 1
             return reply("<Login><status>Authentication Failure</status></Login>")
         login = "<Login><status>Authentication Successful</status></Login>"
+        self._log_login()
 
         broken = self.broken_tags | (self.broken_gets if operation == "get" else set())
         if broken & set(tags):
             return reply(f'{login}<Status code="500">Internal error</Status>')
 
+        if operation == "get" and tag == "CertificateAuthority":
+            # An archive, not XML (SFOS 22.0.3; community.sophos.com, 136921).
+            return AiohttpClientMockResponse("post", url, text="CertificateAuthority.tar\0\0")
         if operation == "get":
             return reply(login + "".join(self._get(each, user) for each in tags) + "\n")
 
@@ -479,6 +492,13 @@ class FakeSophosApi:
                 if tag == "User" and (wrong := self._unknown_policies(new)):
                     params = "".join(f"<Params>/User/{field}</Params>" for field in wrong)
                     return f'<{tag} transactionid=""><Status code="501">Configuration parameters validation failed.</Status>{params}</{tag}>'
+                if tag == "CertificateAuthority":
+                    # The file travels as a part of its own (Sophos' Ansible
+                    # collection; accepted by SFOS 22.0.3).
+                    name, content = uploads.get(tag, ("", ""))
+                    if name != new.get("CACertFile") or "BEGIN CERTIFICATE" not in content:
+                        return f'<{tag} transactionid=""><Status code="500">Operation failed</Status></{tag}>'
+                    new["content"] = content
                 if tag == "AdministrationProfile":
                     _apply_group_switches(new)
                 records = self.records.setdefault(tag, [])
@@ -533,6 +553,14 @@ class FakeSophosApi:
             return reply(login + "".join(one(each) for each in set_elem))
 
         return reply(login)
+
+    def _log_login(self) -> None:
+        if self.send_syslog is None:
+            return
+        trusted = "".join(ca["content"] for ca in self.records.get("CertificateAuthority", []))
+        for server in self.records.get("SyslogServers", []):
+            if server["LogSettings"]["Events"].get("AdminEvents") == "Enable":
+                self.send_syslog(server, trusted)
 
     def _login_ok(self, user: str | None, password: str | None) -> bool:
         if user == USERNAME:
@@ -607,6 +635,18 @@ class FakeSophosApi:
             "Profile": {profile["Name"] for profile in self.records["AdministrationProfile"]},
         }
         return [field for field, names in wanted.items() if user.get(field) not in names]
+
+
+def _parts(form: FormData) -> tuple[dict[str, str], dict[str, tuple[str, str]]]:
+    """The fields and the files of a multipart request."""
+    fields, files = {}, {}
+    for options, _headers, value in form._fields:  # noqa: SLF001
+        text = value.decode() if isinstance(value, bytes) else value
+        if "filename" in options:
+            files[options["name"]] = (options["filename"], text)
+        else:
+            fields[options["name"]] = text
+    return fields, files
 
 
 def _apply_group_switches(profile: dict[str, Any]) -> None:

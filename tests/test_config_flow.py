@@ -703,7 +703,7 @@ async def test_options_are_a_menu(hass: HomeAssistant, xml_api: FakeSophosApi) -
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
     assert result["menu_options"] == [
-        "write_access", "parental_control", "data", "snmp", "check", "save",
+        "write_access", "parental_control", "data", "snmp", "syslog", "check", "save",
     ]
     result = await _options(hass, entry.entry_id, "snmp")
     assert result["type"] is FlowResultType.MENU
@@ -728,7 +728,7 @@ async def test_options_change_several_pages_and_save_once(
     assert result["step_id"] == "unsaved"
     # Allow changes brings the parental-control page (R12).
     assert result["menu_options"] == [
-        "write_access", "parental_control", "data", "snmp", "check", "save",
+        "write_access", "parental_control", "data", "snmp", "syslog", "check", "save",
     ]
     assert result["description_placeholders"] == {"pages": "Allow changes"}
     assert dict(entry.options) == before  # nothing written yet
@@ -801,7 +801,7 @@ def test_every_option_belongs_to_a_page() -> None:
     """An option without a page would leave a gap in the list of changes."""
     options = [
         value for name, value in vars(const).items()
-        if name.startswith(("CONF_POLL_", "CONF_INTERVAL_", "CONF_SNMP_", "CONF_PARENTAL_"))
+        if name.startswith(("CONF_POLL_", "CONF_INTERVAL_", "CONF_SNMP_", "CONF_PARENTAL_", "CONF_SYSLOG_"))
     ] + [const.CONF_WRITE_ACCESS, const.CONF_ALLOWED_USERS]
     for key in options:
         pages = [p for p, start in config_flow.OPTION_PAGES.items() if key.startswith(start)]

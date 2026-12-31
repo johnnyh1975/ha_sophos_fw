@@ -14,7 +14,8 @@ from homeassistant.const import Platform
 # ── Integration identity ──────────────────────────────────────────────────────
 DOMAIN: Final = "sophos_firewall"
 PLATFORMS: Final = [
-    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH,
+    Platform.BINARY_SENSOR, Platform.BUTTON, Platform.EVENT, Platform.SELECT, Platform.SENSOR,
+    Platform.SWITCH,
 ]
 MANUFACTURER: Final = "Sophos"
 
@@ -38,6 +39,9 @@ CONF_ACCOUNT_NAME = "account_name"
 CONF_ACCOUNT_PROFILE = "account_profile"
 CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
 CONF_ACCOUNT_FUNCTIONS = "functions"
+# Only there if the setup added a syslog server, and a CA for TLS (#125).
+CONF_ACCOUNT_SYSLOG_SERVER = "syslog_server"
+CONF_ACCOUNT_SYSLOG_CA = "syslog_ca"
 # In a new entry only: options the setup generated that are secret. Options in
 # the setup's answer would reach the browser; async_setup_entry moves them.
 CONF_SETUP_SECRETS = "setup_secrets"
@@ -166,6 +170,21 @@ SNMP_MAX_CONCURRENT    = 2    # requests in flight per firewall
 SNMP_OPERATION_BUDGET  = 20   # seconds for one complete GET or walk (incl. queueing)
 SNMP_BULK_SIZE         = 25   # max-repetitions per GETBULK
 
+# Receiving the firewall's syslog (#125), in entry.options
+CONF_SYSLOG_ENABLED = "syslog_enabled"
+CONF_SYSLOG_PORT    = "syslog_port"
+# The address the firewall sends from; empty: the host of the XML API.
+CONF_SYSLOG_SOURCE  = "syslog_source"
+DEFAULT_SYSLOG_PORT = 5140  # 514 needs root
+CONF_SYSLOG_TRANSPORT = "syslog_transport"
+SYSLOG_UDP            = "udp"
+SYSLOG_TLS            = "tls"
+#: What the setup suggests for each transport; 6514 is the registered port of
+#: syslog over TLS (RFC 5425, section 4.1).
+SUGGESTED_SYSLOG_PORT = {SYSLOG_UDP: DEFAULT_SYSLOG_PORT, SYSLOG_TLS: 6514}
+# The certificate Home Assistant shows the firewall, with its key (syslog_tls.py).
+CONF_SYSLOG_TLS       = "syslog_tls"
+
 # Polling tier defaults (seconds)
 DEFAULT_INTERVAL_REALTIME  = 30
 DEFAULT_INTERVAL_FAST      = 120
@@ -260,6 +279,8 @@ XML_TAG_WIRELESS_NETWORKS = "WirelessNetworks"
 XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
+XML_TAG_SYSLOG_SERVER  = "SyslogServers"
+XML_TAG_CA             = "CertificateAuthority"
 # Used by the setup with the one-time admin login (provisioning.py)
 XML_TAG_USER           = "User"
 XML_TAG_USER_GROUP     = "UserGroup"

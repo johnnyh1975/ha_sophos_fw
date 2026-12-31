@@ -718,6 +718,7 @@ class SophosClient:
         *,
         slot_held: bool = False,
         write: bool = False,
+        attachment: tuple[str, str, bytes] | None = None,
     ) -> ET.Element:
         """POST an XML request and return the parsed <Response> element.
 
@@ -726,12 +727,25 @@ class SophosClient:
         ``slot_held``: the caller already holds the request slot (a read and
         the write that depends on it must not let other requests in between).
         ``write``: a <Set>, or the setup's big reads: XML_WRITE_TIMEOUT.
+        ``attachment``: (part, file name, content) of a file sent along. The
+        request is a multipart form then, both parts named as Sophos' Ansible
+        collection does it (sfos_certificate_authority.py; SFOS 22.0.3
+        accepted a CA this way on 27.12.2026).
 
         A read that waited while the firewall rejected the login is not sent.
         Every request carries the login, and SFOS locks an address out after
         a few rejected ones, over the XML API too: after five on 22.0.1 MR-1
         (#125). After ``refuse_login`` nothing is sent at all.
         """
+        data: dict[str, str] | aiohttp.FormData = {"reqxml": xml}
+        if attachment is not None:
+            part, file_name, content = attachment
+            data = aiohttp.FormData()
+            # As text: aiohttp would turn bytes into a file.
+            data.add_field("reqxml", xml, content_type="application/xml")
+            data.add_field(
+                part, content, filename=file_name, content_type="application/x-x509-ca-cert"
+            )
         rejections = self._rejections
         queued = time.monotonic()
         started: float | None = None
@@ -746,7 +760,7 @@ class SophosClient:
                 started = time.monotonic()
                 async with self._session.post(
                     self._url,
-                    data={"reqxml": xml},
+                    data=data,
                     headers={"Connection": "close"},
                     timeout=self._write_timeout if write else self._timeout,
                 ) as resp:
