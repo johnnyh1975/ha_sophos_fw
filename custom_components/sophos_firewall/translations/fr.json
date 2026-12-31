@@ -298,6 +298,20 @@
           "zone": "Autoriser SNMP dans cette zone"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP n'a pas pu être configuré",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nHome Assistant n'a pas pu créer l'utilisateur SNMP ou activer le service SNMP. La zone n'est pas en cause. Réessayez, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
+        "data": {
+          "next": "Comment continuer"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP ne répond pas encore",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nLe pare-feu a accepté les modifications, mais son service SNMP ne répond pas à Home Assistant ({address}). Vérifiez sur le pare-feu, sous **Administration > Device access**, que SNMP est autorisé pour la zone où se trouve Home Assistant et que rien d'autre ne bloque le port UDP 161. Réessayez ensuite, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
+        "data": {
+          "next": "Comment continuer"
+        }
+      },
       "syslog_missing": {
         "title": "Pas de syslog du pare-feu",
         "description": "Le compte fonctionne, le syslog non :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",

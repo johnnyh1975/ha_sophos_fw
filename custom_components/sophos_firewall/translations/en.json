@@ -298,6 +298,20 @@
           "zone": "Allow SNMP in this zone"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP could not be set up",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nHome Assistant could not create the SNMP user or turn on the SNMP service. The zone is not the cause. Try again, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
+        "data": {
+          "next": "How to go on"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP does not answer yet",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nThe firewall accepted the changes, but its SNMP service does not answer Home Assistant ({address}). Check on the firewall under **Administration > Device access** that SNMP is allowed for the zone Home Assistant is in, and that nothing else blocks UDP port 161. Then try again, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
+        "data": {
+          "next": "How to go on"
+        }
+      },
       "syslog_missing": {
         "title": "No syslog from the firewall",
         "description": "The account works, syslog does not:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",

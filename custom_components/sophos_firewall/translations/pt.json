@@ -298,6 +298,20 @@
           "zone": "Permitir SNMP nesta zona"
         }
       },
+      "snmp_refused": {
+        "title": "Não foi possível configurar o SNMP",
+        "description": "A conta funciona, o SNMP não:\n\n{error}\n\nO Home Assistant não conseguiu criar o utilizador SNMP ou ativar o serviço SNMP. A zona não é a causa. Tente novamente, ou termine sem SNMP. Nesse caso, o Home Assistant desfaz o utilizador SNMP e as suas outras alterações para SNMP; pode configurá-lo mais tarde com «Reconfigurar» no menu da integração.",
+        "data": {
+          "next": "Como continuar"
+        }
+      },
+      "snmp_silent": {
+        "title": "O SNMP ainda não responde",
+        "description": "A conta funciona, o SNMP não:\n\n{error}\n\nA firewall aceitou as alterações, mas o seu serviço SNMP não responde ao Home Assistant ({address}). Verifique na firewall, em **Administration > Device access**, se o SNMP é permitido na zona em que está o Home Assistant e se nada mais bloqueia a porta UDP 161. Depois tente novamente, ou termine sem SNMP. Nesse caso, o Home Assistant desfaz o utilizador SNMP e as suas outras alterações para SNMP; pode configurá-lo mais tarde com «Reconfigurar» no menu da integração.",
+        "data": {
+          "next": "Como continuar"
+        }
+      },
       "syslog_missing": {
         "title": "Sem syslog da firewall",
         "description": "A conta funciona, o syslog não:\n\n{error}\n\nO Home Assistant retirou o que tinha adicionado para isso. Se algo não pôde ser removido, uma mensagem em **Definições > Reparações** indica-o. Se o Home Assistant correr num contentor, a porta tem de estar publicada; a firewall tem de o alcançar em {address}. Tente novamente ou termine sem syslog. Pode adicioná-lo mais tarde.",

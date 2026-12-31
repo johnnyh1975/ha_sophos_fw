@@ -702,6 +702,17 @@ async def test_the_agent_of_a_factory_firewall(
     ]
 
 
+async def test_zones_no_home_assistant_can_be_in(
+    admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """The factory XGS had only these two left without SNMP (#303)."""
+    xml_api.records["Zone"] += [{"Name": "LOCAL"}, {"Name": "Discover"}]
+    seen = await survey(admin, "203.0.113.9")  # in no zone of the firewall
+    assert seen.zone is None
+    assert "LAN" in seen.zones_to_offer
+    assert not {"LOCAL", "Discover", "WAN"} & set(seen.zones_to_offer)
+
+
 async def test_agent_fields_the_firewall_left_out(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:

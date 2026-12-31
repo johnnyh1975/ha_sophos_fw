@@ -298,6 +298,20 @@
           "zone": "SNMP in dieser Zone erlauben"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP ließ sich nicht einrichten",
+        "description": "Das Konto funktioniert, SNMP nicht:\n\n{error}\n\nHome Assistant konnte den SNMP-Benutzer nicht anlegen oder den SNMP-Dienst nicht einschalten. An der Zone liegt es nicht. Erneut versuchen oder ohne SNMP abschließen. Dann nimmt Home Assistant den SNMP-Benutzer und seine übrigen Änderungen für SNMP zurück; später lässt es sich über „Neu konfigurieren“ im Menü der Integration einrichten.",
+        "data": {
+          "next": "Wie es weitergeht"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP antwortet noch nicht",
+        "description": "Das Konto funktioniert, SNMP nicht:\n\n{error}\n\nDie Firewall hat die Änderungen angenommen, aber ihr SNMP-Dienst antwortet Home Assistant ({address}) nicht. Auf der Firewall unter **Administration > Device access** prüfen, ob SNMP für die Zone erlaubt ist, in der Home Assistant ist, und ob sonst etwas den UDP-Port 161 blockiert. Dann erneut versuchen oder ohne SNMP abschließen. Dann nimmt Home Assistant den SNMP-Benutzer und seine übrigen Änderungen für SNMP zurück; später lässt es sich über „Neu konfigurieren“ im Menü der Integration einrichten.",
+        "data": {
+          "next": "Wie es weitergeht"
+        }
+      },
       "syslog_missing": {
         "title": "Kein Syslog von der Firewall",
         "description": "Das Konto funktioniert, Syslog nicht:\n\n{error}\n\nHome Assistant hat das dafür Angelegte zurückgenommen. Ließ sich etwas nicht entfernen, nennt es eine Meldung unter **Einstellungen > Reparaturen**. Läuft Home Assistant in einem Container, muss dessen Port freigegeben sein; die Firewall muss ihn unter {address} erreichen. Erneut versuchen oder ohne Syslog abschließen. Es lässt sich später ergänzen.",
