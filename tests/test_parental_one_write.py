@@ -28,6 +28,7 @@ from .test_parental_timing import _action
 
 CAMERA = "switch.garden_camera_internet_access"
 ALL = [KIDS, PLUG, CAMERA]
+CHILDREN = ["Kids Devices", "Shelly Plug", "Garden Camera"]
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +52,25 @@ async def _setup(hass: HomeAssistant, xml_api: FakeSophosApi) -> Any:
     )
     await setup_entry(hass, entry)
     return entry
+
+
+def _refuse_writes_naming(xml_api: FakeSophosApi, network: str) -> None:
+    """The firewall refuses every write of the block rule that has
+    ``network`` in its sources, with the fake's refusal (code 500). How SFOS
+    answers a source network that no longer exists is not known (#306
+    review); this is the code path, not a recording."""
+    answer = xml_api._answer
+
+    def refusing(url: Any, data: Any) -> Any:
+        if "<Set" in data["reqxml"] and f"<Network>{network}</Network>" in data["reqxml"]:
+            xml_api.reject_sets.add("FirewallRule")
+            try:
+                return answer(url, data)
+            finally:
+                xml_api.reject_sets.discard("FirewallRule")
+        return answer(url, data)
+
+    xml_api._answer = refusing  # type: ignore[method-assign]
 
 
 def _switch_of(hass: HomeAssistant, entity_id: str) -> SophosInternetAccessSwitch:
@@ -148,25 +168,104 @@ async def test_a_tap_on_a_free_slot_goes_out_at_once(
 async def test_a_refused_write_flips_every_child_back_with_one_message(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
-    """One error that names them all (#268 review, point 4); a timer from an
-    earlier confirmed write comes back, by the #192 rules."""
+    """Refused alone too, each child fails: the switches' own message with
+    all their names (#306 review, point 2), not a claim about the state;
+    a timer from an earlier confirmed write comes back, by the #192 rules."""
     await _setup(hass, xml_api)
-    await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": False, "duration": "01:00:00"})
+    await _action(hass, {ATTR_ENTITY_ID: KIDS, "allowed": True, "duration": "01:00:00"})
     kids_until = hass.states.get(KIDS).attributes["until"]
     events: list[Event] = []
     _collect(hass, events)
+    sets = xml_api.count("set", "FirewallRule")
     xml_api.reject_sets.add("FirewallRule")
     with pytest.raises(HomeAssistantError) as err:
         await _action(hass, {ATTR_ENTITY_ID: ALL, "allowed": False, "duration": "02:00:00"})
-    assert err.value.translation_key == "internet_access_failed"
-    assert err.value.translation_placeholders["names"] == ", ".join(sorted(ALL))
-    assert xml_api.count("set", "FirewallRule") == 2  # the first action, and this one
+    assert err.value.translation_key == "write_failed"
+    placeholders = err.value.translation_placeholders
+    assert sorted(placeholders["name"].split(", ")) == sorted(CHILDREN)
+    assert "code 500" in placeholders["error"]
+    # Together, then each child once alone.
+    assert xml_api.count("set", "FirewallRule") == sets + 1 + 3
     assert events == []
-    assert hass.states.get(KIDS).state == STATE_OFF  # its confirmed state
+    assert hass.states.get(KIDS).state == STATE_ON  # back, with its timer
     assert hass.states.get(KIDS).attributes["until"] == kids_until
     for entity_id in (PLUG, CAMERA):
         assert hass.states.get(entity_id).state == STATE_ON
         assert hass.states.get(entity_id).attributes["until"] is None
+
+
+async def test_one_refused_child_does_not_hold_back_the_others(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """#306 review, point 1: the firewall refuses every write that names
+    Garden Camera (e.g. its MAC host deleted on the firewall). The old code
+    blocked nobody; ``main`` blocked the other two."""
+    await _setup(hass, xml_api)
+    _refuse_writes_naming(xml_api, "Garden Camera")
+    events: list[Event] = []
+    _collect(hass, events)
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(hass, {ATTR_ENTITY_ID: ALL, "allowed": False})
+    assert err.value.translation_key == "internet_access_partly"
+    assert sorted(err.value.translation_placeholders["done"].split(", ")) == sorted([KIDS, PLUG])
+    assert sorted(_sources(xml_api) or []) == ["Kids Devices", "Shelly Plug"]
+    assert hass.states.get(KIDS).state == STATE_OFF
+    assert hass.states.get(PLUG).state == STATE_OFF
+    assert hass.states.get(CAMERA).state == STATE_ON
+    assert sorted(e.data["entity_id"] for e in events) == sorted([KIDS, PLUG])
+
+
+async def test_a_tap_joining_a_refused_write_still_goes_through(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """A tap that waits for the slot next to a write the firewall refuses,
+    such as a timer's end write retried after every poll (#306 review)."""
+    await _setup(hass, xml_api)
+    _refuse_writes_naming(xml_api, "Garden Camera")
+    async with _slot_taken(hass):
+        camera = _tap(hass, CAMERA, False)
+        kids = _tap(hass, KIDS, False)
+        await _until_pending(hass, CAMERA, KIDS)
+    await kids
+    with pytest.raises(HomeAssistantError):
+        await camera
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _sources(xml_api) == ["Kids Devices"]
+    assert hass.states.get(KIDS).state == STATE_OFF
+    assert hass.states.get(CAMERA).state == STATE_ON
+
+
+async def test_a_missing_right_is_not_tried_child_by_child(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Code 599 would fail for every child: one write, and the message for
+    a missing right, with all the names."""
+    await _setup(hass, xml_api)
+    xml_api.set_codes["FirewallRule"] = "599"
+    sets = xml_api.count("set", "FirewallRule")
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(hass, {ATTR_ENTITY_ID: ALL, "allowed": False})
+    assert err.value.translation_key == "write_not_allowed"
+    assert sorted(err.value.translation_placeholders["name"].split(", ")) == sorted(CHILDREN)
+    assert xml_api.count("set", "FirewallRule") == sets + 1
+
+
+async def test_no_read_when_the_only_waiting_switch_went_away(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """#306 review, point 3: the old code took the slot and read the rule
+    for no target."""
+    await _setup(hass, xml_api)
+    reads = xml_api.count("get", "FirewallRule")
+    async with _slot_taken(hass):
+        tap = _tap(hass, PLUG, False)
+        await _until_pending(hass, PLUG)
+        er.async_get(hass).async_update_entity(PLUG, disabled_by=er.RegistryEntryDisabler.USER)
+        await asyncio.sleep(0)
+    with pytest.raises(asyncio.CancelledError):
+        await tap
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert xml_api.count("get", "FirewallRule") == reads
 
 
 async def test_a_timeout_whose_read_back_shows_one_child_only(

@@ -1084,9 +1084,6 @@
     "no_internet_access_target": {
       "message": "Elige al menos un interruptor Acceso a internet."
     },
-    "internet_access_failed": {
-      "message": "No se cambió ninguno: {names}. {error}"
-    },
     "internet_access_partly": {
       "message": "Cambiado: {done}. Los demás no: {error}"
     },

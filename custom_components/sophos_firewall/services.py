@@ -545,18 +545,7 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         if not isinstance(result, BaseException)
     ]
     if not done:
-        if len(switches) == 1:
-            raise failed[0]
-        # One message that names them all, not the first of three (#268
-        # review, point 4).
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="internet_access_failed",
-            translation_placeholders={
-                "names": ", ".join(switch.entity_id for switch in switches),
-                "error": str(failed[0]),
-            },
-        ) from failed[0]
+        raise _one_error_for_all(failed)
     # Some went through: say which, so nobody assumes nothing changed
     # (#192 review, finding 7). Those keep their change and their timer.
     raise HomeAssistantError(
@@ -564,6 +553,37 @@ async def _set_internet_access(hass: HomeAssistant, call: ServiceCall) -> None:
         translation_key="internet_access_partly",
         translation_placeholders={"done": ", ".join(done), "error": str(failed[0])},
     ) from failed[0]
+
+
+def _one_error_for_all(failed: list[BaseException]) -> BaseException:
+    """Every switch failed. For the same reason: the switches' own message
+    with all their names, not the first of three (#268 review, point 4); it
+    claims nothing about the state and keeps the texts for a missing right
+    and a rejected login (#306 review, point 2). Else the first error."""
+
+    first = failed[0]
+    errors = [
+        err for err in failed
+        if isinstance(err, HomeAssistantError) and "name" in (err.translation_placeholders or {})
+    ]
+    if len(failed) == 1 or len(errors) < len(failed):
+        return first
+
+    def reason(err: HomeAssistantError) -> tuple[str | None, tuple[tuple[str, str], ...]]:
+        others = (err.translation_placeholders or {}).items()
+        return err.translation_key, tuple(sorted((k, v) for k, v in others if k != "name"))
+
+    if len({reason(err) for err in errors}) > 1:
+        return first
+    head = errors[0]
+    names = ", ".join((err.translation_placeholders or {})["name"] for err in errors)
+    combined = HomeAssistantError(
+        translation_domain=head.translation_domain,
+        translation_key=head.translation_key,
+        translation_placeholders={**(head.translation_placeholders or {}), "name": names},
+    )
+    combined.__cause__ = head.__cause__
+    return combined
 
 
 async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:

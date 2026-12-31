@@ -81,6 +81,7 @@ from .parental import (
 )
 from .rights import WriteFunction, may_change
 from .sophos_client import (
+    NO_PRIVILEGE_CODE,
     SophosAPIError,
     SophosAuthError,
     SophosCertificateError,
@@ -1070,26 +1071,15 @@ class InternetAccessWriter:
         try:
             while self._queue:
                 async with self._client.request_slot():
+                    if not self._queue:
+                        # Every switch waiting went away meanwhile: no read
+                        # for nobody (#306 review, point 3).
+                        break
                     switches, self._queue = self._queue, []
                     # A switch is queued only with a change waiting, and
                     # leaves the queue when it goes away (``discard``).
                     batches = {switch: switch._take_batch() for switch in switches}
-                    targets = {switch._name: batch[-1][0] for switch, batch in batches.items()}
-                    try:
-                        changed = await self._client.set_internet_access_of(
-                            self._rule, targets, slot_held=True
-                        )
-                    except Exception as exc:  # noqa: BLE001 -- every caller gets it
-                        partial = exc.partial if isinstance(exc, SophosError) else None
-                        for switch, batch in batches.items():
-                            if partial is not None and switch._name in partial.changed:
-                                # The read-back showed this child at its target.
-                                switch._batch_written(batch, True)
-                            else:
-                                switch._batch_failed(batch, exc)
-                    else:
-                        for switch, batch in batches.items():
-                            switch._batch_written(batch, switch._name in changed)
+                    await self._write(batches)
                     for switch in batches:
                         if not switch._waiters:
                             switch._run_finished()
@@ -1105,6 +1095,53 @@ class InternetAccessWriter:
         finally:
             for switch in batches:
                 switch._sending = False
+
+    async def _write(
+        self, batches: dict[SophosInternetAccessSwitch, list[tuple[bool, asyncio.Future[None]]]]
+    ) -> None:
+        """One write for every batch, with the request slot held; each switch
+        gets its own result."""
+        targets = {switch._name: batch[-1][0] for switch, batch in batches.items()}
+        try:
+            changed = await self._client.set_internet_access_of(self._rule, targets, slot_held=True)
+        except Exception as exc:  # noqa: BLE001 -- every caller gets it
+            if len(batches) > 1 and _refused(exc):
+                # One child the firewall refuses, e.g. a MAC host deleted on
+                # the firewall while its switch is still here, must not hold
+                # back the others (#306 review, point 1): each once on its
+                # own, still in this slot, so only the refused one fails.
+                for switch, batch in batches.items():
+                    await self._write({switch: batch})
+                return
+            partial = exc.partial if isinstance(exc, SophosError) else None
+            for switch, batch in batches.items():
+                if partial is not None and switch._name in partial.changed:
+                    # The read-back showed this child at its target.
+                    switch._batch_written(batch, True)
+                else:
+                    switch._batch_failed(batch, exc)
+        else:
+            for switch, batch in batches.items():
+                switch._batch_written(batch, switch._name in changed)
+
+
+def _refused(exc: Exception) -> bool:
+    """The firewall answered the write with a refusal that may concern one
+    record in it, so writing each child alone can succeed.
+
+    Not a timeout: a timed-out write is read back, never sent again. Not a
+    rejected login, and not code 599, a missing right ("Not having privilege
+    to add/modify configuration.", SFOS 22.0.3, #151): they would fail for
+    every child. Not "confirmed but not applied", nor a failure after which
+    the read-back found something changed (``partial``): the firewall took
+    that write. How SFOS answers a source network that no longer exists is
+    not known yet (#306 review); this takes any other refusal.
+    """
+    return (
+        isinstance(exc, SophosWriteError)
+        and exc.code not in (NO_PRIVILEGE_CODE, "not_applied")
+        and exc.partial is None
+    )
 
 
 class SophosPortForwardSwitch(_TimedSwitch):

@@ -1084,9 +1084,6 @@
     "no_internet_access_target": {
       "message": "Kies minstens één schakelaar Internettoegang."
     },
-    "internet_access_failed": {
-      "message": "Geen ervan is gewijzigd: {names}. {error}"
-    },
     "internet_access_partly": {
       "message": "Gewijzigd: {done}. De andere niet: {error}"
     },
