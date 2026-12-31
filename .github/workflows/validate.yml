@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+      # Long-lived branches that are never merged as a whole (#300): no pull
+      # request runs these checks for them, and what they hold is public.
+      - "research/**"
   pull_request:
   schedule:
     - cron: "0 0 * * *"
@@ -234,6 +237,11 @@ jobs:
           if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
             exec python3 scripts/check_private_data.py --all
           fi
+          # A research branch is compared with where it left main: a run that a
+          # newer push cancels would otherwise leave its commits unchecked.
+          case "$GITHUB_REF" in
+            refs/heads/research/*) BASE="$(git merge-base origin/main HEAD)" ;;
+          esac
           # A new branch has no "before"; after a force-push it is not in the
           # clone. Then the pushed commit itself is checked, against its parent.
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
