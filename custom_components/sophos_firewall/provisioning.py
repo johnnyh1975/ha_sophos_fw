@@ -1389,9 +1389,6 @@ class Provisioner:
         if port is not None:
             await port.async_close()
 
-    async def _add(self, tag: str, name: str, body: str) -> None:
-        # Noted before it is sent: if the answer gets lost it may exist.
-        item = (tag, name)
     async def _note_new(self, item: tuple[str, str]) -> None:
         """Before it is sent: if the answer gets lost it may exist."""
         self.created.append(item)
