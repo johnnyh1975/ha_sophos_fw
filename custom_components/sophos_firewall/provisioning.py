@@ -1289,9 +1289,9 @@ class Provisioner:
     async def set_rights(self) -> None:
         """Change what the account that stays may do, then try it."""
         async def before(today: ET.Element) -> None:
-            self._old_profile, self._rights_unseen = today, True
             if self._note_rights is not None:
-                await self._note_rights(True)
+                await self._note_rights(True)  # not written down: not sent either
+            self._old_profile, self._rights_unseen = today, True
 
         try:
             await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
@@ -1530,8 +1530,7 @@ class Provisioner:
         """Its name on the firewall, or None if that has the user's CA already."""
         name = authority_name(certificate)
         authority = (XML_TAG_CA, name)
-        self.created.append(authority)
-        await self._save()
+        await self._note_new(authority)
         try:
             await self._admin.add_authority(name, certificate[AUTHORITY])
         except SophosWriteError as err:
@@ -1610,9 +1609,7 @@ class Provisioner:
             return servers if plan.keeps else with_server(servers, plan.server)
 
         async def before() -> None:
-            self.created.append(item)
-            self._unseen.add(item)
-            await self._save()
+            await self._note_new(item)
 
         try:
             await self._admin.change_netflow(change, before)
@@ -1631,9 +1628,21 @@ class Provisioner:
     async def _add(self, tag: str, name: str, body: str) -> None:
         # Noted before it is sent: if the answer gets lost it may exist.
         item = (tag, name)
+    async def _note_new(self, item: tuple[str, str]) -> None:
+        """Before it is sent: if the answer gets lost it may exist."""
         self.created.append(item)
-        self._unseen.add(item)
-        await self._save()
+        if item[0] != XML_TAG_CA:  # can't be read back
+            self._unseen.add(item)
+        try:
+            await self._save()
+        except Exception:  # not written down, so it won't be sent
+            self.created.remove(item)
+            self._unseen.discard(item)
+            raise
+
+    async def _add(self, tag: str, name: str, body: str) -> None:
+        item = (tag, name)
+        await self._note_new(item)
         try:
             await self._admin.add(tag, name, body)
         except SophosWriteError as err:  # refused, and not there
