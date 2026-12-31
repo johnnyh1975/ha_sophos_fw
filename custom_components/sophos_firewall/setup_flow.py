@@ -259,7 +259,9 @@ class SetupWork:
     async def note_retired(self, objects: Objects) -> JournalRecord:
         """Write down an account that is no longer used, before anything else."""
         record = JournalRecord(self._hass, self.connection[CONF_HOST], LEFT_OLD)
-        await record.note(objects)
+        # Not written down is no reason to leave the old account there: finish()
+        # names what stays, unless Home Assistant stops before.
+        await record.note(objects, required=False)
         return record
 
     async def retire(self, objects: Objects, record: JournalRecord | None = None) -> None:
@@ -277,7 +279,7 @@ class SetupWork:
                 _LOGGER.warning("Could not remove %s from the firewall: %s", item[0], err)
             else:
                 objects = [other for other in objects if other != item]
-                await record.note(objects)
+                await record.note(objects, required=False)
         await record.finish(objects)
 
     def _new_account(self, username: str, password: str) -> SophosClient:
