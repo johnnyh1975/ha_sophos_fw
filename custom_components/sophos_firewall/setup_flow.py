@@ -1591,8 +1591,8 @@ class AccountSetupFlow(ConfigFlow):
             if user_input["next"] == NEXT_FINISH:
                 self._phases = [("take_back_snmp", 1.0, provisioner.take_back_snmp)]
                 return await self.async_step_create()
-            zone = user_input.get("zone", KEEP_ZONES)
-            provisioner.allow_zone(None if zone == KEEP_ZONES else zone)
+            if (zone := user_input.get("zone")) is not None:  # else as planned
+                provisioner.allow_zone(None if zone == KEEP_ZONES else zone)
             self._phases = [("set_up_snmp", 1.0, provisioner.set_up_snmp)]
             return await self.async_step_create()
         fields: dict[vol.Marker, Any] = {
@@ -1600,24 +1600,43 @@ class AccountSetupFlow(ConfigFlow):
                 (NEXT_RETRY, NEXT_FINISH), "setup_next"
             ),
         }
-        if self._survey.zones_without_snmp:
+        zones = self._survey.zones_to_offer
+        if not provisioner.outcome.snmp_agent_ready:
+            # Failed before the zone came into it (#303).
+            step_id = "snmp_refused"
+        elif not zones:
+            step_id = "snmp_silent"
+        else:
+            step_id = "snmp_missing"
             # The one that is open by now stays open unless another is picked.
             zone = provisioner.plan.snmp_zone
-            if zone not in self._survey.zones_without_snmp:
+            if zone not in zones:
                 zone = KEEP_ZONES
             fields[vol.Required("zone", default=zone)] = SelectSelector(
                 SelectSelectorConfig(
-                    options=[KEEP_ZONES, *self._survey.zones_without_snmp],
+                    options=[KEEP_ZONES, *zones],
                     translation_key="setup_zone", mode=SelectSelectorMode.DROPDOWN,
                 )
             )
         return self.async_show_form(
-            step_id="snmp_missing", data_schema=vol.Schema(fields),
+            step_id=step_id, data_schema=vol.Schema(fields),
             description_placeholders={
                 "error": provisioner.outcome.snmp_error or "–",
                 "address": provisioner.plan.address,
             },
         )
+
+    async def async_step_snmp_refused(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same when the SNMP user or the agent failed, not the zone."""
+        return await self.async_step_snmp_missing(user_input)
+
+    async def async_step_snmp_silent(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same when no other zone can help."""
+        return await self.async_step_snmp_missing(user_input)
 
     def _kept_snmp_user(self) -> str | None:
         """None for a new setup; account_flow.py knows the user of today."""

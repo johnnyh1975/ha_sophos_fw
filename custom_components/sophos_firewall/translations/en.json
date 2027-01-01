@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "What may Home Assistant do?",
-        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
+        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off. If the name, location or contact in the firewall's SNMP settings is empty, a placeholder goes in, because the firewall requires them\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
         "data": {
           "mode": "Home Assistant may",
           "allow_zone": "Allow SNMP in the zone {zone}",
@@ -393,6 +393,20 @@
           "zone": "Allow SNMP in this zone"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP could not be set up",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nHome Assistant could not create the SNMP user or turn on the SNMP service. The zone is not the cause. Try again, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
+        "data": {
+          "next": "How to go on"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP does not answer yet",
+        "description": "The account works, SNMP does not:\n\n{error}\n\nThe firewall accepted the changes, but its SNMP service does not answer Home Assistant ({address}). Check on the firewall under **Administration > Device access** that SNMP is allowed for the zone Home Assistant is in, and that nothing else blocks UDP port 161. Then try again, or finish without SNMP. In that case Home Assistant takes back the SNMP user and its other changes for SNMP; you can set it up later with \"Reconfigure\" in the integration's menu.",
+        "data": {
+          "next": "How to go on"
+        }
+      },
       "syslog_missing": {
         "title": "No syslog from the firewall",
         "description": "Syslog was not set up, everything else works:\n\n{error}\n\nHome Assistant has taken back what it added for it. If something could not be removed, a message under **Settings > Repairs** names it. If Home Assistant runs in a container, its port must be published; the firewall must reach it at {address}. Try again, or finish without syslog. You can add it later.",
@@ -497,7 +511,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. If the name, location or contact in the firewall's SNMP settings is empty, a placeholder goes in, because the firewall requires them.",
           "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
           "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
