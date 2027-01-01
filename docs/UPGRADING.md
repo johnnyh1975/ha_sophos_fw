@@ -74,6 +74,20 @@ firewall's device. It starts a backup with the settings stored on the firewall.
   *Configure → Allow changes → Protected port forwards*
   ([#67](https://github.com/johnnyh1975/ha_sophos_fw/issues/67)).
 
+**Failed sign-ins of administrators.** Nothing to do; off until you turn it on
+([syslog](USER_GUIDE.md#syslog)).
+
+**NetFlow.** Nothing to do; off until you turn it on. So far it only shows whether
+it arrives ([NetFlow](USER_GUIDE.md#netflow)).
+
+**Going back to 1.5.0.** *Applies to:* an account Home Assistant created.
+
+- Use *⋮ → Reconfigure → Remove the integration and its account* first, while 1.6.0
+  still runs. 1.5.0 works with that account, but can't remove it, its profile, its
+  SNMP user or the syslog and NetFlow servers from the firewall.
+- 1.5.0 doesn't know the new secrets: with syslog over TLS, a diagnostics file made
+  with it contains the private key of Home Assistant's syslog port. Don't share one.
+
 ---
 
 ## To 1.5.0 (from 1.4.0)
