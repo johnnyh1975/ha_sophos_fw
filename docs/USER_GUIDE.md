@@ -199,8 +199,9 @@ Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
 IPv4 address, or make the account yourself. SFOS has no such limit for the
 SNMPv3 user ([#108](https://github.com/johnnyh1975/ha_sophos_fw/issues/108)).
 
-⚗️ Each request of this step was measured on SFOS 22.0.1 MR-1 and 22.0.3; the
-dialog as a whole has only run against the simulated firewall.
+Tested on two firewalls with SFOS 22.0.3: a virtual appliance and a factory-fresh
+XGS. ⚗️ The pages that appear when SNMP is refused or stays silent have only run
+against the simulated firewall.
 
 #### With an account you made yourself
 
@@ -225,7 +226,8 @@ on its data under [Data and intervals](#data-and-intervals).
 What the account may change can't be checked without changing something. If the
 right is missing, the first attempt fails and the message names the area.
 
-⚗️ These pages have only run against the simulated firewall.
+Tested on SFOS 22.0.1 MR-1 with a closed area that was opened meanwhile. ⚗️ Going
+on without an area has only run against the simulated firewall.
 
 ### Step 3: SNMP
 
@@ -282,7 +284,7 @@ all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
 - **Port forwards** (with the "Port forwards" source, off by default): a
   device of its own, *Ports*, that shows which servers and services the NAT rules
   forward to, and how many are open now. With *Allow changes*, a switch per
-  server ⚗️ closes and opens its forwards, and a select opens them for a
+  server closes and opens its forwards, and a select ⚗️ opens them for a
   while (30 minutes to 24 hours), with a *Closes* sensor next to it.
   Home Assistant does the closing, not the firewall: while Home Assistant is
   off, the server stays open past its time.
@@ -667,9 +669,8 @@ well, and turning syslog off there leaves the server on the firewall.
 
 ⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
 script. The setup itself has added it over TLS on one firewall (22.0.3), and the
-options have turned it off there; over UDP, and setting it up from the options,
-only on the simulated one. Of the
-failed sign-ins, one over the API has been seen as a real line, and three wrong
+options have set it up and turned it off there; over UDP only on the simulated
+one. Of the failed sign-ins, one over the API has been seen as a real line, and three wrong
 ones at the web admin console gave the event with the right address (22.0.3,
 over TLS).
 
@@ -705,8 +706,7 @@ section *Firewall sends from another address*.
 
 ⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
 script, and NetFlow v5 arrived afterwards. The setup itself has added it on one
-firewall (22.0.3), and the options have turned it off there; setting it up from
-the options only on the simulated one.
+firewall (22.0.3), and the options have set it up and turned it off there.
 
 ### Change the connection or the account
 
@@ -732,8 +732,8 @@ the options only on the simulated one.
   example: choose *View and switch* and tick *Start a backup of the firewall* under
   *Details*.
 
-  ⚗️ That new and removed rights count at once was measured on SFOS 22.0.3 with a
-  script; the dialog itself has changed them only on the simulated firewall.
+  Tested on an XGS with SFOS 22.0.3: a right added and taken away again, with the
+  same account and profile.
 - **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
   Home Assistant added that server, see [Syslog](#syslog).
 - **Remove the integration and its account:** also with an account Home Assistant

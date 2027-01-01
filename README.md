@@ -66,7 +66,7 @@ UniFi, FRITZ!Box and others:
 | SFVH (virtual appliance), SFOS 22.0.1 to 22.0.3 | Everything except the hardware values, which a virtual appliance does not have; tested in the field (API version 2200.1) |
 | XGS hardware | Everything; temperatures, fans and power supplies are built from the Sophos MIB and tested with test data, not yet on real hardware |
 | SFOS 23.0 | Expected to work: the XML API documentation shows no change to the objects the integration uses. Not tested |
-| SFOS 21.5 | Expected to work: according to Sophos, the XML API and the MIB have the same structure there. Not tested |
+| SFOS 21.5 | Expected to work: according to Sophos, the XML API and the MIB have the same structure there. Only single requests were tried: an SNMP agent with empty name, location and contact refused to be turned on, so the setup fills them in now |
 | SFOS 20.0 and 21.0 | As 21.5, but past their end of life at Sophos (no more security fixes); please update the firewall |
 | SFOS 19.x and older | Past their end of life at Sophos. May work, not tested; interface on/off and creating hosts may not work, because the XML API documentation lists the fields used for them only from 20.0 on |
 | Home Assistant | 2025.8 or newer; tested in CI with 2025.8.3 and 2026.10.2 |
