@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "What may Home Assistant do?",
-        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off\n- Empty SNMP settings that the firewall requires get a placeholder: {snmp_filled}\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
+        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off\n- Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
         "data": {
           "mode": "Home Assistant may",
           "allow_zone": "Allow SNMP in the zone {zone}",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder: {snmp_filled}.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}.",
           "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
           "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder: {snmp_filled}.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}.",
           "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
           "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
