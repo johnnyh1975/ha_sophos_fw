@@ -12,10 +12,14 @@ read every mapping as one empty lease (#29) looked like any redacted list.
 """
 from __future__ import annotations
 
+import json
+import re
 import time
 from dataclasses import asdict
+from importlib import metadata
 from typing import Any
 
+import aio_syslog_netflow as asnf
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -26,6 +30,7 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_ALLOWED_USERS,
@@ -39,6 +44,7 @@ from .const import (
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_USER,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_SOURCE,
     CONF_SYSLOG_TLS,
 )
@@ -52,6 +58,7 @@ TO_REDACT = {
     CONF_SNMP_V3_AUTH_KEY,
     CONF_SNMP_V3_PRIV_KEY,
     CONF_HOST,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_SOURCE,
     CONF_SYSLOG_TLS,  # a private key
     "serial",
@@ -69,6 +76,7 @@ TO_REDACT = {
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_FIREWALL_NAME,
@@ -81,6 +89,49 @@ TO_REDACT = {
     # after the server's address, as translated_destination above.
     CONF_PROTECTED_FORWARDS,
 }
+
+
+LIBRARY = "aio-syslog-netflow"
+
+# GitHub's archive of one commit: .../archive/<commit>.zip
+_ARCHIVE_COMMIT = re.compile(r"/archive/([0-9a-f]{40})\.(?:zip|tar\.gz)$")
+
+
+def _library() -> dict[str, str | None]:
+    """Which syslog/NetFlow library runs, and where the installed one is from.
+
+    Loaded and installed differ when another integration loaded the library
+    before Home Assistant replaced it: the old code then runs until the next
+    restart. ``loaded`` is the version the library read when it was imported,
+    so two builds with the same version number can't be told apart here.
+
+    ``direct_url.json`` exists only for a package that was not installed from
+    an index (PEP 610). Only a commit is taken from it: the URL itself can be
+    a path on the user's disk or carry a token.
+
+    Reads files, so it runs in the executor.
+    """
+    found: dict[str, str | None] = {
+        "loaded": asnf.__version__, "installed": None, "origin": None, "commit": None,
+    }
+    try:
+        package = metadata.distribution(LIBRARY)
+        found["installed"] = package.version
+        direct = package.read_text("direct_url.json")
+        if direct is None:
+            found["origin"] = "package index"
+            return found
+        found["origin"] = "direct"
+        source = json.loads(direct)
+        commit = (source.get("vcs_info") or {}).get("commit_id")
+        if commit is None and (match := _ARCHIVE_COMMIT.search(source.get("url") or "")):
+            commit = match[1]
+        # A commit id is hexadecimal; anything else is not passed on.
+        if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40,64}", commit):
+            found["commit"] = commit
+    except (metadata.PackageNotFoundError, OSError, ValueError, AttributeError, TypeError):
+        pass  # a damaged install must not cost the user the whole report
+    return found
 
 
 def _lease_shape(data: dict[str, Any]) -> None:
@@ -258,7 +309,9 @@ async def async_get_config_entry_diagnostics(
             },
             "xml": _coordinator_diagnostics(runtime.xml),
             "snmp": snmp,
+            "library": await hass.async_add_executor_job(_library),
             "syslog": None if runtime.syslog is None else runtime.syslog.diagnostics(),
+            "netflow": None if runtime.netflow is None else runtime.netflow.diagnostics(),
             # The last *Check the connection*; not run here, it takes up to a
             # minute and would hold up the download.
             "connection_check": None if check is None else check.as_diagnostics(),

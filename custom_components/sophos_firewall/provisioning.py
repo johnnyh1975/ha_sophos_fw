@@ -7,7 +7,8 @@ needed the SNMP agent and SNMP in one zone (#151, #233). No dialog in here:
 
 Rules that hold throughout:
 - Nothing that was there before is changed or removed, except the two
-  switches named above, and only when the plan says so.
+  switches named above and the rights in the profile of an earlier setup,
+  and only when the plan says so.
 - The names are read again right before the first write, so an object somebody
   else made meanwhile is never taken for ours (and never removed).
 - A write that times out, or whose answer gets lost, is read back, never sent
@@ -27,6 +28,7 @@ its fields are those of Sophos' Ansible collection
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import ipaddress
 import logging
@@ -35,6 +37,7 @@ import secrets
 import string
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from enum import Enum, auto
 from typing import Protocol
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as _xml_escape
@@ -43,6 +46,7 @@ from .const import (
     SYSLOG_TLS,
     SYSLOG_UDP,
     XML_TAG_CA,
+    XML_TAG_NETFLOW,
     XML_TAG_ADMIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_INTERFACE,
@@ -55,6 +59,17 @@ from .const import (
     XML_TAG_VLAN,
     XML_TAG_WIRELESS_NETWORKS,
     XML_TAG_ZONE,
+)
+from .netflow_servers import (
+    NetflowServer,
+    NetflowServers,
+    NetflowLostError,
+    body as netflow_body,
+    is_applied,
+    resembles,
+    parse as parse_netflow,
+    with_server,
+    without_server,
 )
 from .rights import READ_AREAS, WRITE_AREA, Area, WriteFunction
 from .setup_journal import Objects
@@ -111,6 +126,11 @@ LOGIN_RETRY_AFTER = 5.0
 NAME_ATTEMPTS = 3
 
 _OK_READ_CODES = frozenset({"", "526"})  # 526: record does not exist
+#: Seconds until an empty list of NetFlow servers is asked for again.
+NETFLOW_ASK_AGAIN = 5.0
+#: Seconds the list has to stay the same before ours is taken out of one that
+#: nobody has seen. An update takes 13 to 15 s (measured on SFOS 22.0.3).
+NETFLOW_STEADY_FOR = 20.0
 #: Types whose names decide what is created and removed: an answer without
 #: them is an error, not "none there". Other types may be unknown to a model.
 _MUST_ANSWER = frozenset({XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER})
@@ -182,6 +202,16 @@ def free_name(wanted: str, taken: Collection[str], separator: str) -> str:
     return name
 
 
+class Restored(Enum):
+    """What became of putting the old profile back."""
+
+    WRITTEN = auto()
+    #: Its rights were there already.
+    NOT_NEEDED = auto()
+    #: Somebody else changed them meanwhile, so nothing was written.
+    CHANGED_BY_OTHERS = auto()
+
+
 @dataclass(frozen=True, slots=True)
 class Survey:
     """What the admin login shows before anything is planned."""
@@ -198,6 +228,10 @@ class Survey:
     has_wireless: bool = False
     has_vpn: bool = False
     hostname: str | None = None
+    #: The account of an earlier setup can stay, and other rights go into its
+    #: profile; and the addresses it may log in from, if the firewall names them.
+    account_usable: bool = False
+    account_addresses: tuple[str, ...] = ()
 
     @property
     def zone_needs_snmp(self) -> bool:
@@ -268,6 +302,29 @@ def kept_server(
 
 
 @dataclass(frozen=True, slots=True)
+class NetflowPlan:
+    """A NetFlow server on the firewall that sends to Home Assistant (#125)."""
+
+    #: As the preview showed it, or the one of an earlier setup that stays.
+    server: NetflowServer
+    #: It stays: nothing is written.
+    keeps: bool = False
+    #: The list as the preview showed it.
+    seen: NetflowServers = ()
+
+
+def plan_netflow(
+    address: str, port: int, servers: NetflowServers, ours: str | None
+) -> NetflowPlan:
+    """``ours``: the label of the server of an earlier setup."""
+    for server in servers:
+        if server.label == ours and (server.address, server.port) == (address, str(port)):
+            return NetflowPlan(server, keeps=True, seen=servers)
+    name = free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
+    return NetflowPlan(NetflowServer(name, address, str(port)), seen=servers)
+
+
+@dataclass(frozen=True, slots=True)
 class Plan:
     """What to create: exactly what the user confirmed."""
 
@@ -281,6 +338,15 @@ class Plan:
     #: Zone to allow SNMP in, or None to leave the zones alone.
     snmp_zone: str | None = None
     syslog: SyslogPlan | None = None
+    netflow: NetflowPlan | None = None
+    #: The password of ``account`` if it is there already and stays: then only
+    #: the rights in its profile change.
+    password: str | None = field(default=None, repr=False)
+
+    @property
+    def keeps_account(self) -> bool:
+        """The account stays; ``account`` and ``profile`` are on the firewall."""
+        return self.password is not None
 
 
 @dataclass(slots=True)
@@ -307,6 +373,12 @@ class Outcome:
     #: Why it doesn't work: in words, and the form's error for the port.
     syslog_error: str | None = None
     syslog_port_error: str | None = None
+    #: The same for NetFlow. "Works": the firewall has the server; whether
+    #: NetFlow arrives depends on its rules, and a sensor tells.
+    netflow_works: bool = False
+    netflow_server: NetflowServer | None = None
+    netflow_error: str | None = None
+    netflow_port_error: str | None = None
 
 
 # ── Passwords ─────────────────────────────────────────────────────────────────
@@ -388,6 +460,40 @@ def _stored_rights(record: ET.Element) -> dict[tuple[str, ...], str]:
     return stored
 
 
+def _rights_by_path(functions: Collection[WriteFunction]) -> dict[tuple[str, ...], str]:
+    """``wanted_rights`` as ``_stored_rights`` reads them back."""
+    return {area.path: level for area, level in wanted_rights(functions).items()}
+
+
+def _named(records: Iterable[ET.Element], name: str) -> ET.Element | None:
+    return next((r for r in records if (r.findtext("Name") or "").strip() == name), None)
+
+
+def _account_state(
+    users: Iterable[ET.Element], profiles: Iterable[ET.Element], account: str, profile: str
+) -> tuple[bool, tuple[str, ...]]:
+    """Whether our account can stay, and from where it may log in.
+
+    Not if somebody gave it another profile, or gave ours to another account,
+    whose rights would change too. <Profile> and <AdminAccessNodeList> are
+    the fields the account is created with (createuser.j2); whether a <Get>
+    has them is not measured, so a missing one says nothing.
+    """
+    users = list(users)
+    user = _named(users, account)
+    if user is None or _named(profiles, profile) is None:
+        return False, ()
+    if (user.findtext("Profile") or profile).strip() != profile or any(
+        other is not user and (other.findtext("Profile") or "").strip() == profile
+        for other in users
+    ):
+        return False, ()
+    return True, tuple(
+        text for item in user.findall("AdminAccessNodeList/IPAddress")
+        if (text := (item.text or "").strip())
+    )
+
+
 def _policies(groups: Iterable[ET.Element]) -> dict[str, str]:
     """The group for the account, and the policies that belong to it.
 
@@ -461,6 +567,12 @@ def _tag(tag: str, text: str) -> str:
 class SophosAdminClient(SophosClient):
     """The one-time admin login: what only the setup may do."""
 
+    _netflow_expected: NetflowServers | None = None
+    #: Ours from now on. It may well have the name of the one before.
+    netflow_added: NetflowServer | None = None
+    #: Called with the NetFlow servers a change has cost the user.
+    on_netflow_lost: Callable[[list[str]], Awaitable[None]] | None = None
+
     async def get_many(
         self, *tags: str, slot_held: bool = False
     ) -> tuple[str, dict[str, list[ET.Element]]]:
@@ -495,6 +607,8 @@ class SophosAdminClient(SophosClient):
 
     async def exists(self, tag: str, name: str) -> bool:
         """Whether the firewall has an object of this type with this name."""
+        if tag == XML_TAG_NETFLOW:
+            return name in {server.label for server in await self.netflow_servers()}
         _, records = await self.get_many(tag)
         return name.casefold() in _names(records[tag])
 
@@ -554,6 +668,9 @@ class SophosAdminClient(SophosClient):
         if tag == XML_TAG_CA:
             await self._remove_authority(name)
             return
+        if tag == XML_TAG_NETFLOW:
+            await self._remove_netflow(name)
+            return
         answer = ""
         # SNMPv3 users go by Name on SFOS 22; Username is the older key.
         for key in ("Name", "Username") if tag == XML_TAG_SNMP_USER else ("Name",):
@@ -576,6 +693,127 @@ class SophosAdminClient(SophosClient):
         if await self.exists(tag, name):
             raise SophosWriteError(f"Remove {tag} failed: {answer}")
 
+    async def netflow_servers(self, *, slot_held: bool = False) -> NetflowServers:
+        """The NetFlow servers; an error unless the answer is beyond doubt."""
+        for pause in (NETFLOW_ASK_AGAIN, 0):
+            _, records = await self.get_many(XML_TAG_NETFLOW, slot_held=slot_held)
+            found = records[XML_TAG_NETFLOW]
+            if len(found) > 1:
+                raise SophosAPIError("The firewall sent more than one NetFlow configuration")
+            if found:
+                return parse_netflow(found[0])
+            # An empty list is an answer without the record (netflow_servers.py).
+            # All others would be lost if that were a mistake: ask again, a
+            # little later.
+            await asyncio.sleep(pause)
+        return ()
+
+    async def change_netflow(
+        self, change: Callable[[NetflowServers], NetflowServers],
+        before: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        """Write the list that ``change`` makes of today's; nothing if it is the
+        same. ``before`` runs right before the change is sent."""
+        what = f"Set {XML_TAG_NETFLOW}"
+
+        # One slot for all of it, as for the SNMP agent.
+        async with self._semaphore:
+            today = await self.netflow_servers(slot_held=True)
+            wanted = change(today)
+            if wanted == today:
+                return
+
+            async def applied() -> bool:
+                return is_applied(await self.netflow_servers(slot_held=True), today, wanted)
+
+            if before is not None:
+                await before()
+            self._netflow_expected = wanted
+            failed: SophosError = SophosWriteError(
+                "the firewall did not change its NetFlow servers", code="not_applied"
+            )
+            try:
+                root = await self._post(
+                    self._request(f'<Set operation="update">{netflow_body(wanted)}</Set>'),
+                    label=what, slot_held=True, write=True,
+                )
+                self._confirm(root, what, f"{XML_TAG_NETFLOW}/Status")
+            except SophosCertificateError:
+                raise  # nothing was sent
+            except SophosConnectionError as err:
+                failed = err
+            except SophosWriteError as err:  # believed only after looking, see add()
+                failed, now = err, None
+                with contextlib.suppress(SophosError):
+                    now = await self.netflow_servers(slot_held=True)
+                if now == today:
+                    raise
+            else:
+                with contextlib.suppress(SophosError):
+                    if await applied():
+                        return
+            # A list read while it is being changed may not be whole, so it is
+            # looked at for a while. Never written once more.
+            try:
+                await self._read_back_after_timeout(what, applied, failed)
+            except SophosError:
+                try:
+                    now = await self.netflow_servers(slot_held=True)
+                except SophosError as err:
+                    raise SophosAPIError(
+                        "the list of NetFlow servers could not be read after the change, please "
+                        "check it under Administration > NetFlow"
+                    ) from err
+                lost = [s.label for s in wanted if s in today and s not in now]
+                if not lost:
+                    raise
+                _LOGGER.error("NetFlow servers missing on the firewall now: %s", ", ".join(lost))
+                if self.on_netflow_lost is not None:
+                    await self.on_netflow_lost(lost)
+                raise NetflowLostError(lost, now) from failed
+
+    def expect_netflow(self, servers: NetflowServers) -> None:
+        """The list as the user saw it; nothing is removed from one that lacks
+        a server of it."""
+        self._netflow_expected = servers
+
+    async def _remove_netflow(self, label: str) -> None:
+        """Take our server out of the list, which must be whole for that.
+
+        What a <Get> answers while the list is being changed was never
+        measured, and an update takes 13 to 15 s. So where nobody has seen the
+        list before, it is read twice, further apart than that.
+        """
+        expected, seen = self._netflow_expected, None
+        if expected is None or label not in {
+            server.label for server in await self.netflow_servers()
+        }:
+            seen = await self.netflow_servers()
+            await asyncio.sleep(NETFLOW_STEADY_FOR)
+
+        def change(servers: NetflowServers) -> NetflowServers:
+            if seen is not None and set(seen) != set(servers):
+                raise SophosAPIError("the list of NetFlow servers is being changed")
+            others = without_server(servers, label)
+            if gone := [
+                server.label for server in expected or ()
+                if server.label != label and server not in others
+            ]:
+                raise SophosAPIError(
+                    f"the list on the firewall has changed, it lacks {', '.join(gone)}"
+                )
+            if others == servers and any(
+                resembles(server, label) for server in servers if server != self.netflow_added
+            ):
+                raise SophosAPIError("our NetFlow server was changed by hand")
+            return others
+
+        try:
+            await self.change_netflow(change)
+        except NetflowLostError as err:  # reported; ours may be gone all the same
+            if label in {server.label for server in err.now}:
+                raise
+
     async def shows_up(self, tag: str, name: str) -> bool:
         """Whether an object is there or appears, after a lost answer (#46)."""
         if await self.exists(tag, name):
@@ -590,6 +828,85 @@ class SophosAdminClient(SophosClient):
 
     async def _is_gone(self, tag: str, name: str) -> bool:
         return not await self.exists(tag, name)
+
+    async def set_rights(
+        self, name: str, functions: Collection[WriteFunction],
+        before: Callable[[ET.Element], Awaitable[None]],
+    ) -> bool:
+        """Give the profile ``name`` the rights for ``functions``; whether that
+        took a change. ``before`` gets the record of today right before it.
+
+        For the account that uses the profile this counts from its next
+        request on, for a right given and for one taken away (measured on
+        SFOS 22.0.3, 30.12.2026; given also on 22.0.1 MR-1, #233).
+        """
+        wanted = _rights_by_path(functions)
+        # One slot for all of it, as for the SNMP agent.
+        async with self._semaphore:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            today = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            if today is None:
+                raise SophosAPIError(f"The admin profile {name} is no longer on the firewall")
+            if _stored_rights(today) == wanted:
+                return False
+            await before(today)
+            body = _profile_body(name, functions, profile_tree(records[XML_TAG_ADMIN_PROFILE]))
+            await self._replace_profile(name, body, wanted)
+            return True
+
+    async def restore_profile(
+        self, name: str, record: ET.Element, ours: Mapping[tuple[str, ...], str] | None
+    ) -> Restored:
+        """Write ``record`` back as it was read (measured on SFOS 22.0.3,
+        30.12.2026: field for field as before).
+
+        ``ours``: the rights that were stored instead, if that is known. With
+        others in it by now somebody else changed the profile: it stays.
+        """
+        wanted = _stored_rights(record)
+        async with self._semaphore:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            now = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            if now is None or (rights := _stored_rights(now)) == wanted:
+                return Restored.NOT_NEEDED
+            if ours is not None and rights != ours:
+                _LOGGER.warning("The rights in the profile were changed meanwhile; they stay")
+                return Restored.CHANGED_BY_OTHERS
+            record = copy.deepcopy(record)
+            for status in record.findall("Status"):  # part of an answer
+                record.remove(status)
+            await self._replace_profile(name, ET.tostring(record, encoding="unicode"), wanted)
+            return Restored.WRITTEN
+
+    async def _replace_profile(
+        self, name: str, body: str, wanted: Mapping[tuple[str, ...], str]
+    ) -> None:
+        """Send the whole profile and read it back; the caller has the slot."""
+        what = f"Set {XML_TAG_ADMIN_PROFILE}"
+
+        async def stored() -> dict[tuple[str, ...], str]:
+            _, records = await self.get_many(XML_TAG_ADMIN_PROFILE, slot_held=True)
+            record = _named(records[XML_TAG_ADMIN_PROFILE], name)
+            return {} if record is None else _stored_rights(record)
+
+        async def applied() -> bool:
+            return await stored() == wanted
+
+        try:
+            root = await self._post(
+                self._request(f'<Set operation="update">{body}</Set>'),
+                label=what, slot_held=True, write=True,
+            )
+        except SophosCertificateError:
+            raise  # nothing was sent
+        except SophosConnectionError as err:
+            await self._read_back_after_timeout(what, applied, err)
+            return
+        self._confirm(root, what, f"{XML_TAG_ADMIN_PROFILE}/Status")
+        if (now := await stored()) != wanted:
+            raise ProfileNotStoredError(
+                f"The firewall stored other rights than sent: {sorted(now.items())}"
+            )
 
     async def allow_snmp_in_zone(self, zone: str, allowed: bool = True) -> None:
         """Set ApplianceAccess/OtherServices/SNMP; the rest of the zone stays."""
@@ -682,10 +999,13 @@ class SophosAdminClient(SophosClient):
         return copy.deepcopy(records[XML_TAG_SNMP_AGENT][0])
 
 
-async def survey(client: SophosAdminClient, address: str | None) -> Survey:
+async def survey(
+    client: SophosAdminClient, address: str | None, ours: tuple[str, str] | None = None
+) -> Survey:
     """Look at what is there, with the admin login. Reads only.
 
     ``address``: Home Assistant's own IPv4 address, to find its zone.
+    ``ours``: account and profile of an earlier setup.
     """
     tags = (
         XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER, XML_TAG_SNMP_AGENT,
@@ -700,7 +1020,12 @@ async def survey(client: SophosAdminClient, address: str | None) -> Survey:
         return Survey(restricted=True, hostname=await _hostname(client))
     zones = records[XML_TAG_ZONE]
     agent = next(iter(records[XML_TAG_SNMP_AGENT]), None)
+    usable, addresses = (False, ()) if ours is None else _account_state(
+        users[XML_TAG_USER], records[XML_TAG_ADMIN_PROFILE], *ours
+    )
     return Survey(
+        account_usable=usable,
+        account_addresses=addresses,
         restricted=False,
         accounts=_names(users[XML_TAG_USER]),
         profiles=_names(records[XML_TAG_ADMIN_PROFILE]),
@@ -888,8 +1213,9 @@ def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
 class Provisioner:
     """Creates what ``plan`` says, in steps a dialog can show one by one.
 
-    Call ``create_account``, ``check_account`` and, with SNMP, ``set_up_snmp``
-    in this order. If one raises, or the user gives up, call ``undo``.
+    Call ``create_account`` and ``check_account``, or ``set_rights`` if the
+    account stays, and, with SNMP, ``set_up_snmp`` in this order. If one raises,
+    or the user gives up, call ``undo``.
     A failure of ``set_up_snmp`` is no exception: the account is good without
     it, the reason is in ``outcome.snmp_error`` and the step can be repeated.
     """
@@ -904,24 +1230,39 @@ class Provisioner:
         open_syslog: Callable[
             [SyslogPlan], Awaitable[tuple[SyslogPort, dict[str, str] | None]]
         ] | None = None,
+        test_netflow: Callable[[int], Awaitable[str | None]] | None = None,
         note: Callable[[Objects], Awaitable[None]] | None = None,
+        note_rights: Callable[[bool], Awaitable[None]] | None = None,
     ) -> None:
         """``login``: a client for the new account. ``ask_snmp``: one query
         with (user, authentication password, privacy password); it raises
         when the agent doesn't answer. ``open_syslog``: listens on the port and
         returns it with the certificate it shows over TLS; it raises
-        SyslogPortError. ``note`` gets everything that may be on the firewall
-        because of us, before each change and after undoing."""
+        SyslogPortError. ``test_netflow`` returns the form's error for a port
+        that can't be opened. ``note`` gets everything that may be on the firewall
+        because of us, before each change and after undoing. ``note_rights``
+        gets True before the rights of an account that stays are changed, and
+        False once they are as before."""
         self._admin = admin
         self.plan = plan
         self._login = login
         self._ask_snmp = ask_snmp
         self._open_syslog = open_syslog
+        self._test_netflow = test_netflow
         #: Open from the syslog step on, until the entry listens itself: over
         #: TLS the firewall would come back only after 45 minutes.
         self.syslog_port: SyslogPort | None = None
-        self.outcome = Outcome(new_password(), new_snmp_password(), new_snmp_password())
+        self.outcome = Outcome(
+            plan.password or new_password(), new_snmp_password(), new_snmp_password()
+        )
         self._note = note
+        self._note_rights = note_rights
+        #: The profile as it was, once its rights may be others; and whether
+        #: the firewall confirmed the new ones.
+        self._old_profile: ET.Element | None = None
+        self._rights_stored = False
+        #: They were sent, and nobody has seen them there yet.
+        self._rights_unseen = False
         #: (type, name) that may exist on the firewall because of us.
         self.created: Objects = []
         #: Those of them nobody has seen there yet: the answer got lost.
@@ -936,6 +1277,10 @@ class Provisioner:
     def change_syslog(self, syslog: SyslogPlan | None) -> None:
         """Other settings for the next ``set_up_syslog``, or none at all."""
         self.plan = replace(self.plan, syslog=syslog)
+
+    def change_netflow(self, netflow: NetflowPlan | None) -> None:
+        """The same for the next ``set_up_netflow``."""
+        self.plan = replace(self.plan, netflow=netflow)
 
     async def create_account(self) -> None:
         """Add the profile, read it back, add the account."""
@@ -957,8 +1302,54 @@ class Provisioner:
         )
         await _check_address(self._admin, plan.account)
 
+    @property
+    def rights_changed(self) -> bool:
+        """The profile of the account that stays may have other rights."""
+        return self._old_profile is not None
+
+    async def set_rights(self) -> None:
+        """Change what the account that stays may do, then try it."""
+        async def before(today: ET.Element) -> None:
+            if self._note_rights is not None:
+                await self._note_rights(True)  # not written down: not sent either
+            self._old_profile, self._rights_unseen = today, True
+
+        try:
+            await self._admin.set_rights(self.plan.profile, self.plan.functions, before)
+        except SophosError as err:
+            # An answer, or nothing was sent. Without one, or cut off, the
+            # firewall may still carry it out.
+            if not isinstance(err, SophosConnectionError) or isinstance(err, SophosCertificateError):
+                self._rights_unseen = False
+            raise
+        self._rights_stored, self._rights_unseen = True, False
+        if self.rights_changed:  # else it is as it was, and in use
+            await self.check_account()
+
+    async def _restore_rights(self) -> None:
+        if self._old_profile is None:
+            return
+        try:
+            restored = await self._admin.restore_profile(
+                self.plan.profile, self._old_profile,
+                _rights_by_path(self.plan.functions) if self._rights_stored else None,
+            )
+        except Exception as err:  # noqa: BLE001  (a notice names it)
+            _LOGGER.warning("Could not give the account its old rights back: %s", err)
+            return
+        if restored is Restored.CHANGED_BY_OTHERS:
+            return  # the notice stays: they are not the ones chosen here
+        if restored is Restored.NOT_NEEDED and self._rights_unseen:
+            # The old rights are there, but the firewall may still carry out
+            # the write it never answered (#46): the notice stays too.
+            _LOGGER.warning("The firewall never confirmed the new rights; they may come later")
+            return
+        self._old_profile = None
+        if self._note_rights is not None:
+            await self._note_rights(False)
+
     async def check_account(self) -> None:
-        """Log in with the new account and read every type the polls need."""
+        """Log in with the account and read every type the polls need."""
         client = self._login(self.plan.account, self.outcome.password)
         for attempt in range(1, LOGIN_ATTEMPTS + 1):
             try:
@@ -1185,6 +1576,54 @@ class Provisioner:
                 _LOGGER.debug("No answer while waiting for a syslog line: %s", err)
         return True
 
+    async def set_up_netflow(self) -> None:
+        """Add the NetFlow server, next to those there are.
+
+        Like ``set_up_syslog``, but nothing is waited for: only rules that log
+        their traffic send NetFlow (netflow_receiver.py), so silence may be
+        right.
+        """
+        plan, outcome = self.plan.netflow, self.outcome
+        if plan is None or self._test_netflow is None:
+            return
+        outcome.netflow_works = False
+        outcome.netflow_server = outcome.netflow_error = outcome.netflow_port_error = None
+        self._admin.expect_netflow(plan.seen)
+        await self._remove_created((XML_TAG_NETFLOW,))
+        if (key := await self._test_netflow(int(plan.server.port))) is not None:
+            outcome.netflow_port_error = key
+            return
+        try:
+            await self._add_netflow_server(plan)
+            outcome.netflow_server, outcome.netflow_works = plan.server, True
+        except SophosError as err:
+            _LOGGER.warning("NetFlow could not be set up on the firewall: %s", err)
+            outcome.netflow_error = str(err)
+            await self._remove_created((XML_TAG_NETFLOW,))
+
+    async def _add_netflow_server(self, plan: NetflowPlan) -> None:
+        item = (XML_TAG_NETFLOW, plan.server.label)
+
+        def change(servers: NetflowServers) -> NetflowServers:
+            # Only what the user saw is written; another try shows the new list.
+            needed = (plan.server,) if plan.keeps else plan.seen
+            if gone := [server.label for server in needed if server not in servers]:
+                raise SophosAPIError(
+                    f"the list on the firewall has changed, it lacks {', '.join(gone)}"
+                )
+            return servers if plan.keeps else with_server(servers, plan.server)
+
+        async def before() -> None:
+            await self._note_new(item)
+
+        try:
+            await self._admin.change_netflow(change, before)
+            self._admin.netflow_added = plan.server
+        except SophosWriteError:  # answered, so it won't appear later
+            self._unseen.discard(item)
+            raise
+        self._unseen.discard(item)
+
     async def close_syslog_port(self) -> None:
         """Stop listening."""
         port, self.syslog_port = self.syslog_port, None
@@ -1235,6 +1674,11 @@ class Provisioner:
                 (XML_TAG_SYSLOG_SERVER, outcome.syslog_server or ""),
                 (XML_TAG_CA, outcome.syslog_ca or ""),
             }
+        if outcome.netflow_works:
+            needed.add((
+                XML_TAG_NETFLOW,
+                "" if outcome.netflow_server is None else outcome.netflow_server.label,
+            ))
         if plan.snmp_user is not None:
             needed.add((XML_TAG_SNMP_USER, plan.snmp_user))
             return [
@@ -1264,6 +1708,7 @@ class Provisioner:
         await self._remove_created()
         await self.close_syslog_port()
         await self._switch_back()
+        await self._restore_rights()
         return self.touched
 
     async def _remove_created(self, only: Collection[str] = ()) -> None:
@@ -1321,12 +1766,10 @@ async def _check_profile(
 ) -> None:
     """Raise unless the firewall stored exactly the rights that were sent."""
     _, records = await admin.get_many(XML_TAG_ADMIN_PROFILE)
-    wanted = {area.path: level for area, level in wanted_rights(functions).items()}
-    for record in records[XML_TAG_ADMIN_PROFILE]:
-        if (record.findtext("Name") or "").strip() == name:
-            if (stored := _stored_rights(record)) == wanted:
-                return
-            raise ProfileNotStoredError(
-                f"The firewall stored other rights than sent: {sorted(stored.items())}"
-            )
-    raise ProfileNotStoredError("The profile is not there after creating it")
+    record = _named(records[XML_TAG_ADMIN_PROFILE], name)
+    if record is None:
+        raise ProfileNotStoredError("The profile is not there after creating it")
+    if (stored := _stored_rights(record)) != _rights_by_path(functions):
+        raise ProfileNotStoredError(
+            f"The firewall stored other rights than sent: {sorted(stored.items())}"
+        )

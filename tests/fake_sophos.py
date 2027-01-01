@@ -165,6 +165,7 @@ MANDATORY: dict[str, tuple[str, ...]] = {
     "SyslogServers": ("Name", "ServerAddress", "Port", "Facility", "SeverityLevel", "Format"),
     "SNMPAgentConfiguration": ("Name", "Location", "ContactPerson"),
 }
+NETFLOW_FIELDS = ("ServerName", "NetflowServer", "NetflowServerPort")
 # Tags whose names must be unique across each other (field data, #52).
 _SHARED_NAMES: dict[str, tuple[str, ...]] = {
     "IPHost": ("IPHost", "MACHost"),
@@ -310,6 +311,9 @@ class FakeSophosApi:
         self.on_closed_session = 0  # requests made on a closed session
         # Sends the line of a login to every syslog server with admin events
         # ticked, the certificates of the CAs it trusts with it (#125).
+        # NetFlow servers: (name, address, port). Answers to send instead, once each.
+        self.netflow: list[tuple[str, ...]] = []
+        self.netflow_answers: list[str] = []
         self.send_syslog: Callable[[dict[str, Any], str], None] | None = None
         # The certificate the firewall presents, whether Home Assistant's
         # trust store verifies it, whether a TLS handshake works at all,
@@ -478,6 +482,11 @@ class FakeSophosApi:
                 action = elem[0]
                 self.ipsec_actions.append((action.tag, action.findtext("Name") or ""))
                 return reply(f'{login}<{tag}><{action.tag}><Status code="200">Configuration applied successfully.</Status></{action.tag}></{tag}>')
+            if tag == "NetFlowConfiguration":
+                answer = self._set_netflow(elem)
+                if tag in self.lying_sets:
+                    answer = '<Status code="500">Operation could not be performed on Entity.</Status>'
+                return reply(f'{login}<{tag} transactionid="">{answer}</{tag}>')
             if tag == "BackupRestore_Now":
                 # With an empty <ScheduleBackup/> the file arrived (FTP, SFOS
                 # 22.0.1 MR-1). Without it the answer is 200 too, but nothing
@@ -598,6 +607,8 @@ class FakeSophosApi:
             # 599: the answer to an account without the right, SFOS 22.0.3 (#151)
             text = "You do not have permission for the requested entity" if code == "599" else "failed"
             return f'<{tag} transactionid=""><Status code="{code}">{text}</Status></{tag}>'
+        if tag == "NetFlowConfiguration":
+            return self._netflow()
         records = self.records.get(tag, [])
         if not records:  # as SFOS answers: no code, only this text
             return f'<{tag} transactionid=""><Status>{self.empty_marker}</Status></{tag}>'
@@ -611,6 +622,28 @@ class FakeSophosApi:
             .replace("><", ">\n    <")
             for rec in records
         )
+
+    def _netflow(self) -> str:
+        """One <Server> with the fields of all servers, each repeated; an empty
+        list is no record at all (measured, SFOS 22.0.3, 27.12.2026)."""
+        if self.netflow_answers:
+            return self.netflow_answers.pop(0)
+        if not self.netflow:
+            return ""
+        columns = zip(*self.netflow, strict=True)
+        inner = "".join(
+            f"<{field}>{escape(value)}</{field}>"
+            for field, column in zip(NETFLOW_FIELDS, columns, strict=True) for value in column
+        )
+        return f'<NetFlowConfiguration transactionid=""><Server>{inner}</Server></NetFlowConfiguration>'
+
+    def _set_netflow(self, elem: ET.Element) -> str:
+        """An update replaces the whole list (same measurement)."""
+        self.netflow = [
+            tuple(server.findtext(field) or "" for field in NETFLOW_FIELDS)
+            for server in elem.findall("Server")
+        ]
+        return '<Status code="200">Configuration applied successfully.</Status>'
 
     def _remove(self, request: ET.Element, tag: str) -> str:
         """<Remove><Tag><Name/></Tag></Remove>, as measured in #233."""

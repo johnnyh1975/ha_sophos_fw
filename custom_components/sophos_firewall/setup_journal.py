@@ -9,7 +9,7 @@ at every start until the user ignores it.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from homeassistant.const import CONF_HOST
@@ -21,7 +21,9 @@ from homeassistant.util.ulid import ulid_now
 
 from .const import (
     CONF_ACCOUNT,
+    CONF_ACCOUNT_FUNCTIONS,
     CONF_ACCOUNT_NAME,
+    CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
@@ -30,6 +32,7 @@ from .const import (
     DOMAIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_CA,
+    XML_TAG_NETFLOW,
     XML_TAG_SNMP_AGENT,
     XML_TAG_SNMP_USER,
     XML_TAG_SYSLOG_SERVER,
@@ -41,15 +44,23 @@ from .storage import async_save_or_log
 #: Texts of the notices: from a setup that was given up, or from an account
 #: that is no longer used.
 LEFT_SETUP, LEFT_OLD = "setup_leftover", "account_leftover"
+#: Not left but missing: NetFlow servers of the user's.
+LOST_NETFLOW = "netflow_servers_lost"
+#: Neither: a profile in use whose rights may not be the ones chosen, because
+#: a change of them was cut off or could not be taken back.
+RIGHTS_UNSURE = "rights_unsure"
 
 #: (type, name) on the firewall.
 Objects = list[tuple[str, str]]
 
 #: Where the web admin console has it; the other types are named themselves.
+#: "NetFlow" is the menu entry (seen on SFOS 22.0.1 MR-1, #269); the online
+#: help calls the page "NetFlow configuration".
 _WHERE: Final = {
     XML_TAG_SNMP_AGENT: "Administration > SNMP",
     XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
     XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
+    XML_TAG_NETFLOW: "Administration > NetFlow: {name}",
     XML_TAG_CA: "Certificates > Certificate authorities: {name}",
 }
 
@@ -60,6 +71,7 @@ def account_objects(account: Mapping[str, Any]) -> Objects:
     objects = [
         (XML_TAG_SYSLOG_SERVER, account.get(CONF_ACCOUNT_SYSLOG_SERVER)),
         (XML_TAG_CA, account.get(CONF_ACCOUNT_SYSLOG_CA)),  # used by the server
+        (XML_TAG_NETFLOW, account.get(CONF_ACCOUNT_NETFLOW_SERVER)),
         (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
         (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
         (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),
@@ -98,7 +110,12 @@ def _journal(hass: HomeAssistant) -> _Journal:
 class JournalRecord:
     """The objects of one piece of work."""
 
-    def __init__(self, hass: HomeAssistant, host: str, text: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, host: str, text: str,
+        functions: Iterable[str] | None = None,
+    ) -> None:
+        """``functions``: with RIGHTS_UNSURE, what the profile is to allow."""
+        self._functions = None if functions is None else sorted(functions)
         self._journal = _journal(hass)
         self._id = f"{text}_{ulid_now()}"
         self._host, self._text = host, text
@@ -116,6 +133,7 @@ class JournalRecord:
         if objects:
             journal.records[self._id] = {
                 "host": self._host, "text": self._text, "objects": [list(o) for o in objects],
+                **({} if self._functions is None else {"functions": self._functions}),
             }
         elif journal.records.pop(self._id, None) is None:
             return
@@ -141,14 +159,16 @@ async def async_report_left(
 
 
 async def async_raise_leftovers(
-    hass: HomeAssistant, *, snmp_zone: tuple[str, str] | None = None
+    hass: HomeAssistant, *, snmp_zone: tuple[str, str] | None = None,
+    rights_set: tuple[str, str] | None = None,
 ) -> None:
     """Notices for what is left, unless the user ignored them.
 
     What an account uses is left out, also in notices that are shown already:
     they would tell the user to remove the account that works. ``snmp_zone``
     is (host, zone) of an SNMP user stored just now: an earlier try may have
-    opened that zone, and this one found it open.
+    opened that zone, and this one found it open. ``rights_set`` is (host,
+    profile) of an account whose rights are as chosen since just now.
     """
     journal = _journal(hass)
     await journal.load()
@@ -183,6 +203,19 @@ async def async_raise_leftovers(
             if (tag, name) not in used
             and tag not in needed
         ]
+        if record["text"] == RIGHTS_UNSURE:
+            # The other way round: it matters only while an account uses the
+            # profile, and not if Home Assistant stopped right after storing
+            # the entry with these very functions.
+            left = [
+                item for item in objects
+                if any(
+                    item in account_objects(account)
+                    and sorted(account[CONF_ACCOUNT_FUNCTIONS]) != record["functions"]
+                    for entry in entries if (account := entry.data.get(CONF_ACCOUNT))
+                )
+                and (rights_set is None or (host, item[1]) != (rights_set[0].lower(), rights_set[1]))
+            ]
         issue = registry.async_get_issue(DOMAIN, key)
         if not left or (issue is not None and issue.dismissed_version is not None):
             del journal.records[key]

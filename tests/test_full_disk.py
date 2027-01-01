@@ -24,6 +24,7 @@ from .fake_sophos import HOST, FakeSophosApi
 from .setup_pages import close, login, names, next_page, scope
 from .test_account_flow import ADMIN, _open, _own_account, _scope, _settle
 from .test_connection_check import _issue, _update_firmware
+from .test_netflow import PORT as NETFLOW_PORT
 from .test_setup_flow import leftovers
 from .test_setup_syslog import Sender, sender
 from .test_syslog import PORT
@@ -167,7 +168,7 @@ async def test_an_update_is_checked_once(
 
 OBJECTS = (
     "AdministrationProfile", "User", "SNMPv3User", "SNMPAgentConfiguration", "Zone",
-    "CertificateAuthority", "SyslogServers",
+    "CertificateAuthority", "SyslogServers", "NetFlowConfiguration",
 )
 
 
@@ -181,16 +182,17 @@ async def test_what_is_not_written_down_is_not_sent(
     Each object takes one save, in this order, and only those written down
     are sent, also when they are taken back.
     """
-    before = names(xml_api)
+    before, netflow = names(xml_api), list(xml_api.netflow)
     page = await login(hass)
     disk_full(saves)
     result = await next_page(hass, page, scope(
-        syslog=True, details={"syslog_transport": "tls", "syslog_port": PORT},
+        syslog=True, netflow=True,
+        details={"syslog_transport": "tls", "syslog_port": PORT, "netflow_port": NETFLOW_PORT},
     ))
     assert result["step_id"] == "refused"
     await close(hass, result)
     await _settle(hass)
     written = {tag for op, tag in xml_api.requests if tag and op != "get"}
     assert written == set(OBJECTS[:saves])
-    assert names(xml_api) == before
+    assert (names(xml_api), xml_api.netflow) == (before, netflow)
     assert not leftovers(hass)

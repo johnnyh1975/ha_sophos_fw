@@ -32,10 +32,11 @@ import asyncio
 import ipaddress
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 from yarl import URL
+from homeassistant import config_entries
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
@@ -47,7 +48,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import AbortFlow, section
+from homeassistant.data_entry_flow import AbortFlow, FlowResultType, section
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.translation import async_get_translations
@@ -65,7 +66,16 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .account_flow import ADMIN_LOGIN_STEPS
+from .account_flow import (
+    ADMIN_LOGIN_STEPS,
+    CONF_TICK,
+    NETFLOW_OFF,
+    SYSLOG_OFF,
+    TICK_NETFLOW,
+    TICK_SWITCH,
+    TICK_SYSLOG,
+    own_server,
+)
 from .connection_check import (
     ConnectionCheck,
     async_check,
@@ -115,6 +125,9 @@ from .const import (
     CONF_SNMP_V3_PRIV_KEY,
     CONF_SNMP_V3_PRIV_PROTOCOL,
     CONF_SNMP_V3_USER,
+    CONF_NETFLOW_ENABLED,
+    CONF_NETFLOW_PORT,
+    CONF_NETFLOW_SOURCE,
     CONF_SYSLOG_ENABLED,
     CONF_SYSLOG_PORT,
     CONF_SYSLOG_SOURCE,
@@ -149,6 +162,7 @@ from .const import (
     DEFAULT_SNMP_AUTH_PROTOCOL,
     DEFAULT_SNMP_COMMUNITY,
     DEFAULT_SNMP_PRIV_PROTOCOL,
+    DEFAULT_NETFLOW_PORT,
     DEFAULT_SYSLOG_PORT,
     DEFAULT_SNMP_PROTOCOL_NEW,
     DEFAULT_USERNAME,
@@ -170,7 +184,8 @@ from .mac_hosts import mac_host_name
 from .models import FirewallRule, MacHost
 from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
-from .parental import overlaps, stranded
+from .parental import children_in_the_way, overlaps, stranded
+from .port_forwards import timed_forwards
 from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
 from .setup_flow import own_ipv4
 from .setup_journal import async_raise_leftovers
@@ -180,6 +195,7 @@ from .sophos_client import (
     SophosError,
     SophosWriteError,
 )
+from .netflow_receiver import async_test_port as async_test_netflow_port
 from .syslog_receiver import async_source, async_test_port
 from .syslog_tls import ADDRESS, AUTHORITY, make_certificate, usable_for
 
@@ -903,12 +919,26 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The connection, or the account Home Assistant uses on the firewall."""
+        """The connection, or the account Home Assistant uses on the firewall.
+
+        From the options, straight to the account, with what the user wants
+        to change already chosen on its page.
+        """
         own = own_account(self._entry) is not None
-        account = ["change_account", "remove_account"] if own else ["new_account"]
-        return self.async_show_menu(
-            step_id="reconfigure", menu_options=["reconfigure_connection", *account]
-        )
+        if user_input is not None and CONF_TICK in user_input:
+            self._tick = user_input[CONF_TICK]
+            if self._tick == SYSLOG_OFF:
+                return await self.async_step_syslog_off()
+            if self._tick == NETFLOW_OFF:
+                return await self.async_step_netflow_off()
+            if self._tick in (TICK_SYSLOG, TICK_NETFLOW):
+                return await self.async_step_server_login()
+            return await (self.async_step_change_account() if own else self.async_step_new_account())
+        off = [f"{kind}_off" for kind in ("syslog", "netflow") if own_server(self._entry, kind)]
+        return self.async_show_menu(step_id="reconfigure", menu_options=[
+            "reconfigure_connection", "change_account" if own else "new_account", *off,
+            *(["remove_account"] if own else []),
+        ])
 
     async def async_step_reconfigure_connection(
         self, user_input: dict[str, Any] | None = None
@@ -993,7 +1023,8 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         )
 
     def _async_update_and_finish(
-        self, entry: ConfigEntry, *, done: str = "reconfigure_successful", **changes: Any
+        self, entry: ConfigEntry, *, done: str = "reconfigure_successful",
+        placeholders: Mapping[str, str] | None = None, **changes: Any
     ) -> ConfigFlowResult:
         """Store new connection data and reload the entry exactly once.
 
@@ -1011,12 +1042,17 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             async_clear_issue(self.hass, entry, ISSUE_CERTIFICATE_PINNED)
         reason = "reauth_successful" if self.source == SOURCE_REAUTH else done
         if entry.state is not ConfigEntryState.LOADED:
-            return self.async_update_reload_and_abort(entry, reason=reason, **changes)
-        data_changed = changes["data"] != dict(entry.data)
+            result = self.async_update_reload_and_abort(entry, reason=reason, **changes)
+            result["description_placeholders"] = placeholders
+            return result
+        # The listener reloads for new options as well.
+        changed = changes["data"] != dict(entry.data) or (
+            changes.get("options", entry.options) != entry.options
+        )
         self.hass.config_entries.async_update_entry(entry, **changes)
-        if not data_changed:
+        if not changed:
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
-        return self.async_abort(reason=reason)
+        return self.async_abort(reason=reason, description_placeholders=placeholders)
 
     @staticmethod
     @callback
@@ -1034,6 +1070,7 @@ OPTION_PAGES: dict[str, tuple[str, ...]] = {
     "data": ("poll_", "interval_"),
     "snmp": ("snmp_",),
     "syslog": ("syslog_",),
+    "netflow": ("netflow_",),
 }
 
 
@@ -1051,6 +1088,9 @@ def _option_defaults() -> dict[str, Any]:
         CONF_SYSLOG_PORT: DEFAULT_SYSLOG_PORT,
         CONF_SYSLOG_SOURCE: "",
         CONF_SYSLOG_TRANSPORT: SYSLOG_UDP,
+        CONF_NETFLOW_ENABLED: False,
+        CONF_NETFLOW_PORT: DEFAULT_NETFLOW_PORT,
+        CONF_NETFLOW_SOURCE: "",
     }
     _data_sections(True, defaults.setdefault, intervals_open=False)
     return defaults
@@ -1081,6 +1121,8 @@ class SophosOptionsFlow(OptionsFlow):
         self._checking: asyncio.Task[ConnectionCheck] | None = None
         self._found: ConnectionCheck | None = None
         self._pages: list[str] = []
+        # What to go on with in *Reconfigure*.
+        self._tick = TICK_SWITCH
 
     @property
     def _options(self) -> dict[str, Any]:
@@ -1262,15 +1304,10 @@ class SophosOptionsFlow(OptionsFlow):
         stored list the next time this page is saved.
         """
         candidates = await self._allowed_user_candidates()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            account = own_account(self.config_entry)
-            if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
-                # The switches would never appear: say where the rights are.
-                errors["base"] = "write_needs_rights"
         servers = self._forwarded_servers()
+        errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
-        if user_input is not None and not errors and (
+        if user_input is not None and (
             timed := self._open_for_a_while(
                 None if not user_input[CONF_WRITE_ACCESS]
                 else user_input.get(CONF_PROTECTED_FORWARDS, ())
@@ -1281,18 +1318,22 @@ class SophosOptionsFlow(OptionsFlow):
             # open, and nothing would say so (#287 review).
             errors["base"] = "port_forward_timer_running"
             placeholders["names"] = ", ".join(timed)
+        elif user_input is not None and not user_input[CONF_WRITE_ACCESS] and (
+            held := children_in_the_way(self.config_entry)
+        ):
+            errors["base"], placeholders["names"] = held[0], ", ".join(held[1])
         if user_input is not None and not errors:
-            chosen = user_input.get(CONF_ALLOWED_USERS, ())
-            update = {
-                CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS],
-                CONF_ALLOWED_USERS: [uid for uid in candidates if uid in chosen],
-            }
+            users = user_input.get(CONF_ALLOWED_USERS, ())
+            chosen = {CONF_ALLOWED_USERS: [uid for uid in candidates if uid in users]}
             if servers:
-                update[CONF_PROTECTED_FORWARDS] = [
-                    name for name in servers
-                    if name in user_input.get(CONF_PROTECTED_FORWARDS, ())
-                ]
-            return await self._update(update)
+                protected = user_input.get(CONF_PROTECTED_FORWARDS, ())
+                chosen[CONF_PROTECTED_FORWARDS] = [name for name in servers if name in protected]
+            account = own_account(self.config_entry)
+            if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
+                # The switches would never appear: lead to where the rights are.
+                self._keep(chosen)
+                return await self.async_step_write_needs_rights()
+            return await self._update({CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **chosen})
         # After an error the page shows what was entered, not the saved
         # values (#287 review).
         options = {**self._options, **(user_input or {})}
@@ -1330,17 +1371,25 @@ class SophosOptionsFlow(OptionsFlow):
     def _open_for_a_while(self, chosen: Iterable[str] | None) -> list[str]:
         """The servers whose switch has a timer that still has to close them,
         and is about to go: those about to be protected, or with ``None``
-        every server (Allow changes or the "Port forwards" source turned off).
-        A server closed already, e.g. on the firewall, doesn't count: its
-        timer has nothing left to do (#287 review, follow-up)."""
-        stored = set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
-        runtime = getattr(self.config_entry, "runtime_data", None)
-        switches = runtime.port_forwards if runtime is not None else {}
-        names = set(switches) if chosen is None else set(chosen) - stored
-        return sorted(
-            name for name in names
-            if (switch := switches.get(name)) is not None and switch.end_owed
+        every server (Allow changes or the "Port forwards" source turned off)."""
+        timed = timed_forwards(self.config_entry)
+        if chosen is None:
+            return timed
+        added = set(chosen) - set(self._options.get(CONF_PROTECTED_FORWARDS, ()))
+        return [name for name in timed if name in added]
+
+    async def async_step_write_needs_rights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Our own account may only read: give it rights, or leave it."""
+        return self.async_show_menu(
+            step_id="write_needs_rights", menu_options=["write_access_firewall", "back"]
         )
+
+    async def async_step_write_access_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_SWITCH)
 
     def _forwarded_servers(self) -> list[str]:
         """The servers to offer as protected (#67): those the last read of the
@@ -1788,19 +1837,24 @@ class SophosOptionsFlow(OptionsFlow):
         if user_input is not None:
             flat = _flatten(user_input)
             placeholders = _interval_out_of_range(flat)
-            timed = (
-                self._open_for_a_while(None)
-                if not flat.get(CONF_POLL_XML_NAT, options.get(CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT))
-                else []
-            )
-            if placeholders is None and not timed:
+            held: tuple[str, list[str]] | None = None
+            if not flat.get(CONF_POLL_XML_NAT, options.get(CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT)) and (
+                timed := self._open_for_a_while(None)
+            ):
+                held = "port_forward_timer_running", timed
+            elif not all(flat.get(key, options.get(key, default)) for key, default in (
+                (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES),
+                (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS),
+            )):
+                held = children_in_the_way(self.config_entry)
+            if placeholders is None and held is None:
                 # SNMP sources hidden while SNMP is off keep their stored values.
                 return await self._update(flat)
-            if placeholders is None:
+            if placeholders is None and held is not None:
                 # Without the source the switches go, with their timers (#287
                 # review), as for Allow changes.
-                errors["base"] = "port_forward_timer_running"
-                placeholders = {"names": ", ".join(timed)}
+                errors["base"] = held[0]
+                placeholders = {"names": ", ".join(held[1])}
             else:
                 errors["base"] = "interval_out_of_range"
             shown = {**options, **flat}  # keep what was typed
@@ -1820,6 +1874,119 @@ class SophosOptionsFlow(OptionsFlow):
     async def async_step_syslog(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Change syslog on the firewall too, or only here."""
+        return self._show_server_menu("syslog")
+
+    def _show_server_menu(self, kind: str) -> ConfigFlowResult:
+        entry = self.hass.config_entries.async_get_entry(self._config_entry_id)
+        off = [f"{kind}_off"] if entry is not None and own_server(entry, kind) else []
+        return self.async_show_menu(
+            step_id=kind, menu_options=[f"{kind}_firewall", *off, f"{kind}_here", "back"]
+        )
+
+    async def async_step_netflow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """As for syslog."""
+        return self._show_server_menu("netflow")
+
+    async def async_step_syslog_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_SYSLOG)
+
+    async def async_step_netflow_firewall(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(TICK_NETFLOW)
+
+    async def async_step_syslog_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(SYSLOG_OFF)
+
+    async def async_step_netflow_off(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_go_on_in_reconfigure(NETFLOW_OFF)
+
+    async def _async_go_on_in_reconfigure(self, tick: str) -> ConfigFlowResult:
+        """Go on in *Reconfigure*; ask first if that saves other changes.
+
+        Cancelling there does not take them back, so it must not come as a
+        surprise (independent usability review).
+        """
+        self._tick = tick
+        if self.hass.config_entries.async_get_entry(self._config_entry_id) is None:
+            return self.async_abort(reason="entry_removed")  # deleted while the dialog was open
+        if not hasattr(config_entries, "FlowType"):
+            return await self.async_step_use_reconfigure()
+        if self._changed():
+            return await self.async_step_save_first()
+        return await self.async_step_save_and_go_on()
+
+    async def async_step_save_first(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Name the pages that would be saved."""
+        return self.async_show_menu(
+            step_id="save_first", menu_options=["save_and_go_on", "back"],
+            description_placeholders={"pages": await self._async_changed_pages()},
+        )
+
+    async def async_step_save_and_go_on(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save, and go on in the same dialog with the pages of *Reconfigure*.
+
+        Only an administrator may change these settings on the firewall, and
+        those pages ask for one, show what will be written and take it back
+        if it fails. They belong to a config flow; Home Assistant's dialog
+        moves on to the flow a result names in ``next_flow``. Its helpers set
+        that only for config flows, its options API hands it on as it is
+        (config_entries.py, OptionsFlowManager.async_finish_flow; tried in the
+        demo, HA 2026.10). An older Home Assistant without it gets a page
+        that names the way. So does one whose pages don't start: aborting here
+        would lose what was changed on the other pages.
+        """
+        try:
+            entry_id = self.config_entry.entry_id
+        except UnknownEntry:  # deleted on the page before
+            return self.async_abort(reason="entry_removed")
+        flow = await self.hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_RECONFIGURE, "entry_id": entry_id},
+            data={CONF_TICK: self._tick},
+        )
+        if flow["type"] is FlowResultType.ABORT:
+            return await self.async_step_use_reconfigure()
+        result = await self.async_step_save()
+        cast(dict[str, Any], result)["next_flow"] = ("config_flow", flow["flow_id"])
+        return result
+
+    async def async_step_use_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Where to change it, then back to the menu, which still has the changes."""
+        if user_input is not None:
+            return await self.async_step_init()
+        if self._tick in (SYSLOG_OFF, NETFLOW_OFF):
+            step = self._tick
+        else:
+            step = "new_account" if own_account(self.config_entry) is None else "change_account"
+        # In the language of the installation, like the titles in the menu.
+        texts = await async_get_translations(
+            self.hass, self.hass.config.language, "config", {DOMAIN}
+        )
+        key = f"component.{DOMAIN}.config.step.reconfigure.menu_options.{step}"
+        return self.async_show_form(
+            step_id="use_reconfigure", data_schema=vol.Schema({}),
+            description_placeholders={"entry": texts.get(key, step)},
+        )
+
+    async def async_step_syslog_here(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Receive the firewall's syslog or not (#125).
 
         When it is switched on, the port is opened for a moment as a test;
@@ -1836,19 +2003,26 @@ class SophosOptionsFlow(OptionsFlow):
                 CONF_SYSLOG_TRANSPORT: user_input[CONF_SYSLOG_TRANSPORT],
             }
             if settings[CONF_SYSLOG_ENABLED]:
-                if settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
+                if (
+                    settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_UDP
+                    and shown.get(CONF_NETFLOW_ENABLED, False)
+                    and settings[CONF_SYSLOG_PORT] == shown[CONF_NETFLOW_PORT]
+                ):
+                    errors[CONF_SYSLOG_PORT] = "port_used_twice"
+                elif settings[CONF_SYSLOG_TRANSPORT] == SYSLOG_TLS:
                     self._syslog = settings
                     return await self.async_step_syslog_tls()
-                errors = await async_test_port(
-                    self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
-                    settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
-                )
+                else:
+                    errors = await async_test_port(
+                        self.hass, self.config_entry, settings[CONF_SYSLOG_PORT],
+                        settings[CONF_SYSLOG_SOURCE] or await async_source(self.hass, host),
+                    )
             if not errors:
                 return await self._update(settings)
             shown = settings
         port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
         return self.async_show_form(
-            step_id="syslog",
+            step_id="syslog_here",
             data_schema=vol.Schema({
                 vol.Required(
                     CONF_SYSLOG_ENABLED, default=shown.get(CONF_SYSLOG_ENABLED, False)
@@ -1865,6 +2039,53 @@ class SophosOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_SYSLOG_SOURCE,
                     description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE, "")},
+                ): TextSelector(),
+            }),
+            errors=errors,
+            description_placeholders={"host": host},
+        )
+
+    async def async_step_netflow_here(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Receive the firewall's NetFlow or not (#125)."""
+        shown: Mapping[str, Any] = self._options
+        host = str(self.config_entry.data[CONF_HOST])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            settings = {
+                CONF_NETFLOW_ENABLED: user_input[CONF_NETFLOW_ENABLED],
+                CONF_NETFLOW_PORT: int(user_input[CONF_NETFLOW_PORT]),
+                CONF_NETFLOW_SOURCE: (user_input.get(CONF_NETFLOW_SOURCE) or "").strip(),
+            }
+            if settings[CONF_NETFLOW_ENABLED]:
+                if (
+                    shown.get(CONF_SYSLOG_ENABLED, False)
+                    and shown.get(CONF_SYSLOG_TRANSPORT, SYSLOG_UDP) == SYSLOG_UDP
+                    and settings[CONF_NETFLOW_PORT] == shown[CONF_SYSLOG_PORT]
+                ):
+                    errors[CONF_NETFLOW_PORT] = "port_used_twice"
+                else:
+                    errors = await async_test_netflow_port(
+                        self.config_entry, settings[CONF_NETFLOW_PORT],
+                        settings[CONF_NETFLOW_SOURCE] or await async_source(self.hass, host),
+                    )
+            if not errors:
+                return await self._update(settings)
+            shown = settings
+        port = NumberSelectorConfig(min=1, max=65535, step=1, mode=NumberSelectorMode.BOX)
+        return self.async_show_form(
+            step_id="netflow_here",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_NETFLOW_ENABLED, default=shown.get(CONF_NETFLOW_ENABLED, False)
+                ): bool,
+                vol.Required(
+                    CONF_NETFLOW_PORT, default=shown.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)
+                ): NumberSelector(port),
+                vol.Optional(
+                    CONF_NETFLOW_SOURCE,
+                    description={"suggested_value": shown.get(CONF_NETFLOW_SOURCE, "")},
                 ): TextSelector(),
             }),
             errors=errors,
@@ -1923,14 +2144,16 @@ class SophosOptionsFlow(OptionsFlow):
         )
 
     async def _update(self, changes: Mapping[str, Any]) -> ConfigFlowResult:
-        """Keep the changes in the flow, with all other options, and return to the menu.
+        """Keep the changes in the flow and return to the menu."""
+        self._keep(changes)
+        return await self.async_step_init()
 
-        A page submitted as it was shown leaves nothing to save.
-        """
+    def _keep(self, changes: Mapping[str, Any]) -> None:
+        """The changes with all other options; a page submitted as it was
+        shown leaves nothing to save."""
         self._working = {**self._options, **changes}
         if not self._changed():
             self._working = dict(self._before)
-        return await self.async_step_init()
 
     async def async_step_snmp_v2c(
         self, user_input: dict[str, Any] | None = None

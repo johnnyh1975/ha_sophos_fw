@@ -56,6 +56,19 @@ def async_remove_port_forwards_device(
         remove_entry_device(hass, entry, device)
 
 
+def timed_forwards(entry: ConfigEntry) -> list[str]:
+    """The servers whose timer still has to close them.
+
+    Only their switch does that. A change that takes the switch away would
+    leave them open, and nothing would say so (#287 review). A server closed
+    already, e.g. on the firewall, doesn't count: its timer has nothing left
+    to do (#299).
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    switches: dict[str, SophosPortForwardSwitch] = {} if runtime is None else runtime.port_forwards
+    return sorted(name for name, switch in switches.items() if switch.end_owed)
+
+
 def forward_items(
     entry: ConfigEntry, prefix: str
 ) -> Callable[[XmlData], dict[str, ForwardedServer] | None]:

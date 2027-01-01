@@ -29,7 +29,7 @@ from custom_components.sophos_firewall.sophos_client import (
 from .conftest import CONNECTION, ENTRY_ID, make_entry, setup_entry, start_reconfigure
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, FakeSophosApi
-from .setup_pages import close, login, names, next_page, scope, through_progress, to_snmp
+from .setup_pages import close, first_page, login, names, next_page, scope, through_progress, to_snmp
 from .test_account_flow import ADMIN, _open, _own_account, _scope, _settle
 from .test_connection_check import _issue, _pages, _update_firmware
 from .test_provisioning import _provisioner, _run, admin
@@ -55,7 +55,9 @@ async def test_browser_gone_while_creating(hass: HomeAssistant, xml_api: FakeSop
     """Nobody asks for the page after the progress: tab closed, phone asleep."""
     before = names(xml_api)
     flow = hass.config_entries.flow
-    result = await flow.async_configure((await login(hass))["flow_id"], scope(way="no_snmp"))
+    result = await flow.async_configure(
+        (await login(hass))["flow_id"], first_page(scope(way="no_snmp"))
+    )
     assert result["type"] is FlowResultType.SHOW_PROGRESS
     await _settle(hass)
     assert names(xml_api) != before
@@ -103,7 +105,7 @@ async def test_login_sent_twice(hass: HomeAssistant, xml_api: FakeSophosApi) -> 
     await asyncio.gather(*(flow.async_configure(result["flow_id"], ADMIN) for _ in range(2)))
     await _settle(hass)
     result = await flow.async_configure(result["flow_id"])
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     await close(hass, result)
 
 

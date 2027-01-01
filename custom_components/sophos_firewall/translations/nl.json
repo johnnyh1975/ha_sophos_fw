@@ -89,12 +89,16 @@
           "reconfigure_connection": "Verbinding wijzigen",
           "new_account": "Home Assistant een eigen account laten aanmaken",
           "change_account": "Wijzigen wat Home Assistant mag",
+          "syslog_off": "Syslog uitschakelen, ook op de firewall",
+          "netflow_off": "NetFlow uitschakelen, ook op de firewall",
           "remove_account": "De integratie en haar account verwijderen"
         },
         "menu_option_descriptions": {
           "reconfigure_connection": "Adres, poort, certificaat of een andere login.",
-          "new_account": "Met alleen de benodigde rechten. Vraagt eenmalig om een beheerder.",
-          "change_account": "Geeft het account ook een nieuw wachtwoord. Vraagt eenmalig om een beheerder.",
+          "new_account": "Met alleen de benodigde rechten; stelt desgewenst ook syslog en NetFlow in. Vraagt eenmalig om een beheerder.",
+          "change_account": "Rechten, SNMP, syslog en NetFlow op de firewall. Vraagt eenmalig om een beheerder.",
+          "syslog_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
+          "netflow_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
           "remove_account": "Verwijdert deze firewall uit Home Assistant en het account van de firewall."
         }
       },
@@ -126,11 +130,13 @@
         "data": {
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
-          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)"
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)",
+          "netflow": "NetFlow ontvangen"
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details."
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort.",
+          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt."
         },
         "sections": {
           "details": {
@@ -143,14 +149,10 @@
               "wireless": "Wifinetwerken",
               "vpn": "VPN-verbindingen",
               "backup": "Een back-up van de firewall starten",
-              "address": "IPv4-adres van deze Home Assistant",
-              "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: poort"
+              "address": "IPv4-adres van deze Home Assistant"
             },
             "data_description": {
-              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
-              "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet."
             }
           },
           "other_ways": {
@@ -162,26 +164,78 @@
           }
         }
       },
+      "syslog_transport": {
+        "title": "Hoe syslog binnenkomt",
+        "description": "De poort volgt op de volgende pagina.",
+        "data": {
+          "syslog_transport": "Syslog: transport"
+        },
+        "data_description": {
+          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren."
+        }
+      },
+      "reception": {
+        "title": "Poorten van Home Assistant",
+        "description": "De firewall verzendt naar deze poorten van Home Assistant. Wat er op de firewall bij komt, wordt getoond voordat het wordt geschreven.",
+        "data": {
+          "syslog_port": "Syslog: poort",
+          "netflow_port": "NetFlow: poort"
+        },
+        "data_description": {
+          "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
+        }
+      },
+      "reception_only": {
+        "title": "Waar de firewall naartoe verzendt",
+        "description": "Alleen deze server wordt ingesteld; verder verandert er niets. Wat er op de firewall bij komt, wordt getoond voordat het wordt geschreven.",
+        "data": {
+          "address": "IPv4-adres van deze Home Assistant",
+          "syslog_port": "Syslog: poort",
+          "netflow_port": "NetFlow: poort"
+        },
+        "data_description": {
+          "address": "De firewall verzendt naar dit adres. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+          "syslog_port": "Gebruikelijk zijn 5140 voor UDP en 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
+        }
+      },
       "preview_syslog": {
         "title": "Deze syslogserver toevoegen?",
-        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "description": "Home Assistant voegt dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n\nJe andere syslogservers blijven zoals ze zijn. Een server die Home Assistant eerder heeft toegevoegd, wordt vervangen. Zet je het uit in de opties of verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
           "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
-          "syslog_missing": "Terug naar de keuzes"
+          "scope_rights": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes",
+          "reception_only": "Terug naar de keuzes"
         }
       },
       "preview_syslog_tls": {
         "title": "Deze syslogserver toevoegen?",
-        "description": "Naast het account voegt Home Assistant dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Wijzig je een bestaand account, dan wordt de vorige server daarvan vervangen. Verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
+        "description": "Home Assistant voegt dit toe op de firewall:\n\n- Syslogserver `{name}` onder **System services > Log settings**\n- Die verzendt naar `{address}`, poort {port}, via TLS (versleuteld)\n- Die krijgt alleen de **Admin events**; alle andere logtypen blijven uit\n- Facility `DAEMON`, ernst `Information`, indeling `Standard syslog protocol`\n- Certificeringsinstantie `HomeAssistant_syslog_…` onder **Certificates > Certificate authorities**, alleen voor deze server gemaakt\n\nJe andere syslogservers blijven zoals ze zijn. Een server die Home Assistant eerder heeft toegevoegd, wordt vervangen. Zet je het uit in de opties of verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit.",
         "menu_options": {
           "write": "Naar de firewall schrijven",
           "preview_netflow": "Verder naar NetFlow",
           "scope": "Terug naar de keuzes",
           "scope_existing": "Terug naar de keuzes",
-          "syslog_missing": "Terug naar de keuzes"
+          "scope_rights": "Terug naar de keuzes",
+          "syslog_missing": "Terug naar de keuzes",
+          "reception_only": "Terug naar de keuzes"
+        }
+      },
+      "preview_netflow": {
+        "title": "Deze NetFlow-server toevoegen?",
+        "description": "Home Assistant voegt dit toe op de firewall:\n\n- NetFlow-server `{name}` onder **Administration > NetFlow**\n- Die verzendt naar `{address}`, poort {port}, via UDP (niet versleuteld)\n\nServers die er nu zijn en blijven: {others}\n\nDe firewall bewaart ze allemaal in één lijst, dus Home Assistant schrijft de hele lijst, met de andere ongewijzigd. Vergelijk ze met de webconsole van de firewall. Een server die Home Assistant eerder heeft toegevoegd, wordt vervangen. Zet je het uit in de opties of verwijder je de integratie samen met het account, dan verwijdert Home Assistant ook dit. Wijzig de lijst met NetFlow-servers niet in de webconsole van de firewall tot dit klaar is.\n\nAlleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow; Home Assistant wijzigt geen regels. De sensor **NetFlow-ontvangst** toont of die aankomt.",
+        "menu_options": {
+          "write": "Naar de firewall schrijven",
+          "scope": "Terug naar de keuzes",
+          "scope_existing": "Terug naar de keuzes",
+          "scope_rights": "Terug naar de keuzes",
+          "netflow_missing": "Terug naar de keuzes",
+          "reception_only": "Terug naar de keuzes"
         }
       },
       "refused": {
@@ -190,6 +244,14 @@
         "menu_options": {
           "look_again": "Opnieuw proberen",
           "own_account": "Een zelf aangemaakt account gebruiken"
+        }
+      },
+      "refused_rights": {
+        "title": "De rechten konden niet worden gewijzigd",
+        "description": "De wijziging is mislukt:\n\n{error}\n\nHome Assistant heeft zijn wijzigingen ongedaan gemaakt. Konden de oude rechten niet worden teruggezet, dan meldt een bericht onder **Instellingen > Reparaties** dat.",
+        "menu_options": {
+          "look_again": "Opnieuw proberen",
+          "renew_account": "Een nieuw account met deze rechten aanmaken"
         }
       },
       "refused_login": {
@@ -314,7 +376,7 @@
       },
       "syslog_missing": {
         "title": "Geen syslog van de firewall",
-        "description": "Het account werkt, syslog niet:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
+        "description": "Syslog is niet ingesteld, al het andere werkt:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
         "data": {
           "next": "Hoe verder",
           "syslog_transport": "Transport",
@@ -325,17 +387,44 @@
           "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
         }
       },
+      "netflow_missing": {
+        "title": "Geen NetFlow-server op de firewall",
+        "description": "NetFlow is niet ingesteld, al het andere werkt:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Probeer het opnieuw of rond af zonder NetFlow. Je kunt het later toevoegen.",
+        "data": {
+          "next": "Hoe verder",
+          "netflow_port": "Poort"
+        },
+        "data_description": {
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
+        }
+      },
       "done": {
         "title": "Bevestig om af te ronden",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Bevestig om af te ronden, met hiaten",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
       },
       "admin_login": {
         "title": "Beheerderslogin",
         "description": "Home Assistant maakt op de firewall een eigen account aan, met alleen de benodigde rechten. Vul hiervoor een volledige beheerder van de firewall op {host} in. Deze login wordt alleen nu gebruikt en niet opgeslagen. Op de volgende pagina kies je wat Home Assistant mag.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "change_login": {
+        "title": "Beheerderslogin",
+        "description": "Vul een volledige beheerder in om te wijzigen wat Home Assistant op de firewall op {host} mag. Deze login wordt alleen nu gebruikt en niet opgeslagen. Op de volgende pagina kies je wat er verandert.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "server_login": {
+        "title": "Beheerderslogin",
+        "description": "Voer een volledige beheerder in om de server op de firewall op {host} in te stellen. Deze login wordt alleen nu gebruikt en niet opgeslagen. Het account dat Home Assistant gebruikt, blijft zoals het is.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
@@ -351,7 +440,23 @@
       },
       "remove_account": {
         "title": "De integratie en haar account verwijderen",
-        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel, de SNMP-gebruiker, en de syslogserver en certificeringsinstantie die de configuratie heeft toegevoegd, van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "description": "Versturen verwijdert het account `{account}`, het beheerdersprofiel, de SNMP-gebruiker, en de syslogserver, NetFlow-server en certificeringsinstantie die de configuratie heeft toegevoegd, van de firewall op {host}, en daarna deze firewall met alle entiteiten uit Home Assistant. Dit kan niet ongedaan worden gemaakt. Wijzig de lijst met NetFlow-servers niet in de webconsole van de firewall tot dit klaar is.\n\nDe SNMP-dienst en de zones blijven zoals ze zijn. Vul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "syslog_off": {
+        "title": "Syslog uitschakelen, ook op de firewall",
+        "description": "**Verzend** verwijdert de syslogserver `{server}` die Home Assistant heeft toegevoegd, met zijn certificeringsinstantie als hij die heeft, van de firewall op {host}. Daarna ontvangt Home Assistant geen syslog meer; al het andere blijft zoals het is.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "netflow_off": {
+        "title": "NetFlow uitschakelen, ook op de firewall",
+        "description": "**Verzend** verwijdert de NetFlow-server `{server}` die Home Assistant heeft toegevoegd van de firewall op {host}. Daarna ontvangt Home Assistant geen NetFlow meer; al het andere blijft zoals het is. Wijzig de lijst met NetFlow-servers tot die tijd niet in de webconsole.\n\nVul een volledige beheerder in; de login wordt niet opgeslagen.",
         "data": {
           "username": "Gebruikersnaam",
           "password": "Wachtwoord"
@@ -363,12 +468,61 @@
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
           "snmp": "Ook een SNMPv3-gebruiker aanmaken",
-          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)"
+          "snmp_again": "SNMP werkt al: nieuwe SNMPv3-gebruiker aanmaken",
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)",
+          "syslog_again": "Syslog is al ingesteld: opnieuw instellen",
+          "netflow": "NetFlow ontvangen",
+          "netflow_again": "NetFlow is al ingesteld: opnieuw instellen"
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
           "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist.",
-          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details. Zonder dit blijft syslog zoals het is."
+          "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
+          "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",
+          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is.",
+          "netflow_again": "Zonder dit vinkje blijft NetFlow ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe NetFlow-server voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd."
+        },
+        "sections": {
+          "details": {
+            "name": "Details",
+            "description": "Deze vinkjes tellen alleen als Home Assistant ook mag schakelen. Een weggelaten functie kan later met een beheerderslogin worden toegevoegd.",
+            "data": {
+              "rules": "Firewall- en NAT-regels, ouderlijk toezicht",
+              "objects": "IP-hostgroepen en MAC-lijsten",
+              "web_filter": "Webfilter en URL-groepen",
+              "wireless": "Wifinetwerken",
+              "vpn": "VPN-verbindingen",
+              "backup": "Een back-up van de firewall starten",
+              "address": "IPv4-adres van deze Home Assistant"
+            },
+            "data_description": {
+              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet."
+            }
+          }
+        },
+        "description": "Home Assistant maakt een nieuw account aan met alleen de benodigde rechten, controleert het en gebruikt het daarna in plaats van `{old_account}`:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n\nEen eerder door Home Assistant aangemaakt account wordt daarna verwijderd. Elk ander account blijft op de firewall. Als er iets mislukt, verandert er niets."
+      },
+      "scope_rights": {
+        "title": "Wat mag Home Assistant doen?",
+        "data": {
+          "mode": "Home Assistant mag",
+          "allow_zone": "SNMP toestaan in de zone {zone}",
+          "snmp": "Ook een SNMPv3-gebruiker aanmaken",
+          "snmp_again": "SNMP werkt al: nieuwe SNMPv3-gebruiker aanmaken",
+          "syslog": "Mislukte aanmeldingen van beheerders melden (syslog)",
+          "syslog_again": "Syslog is al ingesteld: opnieuw instellen",
+          "netflow": "NetFlow ontvangen",
+          "netflow_again": "NetFlow is al ingesteld: opnieuw instellen"
+        },
+        "data_description": {
+          "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
+          "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
+          "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",
+          "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is.",
+          "netflow_again": "Zonder dit vinkje blijft NetFlow ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe NetFlow-server voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd."
         },
         "sections": {
           "details": {
@@ -382,17 +536,15 @@
               "vpn": "VPN-verbindingen",
               "backup": "Een back-up van de firewall starten",
               "address": "IPv4-adres van deze Home Assistant",
-              "syslog_transport": "Syslog: transport",
-              "syslog_port": "Syslog: poort"
+              "renew": "Een nieuw account met een nieuw wachtwoord aanmaken"
             },
             "data_description": {
-              "address": "Het account kan alleen vanaf dit adres inloggen. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
-              "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld; Home Assistant maakt een certificaat en importeert de instantie daarvan op de firewall. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren.",
-              "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten."
+              "address": "Het account kan alleen vanaf dit adres inloggen. Bij een ander adres maakt Home Assistant een nieuw account aan en verwijdert daarna dit. Vul in een container of achter een andere router het adres in dat de firewall ziet.",
+              "renew": "Nieuw: account `{account}` met het beheerdersprofiel `{profile}`. Home Assistant controleert het, gebruikt het daarna en verwijdert het huidige."
             }
           }
         },
-        "description": "Home Assistant maakt een nieuw account aan met alleen de benodigde rechten, controleert het en gebruikt het daarna in plaats van `{old_account}`:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n\nEen eerder door Home Assistant aangemaakt account wordt daarna verwijderd. Elk ander account blijft op de firewall. Als er iets mislukt, verandert er niets."
+        "description": "Home Assistant houdt zijn account `{old_account}` en wijzigt de rechten in het beheerdersprofiel `{old_profile}` daarvan. De nieuwe rechten gelden meteen. Rechten die je met de hand aan dit profiel hebt toegevoegd, vervallen.\n\nAls er iets mislukt, zet Home Assistant de oude rechten terug."
       },
       "untested": {
         "title": "Deze versie is nog niet getest",
@@ -418,35 +570,53 @@
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
       "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
-      "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant."
+      "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. De poorten die nu in gebruik zijn tellen ook mee.",
+      "servers_unreadable": "De firewall antwoordt, maar de lijst met syslog- of NetFlow-servers kon niet zonder twijfel worden gelezen, dus er is niets geschreven. Probeer het opnieuw of ga verder zonder. De details staan in het logboek van Home Assistant.",
+      "netflow_server_exists": "Een NetFlow-server op de firewall verzendt al naar deze poort van Home Assistant. Kies een andere poort, of stel in zonder NetFlow en zet het daarna aan in de opties van de integratie.",
+      "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die.",
+      "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
+      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
+      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
       "reauth_successful": "Herauthenticatie geslaagd.",
       "reconfigure_successful": "Verbinding bijgewerkt.",
       "account_changed": "Klaar. Home Assistant gebruikt nu zijn nieuwe account en de instellingen zijn opgeslagen.",
+      "rights_changed": "Klaar. Wat Home Assistant mag, is op de firewall bijgewerkt. Het account blijft en de instellingen zijn opgeslagen.",
+      "rights_changed_partly": "Klaar. Wat Home Assistant mag, is op de firewall bijgewerkt. Het account blijft en de instellingen zijn opgeslagen.\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}",
       "setup_expired": "Dit venster is niet meer actief. Had het iets op de firewall aangemaakt, dan maakt Home Assistant dat ongedaan. Begin opnieuw.",
       "account_removed": "De firewall wordt uit Home Assistant verwijderd. Kon iets niet van de firewall worden verwijderd, dan noemt een melding onder Instellingen > Reparaties het.",
+      "syslog_off_done": "Syslog staat uit en de server ervoor is van de firewall verwijderd.",
+      "netflow_off_done": "NetFlow staat uit en de server ervoor is van de firewall verwijderd.",
+      "server_left": "Home Assistant ontvangt het niet meer, maar iets kon niet van de firewall worden verwijderd. Een melding onder Instellingen > Reparaties noemt het.",
+      "nothing_switched_off": "Er is niets uitgeschakeld: de instellingen zijn gewijzigd terwijl dit venster open was. Bekijk ze opnieuw.",
       "already_in_progress": "De installatie van deze firewall is al geopend in een ander venster. Rond dat eerst af of sluit het.",
-      "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt."
+      "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was. Home Assistant maakt ongedaan wat het venster op de firewall had aangemaakt.",
+      "syslog_set_up": "Syslog is ingesteld. De eerste regel van de firewall is aangekomen.",
+      "netflow_set_up": "NetFlow is ingesteld op de firewall. De sensor NetFlow-ontvangst toont of die aankomt.",
+      "server_unchanged": "Er is niets gewijzigd. Wat eerder was ingesteld, blijft zoals het is."
     },
     "create_entry": {
-      "kept_login": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.",
-      "kept_login_switching": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.",
-      "kept_login_partial": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.\n\nWat het account niet mag lezen, wordt weggelaten. Om het later toe te voegen, zet je het in het profiel van het account op de firewall op **Read-only** en schakel je daarna de gegevens in bij de opties, onder **Gegevens en intervallen**.",
-      "kept_login_partial_switching": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.\n\nWat het account niet mag lezen, wordt weggelaten. Om het later toe te voegen, zet je het in het profiel van het account op de firewall op **Read-only** en schakel je daarna de gegevens in bij de opties, onder **Gegevens en intervallen**.",
+      "kept_login": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.\n\nIn de opties vind je ook syslog (mislukte beheerderslogins) en NetFlow; met een beheerderslogin stelt Home Assistant de servers daarvoor in op de firewall.",
+      "kept_login_switching": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.\n\nIn de opties vind je ook syslog (mislukte beheerderslogins) en NetFlow; met een beheerderslogin stelt Home Assistant de servers daarvoor in op de firewall.",
+      "kept_login_partial": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet toont alleen gegevens. Om ook te laten schakelen, kies je **Wijzigingen toestaan** in de opties van de integratie; het account heeft dan op de firewall ook **Read-write** nodig.\n\nWat het account niet mag lezen, wordt weggelaten. Om het later toe te voegen, zet je het in het profiel van het account op de firewall op **Read-only** en schakel je daarna de gegevens in bij de opties, onder **Gegevens en intervallen**.\n\nIn de opties vind je ook syslog (mislukte beheerderslogins) en NetFlow; met een beheerderslogin stelt Home Assistant de servers daarvoor in op de firewall.",
+      "kept_login_partial_switching": "Home Assistant is verbonden met {name} met het account `{account}`. Op de firewall is niets aangemaakt.\n\nHet mag schakelen waar het account **Read-write** heeft.\n\nWat het account niet mag lezen, wordt weggelaten. Om het later toe te voegen, zet je het in het profiel van het account op de firewall op **Read-only** en schakel je daarna de gegevens in bij de opties, onder **Gegevens en intervallen**.\n\nIn de opties vind je ook syslog (mislukte beheerderslogins) en NetFlow; met een beheerderslogin stelt Home Assistant de servers daarvoor in op de firewall.",
       "own_account": "Verbonden met {name} via het account {account}. De beheerderslogin is niet opgeslagen.\n\nOm te kiezen welke gegevens hoe vaak worden gelezen, open je de opties van de integratie."
     },
     "progress": {
       "look": "De firewall wordt bekeken. Dit kan een minuut duren.",
       "check_login": "Controleren wat dit account mag lezen. Dit duurt 10 tot 30 seconden.",
       "create_account": "Het profiel en het account worden aangemaakt. De firewall kan voor elk een minuut nodig hebben.",
+      "set_rights": "De rechten van het account worden gewijzigd. De firewall kan een minuut nodig hebben.",
       "check_account": "Inloggen met het nieuwe account en controleren van de rechten.",
       "set_up_snmp": "SNMP wordt ingesteld; er wordt gewacht op het eerste antwoord.",
       "undo": "Er is iets mislukt. Wat is aangemaakt, wordt ongedaan gemaakt.",
-      "remove_account": "Het account wordt van de firewall verwijderd.",
+      "remove_account": "Het account wordt van de firewall verwijderd. Dat kan een of twee minuten duren.",
       "set_up_syslog": "Syslog wordt ingesteld en Home Assistant wacht op de eerste regel. Dat kan twee minuten duren.",
-      "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt."
+      "set_up_netflow": "De NetFlow-server wordt toegevoegd. Dat kan een paar minuten duren.",
+      "take_back_snmp": "De SNMP-gebruiker en de wijzigingen voor SNMP worden ongedaan gemaakt.",
+      "switch_off": "De server wordt van de firewall verwijderd. Dat kan een of twee minuten duren. Je kunt dit venster sluiten; het verwijderen gaat door."
     }
   },
   "options": {
@@ -459,6 +629,7 @@
           "data": "Gegevens en intervallen",
           "snmp": "SNMP",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -468,6 +639,7 @@
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
+          "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Vertelt wat werkt en wat er op de firewall ontbreekt. Wijzigt niets.",
           "save": "Nog geen wijzigingen: dit sluit alleen het dialoogvenster."
         }
@@ -481,6 +653,7 @@
           "data": "Gegevens en intervallen",
           "snmp": "SNMP",
           "syslog": "Syslog",
+          "netflow": "NetFlow",
           "check": "Verbinding controleren",
           "save": "Opslaan en sluiten"
         },
@@ -490,6 +663,7 @@
           "data": "Wat er van de firewall wordt gelezen, en hoe vaak.",
           "snmp": "Versie en inloggegevens, of zonder SNMP.",
           "syslog": "De syslog van de firewall ontvangen: meldt mislukte aanmeldingen van beheerders.",
+          "netflow": "De NetFlow van de firewall ontvangen: toont of die aankomt.",
           "check": "Controleert de opgeslagen instellingen, zonder de wijzigingen van hier. Wijzigt niets.",
           "save": "Past alle hier gemaakte wijzigingen toe; de integratie herlaadt één keer."
         }
@@ -550,6 +724,18 @@
           "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken, IPsec-verbindingen en port forwards, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
           "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen.",
           "protected_port_forwards": "Servers waarvan de port forwards geen schakelaar krijgen, zodat geen tik, scène of automatisering ze per ongeluk sluit. Typisch: externe toegang tot Home Assistant zelf, of een reverse proxy ervoor. Een later toegevoegde server is pas beschermd als hij hier is aangevinkt. Hun status blijft zichtbaar."
+        }
+      },
+      "write_needs_rights": {
+        "title": "Het account mag alleen lezen",
+        "description": "Het account van Home Assistant mag op de firewall alleen lezen, dus er zou niets te schakelen zijn.",
+        "menu_options": {
+          "write_access_firewall": "Het account laten schakelen",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Vraagt eenmalig om een beheerder. Daar kies je wat geschakeld mag worden. Dezelfde pagina's staan onder 'Herconfigureer' in het menu ⋮ van de integratie.",
+          "back": "Naar het optiemenu; er verandert niets."
         }
       },
       "data": {
@@ -772,7 +958,22 @@
       },
       "syslog": {
         "title": "Syslog",
-        "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nHeeft Home Assistant de syslogserver tijdens de installatie toegevoegd, wijzig die dan ook op de firewall als je hier iets wijzigt.",
+        "menu_options": {
+          "syslog_firewall": "Instellen, ook op de firewall",
+          "syslog_off": "Uitschakelen, ook op de firewall",
+          "syslog_here": "Alleen in Home Assistant",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "syslog_firewall": "Voegt de server toe, of wijzigt de server die Home Assistant heeft toegevoegd, na een voorbeeld. Vraagt eenmalig om een beheerder.",
+          "syslog_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
+          "syslog_here": "In- of uitschakelen of de poort wijzigen. De server op de firewall blijft zoals hij is.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
+      "syslog_here": {
+        "title": "Syslog",
+        "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
         "data": {
           "syslog_enabled": "Syslog ontvangen",
           "syslog_transport": "Transport",
@@ -799,7 +1000,55 @@
       "syslog_ca": {
         "title": "Syslog: op de firewall",
         "description": "1. Sla deze tekst op als bestand, bijvoorbeeld `homeassistant-syslog.pem`. Het is een certificeringsinstantie die alleen hiervoor is gemaakt; er staat geen geheim in.\n\n```\n{certificate}\n```\n\n2. Importeer het op de firewall onder **Certificates > Certificate authorities > Add**.\n3. Ga hier verder en kies **Opslaan en sluiten**. De firewall maakt verbinding wanneer de syslogserver wordt opgeslagen, dus Home Assistant moet eerst luisteren.\n4. Voeg daarna de syslogserver toe onder **System services > Log settings**: IP-adres **{address}**, poort **{port}**, **Secure log transmission** aan, indeling **Standard syslog protocol**. Vink daarvoor **Admin events** aan."
+      },
+      "netflow": {
+        "title": "NetFlow",
+        "menu_options": {
+          "netflow_firewall": "Instellen, ook op de firewall",
+          "netflow_off": "Uitschakelen, ook op de firewall",
+          "netflow_here": "Alleen in Home Assistant",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "netflow_firewall": "Voegt de server toe, of wijzigt de server die Home Assistant heeft toegevoegd, na een voorbeeld. Vraagt eenmalig om een beheerder.",
+          "netflow_off": "Verwijdert de server die Home Assistant heeft toegevoegd en stopt de ontvangst. Vraagt eenmalig om een beheerder.",
+          "netflow_here": "In- of uitschakelen of de poort wijzigen. De server op de firewall blijft zoals hij is.",
+          "back": "Naar het optiemenu; er verandert niets."
+        }
+      },
+      "netflow_here": {
+        "title": "NetFlow",
+        "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
+        "data": {
+          "netflow_enabled": "NetFlow ontvangen",
+          "netflow_port": "Poort",
+          "netflow_source": "Afzenderadres van de firewall"
+        },
+        "data_description": {
+          "netflow_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort.",
+          "netflow_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+        }
+      },
+      "use_reconfigure": {
+        "title": "Verder onder Herconfigureer",
+        "description": "Deze pagina's kunnen niet vanaf hier worden geopend. **Verzend** gaat terug naar het menu; kies daar **Opslaan en sluiten**. Open daarna het menu ⋮ naast het tandwiel van deze firewall, kies **Herconfigureer** en daar **{entry}**."
+      },
+      "save_first": {
+        "title": "Eerst je wijzigingen opslaan?",
+        "description": "Om door te gaan moeten je wijzigingen bij **{pages}** worden opgeslagen. Ze blijven opgeslagen, ook als je op de volgende pagina's annuleert.",
+        "menu_options": {
+          "save_and_go_on": "Opslaan en doorgaan",
+          "back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "save_and_go_on": "Slaat op en opent dan de volgende pagina's.",
+          "back": "Naar het optiemenu; er wordt nog niets opgeslagen."
+        }
       }
+    },
+    "abort": {
+      "entry_removed": "Deze firewall is uit Home Assistant verwijderd terwijl het venster open was."
     },
     "error": {
       "snmp_cannot_connect": "De SNMP-agent reageert niet. Controleer of SNMP op de firewall is ingeschakeld, de community-string en of Home Assistant een toegestane manager is.",
@@ -819,7 +1068,6 @@
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
       "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
-      "write_needs_rights": "Het account dat Home Assistant heeft aangemaakt mag alleen lezen. Open om dat te wijzigen het menu van de integratie, kies ‘Herconfigureer’ en daarna ‘Wijzigen wat Home Assistant mag’.",
       "invalid_auth": "De firewall heeft de gebruikersnaam of het wachtwoord geweigerd.",
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
@@ -831,6 +1079,7 @@
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
       "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
       "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
+      "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
       "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
     },
     "progress": {
@@ -865,6 +1114,9 @@
       },
       "syslog_reception": {
         "name": "Syslog-ontvangst"
+      },
+      "netflow_reception": {
+        "name": "NetFlow-ontvangst"
       }
     },
     "button": {
@@ -1064,6 +1316,9 @@
       },
       "parental_blocked": {
         "name": "Internet geblokkeerd"
+      },
+      "last_failed_admin_login": {
+        "name": "Laatste mislukte beheerdersaanmelding van"
       },
       "port_forward_closes_at": {
         "name": "{name} sluit om"
@@ -1333,8 +1588,16 @@
       "description": "De login die voor de Sophos Firewall op {host} is opgeslagen, heeft daar veel meer rechten dan Home Assistant nodig heeft, meestal die van een volledige beheerder.\n\nHet kan een eigen account aanmaken met alleen de benodigde rechten: open het menu van de integratie, kies **Herconfigureer** en daarna **Home Assistant een eigen account laten aanmaken**. Dit duurt een paar minuten; entiteiten en hun geschiedenis blijven behouden.\n\nWil je dit account houden, negeer dan deze melding."
     },
     "account_leftover": {
-      "title": "Op de Sophos Firewall staat nog een account dat Home Assistant niet meer gebruikt",
-      "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Verwijder het account vóór het profiel. Negeer daarna deze melding."
+      "title": "Op de Sophos Firewall staat nog iets dat Home Assistant niet meer gebruikt",
+      "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Staat er een account in de lijst, verwijder dat dan vóór het profiel. Negeer daarna deze melding."
+    },
+    "netflow_servers_lost": {
+      "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",
+      "description": "Nadat Home Assistant de lijst met NetFlow-servers op de Sophos Firewall op {host} had gewijzigd, ontbraken deze:\n\n{objects}\n\nControleer de lijst in de webconsole van de firewall en voeg ze zo nodig opnieuw toe: eerst de naam, tussen haakjes het IP-adres en de poort. Negeer daarna dit bericht."
+    },
+    "rights_unsure": {
+      "title": "De rechten van het account van Home Assistant zijn misschien niet de gekozen rechten",
+      "description": "Een wijziging van de rechten op de Sophos Firewall op {host} is onderbroken of kon niet ongedaan worden gemaakt. Dit beheerdersprofiel staat nu misschien meer of minder toe dan gekozen:\n\n{objects}\n\nOpen het menu van de integratie, kies **Herconfigureer**, dan **Wijzigen wat Home Assistant mag**, en kies de rechten opnieuw. Daarna verdwijnt dit bericht."
     },
     "after_update": {
       "title": "{title}: sinds de update werkt er iets niet meer",
@@ -1355,6 +1618,18 @@
     "syslog_no_address": {
       "title": "Geen syslog ontvangen van {title}",
       "description": "De firewall is ingesteld met een hostnaam. Om de syslog te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **Syslog**."
+    },
+    "netflow_silent": {
+      "title": "Geen NetFlow van {title}",
+      "description": "De firewall heeft al meer dan {minutes} minuten geen NetFlow naar poort {port} gestuurd.\n\nControleer op de firewall de server onder **Administration > NetFlow**: die heeft het IP-adres van Home Assistant en poort {port} nodig. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow. Draait Home Assistant in een container, dan moet UDP-poort {port} gepubliceerd zijn. Verzendt de firewall vanaf een ander adres dan ingesteld, vul dat dan in bij de opties van de integratie onder **NetFlow**. Wil je geen NetFlow meer, zet het dan uit in de opties van de integratie."
+    },
+    "netflow_port_unavailable": {
+      "title": "Geen NetFlow ontvangen van {title}",
+      "description": "Home Assistant kon poort {port} niet openen. Meestal gebruikt een ander programma die. Kies een andere poort in de opties van de integratie onder **NetFlow** en vul dezelfde poort in op de firewall."
+    },
+    "netflow_no_address": {
+      "title": "Geen NetFlow ontvangen van {title}",
+      "description": "De firewall is ingesteld met een hostnaam. Om de NetFlow te accepteren heeft Home Assistant het IP-adres nodig waarvandaan de firewall verzendt. Vul het in bij de opties van de integratie onder **NetFlow**."
     }
   },
   "services": {
@@ -1589,14 +1864,20 @@
     },
     "syslog_transport": {
       "options": {
-        "udp": "UDP",
-        "tls": "TLS (versleuteld)"
+        "udp": "UDP (meestal poort 5140)",
+        "tls": "TLS, versleuteld (meestal poort 6514)"
       }
     },
     "setup_next_syslog": {
       "options": {
         "retry": "Syslog opnieuw proberen",
         "finish": "Afronden zonder syslog"
+      }
+    },
+    "setup_next_netflow": {
+      "options": {
+        "retry": "NetFlow opnieuw proberen",
+        "finish": "Afronden zonder NetFlow"
       }
     }
   },

@@ -21,6 +21,7 @@ from .fake_sophos import FakeSophosApi
 
 HERE = "192.0.2.10"
 MADE = ("User", "AdministrationProfile", "SNMPv3User")
+RECEPTION_FIELDS = ("syslog_transport", "syslog_port", "netflow_port")
 ALL = {function.value: True for function in WriteFunction}
 STRINGS = json.loads(
     (Path(__file__).parent.parent / "custom_components/sophos_firewall/strings.json").read_text()
@@ -38,10 +39,11 @@ def default(key: Any) -> Any:
 
 def scope(**changes: Any) -> dict[str, Any]:
     """What the form sends, with the zone's tick set."""
-    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140}
+    details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
+               "netflow_port": 2055}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "syslog": False, "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "netflow": False, "allow_zone": True, "details": details,
             "other_ways": {"way": way}, **changes}
 
 
@@ -73,15 +75,60 @@ def check_texts(result: Any, flow: str = "config") -> None:
             assert texts["data"][str(key)]
 
 
+def split_reception(data: dict[str, Any] | None) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """What the first page gets, and what the page about the reception gets."""
+    if data is None or "details" not in data:
+        return data, {}
+    details = data["details"]
+    return (
+        {**data, "details": {k: v for k, v in details.items() if k not in RECEPTION_FIELDS}},
+        {k: v for k, v in details.items() if k in RECEPTION_FIELDS},
+    )
+
+
+def first_page(data: dict[str, Any]) -> dict[str, Any]:
+    """The same without transport and ports."""
+    sent = split_reception(data)[0]
+    assert sent is not None
+    return sent
+
+
+def as_asked(result: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """What works already has a tick of another name on the page."""
+    asked = {str(key) for key in result["data_schema"].schema}
+    sent = {f"{k}_again" if f"{k}_again" in asked else k: v for k, v in data.items()}
+    if result["step_id"] == "scope_rights":
+        # A new account unless a test says otherwise: that is the longer way.
+        # test_account_rights.py has the other one.
+        sent["details"] = {"renew": True, **sent["details"]}
+    return sent
+
+
 async def next_page(
     hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
 ) -> Any:
-    """Submit, confirm a preview, then wait through the pages with progress."""
+    """Submit, confirm a preview, then wait through the pages with progress.
+
+    Transport and ports, given with the "details", go to the pages after."""
+    data, reception = split_reception(data)
+    if data is not None and result.get("step_id") in ("scope_existing", "scope_rights"):
+        data = as_asked(result, data)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
-    if confirm and result.get("step_id", "").startswith("preview_"):
+    if reception and result.get("step_id") == "syslog_transport":
         check_texts(result)
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"next_step_id": "write"}
+            result["flow_id"], {"syslog_transport": reception["syslog_transport"]}
+        )
+    if reception and result.get("step_id") == "reception":
+        check_texts(result)
+        asked = {str(key) for key in result["data_schema"].schema}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {k: v for k, v in reception.items() if k in asked}
+        )
+    while confirm and result.get("step_id", "").startswith("preview_"):
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": result["menu_options"][0]}
         )
     return await through_progress(hass, result)
 

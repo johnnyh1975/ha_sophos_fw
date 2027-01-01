@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant import config_entries
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState, OperationNotAllowed
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
@@ -43,6 +44,7 @@ from .setup_pages import (
     names,
     next_page,
 )
+from .test_port_forward_switch import SERVER_B
 
 pytestmark = pytest.mark.usefixtures("full_admin", "no_waiting")
 
@@ -74,10 +76,10 @@ async def _settle(hass: HomeAssistant) -> None:
 
 async def _own_account(
     hass: HomeAssistant, api: FakeSophosApi, *, functions: tuple[str, ...] = (),
-    **options: Any,
+    areas: dict[str, str] | None = None, **options: Any,
 ) -> MockConfigEntry:
     """An entry the setup made, with its objects on the firewall."""
-    api.records["AdministrationProfile"].append({"Name": "Home Assistant"})
+    api.records["AdministrationProfile"].append({"Name": "Home Assistant", **(areas or {})})
     api.records["User"].append({
         "Name": "homeassistant", "Username": "homeassistant", "Password": "old-pass1",
         "Profile": "Home Assistant",
@@ -122,7 +124,7 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
     other = await entry.start_reconfigure_flow(hass)
     assert other["menu_options"] == ["reconfigure_connection", "change_account", "remove_account"]
     assert set(texts["menu_options"]) == set(texts["menu_option_descriptions"]) == {
-        *result["menu_options"], *other["menu_options"],
+        *result["menu_options"], *other["menu_options"], "syslog_off", "netflow_off",
     }
     await close(hass, other)
 
@@ -188,7 +190,7 @@ async def test_snmp_is_added_or_kept(
     assert entry.options["snmp_v3_user"] == "homeassistant"
     # Next time SNMP works already: it is not preselected, and stays.
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
-    snmp = next(key for key in result["data_schema"].schema if key == "snmp")
+    snmp = next(key for key in result["data_schema"].schema if key == "snmp_again")
     assert snmp.default() is False
     page = _scope()
     del page["allow_zone"]  # the zone allows SNMP by now
@@ -333,7 +335,7 @@ async def test_login_that_breaks_during_the_look(
     result = await next_page(hass, result, _scope())
     breaks(xml_api)
     result = await next_page(hass, result, {"next_step_id": "look_again"})
-    assert result["step_id"] == "admin_login"
+    assert result["step_id"] == "change_login"
     assert result["errors"] == {"base": error}
     await close(hass, result)
 
@@ -446,10 +448,56 @@ async def test_allow_changes_needs_the_rights(hass: HomeAssistant, xml_api: Fake
     result = await flow.async_init(entry.entry_id)
     result = await flow.async_configure(result["flow_id"], {"next_step_id": "write_access"})
     result = await flow.async_configure(result["flow_id"], {"write_access": True})
-    assert result["errors"] == {"base": "write_needs_rights"}
-    assert "write_needs_rights" in STRINGS["options"]["error"]
-    result = await flow.async_configure(result["flow_id"], {"write_access": False})
-    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "write_needs_rights"
+    assert result["menu_options"] == ["write_access_firewall", "back"]
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "back"})
+    assert result["step_id"] == "init"  # nothing was changed
+
+
+async def test_the_other_fields_of_the_page_are_kept(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Protected port forwards chosen on the page that leads to the rights."""
+    entry = await _own_account(hass, xml_api)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "protected_port_forwards": ["npm", "old"]}
+    )
+    await _settle(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    for page in (
+        {"next_step_id": "write_access"},
+        {"write_access": True, "protected_port_forwards": ["npm"]},
+        {"next_step_id": "back"}, {"next_step_id": "save"},
+    ):
+        result = await flow.async_configure(result["flow_id"], page)
+    await _settle(hass)
+    assert not entry.options["write_access"]
+    assert entry.options["protected_port_forwards"] == ["npm"]
+
+
+async def test_allow_changes_goes_on_where_the_rights_are(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Up to the switches, in one dialog."""
+    monkeypatch.setattr(config_entries, "FlowType", object(), raising=False)
+    entry = await _own_account(hass, xml_api)
+    options, flow = hass.config_entries.options, hass.config_entries.flow
+    result = await options.async_init(entry.entry_id)
+    for page in ({"next_step_id": "write_access"}, {"write_access": True},
+                 {"next_step_id": "write_access_firewall"}):
+        result = await options.async_configure(result["flow_id"], page)
+    assert not entry.options["write_access"]
+    result = await flow.async_configure(result["next_flow"][1])
+    assert result["step_id"] == "change_login"
+    result = await next_page(hass, result, ADMIN)
+    chosen = result["data_schema"].schema
+    assert next(k for k in chosen if k == "mode").default() == "switch"
+    result = await next_page(hass, result, _scope(mode="switch"))
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.options["write_access"]
+    assert entry.data["account"]["functions"]
 
 
 async def test_unreadable_rights_raise_no_notice(
@@ -482,14 +530,14 @@ async def test_the_certificate_comes_before_the_administrators_password(
     assert result["step_id"] == "certificate"
     assert len(xml_api.requests) == sent
     result = await next_page(hass, result, {})
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     assert ir.async_get(hass).async_get_issue(
         DOMAIN, issue_id(ISSUE_CERTIFICATE_PINNED, entry)
     ) is None
     await close(hass, result)
     # From now on it is confirmed.
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
-    assert result["step_id"] == "scope_existing"
+    assert result["step_id"] == "scope_rights"
     await close(hass, result)
 
 
@@ -699,3 +747,45 @@ async def test_a_stop_while_the_old_account_goes(
     xml_api.delay = 0
     await _settle(hass)
     assert hass_storage[f"{DOMAIN}.setup"]["data"] == {}
+
+
+# ── Port forwards that are open for a while ──────────────────────────────────
+
+
+@pytest.mark.parametrize("scope", [
+    {"mode": "view"}, {"mode": "switch", "details": {"rules": False}},
+])
+async def test_the_rules_right_stays_while_a_forward_is_open_for_a_while(
+    hass: HomeAssistant, xml_api: FakeSophosApi, scope: dict[str, Any]
+) -> None:
+    """Without the right the switch goes, and with it the timer that closes
+    the server: it would stay open to the internet (#287)."""
+    entry = await _own_account(
+        hass, xml_api, functions=("rules",), areas={"Firewall": "Read-Write"},
+        write_access=True, poll_xml_nat_rules=True,
+    )
+    select = er.async_get(hass).async_get_entity_id(
+        "select", DOMAIN, f"{entry.entry_id}_natmode_{SERVER_B}"
+    )
+    assert select is not None
+
+    async def choose(option: str) -> None:
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": select, "option": option}, blocking=True
+        )
+        await _settle(hass)
+
+    await choose("open_1h")
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope(**scope))
+    assert (result["step_id"], result["errors"]) == (
+        "scope_rights", {"base": "port_forward_timer_running"}
+    )
+    assert result["description_placeholders"]["names"] == SERVER_B
+    assert "{names}" in STRINGS["config"]["error"]["port_forward_timer_running"]
+    assert "homeassistant-2" not in str(xml_api.records["User"])  # nothing was created
+    # Once it is closed, the right may go.
+    await choose("closed")
+    result = await next_page(hass, result, _scope(**scope))
+    assert result["step_id"] == "done"
+    await close(hass, result)
