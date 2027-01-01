@@ -226,7 +226,8 @@ on its data under [Data and intervals](#data-and-intervals).
 What the account may change can't be checked without changing something. If the
 right is missing, the first attempt fails and the message names the area.
 
-⚗️ These pages have only run against the simulated firewall.
+Tested on SFOS 22.0.1 MR-1 with a closed area that was opened meanwhile. ⚗️ Going
+on without an area has only run against the simulated firewall.
 
 ### Step 3: SNMP
 
