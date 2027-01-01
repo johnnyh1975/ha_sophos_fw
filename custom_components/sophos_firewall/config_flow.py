@@ -31,7 +31,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from typing import Any, cast
 
 import voluptuous as vol
@@ -309,13 +309,42 @@ def _with_snmp_settings(options: Mapping[str, Any], settings: Mapping[str, Any])
     return {**kept, **settings}
 
 
-def _data_sections(
-    snmp_enabled: bool, get: Getter = _defaults, *, intervals_open: bool = False
-) -> dict[str, Any]:
-    """The data sources by topic, then the four intervals in a collapsed section.
+def _fold(fields: Mapping[vol.Marker, Any], *, opened: bool) -> section:
+    """Fields behind a heading, so a page shows the main settings first (#291).
 
-    ``intervals_open`` opens that section: after an interval was refused,
-    the field to correct must not hide in a collapsed section below the
+    ``opened``: something in it is set. A collapsed section doesn't show
+    that, and nobody should miss a setting that is active (agreed in #291).
+
+    Where an empty answer clears a list, put it under ``vol.Required``: the
+    frontend sends collapsed sections too, and an answer without the section
+    must be refused, not read as "nobody ticked".
+    An error for a field in it has to be one of the page ("base"): the
+    frontend shows none inside a section (checked in the demo, HA 2026.10).
+    """
+    return section(vol.Schema(dict(fields)), {"collapsed": not opened})
+
+
+def _sender(key: str, value: str) -> dict[vol.Marker, Any]:
+    """The firewall's sender address, for syslog and NetFlow: rarely needed."""
+    return {vol.Required("sender"): _fold({
+        vol.Optional(key, description={"suggested_value": value}): TextSelector(),
+    }, opened=bool(value))}
+
+
+def _on_page(errors: Mapping[str, str], folded: str) -> dict[str, str]:
+    """Form errors, the one for the field ``folded`` in a section as one of the page."""
+    return {"base" if field == folded else field: error for field, error in errors.items()}
+
+
+def _data_sections(
+    snmp_enabled: bool, get: Getter = _defaults, *, opened: Collection[str] = ()
+) -> dict[str, Any]:
+    """The data sources by topic, then the four intervals, each in a section.
+
+    Most sources are on by default, so here a section starts open when
+    something in it differs from the default: that is what nobody should miss
+    (#291). ``opened`` names options whose section has to be open besides:
+    what the page refused must not hide in a collapsed section below the
     error (#105 review; checked in the demo, HA 2026.10).
 
     Which interval a source follows is fixed in the coordinator (its tier);
@@ -323,11 +352,11 @@ def _data_sections(
     shown when SNMP is on; a topic left without a source is left out.
     """
 
-    def toggles(*items: tuple[str, bool, bool]) -> dict[vol.Marker, Any]:
+    def toggles(*keys: str) -> dict[vol.Marker, Any]:
         return {
-            vol.Required(key, default=get(key, default)): bool
-            for key, default, needs_snmp in items
-            if snmp_enabled or not needs_snmp
+            vol.Required(key, default=get(key, _DATA_DEFAULTS[key])): bool
+            for key in keys
+            if snmp_enabled or not key.startswith("poll_snmp_")
         }
 
     def interval(key: str) -> dict[vol.Marker, Any]:
@@ -338,7 +367,7 @@ def _data_sections(
         # answers in the user's language; each field's description names
         # its range (review of #96). Stored as int, as before.
         return {
-            vol.Required(key, default=get(key, _INTERVAL_RANGES[key][0])): vol.All(
+            vol.Required(key, default=get(key, _DATA_DEFAULTS[key])): vol.All(
                 NumberSelector(NumberSelectorConfig(
                     step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="s",
                 )),
@@ -348,41 +377,42 @@ def _data_sections(
 
     topics = {
         "network": toggles(
-            (CONF_POLL_XML_INTERFACES, DEFAULT_POLL_XML_INTERFACES, False),
-            (CONF_POLL_SNMP_TRAFFIC, DEFAULT_POLL_SNMP_TRAFFIC, True),
-            (CONF_POLL_XML_DHCP, DEFAULT_POLL_XML_DHCP, False),
-            (CONF_POLL_SNMP_POE, DEFAULT_POLL_SNMP_POE, True),
+            CONF_POLL_XML_INTERFACES,
+            CONF_POLL_SNMP_TRAFFIC,
+            CONF_POLL_XML_DHCP,
+            CONF_POLL_SNMP_POE,
         ),
         "rules": toggles(
-            (CONF_POLL_XML_FW_RULES, DEFAULT_POLL_XML_FW_RULES, False),
-            (CONF_POLL_XML_WEBFILTER, DEFAULT_POLL_XML_WEBFILTER, False),
-            (CONF_POLL_XML_MAC_HOSTS, DEFAULT_POLL_XML_MAC_HOSTS, False),
-            (CONF_POLL_XML_NAT, DEFAULT_POLL_XML_NAT, False),
+            CONF_POLL_XML_FW_RULES,
+            CONF_POLL_XML_WEBFILTER,
+            CONF_POLL_XML_MAC_HOSTS,
+            CONF_POLL_XML_NAT,
         ),
         "vpn_wireless": toggles(
-            (CONF_POLL_SNMP_TUNNELS, DEFAULT_POLL_SNMP_TUNNELS, True),
-            (CONF_POLL_XML_WIRELESS, DEFAULT_POLL_XML_WIRELESS, False),
-            (CONF_POLL_SNMP_WIFI, DEFAULT_POLL_SNMP_WIFI, True),
+            CONF_POLL_SNMP_TUNNELS,
+            CONF_POLL_XML_WIRELESS,
+            CONF_POLL_SNMP_WIFI,
         ),
         "system": toggles(
-            (CONF_POLL_SNMP_STATS, DEFAULT_POLL_SNMP_STATS, True),
-            (CONF_POLL_SNMP_SERVICES, DEFAULT_POLL_SNMP_SERVICES, True),
-            (CONF_POLL_SNMP_HEALTH, DEFAULT_POLL_SNMP_HEALTH, True),
-            (CONF_POLL_SNMP_HA, DEFAULT_POLL_SNMP_HA, True),
-            (CONF_POLL_SNMP_LICENSES, DEFAULT_POLL_SNMP_LICENSES, True),
-            (CONF_POLL_XML_BACKUP, DEFAULT_POLL_XML_BACKUP, False),
+            CONF_POLL_SNMP_STATS,
+            CONF_POLL_SNMP_SERVICES,
+            CONF_POLL_SNMP_HEALTH,
+            CONF_POLL_SNMP_HA,
+            CONF_POLL_SNMP_LICENSES,
+            CONF_POLL_XML_BACKUP,
         ),
     }
-    sections: dict[str, Any] = {
-        name: section(vol.Schema(fields), {"collapsed": False})
+    topics["intervals"] = {
+        key: value for k in _INTERVAL_RANGES for key, value in interval(k).items()
+    }
+    return {
+        name: _fold(fields, opened=any(
+            key in opened or get(key, _DATA_DEFAULTS[key]) != _DATA_DEFAULTS[key]
+            for key in map(str, fields)
+        ))
         for name, fields in topics.items()
         if fields
     }
-    sections["intervals"] = section(
-        vol.Schema({key: value for k in _INTERVAL_RANGES for key, value in interval(k).items()}),
-        {"collapsed": not intervals_open},
-    )
-    return sections
 
 
 #: interval: default, lowest, highest (seconds)
@@ -391,6 +421,29 @@ _INTERVAL_RANGES: dict[str, tuple[int, int, int]] = {
     CONF_INTERVAL_FAST:      (DEFAULT_INTERVAL_FAST, 60, 600),
     CONF_INTERVAL_OPERATIVE: (DEFAULT_INTERVAL_OPERATIVE, 60, 3600),
     CONF_INTERVAL_STATIC:    (DEFAULT_INTERVAL_STATIC, 300, 86400),
+}
+
+
+#: Every option of the page "Data and intervals" with its default.
+_DATA_DEFAULTS: dict[str, Any] = {
+    CONF_POLL_XML_INTERFACES: DEFAULT_POLL_XML_INTERFACES,
+    CONF_POLL_SNMP_TRAFFIC:   DEFAULT_POLL_SNMP_TRAFFIC,
+    CONF_POLL_XML_DHCP:       DEFAULT_POLL_XML_DHCP,
+    CONF_POLL_SNMP_POE:       DEFAULT_POLL_SNMP_POE,
+    CONF_POLL_XML_FW_RULES:   DEFAULT_POLL_XML_FW_RULES,
+    CONF_POLL_XML_WEBFILTER:  DEFAULT_POLL_XML_WEBFILTER,
+    CONF_POLL_XML_MAC_HOSTS:  DEFAULT_POLL_XML_MAC_HOSTS,
+    CONF_POLL_XML_NAT:        DEFAULT_POLL_XML_NAT,
+    CONF_POLL_SNMP_TUNNELS:   DEFAULT_POLL_SNMP_TUNNELS,
+    CONF_POLL_XML_WIRELESS:   DEFAULT_POLL_XML_WIRELESS,
+    CONF_POLL_SNMP_WIFI:      DEFAULT_POLL_SNMP_WIFI,
+    CONF_POLL_SNMP_STATS:     DEFAULT_POLL_SNMP_STATS,
+    CONF_POLL_SNMP_SERVICES:  DEFAULT_POLL_SNMP_SERVICES,
+    CONF_POLL_SNMP_HEALTH:    DEFAULT_POLL_SNMP_HEALTH,
+    CONF_POLL_SNMP_HA:        DEFAULT_POLL_SNMP_HA,
+    CONF_POLL_SNMP_LICENSES:  DEFAULT_POLL_SNMP_LICENSES,
+    CONF_POLL_XML_BACKUP:     DEFAULT_POLL_XML_BACKUP,
+    **{key: default for key, (default, _low, _high) in _INTERVAL_RANGES.items()},
 }
 
 
@@ -1076,7 +1129,7 @@ OPTION_PAGES: dict[str, tuple[str, ...]] = {
 
 def _option_defaults() -> dict[str, Any]:
     """What the pages show for options the entry doesn't have."""
-    defaults: dict[str, Any] = {
+    return {
         CONF_WRITE_ACCESS: False,
         CONF_ALLOWED_USERS: [],
         CONF_PROTECTED_FORWARDS: [],
@@ -1091,9 +1144,8 @@ def _option_defaults() -> dict[str, Any]:
         CONF_NETFLOW_ENABLED: False,
         CONF_NETFLOW_PORT: DEFAULT_NETFLOW_PORT,
         CONF_NETFLOW_SOURCE: "",
+        **_DATA_DEFAULTS,
     }
-    _data_sections(True, defaults.setdefault, intervals_open=False)
-    return defaults
 
 
 class SophosOptionsFlow(OptionsFlow):
@@ -1307,6 +1359,10 @@ class SophosOptionsFlow(OptionsFlow):
         servers = self._forwarded_servers()
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {}
+        account = own_account(self.config_entry)
+        read_only = account is not None and not account[CONF_ACCOUNT_FUNCTIONS]
+        if user_input is not None:
+            user_input = _flatten(user_input)
         if user_input is not None and (
             timed := self._open_for_a_while(
                 None if not user_input[CONF_WRITE_ACCESS]
@@ -1328,12 +1384,14 @@ class SophosOptionsFlow(OptionsFlow):
             if servers:
                 protected = user_input.get(CONF_PROTECTED_FORWARDS, ())
                 chosen[CONF_PROTECTED_FORWARDS] = [name for name in servers if name in protected]
-            account = own_account(self.config_entry)
-            if user_input[CONF_WRITE_ACCESS] and account and not account[CONF_ACCOUNT_FUNCTIONS]:
+            if user_input[CONF_WRITE_ACCESS] and read_only:
                 # The switches would never appear: lead to where the rights are.
                 self._keep(chosen)
                 return await self.async_step_write_needs_rights()
             return await self._update({CONF_WRITE_ACCESS: user_input[CONF_WRITE_ACCESS], **chosen})
+        if user_input is None and read_only:
+            # Said before anything is ticked, not after (#67, test on an XGS).
+            errors["base"] = "write_needs_rights"
         # After an error the page shows what was entered, not the saved
         # values (#287 review).
         options = {**self._options, **(user_input or {})}
@@ -1344,25 +1402,29 @@ class SophosOptionsFlow(OptionsFlow):
         }
         if candidates:
             stored = options.get(CONF_ALLOWED_USERS, ())
-            schema[vol.Optional(
-                CONF_ALLOWED_USERS, default=[uid for uid in candidates if uid in stored]
-            )] = SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        SelectOptionDict(value=uid, label=name)
-                        for uid, name in candidates.items()
-                    ],
-                    multiple=True,
-                    mode=SelectSelectorMode.LIST,
-                )
-            )
+            users = [uid for uid in candidates if uid in stored]
+            schema[vol.Required("people")] = _fold({
+                vol.Optional(CONF_ALLOWED_USERS, default=users): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value=uid, label=name)
+                            for uid, name in candidates.items()
+                        ],
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+            }, opened=bool(users))
         if servers:
             stored = options.get(CONF_PROTECTED_FORWARDS, ())
-            schema[vol.Optional(
-                CONF_PROTECTED_FORWARDS, default=[name for name in servers if name in stored]
-            )] = SelectSelector(
-                SelectSelectorConfig(options=servers, multiple=True, mode=SelectSelectorMode.LIST)
-            )
+            protected = [name for name in servers if name in stored]
+            schema[vol.Required("protection")] = _fold({
+                vol.Optional(CONF_PROTECTED_FORWARDS, default=protected): SelectSelector(
+                    SelectSelectorConfig(
+                        options=servers, multiple=True, mode=SelectSelectorMode.LIST
+                    )
+                ),
+            }, opened=bool(protected))
         return self.async_show_form(
             step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
             description_placeholders=placeholders or None,
@@ -1548,34 +1610,33 @@ class SophosOptionsFlow(OptionsFlow):
         placeholders = {"names": ""}
         options: Mapping[str, Any] = self._options
         if user_input is not None:
+            user_input = _flatten(user_input)
             rule = user_input.get(CONF_PARENTAL_RULE) or ""
             chosen = [name for name in hosts if name in user_input.get(CONF_PARENTAL_DEVICES, ())]
             if clash := overlaps(hosts, chosen):
                 errors["base"] = "parental_overlap"
                 placeholders["names"] = ", ".join(clash)
-                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
             elif left := stranded(
                 rules, options.get(CONF_PARENTAL_RULE),
                 options.get(CONF_PARENTAL_DEVICES, ()), rule, chosen,
             ):
                 errors["base"] = "parental_still_blocked"
                 placeholders["names"] = ", ".join(left)
-                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
             elif left := self._allowed_for_a_while(options.get(CONF_PARENTAL_RULE), rule, chosen):
                 errors["base"] = "parental_timer_running"
                 placeholders["names"] = ", ".join(left)
-                options = {**options, CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen}
-            else:
-                changes: dict[str, Any] = {
-                    CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
-                    CONF_PARENTAL_PAUSE_MINUTES: int(user_input.get(
-                        CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES
-                    )),
-                    CONF_PARENTAL_SELECT: bool(user_input.get(CONF_PARENTAL_SELECT, False)),
-                }
+            changes: dict[str, Any] = {
+                CONF_PARENTAL_RULE: rule, CONF_PARENTAL_DEVICES: chosen,
+                CONF_PARENTAL_PAUSE_MINUTES: int(user_input.get(
+                    CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES
+                )),
+                CONF_PARENTAL_SELECT: bool(user_input.get(CONF_PARENTAL_SELECT, False)),
+            }
+            if not errors:
                 if rule:
                     changes |= {CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True}
                 return await self._update(changes)
+            options = {**options, **changes}  # keep what was entered
         stored_rule = options.get(CONF_PARENTAL_RULE) or ""
         # A suggested value, not a default: the frontend leaves a cleared
         # field out, and a default would put the old rule back, so parental
@@ -1585,6 +1646,8 @@ class SophosOptionsFlow(OptionsFlow):
             if stored_rule in rules else vol.Optional(CONF_PARENTAL_RULE)
         )
         stored = options.get(CONF_PARENTAL_DEVICES, ())
+        pause = options.get(CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES)
+        select = options.get(CONF_PARENTAL_SELECT, False)
         schema = {
             rule_key: SelectSelector(SelectSelectorConfig(
                 options=list(rules), mode=SelectSelectorMode.DROPDOWN, sort=True,
@@ -1602,19 +1665,16 @@ class SophosOptionsFlow(OptionsFlow):
                 mode=SelectSelectorMode.LIST,
             )),
             # R19: the "Pause internet" button's time, and the select per child.
-            vol.Optional(
-                CONF_PARENTAL_PAUSE_MINUTES,
-                default=options.get(CONF_PARENTAL_PAUSE_MINUTES, DEFAULT_PARENTAL_PAUSE_MINUTES),
-            ): vol.All(
-                NumberSelector(NumberSelectorConfig(
-                    min=1, max=1440, step=1, mode=NumberSelectorMode.BOX,
-                    unit_of_measurement="min",
-                )),
-                vol.Coerce(int),
-            ),
-            vol.Optional(
-                CONF_PARENTAL_SELECT, default=options.get(CONF_PARENTAL_SELECT, False)
-            ): BooleanSelector(),
+            vol.Required("more"): _fold({
+                vol.Optional(CONF_PARENTAL_PAUSE_MINUTES, default=pause): vol.All(
+                    NumberSelector(NumberSelectorConfig(
+                        min=1, max=1440, step=1, mode=NumberSelectorMode.BOX,
+                        unit_of_measurement="min",
+                    )),
+                    vol.Coerce(int),
+                ),
+                vol.Optional(CONF_PARENTAL_SELECT, default=select): BooleanSelector(),
+            }, opened=select or pause != DEFAULT_PARENTAL_PAUSE_MINUTES),
         }
         return self.async_show_form(
             step_id="parental_settings", data_schema=vol.Schema(schema),
@@ -1834,6 +1894,7 @@ class SophosOptionsFlow(OptionsFlow):
         shown: Mapping[str, Any] = options
         errors: dict[str, str] = {}
         placeholders: dict[str, str] | None = None
+        opened: list[str] = []
         if user_input is not None:
             flat = _flatten(user_input)
             placeholders = _interval_out_of_range(flat)
@@ -1858,13 +1919,18 @@ class SophosOptionsFlow(OptionsFlow):
             else:
                 errors["base"] = "interval_out_of_range"
             shown = {**options, **flat}  # keep what was typed
+            # What was refused is in one of the changed sections.
+            opened = [
+                key for key, value in flat.items()
+                if value != options.get(key, _DATA_DEFAULTS[key])
+            ]
         return self.async_show_form(
             step_id="data",
             data_schema=vol.Schema(
                 _data_sections(
                     bool(options.get(CONF_SNMP_ENABLED, False)),
                     lambda key, default: shown.get(key, default),
-                    intervals_open=errors.get("base") == "interval_out_of_range",
+                    opened=opened,
                 )
             ),
             errors=errors,
@@ -1996,6 +2062,7 @@ class SophosOptionsFlow(OptionsFlow):
         host = str(self.config_entry.data[CONF_HOST])
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             settings = {
                 CONF_SYSLOG_ENABLED: user_input[CONF_SYSLOG_ENABLED],
                 CONF_SYSLOG_PORT: int(user_input[CONF_SYSLOG_PORT]),
@@ -2036,12 +2103,9 @@ class SophosOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_SYSLOG_PORT, default=shown.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT)
                 ): NumberSelector(port),
-                vol.Optional(
-                    CONF_SYSLOG_SOURCE,
-                    description={"suggested_value": shown.get(CONF_SYSLOG_SOURCE, "")},
-                ): TextSelector(),
+                **_sender(CONF_SYSLOG_SOURCE, shown.get(CONF_SYSLOG_SOURCE, "")),
             }),
-            errors=errors,
+            errors=_on_page(errors, CONF_SYSLOG_SOURCE),
             description_placeholders={"host": host},
         )
 
@@ -2053,6 +2117,7 @@ class SophosOptionsFlow(OptionsFlow):
         host = str(self.config_entry.data[CONF_HOST])
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _flatten(user_input)
             settings = {
                 CONF_NETFLOW_ENABLED: user_input[CONF_NETFLOW_ENABLED],
                 CONF_NETFLOW_PORT: int(user_input[CONF_NETFLOW_PORT]),
@@ -2083,12 +2148,9 @@ class SophosOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_NETFLOW_PORT, default=shown.get(CONF_NETFLOW_PORT, DEFAULT_NETFLOW_PORT)
                 ): NumberSelector(port),
-                vol.Optional(
-                    CONF_NETFLOW_SOURCE,
-                    description={"suggested_value": shown.get(CONF_NETFLOW_SOURCE, "")},
-                ): TextSelector(),
+                **_sender(CONF_NETFLOW_SOURCE, shown.get(CONF_NETFLOW_SOURCE, "")),
             }),
-            errors=errors,
+            errors=_on_page(errors, CONF_NETFLOW_SOURCE),
             description_placeholders={"host": host},
         )
 

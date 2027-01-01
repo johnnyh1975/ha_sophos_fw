@@ -575,8 +575,8 @@
       "netflow_server_exists": "Een NetFlow-server op de firewall verzendt al naar deze poort van Home Assistant. Kies een andere poort, of stel in zonder NetFlow en zet het daarna aan in de opties van de integratie.",
       "netflow_servers_full": "De firewall heeft al vijf NetFlow-servers, het maximum. Verwijder er een onder Administration > NetFlow of ga verder zonder NetFlow. Is een ervan eerder door Home Assistant toegevoegd, verwijder dan die.",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
-      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
-      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
+      "parental_timer_running": "{names}: nog tijdelijk toegestaan. Tik eerst op de schakelaar Internettoegang.",
+      "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst."
     },
     "abort": {
       "already_configured": "Deze firewall is al geconfigureerd.",
@@ -714,16 +714,27 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
-        "description": "Beheerders van Home Assistant kunnen deze schakelaars en acties gebruiken, en ook de personen die bij *Ook toegestaan voor* zijn gekozen. Automatiseringen kunnen het, wie ze ook heeft gestart.",
         "data": {
-          "write_access": "Wijzigingen toestaan",
-          "allowed_users": "Ook toegestaan voor",
-          "protected_port_forwards": "Beschermde port forwards"
+          "write_access": "Wijzigingen toestaan"
         },
         "data_description": {
-          "write_access": "Maakt schakelaars voor firewallregels, webfilterbeleid, draadloze netwerken, IPsec-verbindingen en port forwards, en staat de acties toe die iets aan een regel of groep toevoegen of eruit halen. Zonder deze optie tonen sensoren de status van de regels en draadloze netwerken. Het firewallaccount heeft schrijfrechten nodig.",
-          "allowed_users": "Personen zonder beheerdersrechten die deze schakelaars en acties ook mogen gebruiken. Het recht hoort bij het account, niet bij het apparaat: iedereen die met dat account is aangemeld, kan schakelen.",
-          "protected_port_forwards": "Servers waarvan de port forwards geen schakelaar krijgen, zodat geen tik, scène of automatisering ze per ongeluk sluit. Typisch: externe toegang tot Home Assistant zelf, of een reverse proxy ervoor. Een later toegevoegde server is pas beschermd als hij hier is aangevinkt. Hun status blijft zichtbaar."
+          "write_access": "Maakt schakelaars voor regels, webfilter, draadloze netwerken, VPN en port forwards, en staat de acties toe die de firewall wijzigen. Het firewallaccount heeft schrijfrechten nodig."
+        },
+        "sections": {
+          "people": {
+            "name": "Wie mag schakelen?",
+            "description": "Beheerders en automatiseringen mogen het altijd. Het recht hoort bij het account: het geldt op elk apparaat waarop iemand daarmee is aangemeld.",
+            "data": {
+              "allowed_users": "Ook toegestaan voor"
+            }
+          },
+          "protection": {
+            "name": "Servers beschermen",
+            "description": "Een beschermde server krijgt geen schakelaar, zodat niemand hem per ongeluk sluit, bijvoorbeeld je externe toegang. Vink later toegevoegde servers hier zelf aan.",
+            "data": {
+              "protected_port_forwards": "Beschermde port forwards"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -751,7 +762,7 @@
               "poll_snmp_poe": "PoE-vermogen (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "Linkstatus, zone en IP-toewijzing van elke interface. Bepaalt ook voor welke interfaces de verkeerssnelheden standaard zijn ingeschakeld (alleen de hier vermelde).",
+              "poll_xml_interfaces": "Linkstatus, zone en IP-toewijzing van elke interface.",
               "poll_snmp_traffic": "Ontvang-/verzendsnelheid en bytetellers van elke interface (IF-MIB).",
               "poll_xml_dhcp": "Status van elke DHCP-server en zijn statische leases.",
               "poll_snmp_poe": "Vermogen per PoE-poort op modellen met PoE. Nog niet getest op echte hardware."
@@ -768,8 +779,8 @@
             "data_description": {
               "poll_xml_fw_rules": "In-/uitgeschakelde status van elke firewallregel.",
               "poll_xml_webfilter": "Standaardactie (toestaan/weigeren) van elk webfilterbeleid.",
-              "poll_xml_mac_hosts": "Elk MAC-hostobject op de firewall wordt een eigen apparaat, gekoppeld aan een apparaat van een andere integratie met hetzelfde MAC-adres (bijv. UniFi, Shelly). Eén XML-verzoek extra per ronde.",
-              "poll_xml_nat_rules": "Servers en diensten waarnaar de NAT-regels doorsturen, meestal wat naar internet open staat, op een apparaat \"Poorten\". Met Wijzigingen toestaan krijgt elke server een schakelaar. Om een server te beschermen voordat zijn schakelaar verschijnt, bijvoorbeeld externe toegang tot Home Assistant zelf: sla op met deze optie aan en Wijzigingen toestaan uit, vink de server daarna aan onder Wijzigingen toestaan > Beschermde port forwards. Eén XML-verzoek extra per ronde."
+              "poll_xml_mac_hosts": "Elke MAC-host op de firewall wordt een eigen apparaat. Eén XML-verzoek extra per ronde.",
+              "poll_xml_nat_rules": "Wat de NAT-regels doorsturen naar servers in je netwerk. Met Wijzigingen toestaan krijgt elke server een schakelaar; bescherm de jouwe daar. Eén XML-verzoek extra per ronde."
             }
           },
           "vpn_wireless": {
@@ -872,30 +883,39 @@
       },
       "parental_pick_rule": {
         "title": "Blokkeerregel",
-        "description": "Maak op de firewall één regel alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld. Home Assistant zet de MAC-lijst van een kind of de MAC-host van een apparaat in deze regel om het te blokkeren, en schakelt de regel daarbij in en uit. Verander verder niets aan de regel op de firewall.",
+        "description": "Een regel op de firewall alleen voor Home Assistant: actie *Drop* of *Reject*, de bestemming die geblokkeerd wordt (bijvoorbeeld de zone WAN), bovenaan alle regels, uitgeschakeld.\n\nHome Assistant zet de apparaten van de kinderen erin en schakelt de regel in en uit. Verander er verder niets aan.",
         "data": {
           "parental_rule": "Blokkeerregel"
         }
       },
       "parental_settings": {
         "title": "Kinderen en schakelaars",
-        "description": "Kies welke MAC-lijsten en MAC-hosts een schakelaar *Internettoegang* krijgen, en de blokkeerregel.",
+        "description": "Wie een schakelaar *Internettoegang* krijgt, en welke regel blokkeert.",
         "data": {
           "parental_rule": "Blokkeerregel",
-          "parental_devices": "Schakelaars voor internettoegang",
-          "parental_pause_minutes": "Pauzeduur (minuten)",
-          "parental_select": "Keuzelijst per kind"
+          "parental_devices": "Schakelaars voor internettoegang"
         },
         "data_description": {
-          "parental_rule": "De regel die Home Assistant beheert, alleen voor Home Assistant gemaakt: *Drop* of *Reject*, bovenaan alle regels. Laat hem leeg om ouderlijk toezicht uit te zetten; de schakelaars worden dan verwijderd.",
-          "parental_devices": "Elke hier gekozen MAC-lijst (aantal adressen tussen haakjes) of MAC-host krijgt een schakelaar *Internettoegang* op zijn apparaat; aan betekent toegestaan. Gebruik één MAC-lijst per gezinslid en losse MAC-hosts voor gedeelde apparaten. Een regel kiezen zet het lezen van firewallregels en MAC-hosts aan.",
-          "parental_pause_minutes": "Hoe lang de knop *Internet pauzeren* van een kind het internet blokkeert.",
-          "parental_select": "Geeft elk kind ook een keuzelijst met tijden, zoals *1 uur geblokkeerd*. De actie *Internettoegang instellen* werkt ook zonder."
+          "parental_rule": "Alleen voor Home Assistant, bovenaan alle regels. Leeg zet ouderlijk toezicht uit en verwijdert de schakelaars.",
+          "parental_devices": "Eén MAC-lijst per kind (aantal adressen tussen haakjes), losse MAC-hosts voor gedeelde apparaten. Aan betekent toegestaan."
+        },
+        "sections": {
+          "more": {
+            "name": "Pauze en keuzelijst",
+            "data": {
+              "parental_pause_minutes": "Pauzeduur (minuten)",
+              "parental_select": "Keuzelijst per kind"
+            },
+            "data_description": {
+              "parental_pause_minutes": "Hoe lang de knop *Internet pauzeren* blokkeert.",
+              "parental_select": "Geeft elk kind ook een keuzelijst met tijden, zoals *1 uur geblokkeerd*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Blokkeerregel aanmaken",
-        "description": "Home Assistant maakt een firewallregel voor ouderlijk toezicht: actie *Drop*, van de eerste zone naar de tweede, vóór alle andere regels, uitgeschakeld. Hij blijft uit tot het eerste kind wordt geblokkeerd. Verander verder niets aan deze regel op de firewall.\n\nDe regel geldt alleen voor IPv4: een apparaat dat ook internet via IPv6 heeft, kan daarlangs online blijven.\n\nZe wordt meteen op de firewall aangemaakt. Daarna worden de opties opgeslagen, met alle andere wijzigingen uit dit venster, en sluit het venster. Open de opties opnieuw om de kinderen toe te voegen.",
+        "description": "Maakt een regel die van de eerste zone naar de tweede blokkeert (*Drop*), vóór alle andere regels. Hij staat uit tot er een kind wordt geblokkeerd. Verander er verder niets aan op de firewall.\n\nAlleen IPv4: een apparaat met internet via IPv6 kan daarlangs online blijven.\n\n**Verzenden maakt hem meteen aan**, slaat alle opties op en sluit dit venster. Open de opties opnieuw om de kinderen toe te voegen.",
         "data": {
           "name": "Naam van de regel",
           "source_zone": "Van zone",
@@ -908,7 +928,7 @@
       },
       "parental_new_list": {
         "title": "Kind toevoegen",
-        "description": "Maakt op de firewall een MAC-lijst met de apparaten van het kind en geeft die een schakelaar *Internettoegang*.\n\nTelefoons en tablets gebruiken per netwerk een privé-wifi-adres. Neem het adres dat het apparaat in zijn wifi-instellingen voor jouw netwerk toont, en zet het privé-adres daar op vast, niet wisselend.\n\nZe wordt meteen op de firewall aangemaakt. Daarna worden de opties opgeslagen, met alle andere wijzigingen uit dit venster, en sluit het venster. Open de opties opnieuw om nog een kind toe te voegen.",
+        "description": "Maakt een MAC-lijst met de apparaten van het kind en geeft die een schakelaar *Internettoegang*.\n\nTelefoons en tablets: neem het adres uit de wifi-instellingen van het apparaat voor jouw netwerk en zet het daar op vast.\n\n**Verzenden maakt hem meteen aan**, slaat alle opties op en sluit dit venster.",
         "data": {
           "name": "Naam",
           "devices": "Apparaten die Home Assistant kent",
@@ -973,18 +993,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant ontvangt de logregels van de firewall op een poort. Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
+        "description": "Voeg op de firewall onder **System services > Log settings** een syslogserver toe met het IP-adres van Home Assistant, deze poort en de indeling **Standard syslog protocol**, en vink daarvoor **Admin events** aan.\n\nWijzigingen hier komen niet op de firewall terecht; daarvoor zijn de andere opties van de vorige pagina.",
         "data": {
           "syslog_enabled": "Syslog ontvangen",
           "syslog_transport": "Transport",
-          "syslog_port": "Poort",
-          "syslog_source": "Afzenderadres van de firewall"
+          "syslog_port": "Poort"
         },
         "data_description": {
-          "syslog_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
-          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
-          "syslog_port": "5140 is op de meeste systemen vrij. Poorten onder 1024 vereisen soms extra rechten.",
-          "syslog_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+          "syslog_transport": "UDP is niet versleuteld: alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig.",
+          "syslog_port": "5140 is op de meeste systemen vrij."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall verzendt vanaf een ander adres",
+            "description": "Alleen nodig als de firewall niet vanaf {host} verzendt.",
+            "data": {
+              "syslog_source": "Afzenderadres van de firewall"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1018,16 +1044,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant ontvangt de NetFlow van de firewall op een UDP-poort. Voorlopig toont het alleen of NetFlow aankomt, met de sensor **NetFlow-ontvangst**; het analyseert de verbindingen niet en slaat ze niet op.\n\nVoeg op de firewall onder **Administration > NetFlow** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow.\n\nWijzigingen hier komen niet op de firewall terecht. Heeft Home Assistant de server daar toegevoegd, wijzig of verwijder hem dan met de andere opties van de vorige pagina.",
+        "description": "Voeg op de firewall onder **Administration > NetFlow** een server toe met het IP-adres van Home Assistant en deze poort. Alleen firewallregels waarbij **Log firewall traffic** is aangevinkt verzenden NetFlow. Voorlopig toont Home Assistant alleen of het aankomt.\n\nWijzigingen hier komen niet op de firewall terecht; daarvoor zijn de andere opties van de vorige pagina.",
         "data": {
           "netflow_enabled": "NetFlow ontvangen",
-          "netflow_port": "Poort",
-          "netflow_source": "Afzenderadres van de firewall"
+          "netflow_port": "Poort"
         },
         "data_description": {
-          "netflow_enabled": "Luistert op de poort vanaf de volgende keer opslaan.",
-          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort.",
-          "netflow_source": "Het IP-adres waarvandaan de firewall verzendt. Laat leeg om {host} te gebruiken."
+          "netflow_port": "2055 is de gebruikelijke poort voor NetFlow. Die moet verschillen van de syslogpoort."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall verzendt vanaf een ander adres",
+            "description": "Alleen nodig als de firewall niet vanaf {host} verzendt.",
+            "data": {
+              "netflow_source": "Afzenderadres van de firewall"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1067,7 +1099,7 @@
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
       "parental_bad_mac": "Geen MAC-adres: {mac}",
       "parental_still_blocked": "{names}: nog geblokkeerd door de huidige regel. Zet eerst hun schakelaars \"Internettoegang\" aan; anders blijven ze offline zonder schakelaar.",
-      "parental_timer_running": "{names}: maar een tijdje toegestaan. Beëindig dat eerst met een tik op de schakelaar Internettoegang; anders komt de blokkering nooit terug.",
+      "parental_timer_running": "{names}: nog tijdelijk toegestaan. Tik eerst op de schakelaar Internettoegang.",
       "invalid_auth": "De firewall heeft de gebruikersnaam of het wachtwoord geweigerd.",
       "api_access_denied": "De firewall weigert API-toegang. Schakel de XML API in en sta het IP-adres van deze Home Assistant toe in de API-configuratie van de firewall.",
       "certificate_changed": "De firewall toont een ander certificaat dan het voor hem bevestigde. Is het certificaat vervangen, open dan het menu van de integratie en kies \"Herconfigureer\" om het nieuwe te bevestigen.",
@@ -1077,10 +1109,11 @@
       "syslog_port_in_use": "Een ander programma gebruikt deze poort al.",
       "syslog_port_privileged": "Home Assistant mag deze poort niet openen. Kies een poort boven 1023.",
       "syslog_port_used_by_other": "Een andere integratie luistert al op deze poort met andere instellingen.",
-      "syslog_invalid_source": "Vul hier het IP-adres van de firewall in, geen hostnaam.",
+      "syslog_invalid_source": "Afzenderadres van de firewall: vul een IP-adres in, geen hostnaam.",
       "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
-      "port_forward_timer_running": "{names}: staat nu een tijdje open. Sluit eerst, of wacht tot het sluit; met deze wijziging zou niets het sluiten."
+      "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst.",
+      "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."

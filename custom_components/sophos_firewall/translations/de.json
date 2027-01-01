@@ -575,8 +575,8 @@
       "netflow_server_exists": "Ein NetFlow-Server auf der Firewall sendet bereits an diesen Port von Home Assistant. Bitte einen anderen Port wählen oder ohne NetFlow einrichten und es danach in den Optionen der Integration einschalten.",
       "netflow_servers_full": "Die Firewall hat bereits fünf NetFlow-Server, mehr erlaubt sie nicht. Bitte dort unter Administration > NetFlow einen entfernen oder ohne NetFlow fortfahren. Gehört einer davon Home Assistant aus einer früheren Einrichtung, bitte diesen entfernen.",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
-      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
-      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
+      "parental_timer_running": "{names}: noch auf Zeit erlaubt. Zuerst auf den Schalter Internetzugang tippen.",
+      "port_forward_timer_running": "{names}: noch auf Zeit offen. Bitte zuerst schließen."
     },
     "abort": {
       "already_configured": "Diese Firewall ist bereits eingerichtet.",
@@ -714,16 +714,27 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
-        "description": "Administratoren von Home Assistant können diese Schalter und Aktionen nutzen, ebenso die unter *Auch erlaubt für* ausgewählten Personen. Automatisierungen können es, egal wer sie gestartet hat.",
         "data": {
-          "write_access": "Änderungen erlauben",
-          "allowed_users": "Auch erlaubt für",
-          "protected_port_forwards": "Geschützte Portweiterleitungen"
+          "write_access": "Änderungen erlauben"
         },
         "data_description": {
-          "write_access": "Legt Schalter für Firewall-Regeln, Web-Filter-Richtlinien, WLAN-Netze, IPsec-Verbindungen und Portweiterleitungen an und erlaubt die Aktionen, die etwas in eine Regel oder Gruppe aufnehmen oder daraus entfernen. Ohne diese Option zeigen Sensoren den Zustand der Regeln und WLAN-Netze. Das Firewall-Konto braucht Schreibrecht.",
-          "allowed_users": "Personen ohne Administratorrechte, die diese Schalter und Aktionen ebenfalls nutzen dürfen. Das Recht gehört zum Konto, nicht zum Gerät: Wer mit diesem Konto angemeldet ist, kann schalten.",
-          "protected_port_forwards": "Server, deren Portweiterleitungen keinen Schalter bekommen, damit kein Tippen, keine Szene und keine Automatisierung sie versehentlich schließt. Typisch: der Fernzugriff auf Home Assistant selbst oder ein Reverse Proxy davor. Ein später hinzugekommener Server ist erst geschützt, wenn er hier angehakt ist. Ihr Zustand bleibt sichtbar."
+          "write_access": "Legt Schalter für Regeln, Web-Filter, WLAN, VPN und Portweiterleitungen an und erlaubt die Aktionen, die die Firewall ändern. Das Firewall-Konto braucht Schreibrecht."
+        },
+        "sections": {
+          "people": {
+            "name": "Wer darf schalten?",
+            "description": "Administratoren und Automatisierungen dürfen immer. Das Recht gehört zum Konto: Es gilt auf jedem Gerät, auf dem jemand damit angemeldet ist.",
+            "data": {
+              "allowed_users": "Auch erlaubt für"
+            }
+          },
+          "protection": {
+            "name": "Server schützen",
+            "description": "Ein geschützter Server bekommt keinen Schalter, damit ihn niemand versehentlich schließt, etwa deinen Fernzugriff. Später hinzugekommene Server hier selbst anhaken.",
+            "data": {
+              "protected_port_forwards": "Geschützte Portweiterleitungen"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -751,7 +762,7 @@
               "poll_snmp_poe": "PoE-Leistung (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "Link-Status, Zone und IP-Zuweisung jedes Interfaces. Legt auch fest, für welche Interfaces die Traffic-Raten standardmäßig eingeschaltet werden (nur für die hier gelisteten).",
+              "poll_xml_interfaces": "Link-Status, Zone und IP-Zuweisung jedes Interfaces.",
               "poll_snmp_traffic": "Empfangs-/Senderate und Bytezähler jedes Interfaces (IF-MIB).",
               "poll_xml_dhcp": "Status jedes DHCP-Servers und seine statischen Leases.",
               "poll_snmp_poe": "Leistung pro PoE-Port bei Modellen mit PoE. An echter Hardware noch nicht getestet."
@@ -768,8 +779,8 @@
             "data_description": {
               "poll_xml_fw_rules": "Aktiv/Inaktiv-Status jeder Firewall-Regel.",
               "poll_xml_webfilter": "Standardaktion (Zulassen/Verweigern) jeder Web-Filter-Richtlinie.",
-              "poll_xml_mac_hosts": "Jedes MAC-Host-Objekt der Firewall wird ein eigenes Gerät, verknüpft mit einem Gerät einer anderen Integration mit derselben MAC (z. B. UniFi, Shelly). Eine XML-Anfrage mehr pro Durchlauf.",
-              "poll_xml_nat_rules": "Server und Dienste, an die NAT-Regeln weiterleiten, meist das, was zum Internet offen ist, auf einem Gerät „Ports“. Mit Änderungen erlauben bekommt jeder Server einen Schalter. Um einen Server zu schützen, bevor sein Schalter erscheint, etwa den Fernzugriff auf Home Assistant selbst: mit dieser Option an und Änderungen erlauben aus speichern, dann den Server unter Änderungen erlauben > Geschützte Portweiterleitungen anhaken. Eine XML-Anfrage mehr pro Durchlauf."
+              "poll_xml_mac_hosts": "Jeder MAC-Host der Firewall wird ein eigenes Gerät. Eine XML-Anfrage mehr pro Durchlauf.",
+              "poll_xml_nat_rules": "Was die NAT-Regeln an Server in deinem Netz weiterleiten. Mit Änderungen erlauben bekommt jeder Server einen Schalter; deinen schützt du dort. Eine XML-Anfrage mehr pro Durchlauf."
             }
           },
           "vpn_wireless": {
@@ -872,30 +883,39 @@
       },
       "parental_pick_rule": {
         "title": "Sperrregel",
-        "description": "Lege auf der Firewall eine Regel nur für Home Assistant an: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet. Home Assistant nimmt die MAC-Liste eines Kindes oder den MAC-Host eines Geräts in diese Regel auf, um es zu sperren, und schaltet die Regel dabei ein und aus. Ändere sonst nichts an der Regel auf der Firewall.",
+        "description": "Eine Regel auf der Firewall nur für Home Assistant: Aktion *Drop* oder *Reject*, das zu sperrende Ziel (zum Beispiel die Zone WAN), ganz oben über allen Regeln, ausgeschaltet.\n\nHome Assistant trägt die Geräte der Kinder ein und schaltet die Regel ein und aus. Ändere sonst nichts an ihr.",
         "data": {
           "parental_rule": "Sperrregel"
         }
       },
       "parental_settings": {
         "title": "Kinder und Schalter",
-        "description": "Wähle, welche MAC-Listen und MAC-Hosts einen Schalter *Internetzugang* bekommen, und die Sperrregel.",
+        "description": "Wer einen Schalter *Internetzugang* bekommt und welche Regel sperrt.",
         "data": {
           "parental_rule": "Sperrregel",
-          "parental_devices": "Schalter für den Internetzugang",
-          "parental_pause_minutes": "Pausendauer (Minuten)",
-          "parental_select": "Auswahlfeld je Kind"
+          "parental_devices": "Schalter für den Internetzugang"
         },
         "data_description": {
-          "parental_rule": "Die Regel, die Home Assistant verwaltet, nur für Home Assistant angelegt: *Drop* oder *Reject*, ganz oben über allen Regeln. Leer lassen schaltet den Jugendschutz aus; die Schalter werden dann entfernt.",
-          "parental_devices": "Jede hier gewählte MAC-Liste (Zahl der Adressen in Klammern) und jeder MAC-Host bekommt auf seinem Gerät einen Schalter *Internetzugang*; an heißt erlaubt. Nimm eine MAC-Liste pro Familienmitglied und einzelne MAC-Hosts für gemeinsam genutzte Geräte. Mit einer Regel wird das Lesen von Firewall-Regeln und MAC-Hosts eingeschaltet.",
-          "parental_pause_minutes": "Wie lange der Knopf *Internet pausieren* eines Kindes das Internet sperrt.",
-          "parental_select": "Gibt jedem Kind zusätzlich ein Auswahlfeld mit Zeiten, etwa *1 Stunde gesperrt*. Die Aktion *Internetzugang setzen* geht auch ohne."
+          "parental_rule": "Nur für Home Assistant, ganz oben über allen Regeln. Leer schaltet den Jugendschutz aus und entfernt die Schalter.",
+          "parental_devices": "Eine MAC-Liste pro Kind (Zahl der Adressen in Klammern), einzelne MAC-Hosts für gemeinsam genutzte Geräte. An heißt erlaubt."
+        },
+        "sections": {
+          "more": {
+            "name": "Pause und Auswahlfeld",
+            "data": {
+              "parental_pause_minutes": "Pausendauer (Minuten)",
+              "parental_select": "Auswahlfeld je Kind"
+            },
+            "data_description": {
+              "parental_pause_minutes": "Wie lange der Knopf *Internet pausieren* sperrt.",
+              "parental_select": "Gibt jedem Kind zusätzlich ein Auswahlfeld mit Zeiten, etwa *1 Stunde gesperrt*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Sperrregel anlegen",
-        "description": "Home Assistant legt eine Firewall-Regel für den Jugendschutz an: Aktion *Drop*, von der ersten Zone in die zweite, vor allen anderen Regeln, ausgeschaltet. Sie bleibt aus, bis das erste Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nDie Regel gilt nur für IPv4: Ein Gerät, das auch IPv6-Internet hat, kann darüber online bleiben.\n\nSie wird sofort auf der Firewall angelegt. Danach werden die Optionen gespeichert, auch andere Änderungen aus diesem Dialog, und der Dialog schließt sich. Die Optionen erneut öffnen, um die Kinder hinzuzufügen.",
+        "description": "Legt eine Regel an, die von der ersten Zone in die zweite sperrt (*Drop*), vor allen anderen Regeln. Sie ist aus, bis ein Kind gesperrt wird. Sonst nichts an ihr auf der Firewall ändern.\n\nNur IPv4: Ein Gerät mit IPv6-Internet kann darüber online bleiben.\n\n**OK legt sie sofort an**, speichert alle Optionen und schließt diesen Dialog. Die Optionen erneut öffnen, um die Kinder hinzuzufügen.",
         "data": {
           "name": "Name der Regel",
           "source_zone": "Von Zone",
@@ -908,7 +928,7 @@
       },
       "parental_new_list": {
         "title": "Kind hinzufügen",
-        "description": "Legt auf der Firewall eine MAC-Liste mit den Geräten des Kindes an und gibt ihr einen Schalter *Internetzugang*.\n\nHandys und Tablets nutzen je WLAN eine private Adresse. Die Adresse nehmen, die das Gerät in seinen WLAN-Einstellungen für dein Netz zeigt, und die private Adresse dort auf fest stellen, nicht wechselnd.\n\nSie wird sofort auf der Firewall angelegt. Danach werden die Optionen gespeichert, auch andere Änderungen aus diesem Dialog, und der Dialog schließt sich. Die Optionen erneut öffnen, um ein weiteres Kind hinzuzufügen.",
+        "description": "Legt eine MAC-Liste mit den Geräten des Kindes an und gibt ihr einen Schalter *Internetzugang*.\n\nHandys und Tablets: die Adresse aus den WLAN-Einstellungen des Geräts für dein Netz nehmen und dort auf fest stellen.\n\n**OK legt sie sofort an**, speichert alle Optionen und schließt diesen Dialog.",
         "data": {
           "name": "Name",
           "devices": "Geräte, die Home Assistant kennt",
@@ -973,18 +993,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant empfängt die Protokollzeilen der Firewall auf einem Port. Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
+        "description": "Auf der Firewall unter **Systemdienste > Protokolleinstellungen** einen Syslog-Server mit der IP-Adresse von Home Assistant, diesem Port und dem Format **Standard syslog protocol** anlegen und dafür **Admin-Ereignisse** anhaken.\n\nÄnderungen hier kommen nicht auf der Firewall an; das machen die anderen Punkte der vorigen Seite.",
         "data": {
           "syslog_enabled": "Syslog empfangen",
           "syslog_transport": "Übertragung",
-          "syslog_port": "Port",
-          "syslog_source": "Absenderadresse der Firewall"
+          "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
-          "syslog_transport": "UDP ist nicht verschlüsselt, also nur im eigenen Netzwerk verwenden. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall, und nach einem Neustart von Home Assistant fehlen die Zeilen von bis zu 45 Minuten.",
-          "syslog_port": "5140 ist auf den meisten Systemen frei. Ports unter 1024 brauchen oft besondere Rechte.",
-          "syslog_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
+          "syslog_transport": "UDP ist nicht verschlüsselt: nur im eigenen Netzwerk. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall.",
+          "syslog_port": "5140 ist auf den meisten Systemen frei."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall sendet von einer anderen Adresse",
+            "description": "Nur nötig, wenn die Firewall nicht von {host} sendet.",
+            "data": {
+              "syslog_source": "Absenderadresse der Firewall"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1018,16 +1044,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant empfängt den NetFlow der Firewall auf einem UDP-Port. Bisher zeigt es nur mit dem Sensor **NetFlow-Empfang**, ob NetFlow ankommt; die Verbindungen wertet es nicht aus und speichert sie nicht.\n\nAuf der Firewall unter **Administration > NetFlow** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow.\n\nÄnderungen hier kommen nicht auf der Firewall an. Hat Home Assistant den Server dort angelegt, ändere oder entferne ihn mit den anderen Punkten der vorigen Seite.",
+        "description": "Auf der Firewall unter **Administration > NetFlow** einen Server mit der IP-Adresse von Home Assistant und diesem Port anlegen. Nur Firewall-Regeln mit dem Haken bei **Log firewall traffic** senden NetFlow. Bisher zeigt Home Assistant nur, ob es ankommt.\n\nÄnderungen hier kommen nicht auf der Firewall an; das machen die anderen Punkte der vorigen Seite.",
         "data": {
           "netflow_enabled": "NetFlow empfangen",
-          "netflow_port": "Port",
-          "netflow_source": "Absenderadresse der Firewall"
+          "netflow_port": "Port"
         },
         "data_description": {
-          "netflow_enabled": "Lauscht ab dem nächsten Speichern auf dem Port.",
-          "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden.",
-          "netflow_source": "Die IP-Adresse, von der die Firewall sendet. Leer lassen, um {host} zu verwenden."
+          "netflow_port": "2055 ist der übliche Port für NetFlow. Er muss sich vom Syslog-Port unterscheiden."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall sendet von einer anderen Adresse",
+            "description": "Nur nötig, wenn die Firewall nicht von {host} sendet.",
+            "data": {
+              "netflow_source": "Absenderadresse der Firewall"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1067,7 +1099,7 @@
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
       "parental_bad_mac": "Keine MAC-Adresse: {mac}",
       "parental_still_blocked": "{names}: noch von der bisherigen Regel gesperrt. Schalte zuerst ihre Schalter „Internetzugang“ an; sonst blieben sie ohne Schalter offline.",
-      "parental_timer_running": "{names}: nur für eine Weile erlaubt. Beende das zuerst mit einem Tipp auf ihren Schalter Internetzugang; sonst käme die Sperre nie zurück.",
+      "parental_timer_running": "{names}: noch auf Zeit erlaubt. Zuerst auf den Schalter Internetzugang tippen.",
       "invalid_auth": "Die Firewall hat Benutzername oder Passwort abgelehnt.",
       "api_access_denied": "Die Firewall verweigert den API-Zugriff. XML-API aktivieren und die IP-Adresse dieses Home Assistant in der API-Konfiguration der Firewall erlauben.",
       "certificate_changed": "Die Firewall zeigt ein anderes Zertifikat als das für sie bestätigte. Wurde das Zertifikat ersetzt, im Menü der Integration „Neu konfigurieren“ wählen und das neue bestätigen.",
@@ -1077,10 +1109,11 @@
       "syslog_port_in_use": "Ein anderes Programm nutzt diesen Port bereits.",
       "syslog_port_privileged": "Home Assistant darf diesen Port nicht öffnen. Einen Port über 1023 wählen.",
       "syslog_port_used_by_other": "Eine andere Integration lauscht auf diesem Port bereits mit anderen Einstellungen.",
-      "syslog_invalid_source": "Hier die IP-Adresse der Firewall eintragen, keinen Hostnamen.",
+      "syslog_invalid_source": "Absenderadresse der Firewall: eine IP-Adresse eintragen, keinen Hostnamen.",
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
-      "port_forward_timer_running": "{names}: gerade für eine Weile offen. Schließe zuerst oder warte, bis geschlossen ist; mit dieser Änderung würde nichts mehr schließen."
+      "port_forward_timer_running": "{names}: noch auf Zeit offen. Bitte zuerst schließen.",
+      "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."

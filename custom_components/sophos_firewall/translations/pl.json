@@ -575,8 +575,8 @@
       "netflow_server_exists": "Serwer NetFlow na zaporze wysyła już na ten port Home Assistant. Wybierz inny port albo skonfiguruj bez NetFlow i włącz go potem w opcjach integracji.",
       "netflow_servers_full": "Zapora ma już pięć serwerów NetFlow, to jej limit. Usuń jeden w Administration > NetFlow lub kontynuuj bez NetFlow. Jeśli jeden z nich dodał wcześniej Home Assistant, usuń właśnie ten.",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
-      "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
-      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
+      "parental_timer_running": "{names}: nadal dozwolone czasowo. Najpierw dotknij przełącznika Dostęp do internetu.",
+      "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij."
     },
     "abort": {
       "already_configured": "Ta zapora jest już skonfigurowana.",
@@ -714,16 +714,27 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
-        "description": "Administratorzy Home Assistant mogą używać tych przełączników i akcji, a także osoby wybrane w polu *Dozwolone także dla*. Automatyzacje mogą, niezależnie od tego, kto je uruchomił.",
         "data": {
-          "write_access": "Zezwalaj na zmiany",
-          "allowed_users": "Dozwolone także dla",
-          "protected_port_forwards": "Chronione przekierowania portów"
+          "write_access": "Zezwalaj na zmiany"
         },
         "data_description": {
-          "write_access": "Tworzy przełączniki dla reguł zapory, zasad filtra WWW, sieci bezprzewodowych, połączeń IPsec i przekierowań portów oraz zezwala na akcje, które dodają coś do reguły lub grupy albo to z niej usuwają. Bez tej opcji czujniki pokazują stan reguł i sieci bezprzewodowych. Konto zapory wymaga uprawnień do zapisu.",
-          "allowed_users": "Osoby bez uprawnień administratora, które również mogą używać tych przełączników i akcji. Uprawnienie należy do konta, nie do urządzenia: każdy zalogowany na tym koncie może przełączać.",
-          "protected_port_forwards": "Serwery, których przekierowania portów nie dostają przełącznika, aby żadne dotknięcie, scena ani automatyzacja nie zamknęły ich przypadkiem. Typowo: zdalny dostęp do samego Home Assistant lub reverse proxy przed nim. Serwer dodany później nie jest chroniony, dopóki nie zostanie tu zaznaczony. Ich stan pozostaje widoczny."
+          "write_access": "Tworzy przełączniki dla reguł, filtra WWW, sieci bezprzewodowych, VPN i przekierowań portów oraz zezwala na akcje, które zmieniają zaporę. Konto zapory wymaga uprawnień do zapisu."
+        },
+        "sections": {
+          "people": {
+            "name": "Kto może przełączać?",
+            "description": "Administratorzy i automatyzacje mogą zawsze. Uprawnienie należy do konta: obowiązuje na każdym urządzeniu, na którym ktoś jest na nim zalogowany.",
+            "data": {
+              "allowed_users": "Dozwolone także dla"
+            }
+          },
+          "protection": {
+            "name": "Chroń serwery",
+            "description": "Chroniony serwer nie dostaje przełącznika, aby nikt nie zamknął go przypadkiem, na przykład twojego zdalnego dostępu. Serwery dodane później zaznacz tu samodzielnie.",
+            "data": {
+              "protected_port_forwards": "Chronione przekierowania portów"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -751,7 +762,7 @@
               "poll_snmp_poe": "Moc PoE (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "Stan łącza, strefa i przydział IP każdego interfejsu. Decyduje też, dla których interfejsów szybkości ruchu są domyślnie włączone (tylko dla wymienionych tutaj).",
+              "poll_xml_interfaces": "Stan łącza, strefa i przydział IP każdego interfejsu.",
               "poll_snmp_traffic": "Szybkość odbioru/wysyłania i liczniki bajtów każdego interfejsu (IF-MIB).",
               "poll_xml_dhcp": "Stan każdego serwera DHCP i jego statyczne dzierżawy.",
               "poll_snmp_poe": "Moc na port PoE w modelach z PoE. Jeszcze nie testowane na prawdziwym sprzęcie."
@@ -768,8 +779,8 @@
             "data_description": {
               "poll_xml_fw_rules": "Stan włączenia/wyłączenia każdej reguły zapory.",
               "poll_xml_webfilter": "Domyślna akcja (zezwól/odmów) każdej zasady filtra WWW.",
-              "poll_xml_mac_hosts": "Każdy obiekt hosta MAC na zaporze staje się osobnym urządzeniem, powiązanym z urządzeniem innej integracji o tym samym adresie MAC (np. UniFi, Shelly). Jedno dodatkowe zapytanie XML na cykl.",
-              "poll_xml_nat_rules": "Serwery i usługi, do których przekierowują reguły NAT, zwykle to, co jest otwarte do Internetu, na urządzeniu „Porty”. Z opcją Zezwalaj na zmiany każdy serwer dostaje przełącznik. Aby chronić serwer, zanim pojawi się jego przełącznik, na przykład zdalny dostęp do samego Home Assistant: zapisz z włączoną tą opcją i wyłączoną opcją Zezwalaj na zmiany, potem zaznacz serwer w Zezwalaj na zmiany > Chronione przekierowania portów. Jedno dodatkowe zapytanie XML na cykl."
+              "poll_xml_mac_hosts": "Każdy host MAC na zaporze staje się osobnym urządzeniem. Jedno dodatkowe zapytanie XML na cykl.",
+              "poll_xml_nat_rules": "To, co reguły NAT przekierowują do serwerów w twojej sieci. Z opcją Zezwalaj na zmiany każdy serwer dostaje przełącznik; tam ochronisz swój. Jedno dodatkowe zapytanie XML na cykl."
             }
           },
           "vpn_wireless": {
@@ -872,30 +883,39 @@
       },
       "parental_pick_rule": {
         "title": "Reguła blokująca",
-        "description": "Przygotuj na zaporze jedną regułę tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona. Home Assistant wstawia do tej reguły listę MAC dziecka lub host MAC urządzenia, aby je zablokować, i przy tym włącza i wyłącza regułę. Nie zmieniaj niczego innego w tej regule na zaporze.",
+        "description": "Reguła na zaporze tylko dla Home Assistant: akcja *Drop* lub *Reject*, blokowany cel (na przykład strefa WAN), na samej górze nad wszystkimi regułami, wyłączona.\n\nHome Assistant dodaje do niej urządzenia dzieci oraz włącza i wyłącza regułę. Nie zmieniaj w niej niczego innego.",
         "data": {
           "parental_rule": "Reguła blokująca"
         }
       },
       "parental_settings": {
         "title": "Dzieci i przełączniki",
-        "description": "Wybierz, które listy MAC i hosty MAC dostają przełącznik *Dostęp do internetu*, oraz regułę blokującą.",
+        "description": "Kto dostaje przełącznik *Dostęp do internetu* i która reguła blokuje.",
         "data": {
           "parental_rule": "Reguła blokująca",
-          "parental_devices": "Przełączniki dostępu do internetu",
-          "parental_pause_minutes": "Długość przerwy (minuty)",
-          "parental_select": "Lista wyboru dla dziecka"
+          "parental_devices": "Przełączniki dostępu do internetu"
         },
         "data_description": {
-          "parental_rule": "Reguła, którą zarządza Home Assistant, utworzona tylko dla niego: *Drop* lub *Reject*, na samej górze nad wszystkimi regułami. Zostaw puste, aby wyłączyć kontrolę rodzicielską; przełączniki zostaną wtedy usunięte.",
-          "parental_devices": "Każda wybrana tu lista MAC (liczba adresów w nawiasie) lub host MAC dostaje na swoim urządzeniu przełącznik *Dostęp do internetu*; włączony oznacza dozwolony. Używaj jednej listy MAC na członka rodziny i pojedynczych hostów MAC dla wspólnych urządzeń. Wybór reguły włącza odczyt reguł zapory i hostów MAC.",
-          "parental_pause_minutes": "Jak długo przycisk *Wstrzymaj internet* dziecka blokuje internet.",
-          "parental_select": "Daje każdemu dziecku także listę wyboru z czasami, np. *Zablokowany na 1 godzinę*. Akcja *Ustaw dostęp do internetu* działa też bez niej."
+          "parental_rule": "Tylko dla Home Assistant, na samej górze nad wszystkimi regułami. Puste pole wyłącza kontrolę rodzicielską i usuwa przełączniki.",
+          "parental_devices": "Jedna lista MAC na dziecko (liczba adresów w nawiasie), pojedyncze hosty MAC dla wspólnych urządzeń. Włączony oznacza dozwolony."
+        },
+        "sections": {
+          "more": {
+            "name": "Przerwa i lista wyboru",
+            "data": {
+              "parental_pause_minutes": "Długość przerwy (minuty)",
+              "parental_select": "Lista wyboru dla dziecka"
+            },
+            "data_description": {
+              "parental_pause_minutes": "Jak długo blokuje przycisk *Wstrzymaj internet*.",
+              "parental_select": "Daje każdemu dziecku także listę wyboru z czasami, np. *Zablokowany na 1 godzinę*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Utwórz regułę blokującą",
-        "description": "Home Assistant tworzy regułę zapory dla kontroli rodzicielskiej: akcja *Drop*, z pierwszej strefy do drugiej, przed wszystkimi innymi regułami, wyłączona. Pozostaje wyłączona, dopóki pierwsze dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nReguła obejmuje tylko IPv4: urządzenie, które ma też internet przez IPv6, może tą drogą pozostać online.\n\nJest tworzona na zaporze od razu. Następnie opcje są zapisywane, razem z innymi zmianami z tego okna, a okno się zamyka. Otwórz opcje ponownie, aby dodać dzieci.",
+        "description": "Tworzy regułę, która blokuje z pierwszej strefy do drugiej (*Drop*), przed wszystkimi innymi regułami. Jest wyłączona, dopóki jakieś dziecko nie zostanie zablokowane. Nie zmieniaj w niej niczego innego na zaporze.\n\nTylko IPv4: urządzenie z internetem przez IPv6 może tą drogą pozostać online.\n\n**Zatwierdzenie tworzy ją od razu**, zapisuje wszystkie opcje i zamyka to okno. Otwórz opcje ponownie, aby dodać dzieci.",
         "data": {
           "name": "Nazwa reguły",
           "source_zone": "Ze strefy",
@@ -908,7 +928,7 @@
       },
       "parental_new_list": {
         "title": "Dodaj dziecko",
-        "description": "Tworzy na zaporze listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety używają prywatnego adresu Wi-Fi dla każdej sieci. Weź adres, który urządzenie pokazuje w ustawieniach Wi-Fi dla twojej sieci, i ustaw tam prywatny adres jako stały, nie rotujący.\n\nJest tworzona na zaporze od razu. Następnie opcje są zapisywane, razem z innymi zmianami z tego okna, a okno się zamyka. Otwórz opcje ponownie, aby dodać kolejne dziecko.",
+        "description": "Tworzy listę MAC z urządzeniami dziecka i daje jej przełącznik *Dostęp do internetu*.\n\nTelefony i tablety: weź adres z ustawień Wi-Fi urządzenia dla twojej sieci i ustaw go tam jako stały.\n\n**Zatwierdzenie tworzy ją od razu**, zapisuje wszystkie opcje i zamyka to okno.",
         "data": {
           "name": "Nazwa",
           "devices": "Urządzenia znane Home Assistant",
@@ -973,18 +993,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant odbiera wiersze dziennika zapory na porcie. Na zaporze dodaj serwer syslog w **System services > Log settings** z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nZmiany tutaj nie trafiają na zaporę. Jeśli Home Assistant dodał tam serwer, zmień go lub usuń innymi pozycjami z poprzedniej strony.",
+        "description": "Na zaporze w **System services > Log settings** dodaj serwer syslog z adresem IP Home Assistant, tym portem i formatem **Standard syslog protocol** i zaznacz dla niego **Admin events**.\n\nZmiany tutaj nie trafiają na zaporę; do tego służą inne pozycje z poprzedniej strony.",
         "data": {
           "syslog_enabled": "Odbieraj syslog",
           "syslog_transport": "Transport",
-          "syslog_port": "Port",
-          "syslog_source": "Adres nadawczy zapory"
+          "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_enabled": "Nasłuchuje na porcie od następnego zapisania.",
-          "syslog_transport": "UDP nie jest szyfrowany, więc używaj go tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
-          "syslog_port": "5140 jest wolny w większości systemów. Porty poniżej 1024 mogą wymagać dodatkowych uprawnień.",
-          "syslog_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
+          "syslog_transport": "UDP nie jest szyfrowany: tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze.",
+          "syslog_port": "5140 jest wolny w większości systemów."
+        },
+        "sections": {
+          "sender": {
+            "name": "Zapora wysyła z innego adresu",
+            "description": "Potrzebne tylko, jeśli zapora nie wysyła z {host}.",
+            "data": {
+              "syslog_source": "Adres nadawczy zapory"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1018,16 +1044,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant odbiera NetFlow zapory na porcie UDP. Na razie pokazuje tylko, czy NetFlow dociera, w czujniku **Odbiór NetFlow**; nie analizuje połączeń ani ich nie zapisuje.\n\nNa zaporze dodaj serwer w **Administration > NetFlow** z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**.\n\nZmiany tutaj nie trafiają na zaporę. Jeśli Home Assistant dodał tam serwer, zmień go lub usuń innymi pozycjami z poprzedniej strony.",
+        "description": "Na zaporze w **Administration > NetFlow** dodaj serwer z adresem IP Home Assistant i tym portem. NetFlow wysyłają tylko reguły zapory z zaznaczonym **Log firewall traffic**. Na razie Home Assistant pokazuje tylko, czy dociera.\n\nZmiany tutaj nie trafiają na zaporę; do tego służą inne pozycje z poprzedniej strony.",
         "data": {
           "netflow_enabled": "Odbieraj NetFlow",
-          "netflow_port": "Port",
-          "netflow_source": "Adres nadawczy zapory"
+          "netflow_port": "Port"
         },
         "data_description": {
-          "netflow_enabled": "Nasłuchuje na porcie od następnego zapisania.",
-          "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog.",
-          "netflow_source": "Adres IP, z którego wysyła zapora. Pozostaw puste, aby użyć {host}."
+          "netflow_port": "2055 to zwykły port NetFlow. Musi być inny niż port syslog."
+        },
+        "sections": {
+          "sender": {
+            "name": "Zapora wysyła z innego adresu",
+            "description": "Potrzebne tylko, jeśli zapora nie wysyła z {host}.",
+            "data": {
+              "netflow_source": "Adres nadawczy zapory"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1067,7 +1099,7 @@
       "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
       "parental_bad_mac": "To nie jest adres MAC: {mac}",
       "parental_still_blocked": "{names}: nadal zablokowane przez obecną regułę. Najpierw włącz ich przełączniki „Dostęp do internetu”; inaczej zostałyby offline bez przełącznika.",
-      "parental_timer_running": "{names}: dozwolone tylko na jakiś czas. Najpierw to zakończ, dotykając przełącznika Dostęp do internetu; inaczej blokada nigdy nie wróci.",
+      "parental_timer_running": "{names}: nadal dozwolone czasowo. Najpierw dotknij przełącznika Dostęp do internetu.",
       "invalid_auth": "Zapora odrzuciła nazwę użytkownika lub hasło.",
       "api_access_denied": "Zapora odmawia dostępu do API. Włącz XML API i zezwól na adres IP tej instancji Home Assistant w konfiguracji API zapory.",
       "certificate_changed": "Zapora przedstawia inny certyfikat niż potwierdzony dla niej. Jeśli certyfikat został wymieniony, otwórz menu integracji i wybierz „Rekonfiguracja”, aby potwierdzić nowy.",
@@ -1077,10 +1109,11 @@
       "syslog_port_in_use": "Inny program używa już tego portu.",
       "syslog_port_privileged": "Home Assistant nie może otworzyć tego portu. Wybierz port powyżej 1023.",
       "syslog_port_used_by_other": "Inna integracja nasłuchuje już na tym porcie z innymi ustawieniami.",
-      "syslog_invalid_source": "Wpisz tutaj adres IP zapory, nie nazwę hosta.",
+      "syslog_invalid_source": "Adres nadawczy zapory: wpisz adres IP, nie nazwę hosta.",
       "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10.",
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
-      "port_forward_timer_running": "{names}: otwarte teraz na jakiś czas. Najpierw zamknij albo poczekaj, aż się zamknie; po tej zmianie nic by tego nie zamknęło."
+      "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij.",
+      "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."
