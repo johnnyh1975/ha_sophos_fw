@@ -129,6 +129,11 @@ class SophosError(Exception):
     #: firewall had before the write, so the failure doesn't concern them
     #: (``set_internet_access_of``).
     already: tuple[str, ...] = ()
+    #: The firewall may have a write that this error reports as failed: it
+    #: went out, but no answer came that says what became of it (#323). Not
+    #: for a refusal, nor for a request that failed before, like the read in
+    #: front of the write.
+    maybe_written: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +206,10 @@ class SophosAccessError(SophosError):
 
 class SophosAPIError(SophosError):
     """Any other API-level failure."""
+
+    def __init__(self, message: str, *, maybe_written: bool = False) -> None:
+        super().__init__(message)
+        self.maybe_written = maybe_written
 
 
 class SophosPermissionError(SophosAPIError):
@@ -778,16 +787,17 @@ class SophosClient:
                         )
                     if resp.status not in (200, 201):
                         raise SophosAPIError(
-                            f"Unexpected HTTP {resp.status} from {self._host}:{self._port}"
+                            f"Unexpected HTTP {resp.status} from {self._host}:{self._port}",
+                            maybe_written=write and resp.status >= 500,
                         )
                     text = await resp.text()
                     outcome = f"{len(text)} bytes"
         except TimeoutError as exc:
             # aiohttp raises the builtin TimeoutError (not a ClientError) when
             # the total timeout expires — it must not escape as a raw exception.
-            raise SophosTimeoutError(
-                f"Timeout talking to {self._host}:{self._port}"
-            ) from exc
+            timed_out = SophosTimeoutError(f"Timeout talking to {self._host}:{self._port}")
+            timed_out.maybe_written = write
+            raise timed_out from exc
         except aiohttp.ServerFingerprintMismatch as exc:
             # A ServerConnectionError: caught before ClientError, or a changed
             # certificate would look like an outage (#151).
@@ -800,9 +810,10 @@ class SophosClient:
                 f"Certificate of {self._host}:{self._port} not trusted: {exc}"
             ) from exc
         except aiohttp.ClientError as exc:
-            raise SophosConnectionError(
-                f"Cannot talk to {self._host}:{self._port}: {exc}"
-            ) from exc
+            failed = SophosConnectionError(f"Cannot talk to {self._host}:{self._port}: {exc}")
+            # A ClientConnectorError is raised before anything is sent.
+            failed.maybe_written = write and not isinstance(exc, aiohttp.ClientConnectorError)
+            raise failed from exc
         finally:
             done = time.monotonic()
             _LOGGER.debug(
@@ -814,7 +825,9 @@ class SophosClient:
         try:
             root = ET.fromstring(text)
         except ET.ParseError as exc:
-            raise SophosAPIError(f"Invalid XML response: {exc}") from exc
+            raise SophosAPIError(
+                f"Invalid XML response: {exc}", maybe_written=write
+            ) from exc
 
         self.api_version = root.get("APIVersion") or self.api_version
         login_el = root.find("Login/status")
@@ -992,7 +1005,9 @@ class SophosClient:
             (el for path in paths if (el := root.find(path)) is not None), None
         )
         if status_el is None:
-            raise SophosAPIError(f"{what}: the firewall did not confirm the change")
+            raise SophosAPIError(
+                f"{what}: the firewall did not confirm the change", maybe_written=True
+            )
         _raise_unless_success(root, status_el, what, paths[0].partition("/")[0])
 
     def _confirm_each(self, root: ET.Element, what: str, tag: str, count: int) -> None:
@@ -1010,7 +1025,8 @@ class SophosClient:
         if len(statuses) != count or any(el is None for el in statuses):
             raise SophosAPIError(
                 f"{what}: the firewall confirmed {sum(el is not None for el in statuses)}"
-                f" of {count} records"
+                f" of {count} records",
+                maybe_written=True,
             )
 
     async def _modify_record(
@@ -1249,15 +1265,22 @@ class SophosClient:
         todo = [name for name in pick(rules) if name in records and not done(records, name)]
         if not todo:
             return todo
+        confirmed = False
         try:
             for start in range(0, len(todo), XML_MAX_RECORDS_PER_SET):
                 batch = todo[start:start + XML_MAX_RECORDS_PER_SET]
                 await self._set_nat_batch(records, batch, target, read, done)
+                confirmed = True
             after = await read()
         except SophosError as err:
             try:
                 now = await read()
             except SophosError:
+                # An earlier <Set> went through, or this one was refused, which
+                # may be true of one of its rules only.
+                err.maybe_written |= confirmed or (
+                    isinstance(err, SophosWriteError) and len(todo) > 1
+                )
                 raise err from None
             err.partial = PartialWrite(
                 tuple(n for n in todo if done(now, n)), tuple(n for n in todo if not done(now, n))
