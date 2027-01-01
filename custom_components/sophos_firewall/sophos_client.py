@@ -609,10 +609,12 @@ def parse_nat_rule(record: Mapping[str, Any]) -> NatRule | None:
     Shape from a real firewall (SFVH, SFOS 22.0.1 MR-1, 17 rules, #67):
     Status Enable/Disable, LinkedFirewallrule "None" or a rule name,
     TranslatedDestination/TranslatedSource/TranslatedService a host or
-    service object or "Original", OriginalServices/Service and
-    InboundInterfaces/Interface with one or several children. Every field
+    service object or "Original", OriginalServices/Service,
+    InboundInterfaces/Interface, OriginalDestinationNetworks/Network and
+    OriginalSourceNetworks/Network with one or several children. Every field
     may be missing (reflexive rules have no services; the MTA rule no
-    networks); a missing translation counts as "Original".
+    networks; no forward or loopback rule there has source networks); a
+    missing translation counts as "Original".
     """
     if (name := _text(record, "Name")) is None:
         return None
@@ -629,6 +631,8 @@ def parse_nat_rule(record: Mapping[str, Any]) -> NatRule | None:
         services=_child_names(record, "OriginalServices", "Service"),
         inbound_interfaces=_child_names(record, "InboundInterfaces", "Interface"),
         ip_family=_text(record, "IPFamily"),
+        destinations=_child_names(record, "OriginalDestinationNetworks", "Network"),
+        sources=_child_names(record, "OriginalSourceNetworks", "Network"),
     )
 
 
