@@ -44,3 +44,4 @@ The test firewall is a spare XGS136 with no role in anyone's network. Where it l
 
 - `tools/xgs_get.py`: reads one or more types (`<Get>`), with the certificate pinned on first use. Password from the macOS Keychain, or asked for.
 - `tools/read_snmp_agent.py`: reads `SNMPAgentConfiguration` and shows which mandatory fields are empty (#303).
+- `tools/trickle_server.py`: a test page that sends one line per second over one connection, to see whether closing a forward cuts an open connection.

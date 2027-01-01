@@ -5,7 +5,7 @@ Status: **write verified on a real firewall** (XGS136, SFOS 22.0.3 MR-3 Build 57
 ## For the user
 
 - **In one sentence:** let something from outside reach a device at home only while you need it, and have it close again by itself.
-- **What the family notices:** nothing inside. From outside, the server answers while the forward is open and times out once it is closed, about 4 s after the end time (the firewall answers a write only once it is applied).
+- **What the family notices:** nothing inside. From outside, the server answers while the forward is open and times out once it is closed, about 4 s after the end time (the firewall answers a write only once it is applied). A connection that is running when it closes is cut too (case 4).
 - **How to undo it:** the switch or `set_port_forward` with `open: false`. Tested: see the cases below.
 - **What it can break:** whatever the server exposes, while it is open. A forward closed by hand in the web admin may not be closed at all (see *Measured*).
 - **Verdict for the integration:** a fix, already in the integration (the switch and timer, ⚗️ until this test). This card records the real-firewall test.
@@ -43,6 +43,7 @@ Test server: a throwaway web server on a LAN host. Client: a phone on the WAN si
 | 2 | Open for 10 minutes, restart Home Assistant halfway | *Closes at* kept its end time across the restart; closed on time, both `Disable`. **Passed.** |
 | 3a | Open for 10 minutes, disable only the DNAT rule by hand | The phone still loads (loopback). The switch stays on. At the end, the timer disables the loopback; the DNAT stays as set by hand. **Passed.** |
 | 3b | Poll 60 s. Open for 10 minutes, disable the loopback by hand (the DNAT was already off) | The next poll saw the server closed: the sensor went off, *Closes at* went to *Unknown*, the timer ended. Read after the original end time: both still `Disable`, as set by hand. A write of the same state wouldn't show in a read, but the timer had ended at the poll, so no end write was due. **Passed.** |
+| 4 | An open connection while closing with the switch | A test page sending one line per second over one TCP connection, the phone on the WAN side. At the close the phone noticed at once. The server's send queue grew by the lines it sent (899 → 999 bytes in 5 s, nothing acknowledged), and shortly after the server got *Broken pipe* and the connection was gone. **Closing cuts a connection that is already open.** |
 
 **Opening after 3a re-enabled only the loopback.** On enables what Home Assistant disabled, and at the end of 3a that was only the loopback; the DNAT had been disabled by hand. The server was then reachable from the WAN through the loopback alone, with its DNAT rule off. This follows the agreed design, but the result is odd; question for JC.
 
@@ -57,7 +58,6 @@ Test server: a throwaway web server on a LAN host. Client: a phone on the WAN si
 
 ## Not tested
 
-- Whether closing cuts connections that are already open. The test server used a new connection per request.
 - Closing with the *Protected port forwards* guard, and `protected: true`.
 - A forward with several services, or a server with several forwards.
 
