@@ -43,7 +43,7 @@ created when the firewall delivers data.
 | DHCP | XML | Status of each DHCP server with its static leases |
 | Web filter | XML | Default action (Allow/Deny) |
 | Firewall rules | XML | Active/inactive state of each rule, switchable with *Allow changes* |
-| Backup | XML | Backup frequency; with *Allow changes*, a button that starts a backup ⚗️ |
+| Backup | XML | Backup frequency; with *Allow changes*, a button that starts a backup |
 | Wireless | XML + SNMP | Wireless networks on/off ⚗️, access points connected and number of clients ⚗️ |
 | PoE | SNMP | Power per PoE port ⚗️ |
 | MAC hosts | XML | Each MAC host object of the firewall as its own device, linked to the device of another integration with the same MAC (e.g. UniFi, Shelly) |
@@ -51,7 +51,9 @@ created when the firewall delivers data.
 | Actions | XML | Block/unblock site (URL group), block/unblock device (IP host group), add/remove host objects to/from rules, create a MAC host, with *Allow changes* |
 | Parental control | XML | An *Internet access* switch per chosen MAC list or MAC host, managing one block rule, with *Allow changes* |
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login has far more rights than needed, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Failed admin sign-ins | Syslog | An event when somebody fails to sign in repeatedly, the address it came from, and whether syslog arrives; off by default ⚗️ |
+| NetFlow reception | NetFlow | Whether the firewall's NetFlow arrives; the connections are not evaluated yet; off by default ⚗️ |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login has far more rights than needed, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), syslog or NetFlow does not arrive or its port can't be opened, NetFlow servers are missing after a change, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -61,7 +63,7 @@ rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
 ## Options
 
 *Settings → Devices & services → Sophos Firewall → Configure* opens a menu
-with five pages and *Save and close*, which saves all changes at once. It
+with seven pages and *Save and close*, which saves all changes at once. It
 names the pages with unsaved changes. Creating a block rule or a MAC list saves and
 closes by itself.
 Pictures and what to choose:
@@ -75,6 +77,8 @@ Pictures and what to choose:
 | Parental control | Always in the menu; without *Allow changes* the page only says to turn that on. *Block rule*: the firewall rule the integration manages; empty = off. *Internet access switches*: the MAC lists and MAC hosts that get a switch; a MAC host also in a chosen list is refused. Rules and MAC hosts are read from the firewall when the page opens and again when it is saved. Saving is refused while a change would leave a chosen MAC host or list blocked in the old rule (allow it first), or would drop one that is allowed only for a while (end that first). *Pause length* (minutes, default 60): how long the pause button blocks. *Select per child* (off): adds a select per child. Picking a rule turns the "Firewall rules" and "MAC hosts" sources on. With *Allow changes* saved, the page is a menu that can also create the block rule and a child's MAC list on the firewall ([creating](#parental-control)); without a rule it starts with that. Rule and devices are redacted in diagnostics. [User guide](USER_GUIDE.md#parental-control). |
 | Data and intervals | The data sources and the polling intervals below. |
 | SNMP | SNMPv3, SNMPv2c or without SNMP, and the credentials of that version. Empty password fields keep the stored passwords; changed settings are tested before saving. *Without SNMP* keeps the credentials stored. |
+| Syslog | *Set up, also on the firewall* asks once for an administrator, then for UDP or TLS, then for the port (the usual one is filled in) and Home Assistant's address, shows a preview and adds the server; the account stays as it is. *Turn off, also on the firewall*: only if Home Assistant added the server; asks once for an administrator, removes that server and its certificate authority, and stops receiving. Before either, it asks to save changes of other pages. On a Home Assistant that can't open these pages from the options, a page names the way. *Only in Home Assistant*: off by default. *Transport*: UDP (default) or TLS. *Port*: 5140 by default. *Firewall's sender address*: only if the firewall sends from another address than the one set up; a host name is looked up at each start. The port is tried before the page accepts it. With TLS, more pages make a certificate for Home Assistant's address and show what to import on the firewall. Turning it off here removes the two entities and leaves the syslog server on the firewall. [User guide](USER_GUIDE.md#syslog). |
+| NetFlow | The same ways as for syslog. Off by default. *Port*: 2055 by default, not the one of syslog. *Firewall's sender address*: as for syslog. The port is tried before the page accepts it. Turning it off here removes the sensor and leaves the NetFlow server on the firewall. [User guide](USER_GUIDE.md#netflow). |
 | Check the connection | Tests the login, the rights of the account, SNMP and the API version, and says what to do. Reads only. |
 
 ### Data sources
@@ -141,13 +145,17 @@ entities; existing ones keep their state. **Diagnostic** or
 | `switch.myfirewall_switch_fwrule_<rule>` | Rule … | on, Configuration | only with *Allow changes* |
 | `switch.myfirewall_switch_webfilter_<policy>` | Web filter … | on, Configuration | only with *Allow changes*; on = Allow |
 | `sensor.myfirewall_dhcp_leases_<server>` | DHCP leases … | on | Active/Inactive; attributes `server_name`, `interface`, `default_lease_time` and `max_lease_time` (minutes), `lease_count`, `leases` (each with `HostName`, `MACAddress`, `IPAddress`) |
-| `button.myfirewall_backup_now` | Backup now | on, Configuration | ⚗️ only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
+| `button.myfirewall_backup_now` | Backup now | on, Configuration | only with *Allow changes*, and for an account Home Assistant created only with that function; makes the firewall back up once, with its stored backup settings |
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.ports_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Ports" device; see [port forwards](#port-forwards). Installs from before 1.6.0 keep `port_forwards_…` |
 | `sensor.ports_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
 | `switch.ports_<server>` | <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
 | `select.ports_<server>_access` | <server> access | on, Configuration | ⚗️ as the switch: closed, open, or open for 30 minutes, 1, 4 or 24 hours |
 | `sensor.ports_<server>_closes_at` | <server> closes at | on, Diagnostic | ⚗️ as the switch: when a timed opening ends; empty without a timer or while closed |
+| `event.myfirewall_failed_admin_logins` | Failed admin sign-ins | on | ⚗️ only with *Syslog*; event type `failed` after three failed sign-ins from one address within five minutes, then a pause of 15 minutes for that address. Attributes `source_address`, `attempts`, `service`; address and service are empty if the line repeats a field, because the name typed at the sign-in can forge them |
+| `sensor.myfirewall_last_failed_admin_login` | Last failed admin sign-in from | on | ⚗️ only with *Syslog*; the address of the latest event above, kept over a restart; *unknown* until the first event and when that address is in doubt |
+| `binary_sensor.myfirewall_syslog_reception` | Syslog reception | on, Diagnostic | ⚗️ only with *Syslog*; whether lines arrive, *unknown* until the first line or the first hour without one |
+| `binary_sensor.myfirewall_netflow_reception` | NetFlow reception | on, Diagnostic | ⚗️ only with *NetFlow*; whether NetFlow arrives, *unknown* until the first packet or the first hour without one |
 | `sensor.myfirewall_sensor_backup_frequency` | Backup frequency | off, Diagnostic | Never/Daily/Weekly/Monthly; only with the "Backup schedule" source |
 | `sensor.<host>_mac_address` | MAC address | on, Diagnostic | only with the "MAC hosts" source; on the MAC host's device (e.g. `sensor.kids_tablet_mac_address`). Attributes `sophos_name`, `description`, `mac_addresses`, `mac_lists` (the MAC lists with this address) and, with a [parental-control](#parental-control) rule, `blocked_by` (its sources with this address: the MAC host itself or a list; empty while the rule is off, `null` while the rule is not known) |
 | `sensor.<host>_mac_addresses` | MAC addresses | on, Diagnostic | as above, for a MAC list; state = number of addresses; without `mac_lists` and `blocked_by` |
@@ -371,7 +379,8 @@ yet, it can't be ticked as protected, and neither *Allow changes* nor the
 would go, and it would stay open. A server closed already, for example on
 the firewall, doesn't hold these back. After an opening that failed or got
 no answer, the server counts as open until its timer has closed it, even if
-its switch shows off.
+its switch shows off. For the same reason *Reconfigure* doesn't take the right
+to change rules from Home Assistant's own account meanwhile.
 
 **`block_url` / `unblock_url`.** Built-in URL groups cannot be changed; use
 one of your own. According to Sophos, subdomains are included; SFOS does not
@@ -615,7 +624,8 @@ own. Each data source belongs to a tier:
 
 ## Network ports
 
-The integration talks only to the firewall you set up, from Home Assistant:
+The integration talks only to the firewall you set up. From Home Assistant to
+the firewall:
 
 | Port | Protocol | Purpose |
 |---|---|---|
@@ -623,6 +633,17 @@ The integration talks only to the firewall you set up, from Home Assistant:
 | 161 | UDP | SNMP (v3 or v2c), if set up |
 
 Allow both for Home Assistant's zone under *Administration → Device access*.
+
+From the firewall to Home Assistant, only with *Syslog* or *NetFlow*
+on. For syslog it is one of the two ports:
+
+| Port | Protocol | Purpose |
+|---|---|---|
+| 5140 (can be changed) | UDP | Syslog; not encrypted |
+| 6514 from the setup, 5140 from the options (can be changed) | TCP with TLS | Syslog, encrypted |
+| 2055 (can be changed) | UDP | NetFlow; not encrypted |
+
+Anything from another address than the firewall's is ignored.
 
 ---
 
@@ -653,6 +674,14 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   are left out of the options.
 - **Connection check:** what the last check found, with the areas the account
   can't read and the API version, but no names.
+- **Syslog and NetFlow:** counters only, no addresses, names, lines or
+  connections. The sender addresses, the certificate and the names of the
+  servers and the certificate authority on the firewall are left out.
+- **Library:** the version of the syslog/NetFlow library that is running
+  (`loaded`) and the one on disk (`installed`), and whether it came from the
+  package index or, in a test build, from a commit. If the two versions
+  differ, restart Home Assistant. Two builds with the same version number
+  look the same here, so always restart after installing a test build.
 - **Kept:** the names of web filter policies, DHCP servers and interfaces,
   because a report needs them. Check the file before posting it, in case a
   name gives away more than you want to share.
@@ -675,6 +704,19 @@ Allow both for Home Assistant's zone under *Administration → Device access*.
   other cannot be reached, the integration reports the firewall as
   unreachable, not as a changed certificate, and no repair appears. Nothing
   is sent either way. Enter the firewall's IP address to avoid this.
+- **Syslog over TLS after a restart:** *Applies to:* syslog over TLS. The firewall
+  connects when its syslog server is saved, and otherwise only about every 45
+  minutes (measured on SFOS 22.0.3). After a restart of Home Assistant, lines are
+  missing until then. The same happens when a dialog on the same port is
+  cancelled.
+- **NetFlow servers changed at the same time:** *Applies to:* setting up or
+  removing NetFlow with an administrator login. The firewall has one record for
+  all NetFlow servers. If somebody saves the list in the web admin console
+  between Home Assistant's read and its write, that change is lost.
+- **An account of its own needs IPv4:** the setup limits the account to Home
+  Assistant's IPv4 address. If Home Assistant reaches the firewall over IPv6, the
+  login is refused; enter the firewall's IPv4 address, or make the account
+  yourself.
 - **XML API speed:** Each XML request costs the firewall 5 to 10 seconds, and
   it handles them one after the other. The XML intervals are therefore
   deliberately long, and after startup it takes about 35 seconds until all
@@ -781,7 +823,7 @@ availability, traffic, hardware).
 | `WirelessNetworkStatus` | — | enable/disable | Wireless network switches ⚗️ |
 | `VPNIPSecConnection` | — | activate/deactivate | IPsec switches ⚗️ |
 | `BackupRestore` | yes | — | Backup frequency |
-| `BackupRestore_Now` | — | start | *Backup now* ⚗️ |
+| `BackupRestore_Now` | — | start | *Backup now* |
 | `AdminSettings` | yes | — | Hostname for the device name |
 
 Writes need *Allow changes*.
@@ -791,9 +833,11 @@ Writes need *Allow changes*.
 
 | XML object | Used for |
 |---|---|
-| `AdministrationProfile`, `User` | Create, check and remove the account and its profile |
+| `AdministrationProfile`, `User` | Create, check and remove the account and its profile, change the rights in the profile |
 | `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
-| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on; an empty name, location or contact of the agent gets a placeholder, because SFOS requires them (⚗️ the placeholders are not yet tried on a firewall) |
+| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on; an empty name, location or contact of the agent gets a placeholder, because SFOS requires them |
+| `SyslogServers`, `CertificateAuthority` | Add and remove the syslog server and, for TLS, the certificate authority made for it, if you tick it ⚗️ |
+| `NetFlowConfiguration` | Add and remove the NetFlow server, if you tick it. The record holds all NetFlow servers, so the others are written back unchanged ⚗️ |
 | `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |
 
 **Rights of the account.** What a profile under **Profiles > Device access**
@@ -903,8 +947,12 @@ on. Sophos' documentation may not be copied, so this page links to it.
 
 ### Syslog and NetFlow protocols
 
-The integration does not receive syslog or NetFlow yet (planned, #125). The
-standards a receiver builds on:
+With [*Syslog*](#options) on, the integration receives syslog over UDP or TLS in
+the format *Standard syslog protocol* of SFOS, with the library
+[aio-syslog-netflow](https://github.com/johnnyh1975/aio-syslog-netflow).
+With *NetFlow* on, it receives NetFlow with the same library, but only shows
+whether it arrives ([#125](https://github.com/johnnyh1975/ha_sophos_fw/issues/125)).
+The standards:
 
 | Protocol | Defined in |
 |---|---|

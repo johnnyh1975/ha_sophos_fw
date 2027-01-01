@@ -195,8 +195,9 @@ x-changes:
       they are written. If it fails or is
       cancelled, it takes these changes back; a repair notice names what it
       could not. Under Reconfigure the user can have the
-      account created, replaced or removed, and the rights in its admin
-      profile changed later.
+      account created, replaced or removed, the rights in its admin profile
+      changed, and the syslog and the NetFlow server it added removed on
+      their own later.
     "on": device
     setting: The page "What may Home Assistant do?" during setup
     on_by_default: true

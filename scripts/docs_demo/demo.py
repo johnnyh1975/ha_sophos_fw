@@ -170,9 +170,25 @@ def shots(demo: Path, chrome: str) -> None:
             await page.get_by_text("What may Home Assistant do?").wait_for(timeout=30000)
             await page.get_by_text("View and switch").click()
             await page.get_by_role("checkbox", name="Allow SNMP in the zone").click(force=True)
+            await page.get_by_role("checkbox", name="Report failed sign-ins").click(force=True)
+            await page.get_by_role("checkbox", name="Receive NetFlow").click(force=True)
             await dialog(page, "setup_scope")
+            # Over TLS, the longer way: a certificate, its import, a connection.
             await next_step(page)
-            await page.get_by_text("Home Assistant now has its own account").wait_for(timeout=90000)
+            await page.get_by_text("How syslog arrives").wait_for(timeout=30000)
+            await page.get_by_text("TLS, encrypted").click()
+            await dialog(page, "setup_transport")
+            await next_step(page)
+            await page.get_by_text("Ports of Home Assistant", exact=True).wait_for(timeout=30000)
+            await dialog(page, "setup_reception")
+            await next_step(page)
+            # What will be added, a page for each. "Continue" leads to the next.
+            await page.get_by_text("Add this syslog server?").wait_for(timeout=60000)
+            await page.get_by_text("Continue to NetFlow").click()
+            await page.get_by_text("Add this NetFlow server?").wait_for(timeout=60000)
+            await dialog(page, "setup_preview")
+            await page.get_by_text("Write this to the firewall").click()
+            await page.get_by_text("Home Assistant now has its own account").wait_for(timeout=120000)
             await dialog(page, "setup_done")
             await next_step(page)
             await page.get_by_text("Connected to").wait_for(timeout=60000)
@@ -186,6 +202,27 @@ def shots(demo: Path, chrome: str) -> None:
             await dialog(page, "options_write_access")
             await next_step(page)
             await page.wait_for_timeout(3000)
+            await options(page)
+            await page.get_by_text("Syslog", exact=True).click()
+            await page.get_by_text("Only in Home Assistant").click()
+            await page.get_by_text("Receive syslog").wait_for()
+            await dialog(page, "options_syslog")
+            await page.keyboard.press("Escape")
+            # The server alone, also on the firewall, up to the end.
+            await options(page)
+            await page.get_by_text("Syslog", exact=True).click()
+            await page.get_by_text("Set up, also on the firewall").click()
+            await page.get_by_role("textbox", name="Username").fill("admin", timeout=60000)
+            await page.get_by_role("textbox", name="Password").fill("secret")
+            await next_step(page)
+            await page.get_by_text("How syslog arrives").wait_for(timeout=60000)
+            await next_step(page)
+            await page.get_by_text("Where the firewall sends").wait_for(timeout=60000)
+            await dialog(page, "options_syslog_firewall")
+            await next_step(page)
+            await page.get_by_text("Write this to the firewall").click(timeout=60000)
+            await page.get_by_text("Syslog is set up.").wait_for(timeout=120000)
+            await page.keyboard.press("Escape")
             # Tall enough for the whole page without scrolling inside the dialog.
             await page.set_viewport_size({"width": 1280, "height": 2700})
             await options(page)
@@ -212,9 +249,14 @@ def shots(demo: Path, chrome: str) -> None:
 IMAGES: dict[str, tuple[str, int]] = {
     "setup_certificate": ("setup-certificate.png", 900),
     "setup_scope": ("setup-scope.png", 900),
+    "setup_transport": ("setup-transport.png", 900),
+    "setup_reception": ("setup-reception.png", 900),
+    "setup_preview": ("setup-preview.png", 900),
     "setup_done": ("setup-done.png", 900),
     "options_menu": ("options-menu.png", 900),
     "options_write_access": ("options-allow-changes.png", 900),
+    "options_syslog": ("options-syslog.png", 900),
+    "options_syslog_firewall": ("options-syslog-firewall.png", 900),
     "options_data": ("options-data.png", 900),
     "device": ("device-page.png", 940),
 }
