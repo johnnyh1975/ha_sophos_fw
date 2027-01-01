@@ -283,7 +283,7 @@ all of it under *Configure* ([options](#4-tailor-it-in-the-options)).
 - **Port forwards** (with the "Port forwards" source, off by default): a
   device of its own, *Ports*, that shows which servers and services the NAT rules
   forward to, and how many are open now. With *Allow changes*, a switch per
-  server ⚗️ closes and opens its forwards, and a select opens them for a
+  server closes and opens its forwards, and a select ⚗️ opens them for a
   while (30 minutes to 24 hours), with a *Closes* sensor next to it.
   Home Assistant does the closing, not the firewall: while Home Assistant is
   off, the server stays open past its time.
