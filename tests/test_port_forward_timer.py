@@ -1,4 +1,4 @@
-"""Opening a port forward for a while: the select, the "Closes at" sensor and
+"""Opening a port forward for a while: the select, the "Closes" sensor and
 the set_port_forward action (#67, step 2).
 
 The timer is the one of the children's switches (``_TimedSwitch``), tested
@@ -313,7 +313,9 @@ async def test_the_select_and_sensor_are_named_after_the_server(
     select = _state(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_A))
     sensor = _state(hass, _id(hass, SENSOR_DOMAIN, "natcloses_", SERVER_A))
     assert select.attributes["friendly_name"] == f"Ports {SERVER_A} access"
-    assert sensor.attributes["friendly_name"] == f"Ports {SERVER_A} closes at"
+    assert sensor.attributes["friendly_name"] == f"Ports {SERVER_A} closes"
+    # Only the name changed (#67): the entity ID stays "…_closes_at".
+    assert sensor.entity_id.endswith("_closes_at")
 
 
 async def test_a_server_whose_timer_runs_cannot_be_protected(

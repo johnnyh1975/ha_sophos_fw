@@ -149,9 +149,9 @@ entities; existing ones keep their state. **Diagnostic** or
 | `sensor.myfirewall_sensor_web_filter_default_action` | Web filter default action | on | Allow/Deny, from the policy with "default" in its name, otherwise from the first one |
 | `binary_sensor.ports_<server>_<service>` | <server> · <service> | on | only with the "Port forwards" source, on the "Ports" device; see [port forwards](#port-forwards). Installs from before 1.6.0 keep `port_forwards_…` |
 | `sensor.ports_open` | Open | on | only with the "Port forwards" source; number of server–service pairs open now, the list in the attribute `open` |
-| `switch.ports_<server>` | <server> | on, Configuration | ⚗️ only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
+| `switch.ports_<server>` | <server> | on, Configuration | only with the "Port forwards" source and *Allow changes*, not for a protected server; see [port forwards](#port-forwards) |
 | `select.ports_<server>_access` | <server> access | on, Configuration | ⚗️ as the switch: closed, open, or open for 30 minutes, 1, 4 or 24 hours |
-| `sensor.ports_<server>_closes_at` | <server> closes at | on, Diagnostic | ⚗️ as the switch: when a timed opening ends; empty without a timer or while closed |
+| `sensor.ports_<server>_closes_at` | <server> closes | on, Diagnostic | as the switch: when a timed opening ends; *Unknown* without a timer or while closed, since a time sensor in Home Assistant has no other way to show "none" |
 | `event.myfirewall_failed_admin_logins` | Failed admin sign-ins | on | ⚗️ only with *Syslog*; event type `failed` after three failed sign-ins from one address within five minutes, then a pause of 15 minutes for that address. Attributes `source_address`, `attempts`, `service`; address and service are empty if the line repeats a field, because the name typed at the sign-in can forge them |
 | `sensor.myfirewall_last_failed_admin_login` | Last failed admin sign-in from | on | ⚗️ only with *Syslog*; the address of the latest event above, kept over a restart; *unknown* until the first event and when that address is in doubt |
 | `binary_sensor.myfirewall_syslog_reception` | Syslog reception | on, Diagnostic | ⚗️ only with *Syslog*; whether lines arrive, *unknown* until the first line or the first hour without one |
@@ -208,8 +208,11 @@ under the firewall.
 - **Open:** the number of server–service pairs open now, the list in the
   attribute `open`.
 - **One switch per server** (with *Allow changes*, e.g. `Ports NPM`), all its
-  services together. ⚗️ The write was tested on a real
-  firewall, the switch itself not yet.
+  services together. The switch and its timer were tested on a real firewall
+  (XGS, SFOS 22.0.3,
+  [#67](https://github.com/johnnyh1975/ha_sophos_fw/issues/67)): closing,
+  opening for a while, a restart in between, and closing on the firewall
+  itself. A connection that is open when the switch closes is cut too.
   - *Off* disables every forward and loopback rule that translates to the
     server, the forwards first. Reflexive rules (outbound source NAT) stay as
     they are. Turning off the forward alone isn't enough: its loopback rule
@@ -242,8 +245,9 @@ under the firewall.
   7 days. When the time is up, the switch closes the server again. A poll
   that shows the server closed already, for example on the firewall, ends
   the timer: if somebody opens the server again later, the old timer doesn't
-  close it. The *Closes at* sensor shows when, next to the
-  switch on a dashboard; it is empty while the server is closed. A tap on
+  close it. The *Closes* sensor shows when, next to the
+  switch on a dashboard; it shows *Unknown* while the server is closed or no
+  timer runs. A tap on
   the switch ends the timer.
   - **Home Assistant does the closing, not the firewall.** While Home
     Assistant is off, or can't reach the firewall, the server stays open
@@ -364,11 +368,13 @@ others fail (another firewall, or a write that timed out and whose read-back
 shows only some), the error names the ones that changed; they keep their
 change and timer.
 
-**`set_port_forward`** ⚗️ opens or closes the port forwards to one server
+**`set_port_forward`** opens or closes the port forwards to one server
 ([port forwards](#port-forwards)). It takes `config_entry_id`, `port_forward`
 (the server, picked by its switch or one of its sensors on the *Ports*
 device, not typed), `open`, and optionally `duration` (1 minute to 7 days,
-only with `open`: close again afterwards) and `protected`.
+only with `open`: close again afterwards) and `protected`. Opening for a
+while was tested on a real firewall (#67); ⚗️ `open: false` and
+`protected: true`.
 It returns nothing. A server with a switch is changed through the switch, so
 its timer and the rules Home Assistant closed stay one. A server on the
 *Protected port forwards* list has no switch: only a call with
