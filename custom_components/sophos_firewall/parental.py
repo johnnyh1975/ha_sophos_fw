@@ -177,6 +177,18 @@ def stranded(
 
 
 @callback
+def blocked_children(
+    entry: ConfigEntry, switches: Mapping[str, SophosInternetAccessSwitch]
+) -> list[str]:
+    """Children who are offline now, by the block rule and their switch."""
+    rules = entry.runtime_data.xml.data.firewall_rules or {}
+    rule = rules.get(parental_rule(entry) or "")
+    if rule is not None and rule.enabled is False:  # switched off it blocks nobody
+        return []
+    return sorted(name for name, switch in switches.items() if switch.is_on is False)
+
+
+@callback
 def children_in_the_way(entry: ConfigEntry) -> tuple[str, list[str]] | None:
     """(form error, names) of children who must not lose their switch now.
 
@@ -189,11 +201,8 @@ def children_in_the_way(entry: ConfigEntry) -> tuple[str, list[str]] | None:
     switches: dict[str, SophosInternetAccessSwitch] = (
         {} if runtime is None else runtime.internet_access
     )
-    rules = {} if runtime is None else (runtime.xml.data.firewall_rules or {})
-    rule = rules.get(parental_rule(entry) or "")
-    if rule is None or rule.enabled is not False:  # switched off it blocks nobody
-        if blocked := sorted(name for name, switch in switches.items() if switch.is_on is False):
-            return "parental_still_blocked", blocked
+    if switches and (blocked := blocked_children(entry, switches)):
+        return "parental_still_blocked", blocked
     if timed := sorted(name for name, switch in switches.items() if switch.end_owed):
         return "parental_timer_running", timed
     return None

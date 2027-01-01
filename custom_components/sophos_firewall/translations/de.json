@@ -1624,6 +1624,18 @@
       "title": "Auf der Sophos Firewall ist noch etwas, das Home Assistant nicht mehr benutzt",
       "description": "Home Assistant hat diese Objekte auf der Sophos Firewall unter {host} angelegt und braucht sie nicht mehr:\n\n{objects}\n\nIn der Web-Admin-Konsole der Firewall entfernen: `User` und `AdministrationProfile` sind das Konto und sein Admin-Profil, `SNMPv3User` steht unter **Administration > SNMP**. Steht ein Konto in der Liste, dieses vor seinem Profil entfernen. Danach diese Meldung ignorieren."
     },
+    "left_open": {
+      "title": "Eine Portweiterleitung bleibt auf der Sophos Firewall offen",
+      "description": "Home Assistant sollte diese Portweiterleitungen auf der Sophos Firewall unter {host} nach Ablauf der Zeit schließen. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleiben sie offen:\n\n{objects}\n\nDiese Regeln in der Web-Admin-Konsole der Firewall ausschalten und danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen wieder aktivieren: Dann schließt sie die Portweiterleitungen, sofort, wenn die Zeit schon um ist."
+    },
+    "left_blocked": {
+      "title": "Ein Kind bleibt auf der Sophos Firewall gesperrt",
+      "description": "Home Assistant hat auf der Sophos Firewall unter {host} den Internetzugang gesperrt. Die Integration wurde gelöscht oder deaktiviert, daher lässt er sich in Home Assistant nicht mehr erlauben. Die Regel, in Klammern die Gesperrten:\n\n{objects}\n\nZum Erlauben diese Regel in der Web-Admin-Konsole der Firewall ausschalten und danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen wieder aktivieren und die Schalter *Internetzugang* benutzen."
+    },
+    "left_allowed": {
+      "title": "Ein Kind wird auf der Sophos Firewall nicht mehr gesperrt",
+      "description": "Home Assistant sollte den Internetzugang auf der Sophos Firewall unter {host} nach Ablauf der Zeit wieder sperren. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleibt er erlaubt. Die Regel, in Klammern die Erlaubten:\n\n{objects}\n\nZum Sperren ihre Geräte in der Web-Admin-Konsole der Firewall zu den Quellnetzwerken dieser Regel hinzufügen und die Regel einschalten. Danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen wieder aktivieren: Dann sperrt sie wieder, sofort, wenn die Zeit schon um ist."
+    },
     "netflow_servers_lost": {
       "title": "Auf der Sophos Firewall fehlen NetFlow-Server",
       "description": "Nachdem Home Assistant die Liste der NetFlow-Server auf der Sophos Firewall unter {host} geändert hatte, fehlten dort diese:\n\n{objects}\n\nBitte die Liste in der Weboberfläche der Firewall prüfen und sie bei Bedarf wieder anlegen: vorn der Name, in Klammern IP-Adresse und Port. Danach diese Meldung ignorieren."

@@ -1290,6 +1290,13 @@ class SophosPortForwardSwitch(_TimedSwitch):
     def _item(self) -> ForwardedServer | None:
         return forwarded_servers((self.coordinator.data.nat_rules or {}).values()).get(self._suffix)
 
+    @property
+    def rules_to_close(self) -> list[str]:
+        """The rules that keep the server open, by the last poll: none right
+        after an opening, then all of them."""
+        rules = item.rules if (item := self._item()) else ()
+        return [r.name for r in rules if r.enabled] or [r.name for r in rules]
+
     def _actual(self) -> bool | None:
         item = self._item()
         return item.is_open if item else None
