@@ -694,6 +694,10 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         self._generation = 0
         self._settled: TimedAccess | None = None
         self._settled_generation = 0
+        # The change of the write that went out last, and its timer.
+        self._sent: tuple[int, TimedAccess | None] = (0, None)
+        # Whether this object was added before (another entity ID).
+        self._known = False
         # The write when the time is up is running; a poll must not start
         # a second one (#192 review, findings 3 and 5).
         self._reverting = False
@@ -727,8 +731,35 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
 
     @property
     def extra_restore_state_data(self) -> RestoredExtraData:
-        data = self._timed.as_dict() if self._timed else {}
+        # A change still waiting for its write is dropped by a reload or a
+        # restart: what counts then is the timer from before it (#320).
+        timed = self._confirmed_timer()[1] if self._waiters else self._timed
+        data = timed.as_dict() if timed else {}
         return RestoredExtraData({**data, **self._extra_restore()})
+
+    def _confirmed_timer(self) -> tuple[int, TimedAccess | None]:
+        """The change that is on the firewall, or on its way there, and its
+        timer: what is left once the changes still waiting are dropped."""
+        if self._sent[0] > self._settled_generation:
+            return self._sent
+        return self._settled_generation, self._settled
+
+    def _take_batch(self) -> list[tuple[bool, asyncio.Future[None]]]:
+        self._sent = (self._generation, self._timed)
+        return super()._take_batch()
+
+    @callback
+    def _drop_waiting(self, batch: Sequence[tuple[bool, asyncio.Future[None]]] = ()) -> None:
+        """The dropped changes never went out, so the timer that the first of
+        them replaced runs on. Without it, "allowed for an hour" or a port
+        forward open for an hour never ended (#320)."""
+        waiting = bool(self._waiters)
+        super()._drop_waiting(batch)
+        if waiting:
+            self._generation, timed = self._confirmed_timer()
+            self._cancel_timer()
+            if timed is not None:
+                self._start_timer(timed)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -741,6 +772,13 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             self._stop_timer()
 
         self.async_on_remove(_stop)
+        if self._known:
+            # The same object under another entity ID. It still has its timer,
+            # and the restore data is kept under the old ID.
+            if self._timed is not None:
+                self._start_timer(self._timed)
+            return
+        self._known = True
         last = await self.async_get_last_extra_data()
         if last is None:
             return
@@ -798,8 +836,11 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         try:
             await self._await_write(allowed, done)
         except HomeAssistantError as err:
+            kept = mine is not None and self._may_have_changed(err)
+            if self._sent[0] == generation and not kept:
+                self._sent = (self._settled_generation, self._settled)  # not on the firewall
             if self._generation == generation:
-                if mine is not None and self._may_have_changed(err):
+                if kept:
                     # Part of it, or maybe all, is on the firewall: the
                     # timer stays and ends it; if nothing is left to undo
                     # then, ``_expired`` writes nothing (#287 review).
@@ -823,6 +864,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
     def _start_timer(self, timed: TimedAccess) -> None:
         self._cancel_timer()
         self._timed = timed
+        if self._removed:
+            return  # started again if the switch comes back (``async_added_to_hass``)
         self._unsub_timer = async_track_point_in_utc_time(self.hass, self._expired, timed.until)
 
     @callback
@@ -867,6 +910,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             self._timed = None
         if self._settled is timed:
             self._settled = None
+        if self._sent[1] is timed:
+            self._sent = (self._sent[0], None)
         if self._unsure is timed:
             self._unsure = None
         self.async_write_ha_state()
