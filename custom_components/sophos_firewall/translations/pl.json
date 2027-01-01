@@ -896,7 +896,7 @@
           "parental_devices": "Przełączniki dostępu do internetu"
         },
         "data_description": {
-          "parental_rule": "Tylko dla Home Assistant, na samej górze nad wszystkimi regułami. Puste pole wyłącza kontrolę rodzicielską i usuwa przełączniki.",
+          "parental_rule": "Tylko dla Home Assistant, na samej górze nad wszystkimi regułami. Puste pole wyłącza kontrolę rodzicielską i usuwa przełączniki. Wybranie reguły włącza też odczyt reguł i hostów MAC.",
           "parental_devices": "Jedna lista MAC na dziecko (liczba adresów w nawiasie), pojedyncze hosty MAC dla wspólnych urządzeń. Włączony oznacza dozwolony."
         },
         "sections": {
@@ -1000,7 +1000,7 @@
           "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_transport": "UDP nie jest szyfrowany: tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze.",
+          "syslog_transport": "UDP nie jest szyfrowany: tylko we własnej sieci. TLS jest szyfrowany, ale wymaga certyfikatu na zaporze, a po ponownym uruchomieniu Home Assistant tracone są wiersze z maksymalnie 45 minut.",
           "syslog_port": "5140 jest wolny w większości systemów."
         },
         "sections": {

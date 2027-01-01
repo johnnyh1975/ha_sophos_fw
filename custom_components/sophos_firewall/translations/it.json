@@ -896,7 +896,7 @@
           "parental_devices": "Interruttori di accesso a internet"
         },
         "data_description": {
-          "parental_rule": "Solo per Home Assistant, sopra tutte le regole. Vuota disattiva il controllo parentale e rimuove gli interruttori.",
+          "parental_rule": "Solo per Home Assistant, sopra tutte le regole. Vuota disattiva il controllo parentale e rimuove gli interruttori. Sceglierne una attiva anche la lettura delle regole e degli host MAC.",
           "parental_devices": "Una lista MAC per bambino (numero di indirizzi tra parentesi), host MAC singoli per i dispositivi condivisi. Acceso significa consentito."
         },
         "sections": {
@@ -1000,7 +1000,7 @@
           "syslog_port": "Porta"
         },
         "data_description": {
-          "syslog_transport": "UDP non è cifrato: solo nella tua rete. TLS è cifrato, ma richiede un certificato sul firewall.",
+          "syslog_transport": "UDP non è cifrato: solo nella tua rete. TLS è cifrato, ma richiede un certificato sul firewall, e dopo un riavvio di Home Assistant si perdono le righe di un massimo di 45 minuti.",
           "syslog_port": "La 5140 è libera sulla maggior parte dei sistemi."
         },
         "sections": {
