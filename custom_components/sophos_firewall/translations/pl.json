@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "Co może robić Home Assistant?",
-        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
+        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona\n- Puste ustawienia SNMP, których wymaga zapora, otrzymają tekst zastępczy, który tam pozostanie: {snmp_filled}\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
@@ -400,11 +400,11 @@
       },
       "done": {
         "title": "Potwierdź, aby zakończyć",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Uzupełnione puste ustawienia SNMP: {snmp_filled}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}"
       },
       "done_rights": {
         "title": "Potwierdź, aby zakończyć, z brakami",
-        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
+        "description": "**Jeszcze nie zakończono: wybierz Zatwierdź.** Jeśli zamkniesz to okno lub zostawisz je otwarte na 15 minut, Home Assistant usunie to, co utworzono w tym oknie.\n\nHome Assistant ma teraz własne konto na zaporze:\n\n- Konto `{account}` z profilem administratora `{profile}`\n- Użytkownik SNMPv3: {snmp_user}\n- Uzupełnione puste ustawienia SNMP: {snmp_filled}\n- Serwer syslog: {syslog_server}\n- Serwer NetFlow: {netflow_server}\n- Odczytano: reguły zapory: {rules}, interfejsy: {interfaces}\n\nNie może odczytać tych obszarów (nazwy angielskie), choć jego profil na to pozwala. Odpowiednie encje będą niedostępne; wszystko inne działa:\n\n{areas}"
       },
       "admin_login": {
         "title": "Logowanie administratora",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga.",
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian. Puste ustawienia SNMP, których wymaga zapora, otrzymają tekst zastępczy, który tam pozostanie: {snmp_filled}.",
           "snmp_again": "Bez tego zaznaczenia SNMP działa dalej bez zmian. Z nim nowy użytkownik `{snmp_user}` zastępuje dotychczasowy dostęp SNMP.",
           "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant. Następna strona pyta o transport i port. Bez tego syslog pozostaje bez zmian.",
           "syslog_again": "Bez tego zaznaczenia syslog działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer syslog dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany. Następna strona pyta o transport.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian. Puste ustawienia SNMP, których wymaga zapora, otrzymają tekst zastępczy, który tam pozostanie: {snmp_filled}.",
           "snmp_again": "Bez tego zaznaczenia SNMP działa dalej bez zmian. Z nim nowy użytkownik `{snmp_user}` zastępuje dotychczasowy dostęp SNMP.",
           "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant. Następna strona pyta o transport i port. Bez tego syslog pozostaje bez zmian.",
           "syslog_again": "Bez tego zaznaczenia syslog działa dalej bez zmian. Z nim zapora otrzymuje nowy serwer syslog dla Home Assistant, a dodany wcześniej przez Home Assistant jest usuwany. Następna strona pyta o transport.",
@@ -1321,7 +1321,7 @@
         "name": "Ostatnie nieudane logowanie administratora z"
       },
       "port_forward_closes_at": {
-        "name": "{name} zamyka się o"
+        "name": "{name} zamyka się"
       }
     },
     "switch": {
