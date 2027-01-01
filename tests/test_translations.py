@@ -153,7 +153,7 @@ VERIFIED_MDI = {
 
 # Entities whose icon comes from their device class (temperature, power).
 DEVICE_CLASS_ICON = {
-    # The "Closes at" sensor is a timestamp: Home Assistant's clock icon (#67).
+    # The "Closes" sensor is a timestamp: Home Assistant's clock icon (#67).
     "sensor": {"cpu_temperature", "npu_temperature", "port_forward_closes_at"},
     "binary_sensor": {"psu_status"},
 }
@@ -240,7 +240,7 @@ def test_issue_translations_exist() -> None:
             placeholders = set(re.findall(r"{(\w+)}", text))
             allowed = {
                 "title", "host", "code", "action", "fingerprint", "pinned", "presented",
-                "port", "minutes",  # syslog (syslog_receiver.py)
+                "port", "minutes", "until",  # syslog (syslog_receiver.py)
                 "command",  # how to compare the fingerprint
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects", "version",

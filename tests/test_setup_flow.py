@@ -69,7 +69,8 @@ async def test_creates_the_account_and_forgets_the_administrator(
     assert result["step_id"] == "scope"
     assert result["description_placeholders"] == {
         "account": "homeassistant", "profile": "Home Assistant",
-        "snmp_user": "homeassistant", "zone": "LAN", "old_account": "–", "old_profile": "–",
+        "snmp_user": "homeassistant", "snmp_filled": "–", "zone": "LAN",
+        "old_account": "–", "old_profile": "–",
     }
     assert not [op for op, _tag in xml_api.requests if op != "get"]  # nothing before the go
     result = await next_page(hass, result, scope())
@@ -295,6 +296,44 @@ async def test_firewall_stops_answering_while_looking(
     result = await login(hass)
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_says_which_snmp_settings_it_fills_in(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """Before and after: only what is empty (#303, factory XGS)."""
+    agent = xml_api.records["SNMPAgentConfiguration"][0]
+    agent |= {"Name": "", "ContactPerson": ""}
+    filled = "Name `SophosFirewall`, ContactPerson `Unspecified`"
+    result = await login(hass)
+    assert result["description_placeholders"]["snmp_filled"] == filled
+    # Refused: nothing is filled in yet, and the next try still says so.
+    xml_api.reject_sets = {"SNMPAgentConfiguration"}
+    result = await next_page(hass, result, scope())
+    assert result["step_id"] == "snmp_refused"
+    xml_api.reject_sets = set()
+    result = await next_page(hass, result, {"next": "retry"})
+    assert result["step_id"] == "done"
+    assert result["description_placeholders"]["snmp_filled"] == filled
+    await close(hass, result)
+
+
+async def test_no_snmp_setting_named_when_none_was_filled_in(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Refused and finished without SNMP; then with an agent that runs."""
+    agent = xml_api.records["SNMPAgentConfiguration"][0]
+    agent["Name"] = ""
+    xml_api.reject_sets = {"SNMPAgentConfiguration"}
+    result = await next_page(hass, await login(hass), scope())
+    result = await next_page(hass, result, {"next": "finish"})
+    assert result["step_id"] == "done"
+    assert result["description_placeholders"]["snmp_filled"] == "–"
+    await close(hass, result)
+    agent["EnableAgent"] = "true"  # left alone, whatever its fields say
+    result = await login(hass)
+    assert result["description_placeholders"]["snmp_filled"] == "–"
+    await close(hass, result)
 
 
 async def test_refused_snmp_agent_does_not_blame_the_zone(

@@ -6,6 +6,9 @@
     "@hdcoffeeboy"
   ],
   "config_flow": true,
+  "dependencies": [
+    "file_upload"
+  ],
   "documentation": "https://github.com/johnnyh1975/ha_sophos_fw",
   "integration_type": "hub",
   "iot_class": "local_polling",

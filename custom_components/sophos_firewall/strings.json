@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "What may Home Assistant do?",
-        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off. If the name, location or contact in the firewall's SNMP settings is empty, a placeholder goes in, because the firewall requires them\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
+        "description": "This login is a full administrator. Home Assistant uses it only for this setup and does not store it. It creates its own account, with only the rights it needs:\n\n- Account `{account}` with the admin profile `{profile}`; it can log in only from this Home Assistant's address\n- SNMPv3 user `{snmp_user}`; the SNMP service is turned on if it is off\n- Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}\n\nHome Assistant generates the passwords and keeps them. If something fails, it removes what it created.",
         "data": {
           "mode": "Home Assistant may",
           "allow_zone": "Allow SNMP in the zone {zone}",
@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog: transport"
         },
         "data_description": {
-          "syslog_transport": "UDP is not encrypted. TLS is encrypted; Home Assistant creates a certificate and imports its authority on the firewall. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes."
+          "syslog_transport": "UDP is not encrypted. TLS is encrypted and needs a certificate: Home Assistant creates one, or you upload your own. After a restart of Home Assistant, TLS loses the lines of up to 45 minutes."
         }
       },
       "reception": {
@@ -179,10 +179,12 @@
         "description": "The firewall sends to these ports of Home Assistant. What is added on the firewall is shown before it is written.",
         "data": {
           "syslog_port": "Syslog: port",
+          "certificate": "TLS certificate",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "syslog_port": "5140 is usual for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "certificate": "Your own makes sense if you already run a certificate authority for your home. The next page then asks for the files.",
           "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
         }
       },
@@ -192,12 +194,30 @@
         "data": {
           "address": "This Home Assistant's IPv4 address",
           "syslog_port": "Syslog: port",
+          "certificate": "TLS certificate",
           "netflow_port": "NetFlow: port"
         },
         "data_description": {
           "address": "The firewall sends to this address. In a container or behind another router, enter the one the firewall sees.",
           "syslog_port": "5140 is usual for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "certificate": "Your own makes sense if you already run a certificate authority for your home. The next page then asks for the files.",
           "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+        }
+      },
+      "own_certificate": {
+        "title": "Your own certificate",
+        "description": "The common name (CN) of the certificate must be **{address}**, the address the firewall sends to. It must come directly from the certificate authority you upload.\n\nHome Assistant stores the certificate and its key and only opens the syslog port with them. The key of the authority is not needed; keep it to yourself.",
+        "data": {
+          "certificate_file": "Certificate",
+          "key_file": "Private key",
+          "key_password": "Password of the key",
+          "authority_file": "Certificate of the authority"
+        },
+        "data_description": {
+          "certificate_file": "PEM file, usually .pem or .crt.",
+          "key_file": "PEM file that belongs to the certificate, RSA with at least 2048 bits or EC.",
+          "key_password": "Only if the key file is encrypted.",
+          "authority_file": "PEM file of the authority that signed the certificate. The firewall needs it to trust the certificate."
         }
       },
       "preview_syslog": {
@@ -216,6 +236,19 @@
       "preview_syslog_tls": {
         "title": "Add this syslog server?",
         "description": "Home Assistant adds this to the firewall:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Certificate authority `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, made only for this server\n\nYour other syslog servers stay as they are. A server Home Assistant added before is replaced. Home Assistant removes this too when you turn it off in the options, or remove the integration together with its account.",
+        "menu_options": {
+          "write": "Write this to the firewall",
+          "preview_netflow": "Continue to NetFlow",
+          "scope": "Back to the choices",
+          "scope_existing": "Back to the choices",
+          "scope_rights": "Back to the choices",
+          "syslog_missing": "Back to the choices",
+          "reception_only": "Back to the choices"
+        }
+      },
+      "preview_syslog_own": {
+        "title": "Add this syslog server?",
+        "description": "Home Assistant adds this to the firewall:\n\n- Syslog server `{name}` under **System services > Log settings**\n- It sends to `{address}`, port {port}, over TLS (encrypted)\n- It gets the **Admin events** only, every other log type stays off\n- Facility `DAEMON`, severity `Information`, format `Standard syslog protocol`\n- Your certificate authority, as `HomeAssistant_syslog_…` under **Certificates > Certificate authorities**, unless Home Assistant has added it before\n\nYour other syslog servers stay as they are. A server Home Assistant added before is replaced. Home Assistant removes this too when you turn it off in the options, or remove the integration together with its account.",
         "menu_options": {
           "write": "Write this to the firewall",
           "preview_netflow": "Continue to NetFlow",
@@ -380,11 +413,13 @@
         "data": {
           "next": "How to go on",
           "syslog_transport": "Transport",
-          "syslog_port": "Port"
+          "syslog_port": "Port",
+          "certificate": "TLS certificate"
         },
         "data_description": {
           "syslog_transport": "UDP is not encrypted, so use it only in your own network. TLS is encrypted, but needs a certificate on the firewall, and after a restart of Home Assistant the lines of up to 45 minutes are lost.",
-          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights."
+          "syslog_port": "Empty: 5140 for UDP, 6514 for TLS. Ports below 1024 may need extra rights.",
+          "certificate": "Your own makes sense if you already run a certificate authority for your home. The next page then asks for the files."
         }
       },
       "netflow_missing": {
@@ -400,11 +435,11 @@
       },
       "done": {
         "title": "Confirm to finish",
-        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- NetFlow server: {netflow_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Empty SNMP settings filled in: {snmp_filled}\n- Syslog server: {syslog_server}\n- NetFlow server: {netflow_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirm to finish, with gaps",
-        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Syslog server: {syslog_server}\n- NetFlow server: {netflow_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
+        "description": "**Not finished yet: choose Submit.** If you close this dialog or leave it open for 15 minutes, Home Assistant removes what this dialog created.\n\nHome Assistant now has its own account on the firewall:\n\n- Account `{account}` with the admin profile `{profile}`\n- SNMPv3 user: {snmp_user}\n- Empty SNMP settings filled in: {snmp_filled}\n- Syslog server: {syslog_server}\n- NetFlow server: {netflow_server}\n- Read with it: {rules} firewall rules, {interfaces} interfaces\n\nIt cannot read these areas (English names) although its profile allows them. The entities for them will be unavailable; everything else works:\n\n{areas}"
       },
       "admin_login": {
         "title": "Administrator login",
@@ -476,7 +511,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. If the name, location or contact in the firewall's SNMP settings is empty, a placeholder goes in, because the firewall requires them.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}.",
           "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
           "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
@@ -517,7 +552,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant is in this zone, and the firewall does not answer SNMP there yet. The change applies to all devices in the zone; they still need the SNMPv3 user. Without it, SNMP does not work.",
-          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is.",
+          "snmp": "User `{snmp_user}`; the SNMP service is turned on if it is off. It replaces the SNMP login used so far. Without this, SNMP stays as it is. Empty SNMP settings that the firewall requires get a placeholder that stays there: {snmp_filled}.",
           "snmp_again": "Without this tick, SNMP keeps running as it is. With it, the new user `{snmp_user}` replaces the SNMP login used so far.",
           "syslog": "Adds a syslog server on the firewall that sends its admin events to Home Assistant. The next page asks for the transport and the port. Without this, syslog stays as it is.",
           "syslog_again": "Without this tick, syslog keeps running as it is. With it, the firewall gets a new syslog server for Home Assistant, and one Home Assistant added before is removed. The next page asks for the transport.",
@@ -576,7 +611,18 @@
       "netflow_servers_full": "The firewall already has five NetFlow servers, its limit. Remove one there under Administration > NetFlow, or go on without NetFlow. If one of them is Home Assistant's own from before, remove that one.",
       "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
       "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back.",
-      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it."
+      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it.",
+      "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
+      "own_certificate_upload_again": "This file is no longer there. Choose it again.",
+      "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
+      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC (P-256, P-384 or P-521).",
+      "own_certificate_other_key": "This key does not belong to the certificate.",
+      "own_certificate_other_authority": "The certificate was not signed by this certificate authority. An authority in between is not supported.",
+      "own_certificate_dates": "Not valid today. Check the dates it is valid from and until.",
+      "own_certificate_address": "The common name (CN) of the certificate must be {address}, exactly like this.",
+      "own_certificate_usage": "The certificate is not made for a server. It needs the extended key usage \"serverAuth\".",
+      "own_certificate_san": "The certificate has alternative names (SAN), but {address} is not among them as an IP address. Add it there.",
+      "own_certificate_signature": "The certificate is signed with an outdated method such as SHA-1. It needs SHA-256 or better."
     },
     "abort": {
       "already_configured": "This firewall is already configured.",
@@ -960,12 +1006,14 @@
         "title": "Syslog",
         "menu_options": {
           "syslog_firewall": "Set up, also on the firewall",
+          "syslog_replace": "Replace the certificate",
           "syslog_off": "Turn off, also on the firewall",
           "syslog_here": "Only in Home Assistant",
           "back": "Back"
         },
         "menu_option_descriptions": {
           "syslog_firewall": "Adds the server, or changes the one Home Assistant added, after a preview. Asks once for an administrator.",
+          "syslog_replace": "New files from the same certificate authority. Nothing changes on the firewall.",
           "syslog_off": "Removes the server Home Assistant added and stops receiving. Asks once for an administrator.",
           "syslog_here": "Switch it on or off, or change the port. The server on the firewall stays as it is.",
           "back": "To the options menu; nothing changes."
@@ -989,17 +1037,55 @@
       },
       "syslog_tls": {
         "title": "Syslog: TLS",
-        "description": "The firewall only sends to a certificate with the address it knows Home Assistant by. Home Assistant creates it for this address; the next page shows what to import on the firewall.",
+        "description": "The firewall only sends to a certificate with the address it knows Home Assistant by. Home Assistant creates it for this address, or you upload your own. The last page shows what to do on the firewall.",
         "data": {
-          "address": "Home Assistant's IP address"
+          "address": "Home Assistant's IP address",
+          "certificate": "TLS certificate"
         },
         "data_description": {
-          "address": "The IPv4 address the firewall reaches Home Assistant at. A new address needs a new certificate on the firewall."
+          "address": "The IPv4 address the firewall reaches Home Assistant at. A new address needs a new certificate on the firewall.",
+          "certificate": "Your own makes sense if you already run a certificate authority for your home. The next page then asks for the files."
+        }
+      },
+      "own_certificate": {
+        "title": "Your own certificate",
+        "description": "The common name (CN) of the certificate must be **{address}**, the address the firewall sends to. It must come directly from the certificate authority you upload.\n\nHome Assistant stores the certificate and its key and only opens the syslog port with them. The key of the authority is not needed; keep it to yourself.",
+        "data": {
+          "certificate_file": "Certificate",
+          "key_file": "Private key",
+          "key_password": "Password of the key",
+          "authority_file": "Certificate of the authority"
+        },
+        "data_description": {
+          "certificate_file": "PEM file, usually .pem or .crt.",
+          "key_file": "PEM file that belongs to the certificate, RSA with at least 2048 bits or EC.",
+          "key_password": "Only if the key file is encrypted.",
+          "authority_file": "PEM file of the authority that signed the certificate. The firewall needs it to trust the certificate."
+        }
+      },
+      "syslog_replace": {
+        "title": "Replace the certificate",
+        "description": "Upload a new certificate from the same certificate authority. The common name (CN) must again be **{address}**. Nothing changes on the firewall.\n\nAfter **Save and close**, the firewall may take up to 45 minutes to connect again. It connects at once if you save the syslog server there again under **System services > Log settings**.",
+        "data": {
+          "certificate_file": "Certificate",
+          "key_file": "Private key",
+          "key_password": "Password of the key",
+          "authority_file": "Certificate of the authority"
+        },
+        "data_description": {
+          "certificate_file": "PEM file, usually .pem or .crt.",
+          "key_file": "PEM file that belongs to the certificate, RSA with at least 2048 bits or EC.",
+          "key_password": "Only if the key file is encrypted.",
+          "authority_file": "PEM file of the authority that signed the certificate. The firewall needs it to trust the certificate."
         }
       },
       "syslog_ca": {
         "title": "Syslog: on the firewall",
         "description": "1. Save this text as a file, for example `homeassistant-syslog.pem`. It is a certificate authority made only for this; it holds no secret.\n\n```\n{certificate}\n```\n\n2. Import it on the firewall under **Certificates > Certificate authorities > Add**.\n3. Go on here and choose **Save and close**. The firewall connects when its syslog server is saved, so Home Assistant has to listen first.\n4. Then add the syslog server under **System services > Log settings**: IP address **{address}**, port **{port}**, **Secure log transmission** on, format **Standard syslog protocol**. Tick **Admin events** for it."
+      },
+      "syslog_ca_own": {
+        "title": "Syslog: on the firewall",
+        "description": "1. If the firewall does not know your certificate authority yet, import its certificate under **Certificates > Certificate authorities > Add**.\n2. Go on here and choose **Save and close**. The firewall connects when its syslog server is saved, so Home Assistant has to listen first.\n3. Then add the syslog server under **System services > Log settings**: IP address **{address}**, port **{port}**, **Secure log transmission** on, format **Standard syslog protocol**. Tick **Admin events** for it."
       },
       "netflow": {
         "title": "NetFlow",
@@ -1080,7 +1166,19 @@
       "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
-      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it."
+      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it.",
+      "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
+      "own_certificate_upload_again": "This file is no longer there. Choose it again.",
+      "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
+      "own_certificate_weak_key": "The key must be RSA with at least 2048 bits, or EC (P-256, P-384 or P-521).",
+      "own_certificate_other_key": "This key does not belong to the certificate.",
+      "own_certificate_other_authority": "The certificate was not signed by this certificate authority. An authority in between is not supported.",
+      "own_certificate_dates": "Not valid today. Check the dates it is valid from and until.",
+      "own_certificate_address": "The common name (CN) of the certificate must be {address}, exactly like this.",
+      "own_certificate_usage": "The certificate is not made for a server. It needs the extended key usage \"serverAuth\".",
+      "own_certificate_new_authority": "Another certificate authority than before, which the firewall may not know. To change it, choose \"Set up, also on the firewall\" or \"Only in Home Assistant\" on the page before.",
+      "own_certificate_san": "The certificate has alternative names (SAN), but {address} is not among them as an IP address. Add it there.",
+      "own_certificate_signature": "The certificate is signed with an outdated method such as SHA-1. It needs SHA-256 or better."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -1321,7 +1419,7 @@
         "name": "Last failed admin sign-in from"
       },
       "port_forward_closes_at": {
-        "name": "{name} closes at"
+        "name": "{name} closes"
       }
     },
     "switch": {
@@ -1611,6 +1709,10 @@
       "title": "No syslog from {title}",
       "description": "The firewall has sent no log lines to port {port} for more than {minutes} minutes, so failed sign-ins are not reported.\n\nOn the firewall, check the syslog server under **System services > Log settings**: it needs Home Assistant's IP address, port {port} and **Admin events** ticked. If you no longer want syslog, turn it off in the integration's options.\n\nThe firewall connects at once when the syslog server is saved there, otherwise only every 45 minutes. It must know the certificate authority of Home Assistant (options of the integration, **Syslog**), and the server's address there must be the one in the certificate."
     },
+    "syslog_certificate_expiring": {
+      "title": "{title}: syslog certificate is valid until {until}",
+      "description": "Your own certificate for syslog over TLS, or its certificate authority, is valid until {until}. After that the firewall no longer sends its log lines to Home Assistant.\n\nCreate a new certificate with the same certificate authority and upload it in the integration's options under **Syslog > Replace the certificate**. If the authority itself ends, set up syslog there anew."
+    },
     "syslog_port_unavailable": {
       "title": "Syslog is not received from {title}",
       "description": "Home Assistant could not open port {port}. Usually another program uses it. Choose another port in the options of the integration under **Syslog**, and enter the same port on the firewall."
@@ -1866,6 +1968,13 @@
       "options": {
         "udp": "UDP (usually port 5140)",
         "tls": "TLS, encrypted (usually port 6514)"
+      }
+    },
+    "syslog_certificate": {
+      "options": {
+        "kept": "Keep your own certificate",
+        "made": "Home Assistant creates one",
+        "own": "Upload your own certificate"
       }
     },
     "setup_next_syslog": {
