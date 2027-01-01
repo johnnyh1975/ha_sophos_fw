@@ -1624,6 +1624,18 @@
       "title": "Na Sophos Firewall nadal jest coś, czego Home Assistant już nie używa",
       "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Jeśli na liście jest konto, usuń je przed jego profilem. Następnie zignoruj ten komunikat."
     },
+    "left_open": {
+      "title": "Przekierowanie portu pozostaje otwarte na Sophos Firewall",
+      "description": "Home Assistant miał zamknąć te przekierowania portów na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc pozostają otwarte:\n\n{objects}\n\nWyłącz te reguły w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy je zamknie, od razu, jeśli czas już minął."
+    },
+    "left_blocked": {
+      "title": "Dziecko pozostaje zablokowane na Sophos Firewall",
+      "description": "Home Assistant zablokował dostęp do internetu na Sophos Firewall pod adresem {host}. Integrację usunięto lub wyłączono, więc z Home Assistant nie można go już przywrócić. Reguła, w nawiasie zablokowani:\n\n{objects}\n\nAby przywrócić dostęp, wyłącz tę regułę w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie i użyć przełączników *Dostęp do internetu*."
+    },
+    "left_allowed": {
+      "title": "Dziecko nie jest już blokowane na Sophos Firewall",
+      "description": "Home Assistant miał ponownie zablokować dostęp do internetu na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc dostęp pozostaje dozwolony. Reguła, w nawiasie osoby z dostępem:\n\n{objects}\n\nAby zablokować, dodaj ich urządzenia do sieci źródłowych tej reguły w webowej konsoli zapory i włącz regułę. Potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy znów zablokuje, od razu, jeśli czas już minął."
+    },
     "netflow_servers_lost": {
       "title": "Na Sophos Firewall brakuje serwerów NetFlow",
       "description": "Po zmianie listy serwerów NetFlow przez Home Assistant na Sophos Firewall pod {host} brakowało tych:\n\n{objects}\n\nSprawdź listę w konsoli internetowej zapory i w razie potrzeby dodaj je ponownie: najpierw nazwa, w nawiasie adres IP i port. Potem zignoruj ten komunikat."

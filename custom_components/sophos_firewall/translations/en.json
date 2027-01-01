@@ -1624,6 +1624,18 @@
       "title": "Something Home Assistant no longer uses is still on the Sophos Firewall",
       "description": "Home Assistant created these objects on the Sophos Firewall at {host} and no longer needs them:\n\n{objects}\n\nRemove them in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. If an account is listed, remove it before its profile. Then ignore this message."
     },
+    "left_open": {
+      "title": "A port forward stays open on the Sophos Firewall",
+      "description": "Home Assistant was to close these port forwards on the Sophos Firewall at {host} when their time is up. The integration was deleted or disabled before that, so they stay open:\n\n{objects}\n\nTurn these rules off in the firewall's web admin console, then ignore this message. If the integration is only disabled, you can enable it again instead: it then closes them, at once if the time is up."
+    },
+    "left_blocked": {
+      "title": "A child stays blocked on the Sophos Firewall",
+      "description": "Home Assistant blocked internet access on the Sophos Firewall at {host}. The integration was deleted or disabled, so nobody can allow it from Home Assistant any more. The rule, with those blocked in brackets:\n\n{objects}\n\nTo allow access, turn this rule off in the firewall's web admin console, then ignore this message. If the integration is only disabled, you can enable it again instead and use the *Internet access* switches."
+    },
+    "left_allowed": {
+      "title": "A child is no longer blocked on the Sophos Firewall",
+      "description": "Home Assistant was to block internet access on the Sophos Firewall at {host} again when the time is up. The integration was deleted or disabled before that, so access stays allowed. The rule, with those allowed in brackets:\n\n{objects}\n\nTo block, add their devices to the source networks of this rule in the firewall's web admin console and turn it on. Then ignore this message. If the integration is only disabled, you can enable it again instead: it then blocks them, at once if the time is up."
+    },
     "netflow_servers_lost": {
       "title": "NetFlow servers are missing on the Sophos Firewall",
       "description": "After Home Assistant had changed the list of NetFlow servers on the Sophos Firewall at {host}, these were missing there:\n\n{objects}\n\nCheck the list in the firewall's web admin console and add them again if you need them: the name, then the IP address and the port in brackets. Then ignore this message."

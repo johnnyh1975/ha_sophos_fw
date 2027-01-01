@@ -88,8 +88,6 @@ from .const import (
 )
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .netflow_servers import NoPlaceError, with_server
-from .parental import children_in_the_way
-from .port_forwards import timed_forwards
 from .provisioning import (
     AGENT_PLACEHOLDERS,
     ACCOUNT_NAME,
@@ -135,6 +133,7 @@ from .syslog_receiver import (
     port_errors,
 )
 from .syslog_tls import make_certificate
+from .unfinished import in_the_way
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -784,9 +783,7 @@ class AccountSetupFlow(ConfigFlow):
                 if existing is not None and WriteFunction.RULES not in functions:
                     # Without this right the port forwards and the children
                     # lose their switches.
-                    if names := timed_forwards(existing):
-                        errors["base"] = "port_forward_timer_running"
-                    elif (held := children_in_the_way(existing)) is not None:
+                    if (held := in_the_way(existing)) is not None:
                         errors["base"], names = held
                 if not errors:
                     if user_input["syslog"] or user_input["netflow"]:

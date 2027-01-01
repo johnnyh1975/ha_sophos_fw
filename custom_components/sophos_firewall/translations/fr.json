@@ -1624,6 +1624,18 @@
       "title": "Le Sophos Firewall contient encore un élément que Home Assistant n'utilise plus",
       "description": "Home Assistant a créé ces objets sur le Sophos Firewall à {host} et n'en a plus besoin :\n\n{objects}\n\nSupprimez-les dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Si un compte figure dans la liste, supprimez-le avant son profil. Ignorez ensuite ce message."
     },
+    "left_open": {
+      "title": "Une redirection de port reste ouverte sur le Sophos Firewall",
+      "description": "Home Assistant devait fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, elles restent donc ouvertes :\n\n{objects}\n\nDésactivez ces règles dans la console web du pare-feu, puis ignorez ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver : elle les ferme alors, aussitôt si le temps est déjà écoulé."
+    },
+    "left_blocked": {
+      "title": "Un enfant reste bloqué sur le Sophos Firewall",
+      "description": "Home Assistant a bloqué l'accès à Internet sur le Sophos Firewall à l'adresse {host}. L'intégration a été supprimée ou désactivée, il ne peut donc plus être autorisé depuis Home Assistant. La règle, avec les bloqués entre parenthèses :\n\n{objects}\n\nPour autoriser l'accès, désactivez cette règle dans la console web du pare-feu, puis ignorez ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver et utiliser les interrupteurs *Accès à Internet*."
+    },
+    "left_allowed": {
+      "title": "Un enfant n'est plus bloqué sur le Sophos Firewall",
+      "description": "Home Assistant devait bloquer de nouveau l'accès à Internet sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, l'accès reste donc autorisé. La règle, avec les autorisés entre parenthèses :\n\n{objects}\n\nPour bloquer, ajoutez leurs appareils aux réseaux source de cette règle dans la console web du pare-feu et activez la règle. Ignorez ensuite ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver : elle bloque alors de nouveau, aussitôt si le temps est déjà écoulé."
+    },
     "netflow_servers_lost": {
       "title": "Des serveurs NetFlow manquent sur le Sophos Firewall",
       "description": "Après la modification par Home Assistant de la liste des serveurs NetFlow du Sophos Firewall à {host}, ceux-ci manquaient :\n\n{objects}\n\nVérifiez la liste dans la console web du pare-feu et ajoutez-les de nouveau si nécessaire : le nom, puis entre parenthèses l'adresse IP et le port. Ignorez ensuite ce message."

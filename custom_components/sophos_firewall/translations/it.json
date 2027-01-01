@@ -1624,6 +1624,18 @@
       "title": "Sul Sophos Firewall c'è ancora qualcosa che Home Assistant non usa più",
       "description": "Home Assistant ha creato questi oggetti sul Sophos Firewall su {host} e non ne ha più bisogno:\n\n{objects}\n\nRimuovili nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Se nell'elenco c'è un account, rimuovilo prima del suo profilo. Poi ignora questo messaggio."
     },
+    "left_open": {
+      "title": "Un inoltro di porta resta aperto sul Sophos Firewall",
+      "description": "Home Assistant doveva chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi restano aperti:\n\n{objects}\n\nDisattiva queste regole nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora li chiude, subito se il tempo è già scaduto."
+    },
+    "left_blocked": {
+      "title": "Un bambino resta bloccato sul Sophos Firewall",
+      "description": "Home Assistant ha bloccato l'accesso a internet sul Sophos Firewall all'indirizzo {host}. L'integrazione è stata eliminata o disattivata, quindi non si può più consentirlo da Home Assistant. La regola, con i bloccati tra parentesi:\n\n{objects}\n\nPer consentire l'accesso, disattiva questa regola nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla e usare gli interruttori *Accesso a internet*."
+    },
+    "left_allowed": {
+      "title": "Un bambino non viene più bloccato sul Sophos Firewall",
+      "description": "Home Assistant doveva bloccare di nuovo l'accesso a internet sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi l'accesso resta consentito. La regola, con i consentiti tra parentesi:\n\n{objects}\n\nPer bloccare, aggiungi i loro dispositivi alle reti di origine di questa regola nella console web del firewall e attiva la regola. Poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora blocca di nuovo, subito se il tempo è già scaduto."
+    },
     "netflow_servers_lost": {
       "title": "Mancano server NetFlow sul Sophos Firewall",
       "description": "Dopo che Home Assistant ha modificato l'elenco dei server NetFlow del Sophos Firewall su {host}, mancavano questi:\n\n{objects}\n\nControlla l'elenco nella console web del firewall e aggiungili di nuovo se servono: il nome e, tra parentesi, l'indirizzo IP e la porta. Poi ignora questo messaggio."

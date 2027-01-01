@@ -1624,6 +1624,18 @@
       "title": "Op de Sophos Firewall staat nog iets dat Home Assistant niet meer gebruikt",
       "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Staat er een account in de lijst, verwijder dat dan vóór het profiel. Negeer daarna deze melding."
     },
+    "left_open": {
+      "title": "Een port forward blijft open op de Sophos Firewall",
+      "description": "Home Assistant zou deze port forwards op de Sophos Firewall op {host} sluiten als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus ze blijven open:\n\n{objects}\n\nSchakel deze regels uit in de webbeheerconsole van de firewall en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan sluit ze de port forwards, meteen als de tijd al om is."
+    },
+    "left_blocked": {
+      "title": "Een kind blijft geblokkeerd op de Sophos Firewall",
+      "description": "Home Assistant heeft de internettoegang op de Sophos Firewall op {host} geblokkeerd. De integratie is verwijderd of uitgeschakeld, dus toestaan kan niet meer vanuit Home Assistant. De regel, met de geblokkeerden tussen haakjes:\n\n{objects}\n\nSchakel deze regel uit in de webbeheerconsole van de firewall om toegang toe te staan en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen en de schakelaars *Internettoegang* gebruiken."
+    },
+    "left_allowed": {
+      "title": "Een kind wordt niet meer geblokkeerd op de Sophos Firewall",
+      "description": "Home Assistant zou de internettoegang op de Sophos Firewall op {host} weer blokkeren als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus de toegang blijft toegestaan. De regel, met de toegestanen tussen haakjes:\n\n{objects}\n\nVoeg om te blokkeren hun apparaten toe aan de bronnetwerken van deze regel in de webbeheerconsole van de firewall en schakel de regel in. Negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan blokkeert ze weer, meteen als de tijd al om is."
+    },
     "netflow_servers_lost": {
       "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",
       "description": "Nadat Home Assistant de lijst met NetFlow-servers op de Sophos Firewall op {host} had gewijzigd, ontbraken deze:\n\n{objects}\n\nControleer de lijst in de webconsole van de firewall en voeg ze zo nodig opnieuw toe: eerst de naam, tussen haakjes het IP-adres en de poort. Negeer daarna dit bericht."

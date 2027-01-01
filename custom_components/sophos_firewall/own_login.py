@@ -11,7 +11,7 @@ itself (599, #151), and that message names the area.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from homeassistant.config_entries import ConfigFlowResult
@@ -305,10 +305,10 @@ class OwnLoginFlow(ExistingAccountFlow):
 
     def _show_login(
         self, step_id: str, errors: dict[str, str] | None = None,
-        entered: Mapping[str, Any] | None = None,
+        entered: Mapping[str, Any] | None = None, names: Sequence[str] = (),
     ) -> ConfigFlowResult:
         if self._existing_entry() is not None:
-            return super()._show_login(step_id, errors, entered)
+            return super()._show_login(step_id, errors, entered, names)
         if entered and CONF_CERTIFICATE_SHA256 in {*entered, *self._connection}:
             # A certificate confirmed on the way counts for the next try too.
             for key in (CONF_CERTIFICATE_SHA256, CONF_VERIFY_SSL):
