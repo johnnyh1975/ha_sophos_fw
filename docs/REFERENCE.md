@@ -793,7 +793,7 @@ Writes need *Allow changes*.
 |---|---|
 | `AdministrationProfile`, `User` | Create, check and remove the account and its profile |
 | `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
-| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on |
+| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on; an empty name, location or contact of the agent gets a placeholder, because SFOS requires them (⚗️ the placeholders are not yet tried on a firewall) |
 | `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |
 
 **Rights of the account.** What a profile under **Profiles > Device access**
