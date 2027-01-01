@@ -354,7 +354,7 @@ right). If every child fails for the same reason, the error names them all.
 If some switches change and
 others fail (another firewall, or a write that timed out and whose read-back
 shows only some), the error names the ones that changed; they keep their
-change and timer.
+change and timer. So does a child that had the target already.
 
 **`set_port_forward`** ⚗️ opens or closes the port forwards to one server
 ([port forwards](#port-forwards)). It takes `config_entry_id`, `port_forward`
