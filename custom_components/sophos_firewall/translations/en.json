@@ -714,6 +714,7 @@
       },
       "write_access": {
         "title": "Allow changes",
+        "description": "{left_out}",
         "data": {
           "write_access": "Allow changes"
         },
@@ -940,6 +941,18 @@
           "other_macs": "Separated by commas, for example AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "The account lacks rights",
+        "description": "For this, Home Assistant's account on the firewall also needs:\n\n{functions}\n\nNothing was created or changed.",
+        "menu_options": {
+          "write_access_firewall": "Add these rights",
+          "parental_back": "Back"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Asks once for an administrator. What is missing is already ticked there, under Details.",
+          "parental_back": "To parental control; nothing changes."
+        }
+      },
       "check_ok": {
         "title": "Everything works",
         "description": "The login works, the account may read everything the integration needs, and SNMP answers.\n\nRead just now: {rules} firewall rules, {interfaces} interfaces. API version of the firewall: {version}."
@@ -955,6 +968,10 @@
       "check_rights": {
         "title": "The account lacks rights",
         "description": "The account may not read these areas of the firewall:\n\n{areas}\n\nOn the firewall, open **Profiles > Device access**, edit the profile of this account and set them to **Read-only**. For switches they need **Read-write**.\n\nIf you don't need them, turn off their polling under **Data and intervals**."
+      },
+      "check_rights_ha_account": {
+        "title": "The account lacks rights",
+        "description": "Home Assistant's account may not read these areas of the firewall:\n\n{areas}\n\nOpen the menu ⋮ of the integration, choose **Reconfigure** and there **Change what Home Assistant may do**. Go through the pages; nothing has to be changed on them. Home Assistant then sets up the rights of its account again.\n\nIf you don't need them, turn off their polling under **Data and intervals**."
       },
       "check_unread": {
         "title": "The firewall answered unexpectedly",
@@ -1094,6 +1111,7 @@
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
       "parental_create_failed": "The firewall refused: {error}",
       "parental_create_not_allowed": "The account Home Assistant uses may not create this. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write.",
+      "parental_create_not_allowed_ha_account": "Home Assistant's account on the firewall may not create this. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick it under Details.",
       "parental_name_taken": "The firewall already has a rule named {name}. Choose another name. If it is your block rule, pick it under \"I already have a block rule\" instead.",
       "parental_list_name_taken": "The firewall already has an object named {name}. Choose another name. If it is this child's MAC list, pick it from the existing MAC hosts and lists instead.",
       "parental_list_empty": "Choose at least one device or type a MAC address.",
@@ -1113,7 +1131,8 @@
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
       "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
-      "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that."
+      "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that.",
+      "functions_left_out": "No switches for the following, because Home Assistant's account was set up without them: {functions}. To add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."
@@ -1432,6 +1451,9 @@
     "write_not_allowed": {
       "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "Could not change {name}: Home Assistant's account on the firewall may not do that. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick it under Details."
+    },
     "no_data": {
       "message": "The Sophos Firewall at {host} returned no usable data: {error}"
     },
@@ -1513,6 +1535,9 @@
     "backup_not_allowed": {
       "message": "The account Home Assistant uses may not start a backup. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "Home Assistant's account on the firewall may not start a backup. Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick \"{area}\" under Details."
+    },
     "backup_unconfirmed": {
       "message": "The firewall did not answer in time. The backup may be running all the same: check where your backups go before you start another one."
     },
@@ -1546,6 +1571,10 @@
     "missing_rights": {
       "title": "{title}: the account lacks rights",
       "description": "The account Home Assistant uses on the Sophos Firewall at {host} may not read everything. These areas of its admin profile are closed:\n\n{areas}\n\nThe entities that need them are unavailable; everything else works.\n\nOn the firewall, open **Profiles > Device access**, edit the profile of this account and set these areas to **Read-only**. To use switches for them, they need **Read-write**.\n\nIf you don't need these entities, switch off their polling in the options instead. This message disappears after the next successful poll, which can take up to the longest polling interval. Reloading the integration checks at once."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: the account lacks rights",
+      "description": "Home Assistant's account on the Sophos Firewall at {host} may not read everything. These areas of its admin profile are closed:\n\n{areas}\n\nThe entities that need them are unavailable; everything else works.\n\nOpen the menu ⋮ of the integration, choose **Reconfigure** and there **Change what Home Assistant may do**. Go through the pages; nothing has to be changed on them. Home Assistant then sets up the rights of its account again.\n\nIf you don't need these entities, switch off their polling in the options instead. This message disappears after the next successful poll, which can take up to the longest polling interval. Reloading the integration checks at once."
     },
     "snmp_unreachable": {
       "title": "{title}: SNMP agent not answering",

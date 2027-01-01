@@ -495,6 +495,7 @@ class AccountSetupFlow(ConfigFlow):
         self._after_undo = "refused"
         self._error = ""
         self._tick: str | None = None  # what the options asked for
+        self._missing: tuple[WriteFunction, ...] = ()  # and the functions it lacked
         self._forgotten: CALLBACK_TYPE | None = None
         self._said_untested = False
         # An account of an earlier setup stays if it can: where it may log in
@@ -1093,9 +1094,10 @@ class AccountSetupFlow(ConfigFlow):
         details[vol.Required("address", default=self._address or "")] = str
         if self._usable_account() is not None:
             details[vol.Required("renew", default=self._renew)] = bool
-        # Open if something in it has to be filled in.
+        # Open if something in it has to be filled in, or was ticked for the user.
         fields[vol.Required("details")] = section(
-            vol.Schema(details), {"collapsed": self._address is not None}
+            vol.Schema(details),
+            {"collapsed": self._address is not None and not self._missing},
         )
         if existing:
             return vol.Schema(fields)

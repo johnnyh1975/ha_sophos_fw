@@ -138,8 +138,8 @@ async def test_only_the_chosen_functions(
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": step}
         )
-    assert result["errors"] == {"base": "parental_create_not_allowed"}
-    assert result["description_placeholders"]["area"] == "Objects"
+    assert result["step_id"] == "parental_needs_rights"
+    assert result["description_placeholders"] == {"functions": "- IP host groups and MAC lists"}
 
 
 async def test_starting_a_backup_takes_a_tick_of_its_own(

@@ -714,6 +714,7 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
+        "description": "{left_out}",
         "data": {
           "write_access": "Änderungen erlauben"
         },
@@ -940,6 +941,18 @@
           "other_macs": "Mit Kommas getrennt, zum Beispiel AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "Dem Konto fehlen Rechte",
+        "description": "Dafür braucht das Konto von Home Assistant auf der Firewall noch:\n\n{functions}\n\nEs wurde nichts angelegt oder geändert.",
+        "menu_options": {
+          "write_access_firewall": "Diese Rechte ergänzen",
+          "parental_back": "Zurück"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Fragt einmal nach einem Administrator. Was fehlt, ist dort unter „Einzelheiten“ schon angehakt.",
+          "parental_back": "Zum Jugendschutz; nichts wird geändert."
+        }
+      },
       "check_ok": {
         "title": "Alles funktioniert",
         "description": "Der Login funktioniert, das Konto darf alles lesen, was die Integration braucht, und SNMP antwortet.\n\nGerade gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces. API-Version der Firewall: {version}."
@@ -955,6 +968,10 @@
       "check_rights": {
         "title": "Dem Konto fehlen Rechte",
         "description": "Diese Bereiche der Firewall darf das Konto nicht lesen:\n\n{areas}\n\nAuf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und sie auf **Nur Lesen** stellen. Zum Schalten brauchen sie **Lesen + Schreiben**.\n\nWerden sie nicht gebraucht, ihre Abfrage unter **Daten und Intervalle** ausschalten."
+      },
+      "check_rights_ha_account": {
+        "title": "Dem Konto fehlen Rechte",
+        "description": "Das Konto von Home Assistant darf diese Bereiche der Firewall nicht lesen (englische Namen):\n\n{areas}\n\nIm Menü ⋮ der Integration **Neu konfigurieren** und dort **Ändern, was Home Assistant darf** wählen. Die Seiten durchgehen, geändert werden muss darauf nichts. Home Assistant richtet die Rechte seines Kontos dann neu ein.\n\nWerden sie nicht gebraucht, ihre Abfrage unter **Daten und Intervalle** ausschalten."
       },
       "check_unread": {
         "title": "Die Firewall hat unerwartet geantwortet",
@@ -1094,6 +1111,7 @@
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. OK führt zurück zum Menü.",
       "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
       "parental_create_not_allowed": "Das Konto, das Home Assistant benutzt, darf das nicht anlegen. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen.",
+      "parental_create_not_allowed_ha_account": "Das Konto von Home Assistant darf das auf der Firewall nicht anlegen. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und es unter „Einzelheiten“ anhaken.",
       "parental_name_taken": "Auf der Firewall gibt es schon eine Regel namens {name}. Wähle einen anderen Namen. Ist es deine Sperrregel, wähle sie stattdessen unter „Ich habe schon eine Sperrregel“ aus.",
       "parental_list_name_taken": "Auf der Firewall gibt es schon ein Objekt namens {name}. Wähle einen anderen Namen. Ist es die MAC-Liste dieses Kindes, wähle sie stattdessen aus den vorhandenen MAC-Hosts und -Listen aus.",
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
@@ -1113,7 +1131,8 @@
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
       "port_forward_timer_running": "{names}: noch auf Zeit offen. Bitte zuerst schließen.",
-      "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen."
+      "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen.",
+      "functions_left_out": "Hierfür gibt es keine Schalter, weil das Konto von Home Assistant ohne diese Rechte eingerichtet wurde: {functions}. Zum Ergänzen im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."
@@ -1432,6 +1451,9 @@
     "write_not_allowed": {
       "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
     },
+    "write_not_allowed_ha_account": {
+      "message": "{name} konnte nicht geändert werden: Das Konto von Home Assistant darf das auf der Firewall nicht. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und es unter „Einzelheiten“ anhaken."
+    },
     "no_data": {
       "message": "Die Sophos Firewall unter {host} hat keine verwertbaren Daten geliefert: {error}"
     },
@@ -1513,6 +1535,9 @@
     "backup_not_allowed": {
       "message": "Das Konto von Home Assistant darf keine Sicherung starten. Auf der Firewall unter Profile > Appliance-Zugriff das Profil dieses Kontos bearbeiten und {area} auf Lesen + Schreiben stellen."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "Das Konto von Home Assistant darf auf der Firewall keine Sicherung starten. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und „{area}“ unter „Einzelheiten“ anhaken."
+    },
     "backup_unconfirmed": {
       "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
     },
@@ -1546,6 +1571,10 @@
     "missing_rights": {
       "title": "{title}: dem Konto fehlen Rechte",
       "description": "Das Konto, das Home Assistant auf der Sophos Firewall unter {host} benutzt, darf nicht alles lesen. Diese Bereiche seines Admin-Profils sind gesperrt:\n\n{areas}\n\nDie Entitäten dazu sind nicht verfügbar, alles andere funktioniert.\n\nAuf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und diese Bereiche auf **Nur Lesen** stellen. Zum Schalten brauchen sie **Lesen + Schreiben**. Im deutschen Web-Admin heißen die Bereiche „Regeln und Richtlinien“ (Rules and policies), „Objekte“ (Objects), „Netzwerk“ (Network) und „Web- & Inhaltsfilter“ (Web & content filter).\n\nWerden diese Entitäten nicht gebraucht, stattdessen ihre Abfrage in den Optionen ausschalten. Diese Meldung verschwindet nach der nächsten erfolgreichen Abfrage, das kann so lange dauern wie das längste Abfrageintervall. Neu laden der Integration prüft sofort."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: dem Konto fehlen Rechte",
+      "description": "Das Konto von Home Assistant auf der Sophos Firewall unter {host} darf nicht alles lesen. Diese Bereiche seines Admin-Profils sind gesperrt (englische Namen):\n\n{areas}\n\nDie Entitäten dazu sind nicht verfügbar, alles andere funktioniert.\n\nIm Menü ⋮ der Integration **Neu konfigurieren** und dort **Ändern, was Home Assistant darf** wählen. Die Seiten durchgehen, geändert werden muss darauf nichts. Home Assistant richtet die Rechte seines Kontos dann neu ein.\n\nWerden diese Entitäten nicht gebraucht, stattdessen ihre Abfrage in den Optionen ausschalten. Diese Meldung verschwindet nach der nächsten erfolgreichen Abfrage, das kann so lange dauern wie das längste Abfrageintervall. Neu laden der Integration prüft sofort."
     },
     "snmp_unreachable": {
       "title": "{title}: SNMP-Agent antwortet nicht",

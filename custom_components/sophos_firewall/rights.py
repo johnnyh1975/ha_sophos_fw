@@ -12,18 +12,20 @@ The backup was measured on SFOS 22.0.3 only.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_USERNAME
+from homeassistant.helpers.translation import async_get_translations
 
 from .const import (
     CONF_ACCOUNT,
     CONF_ACCOUNT_FUNCTIONS,
     CONF_ACCOUNT_NAME,
     CONF_WRITE_ACCESS,
+    DOMAIN,
     XML_TAG_BACKUP_NOW,
     XML_TAG_DHCP_SERVER,
     XML_TAG_FIREWALL_RULE,
@@ -41,6 +43,7 @@ from .const import (
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
+    from homeassistant.core import HomeAssistant
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +162,46 @@ def lacks_right(entry: ConfigEntry, function: WriteFunction) -> bool:
     """Whether the account the setup created was made without this right."""
     account = own_account(entry)
     return account is not None and function not in account[CONF_ACCOUNT_FUNCTIONS]
+
+
+def rights_text(entry: ConfigEntry, key: str) -> str:
+    """The text that says how to give the account a right.
+
+    The rights of an account made by hand are changed on the firewall. Those
+    of an account Home Assistant made are changed under *Reconfigure*, which
+    also writes the whole profile again: a right given on the firewall would
+    be gone after the next change there. Such a text has the key of the other
+    one and ``_ha_account``.
+    """
+    return key if own_account(entry) is None else f"{key}_ha_account"
+
+
+async def async_function_names(
+    hass: HomeAssistant, functions: Iterable[WriteFunction]
+) -> list[str]:
+    """What *Reconfigure* calls these functions.
+
+    Home Assistant translates only whole texts for the reader, not what is
+    filled in, so the names come in the language of the installation.
+    """
+    texts = await async_get_translations(hass, hass.config.language, "config", {DOMAIN})
+    path = f"component.{DOMAIN}.config.step.scope_rights.sections.details.data."
+    return [texts.get(path + function, WRITE_AREA[function].label) for function in functions]
+
+
+async def async_not_allowed(
+    hass: HomeAssistant, entry: ConfigEntry, key: str, area: str
+) -> tuple[str, str]:
+    """Text and ``{area}`` for a change the firewall refused for want of a right.
+
+    With an account Home Assistant made the page names functions, so the text
+    does too, not the area of the profile.
+    """
+    if own_account(entry) is not None:
+        for function, its_area in WRITE_AREA.items():
+            if its_area.label == area:
+                area, = await async_function_names(hass, [function])
+    return rights_text(entry, key), area
 
 
 def read_label(tag: str) -> str:

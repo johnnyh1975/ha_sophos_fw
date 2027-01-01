@@ -134,6 +134,7 @@ from .issues import (
     async_raise_issue,
 )
 from .models import InterfaceTraffic, SnmpData, SystemHealth, TrafficSample, XmlData
+from .rights import rights_text
 from .snmp_client import SNMPClient, SophosSNMPAuthError, SophosSNMPError
 from .sophos_client import (
     SophosAccessError,
@@ -652,6 +653,7 @@ class SophosXmlCoordinator(SophosCoordinator[SophosClient, XmlData]):
         if self._missing_rights:
             async_raise_issue(
                 self.hass, self.config_entry, ISSUE_MISSING_RIGHTS,
+                text=rights_text(self.config_entry, ISSUE_MISSING_RIGHTS),
                 areas="\n".join(f"- {area}" for area in sorted(set(self._missing_rights.values()))),
             )
         elif all(

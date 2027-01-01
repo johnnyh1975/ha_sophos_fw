@@ -714,6 +714,7 @@
       },
       "write_access": {
         "title": "Permitir cambios",
+        "description": "{left_out}",
         "data": {
           "write_access": "Permitir cambios"
         },
@@ -940,6 +941,18 @@
           "other_macs": "Separadas por comas, por ejemplo AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "A la cuenta le faltan permisos",
+        "description": "Para esto, la cuenta de Home Assistant en el firewall necesita además:\n\n{functions}\n\nNo se ha creado ni cambiado nada.",
+        "menu_options": {
+          "write_access_firewall": "Añadir estos permisos",
+          "parental_back": "Atrás"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Pide un administrador una vez. Lo que falta ya está marcado allí, en Detalles.",
+          "parental_back": "Al control parental; no cambia nada."
+        }
+      },
       "check_ok": {
         "title": "Todo funciona",
         "description": "El acceso funciona, la cuenta puede leer todo lo que la integración necesita y SNMP responde.\n\nLeído ahora: {rules} reglas de firewall, {interfaces} interfaces. Versión de la API del firewall: {version}."
@@ -955,6 +968,10 @@
       "check_rights": {
         "title": "A la cuenta le faltan permisos",
         "description": "La cuenta no puede leer estas áreas del firewall:\n\n{areas}\n\nEn el firewall, abre **Profiles > Device access**, edita el perfil de esta cuenta y ponlas en **Read-only**. Para los interruptores necesitan **Read-write**.\n\nSi no las necesitas, desactiva su consulta en las opciones de datos e intervalos."
+      },
+      "check_rights_ha_account": {
+        "title": "A la cuenta le faltan permisos",
+        "description": "La cuenta de Home Assistant no puede leer estas áreas del firewall (nombres en inglés):\n\n{areas}\n\nAbre el menú ⋮ de la integración, elige **Reconfigurar** y allí **Cambiar lo que Home Assistant puede hacer**. Recorre las páginas; no hace falta cambiar nada en ellas. Home Assistant vuelve a configurar entonces los permisos de su cuenta.\n\nSi no las necesitas, desactiva su consulta en las opciones de datos e intervalos."
       },
       "check_unread": {
         "title": "El firewall respondió de forma inesperada",
@@ -1094,6 +1111,7 @@
       "parental_needs_write": "El control parental modifica el firewall, por lo que requiere «Permitir cambios». Actívalo primero en el menú y vuelve a abrir esta página. Enviar vuelve al menú.",
       "parental_create_failed": "El firewall lo rechazó: {error}",
       "parental_create_not_allowed": "La cuenta que usa Home Assistant no puede crear esto. En el firewall, abre Profiles > Device access, edita el perfil de esta cuenta y pon {area} (nombre en inglés) en Read-write.",
+      "parental_create_not_allowed_ha_account": "La cuenta de Home Assistant en el firewall no puede crear esto. Le falta «{area}». Abre el menú ⋮ de la integración, elige Reconfigurar > Cambiar lo que Home Assistant puede hacer y márcalo en Detalles.",
       "parental_name_taken": "El firewall ya tiene una regla llamada {name}. Elige otro nombre. Si es tu regla de bloqueo, selecciónala en «Ya tengo una regla de bloqueo».",
       "parental_list_name_taken": "El firewall ya tiene un objeto llamado {name}. Elige otro nombre. Si es la lista MAC de este niño, selecciónala entre los hosts y listas MAC existentes.",
       "parental_list_empty": "Elige al menos un dispositivo o escribe una dirección MAC.",
@@ -1113,7 +1131,8 @@
       "syslog_tls_address": "Introduce una dirección IPv4, por ejemplo 192.0.2.10.",
       "port_used_twice": "Syslog y NetFlow necesitan puertos distintos. Si acabas de desactivar el otro, guarda primero.",
       "port_forward_timer_running": "{names}: todavía abierto con temporizador. Ciérralo primero.",
-      "write_needs_rights": "La cuenta de Home Assistant en el firewall por ahora solo puede leer. Para cambiarlo, marca Permitir cambios y envía la página."
+      "write_needs_rights": "La cuenta de Home Assistant en el firewall por ahora solo puede leer. Para cambiarlo, marca Permitir cambios y envía la página.",
+      "functions_left_out": "No hay interruptores para lo siguiente, porque la cuenta de Home Assistant se configuró sin estos permisos: {functions}. Para añadirlos, abre el menú ⋮ de la integración y elige Reconfigurar > Cambiar lo que Home Assistant puede hacer."
     },
     "progress": {
       "check": "Comprobando la conexión. Puede tardar un minuto, porque el firewall responde a las solicitudes una tras otra."
@@ -1432,6 +1451,9 @@
     "write_not_allowed": {
       "message": "No se ha podido cambiar {name}: la cuenta que usa Home Assistant no tiene permiso. En el firewall, abre Profiles > Device access, edita el perfil de esta cuenta y pon {area} (nombre en inglés) en Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "No se ha podido cambiar {name}: la cuenta de Home Assistant en el firewall no tiene permiso. Le falta «{area}». Abre el menú ⋮ de la integración, elige Reconfigurar > Cambiar lo que Home Assistant puede hacer y márcalo en Detalles."
+    },
     "no_data": {
       "message": "El Sophos Firewall en {host} no ha devuelto datos utilizables: {error}"
     },
@@ -1513,6 +1535,9 @@
     "backup_not_allowed": {
       "message": "La cuenta que usa Home Assistant no puede iniciar una copia de seguridad. En el firewall, abre Profiles > Device access, edita el perfil de esta cuenta y pon {area} en Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "La cuenta de Home Assistant en el firewall no puede iniciar una copia de seguridad. Abre el menú ⋮ de la integración, elige Reconfigurar > Cambiar lo que Home Assistant puede hacer y marca «{area}» en Detalles."
+    },
     "backup_unconfirmed": {
       "message": "El firewall no respondió a tiempo. La copia puede estar en curso: comprueba el destino de tus copias antes de iniciar otra."
     },
@@ -1546,6 +1571,10 @@
     "missing_rights": {
       "title": "{title}: a la cuenta le faltan permisos",
       "description": "La cuenta que Home Assistant usa en el Sophos Firewall en {host} no puede leerlo todo. Estas áreas de su perfil de administrador están cerradas (nombres en inglés):\n\n{areas}\n\nLas entidades que las necesitan no están disponibles; todo lo demás funciona.\n\nEn el firewall, abre **Profiles > Device access**, edita el perfil de esta cuenta y pon estas áreas en **Read-only**. Para usar sus interruptores necesitan **Read-write**.\n\nSi no necesitas estas entidades, desactiva su consulta en las opciones. Este mensaje desaparece tras la siguiente consulta correcta, lo que puede tardar hasta el intervalo de consulta más largo. Al recargar la integración se comprueba al momento."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: a la cuenta le faltan permisos",
+      "description": "La cuenta de Home Assistant en el Sophos Firewall en {host} no puede leerlo todo. Estas áreas de su perfil de administrador están cerradas (nombres en inglés):\n\n{areas}\n\nLas entidades que las necesitan no están disponibles; todo lo demás funciona.\n\nAbre el menú ⋮ de la integración, elige **Reconfigurar** y allí **Cambiar lo que Home Assistant puede hacer**. Recorre las páginas; no hace falta cambiar nada en ellas. Home Assistant vuelve a configurar entonces los permisos de su cuenta.\n\nSi no necesitas estas entidades, desactiva su consulta en las opciones. Este mensaje desaparece tras la siguiente consulta correcta, lo que puede tardar hasta el intervalo de consulta más largo. Al recargar la integración se comprueba al momento."
     },
     "snmp_unreachable": {
       "title": "{title}: el agente SNMP no responde",

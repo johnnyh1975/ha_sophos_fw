@@ -714,6 +714,7 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
+        "description": "{left_out}",
         "data": {
           "write_access": "Autoriser les modifications"
         },
@@ -940,6 +941,18 @@
           "other_macs": "Séparées par des virgules, par exemple AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "Des droits manquent au compte",
+        "description": "Pour cela, le compte de Home Assistant sur le pare-feu a aussi besoin de :\n\n{functions}\n\nRien n'a été créé ni modifié.",
+        "menu_options": {
+          "write_access_firewall": "Ajouter ces droits",
+          "parental_back": "Retour"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Demande une fois un administrateur. Ce qui manque y est déjà coché, sous Détails.",
+          "parental_back": "Au contrôle parental ; rien n'est modifié."
+        }
+      },
       "check_ok": {
         "title": "Tout fonctionne",
         "description": "La connexion fonctionne, le compte peut lire tout ce dont l'intégration a besoin et SNMP répond.\n\nLu à l'instant : {rules} règles de pare-feu, {interfaces} interfaces. Version de l'API du pare-feu : {version}."
@@ -955,6 +968,10 @@
       "check_rights": {
         "title": "Il manque des droits au compte",
         "description": "Le compte ne peut pas lire ces zones du pare-feu :\n\n{areas}\n\nSur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez-les sur **Read-only**. Pour les interrupteurs, il faut **Read-write**.\n\nSi vous n'en avez pas besoin, désactivez leur interrogation dans les options de données et d'intervalles."
+      },
+      "check_rights_ha_account": {
+        "title": "Il manque des droits au compte",
+        "description": "Le compte de Home Assistant ne peut pas lire ces zones du pare-feu (noms en anglais) :\n\n{areas}\n\nOuvrez le menu ⋮ de l'intégration, choisissez **Reconfigurer**, puis **Modifier ce que Home Assistant peut faire**. Parcourez les pages ; rien n'est à y modifier. Home Assistant rétablit alors les droits de son compte.\n\nSi vous n'en avez pas besoin, désactivez leur interrogation dans les options de données et d'intervalles."
       },
       "check_unread": {
         "title": "Le pare-feu a répondu de façon inattendue",
@@ -1094,6 +1111,7 @@
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
       "parental_create_failed": "Le pare-feu a refusé : {error}",
       "parental_create_not_allowed": "Le compte utilisé par Home Assistant n'est pas autorisé à créer cela. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write.",
+      "parental_create_not_allowed_ha_account": "Le compte de Home Assistant sur le pare-feu n'est pas autorisé à créer cela. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez-le sous Détails.",
       "parental_name_taken": "Le pare-feu a déjà une règle nommée {name}. Choisissez un autre nom. S'il s'agit de votre règle de blocage, sélectionnez-la plutôt sous « J'ai déjà une règle de blocage ».",
       "parental_list_name_taken": "Le pare-feu a déjà un objet nommé {name}. Choisissez un autre nom. S'il s'agit de la liste MAC de cet enfant, sélectionnez-la plutôt parmi les hôtes et listes MAC existants.",
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
@@ -1113,7 +1131,8 @@
       "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
       "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
-      "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez."
+      "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez.",
+      "functions_left_out": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits : {functions}. Pour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
@@ -1432,6 +1451,9 @@
     "write_not_allowed": {
       "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "Impossible de modifier {name} : le compte de Home Assistant sur le pare-feu n'y est pas autorisé. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez-le sous Détails."
+    },
     "no_data": {
       "message": "Le Sophos Firewall à l'adresse {host} n'a renvoyé aucune donnée exploitable : {error}"
     },
@@ -1513,6 +1535,9 @@
     "backup_not_allowed": {
       "message": "Le compte utilisé par Home Assistant ne peut pas lancer de sauvegarde. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} sur Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "Le compte de Home Assistant sur le pare-feu ne peut pas lancer de sauvegarde. Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez « {area} » sous Détails."
+    },
     "backup_unconfirmed": {
       "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
     },
@@ -1546,6 +1571,10 @@
     "missing_rights": {
       "title": "{title} : des droits manquent au compte",
       "description": "Le compte que Home Assistant utilise sur le Sophos Firewall à l'adresse {host} ne peut pas tout lire. Ces zones de son profil d'administrateur sont fermées (noms en anglais) :\n\n{areas}\n\nLes entités qui en dépendent sont indisponibles ; tout le reste fonctionne.\n\nSur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez ces zones sur **Read-only**. Pour utiliser leurs interrupteurs, il faut **Read-write**.\n\nSi vous n'avez pas besoin de ces entités, désactivez plutôt leur interrogation dans les options. Ce message disparaît après la prochaine interrogation réussie, ce qui peut prendre jusqu'à l'intervalle d'interrogation le plus long. Recharger l'intégration vérifie immédiatement."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title} : des droits manquent au compte",
+      "description": "Le compte de Home Assistant sur le Sophos Firewall à l'adresse {host} ne peut pas tout lire. Ces zones de son profil d'administrateur sont fermées (noms en anglais) :\n\n{areas}\n\nLes entités qui en dépendent sont indisponibles ; tout le reste fonctionne.\n\nOuvrez le menu ⋮ de l'intégration, choisissez **Reconfigurer**, puis **Modifier ce que Home Assistant peut faire**. Parcourez les pages ; rien n'est à y modifier. Home Assistant rétablit alors les droits de son compte.\n\nSi vous n'avez pas besoin de ces entités, désactivez plutôt leur interrogation dans les options. Ce message disparaît après la prochaine interrogation réussie, ce qui peut prendre jusqu'à l'intervalle d'interrogation le plus long. Recharger l'intégration vérifie immédiatement."
     },
     "snmp_unreachable": {
       "title": "{title} : l'agent SNMP ne répond pas",
