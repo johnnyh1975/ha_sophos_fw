@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "Was darf Home Assistant?",
-        "description": "Dieser Login ist ein voller Administrator. Home Assistant benutzt ihn nur für diese Einrichtung und speichert ihn nicht. Es legt ein eigenes Konto an, das nur die nötigen Rechte hat:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n- SNMPv3-Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Sind in den SNMP-Einstellungen der Firewall Name, Standort oder Kontakt leer, kommt ein Platzhalter hinein, weil die Firewall sie verlangt\n\nHome Assistant erzeugt die Passwörter und bewahrt sie auf. Schlägt etwas fehl, entfernt es das Angelegte wieder.",
+        "description": "Dieser Login ist ein voller Administrator. Home Assistant benutzt ihn nur für diese Einrichtung und speichert ihn nicht. Es legt ein eigenes Konto an, das nur die nötigen Rechte hat:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`; es kann sich nur von der Adresse dieses Home Assistant anmelden\n- SNMPv3-Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist\n- Leere SNMP-Einstellungen, die die Firewall verlangt, bekommen einen Platzhalter: {snmp_filled}\n\nHome Assistant erzeugt die Passwörter und bewahrt sie auf. Schlägt etwas fehl, entfernt es das Angelegte wieder.",
         "data": {
           "mode": "Home Assistant darf",
           "allow_zone": "SNMP in der Zone {zone} erlauben",
@@ -400,11 +400,11 @@
       },
       "done": {
         "title": "Noch bestätigen",
-        "description": "**Noch nicht abgeschlossen: Wähle OK.** Schließt du diesen Dialog oder bleibt er 15 Minuten offen, entfernt Home Assistant wieder, was dieser Dialog angelegt hat.\n\nHome Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces"
+        "description": "**Noch nicht abgeschlossen: Wähle OK.** Schließt du diesen Dialog oder bleibt er 15 Minuten offen, entfernt Home Assistant wieder, was dieser Dialog angelegt hat.\n\nHome Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Leere SNMP-Einstellungen ausgefüllt: {snmp_filled}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces"
       },
       "done_rights": {
         "title": "Noch bestätigen, mit Lücken",
-        "description": "**Noch nicht abgeschlossen: Wähle OK.** Schließt du diesen Dialog oder bleibt er 15 Minuten offen, entfernt Home Assistant wieder, was dieser Dialog angelegt hat.\n\nHome Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}"
+        "description": "**Noch nicht abgeschlossen: Wähle OK.** Schließt du diesen Dialog oder bleibt er 15 Minuten offen, entfernt Home Assistant wieder, was dieser Dialog angelegt hat.\n\nHome Assistant hat jetzt ein eigenes Konto auf der Firewall:\n\n- Konto `{account}` mit dem Admin-Profil `{profile}`\n- SNMPv3-Benutzer: {snmp_user}\n- Leere SNMP-Einstellungen ausgefüllt: {snmp_filled}\n- Syslog-Server: {syslog_server}\n- NetFlow-Server: {netflow_server}\n- Damit gelesen: {rules} Firewall-Regeln, {interfaces} Interfaces\n\nDiese Bereiche (englische Namen) kann es nicht lesen, obwohl sein Profil es erlaubt. Die Entitäten dazu werden nicht verfügbar sein, alles andere funktioniert:\n\n{areas}"
       },
       "admin_login": {
         "title": "Administrator-Login",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
-          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist. Sind in den SNMP-Einstellungen der Firewall Name, Standort oder Kontakt leer, kommt ein Platzhalter hinein, weil die Firewall sie verlangt.",
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist. Leere SNMP-Einstellungen, die die Firewall verlangt, bekommen einen Platzhalter: {snmp_filled}.",
           "snmp_again": "Ohne diesen Haken läuft SNMP unverändert weiter. Mit dem Haken ersetzt der neue Benutzer `{snmp_user}` den bisherigen SNMP-Zugang.",
           "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Übertragung und Port fragt die nächste Seite ab. Ohne diesen Haken bleibt Syslog, wie es ist.",
           "syslog_again": "Ohne diesen Haken läuft Syslog unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen Syslog-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt. Die Übertragung fragt die nächste Seite ab.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "In dieser Zone ist Home Assistant, und die Firewall beantwortet dort noch kein SNMP. Die Änderung gilt für alle Geräte der Zone; sie brauchen trotzdem den SNMPv3-Benutzer. Ohne sie funktioniert SNMP nicht.",
-          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist.",
+          "snmp": "Benutzer `{snmp_user}`; der SNMP-Dienst wird eingeschaltet, falls er aus ist. Er ersetzt den bisherigen SNMP-Zugang. Ohne diesen Haken bleibt SNMP, wie es ist. Leere SNMP-Einstellungen, die die Firewall verlangt, bekommen einen Platzhalter: {snmp_filled}.",
           "snmp_again": "Ohne diesen Haken läuft SNMP unverändert weiter. Mit dem Haken ersetzt der neue Benutzer `{snmp_user}` den bisherigen SNMP-Zugang.",
           "syslog": "Legt auf der Firewall einen Syslog-Server an, der ihre Admin-Ereignisse an Home Assistant sendet. Übertragung und Port fragt die nächste Seite ab. Ohne diesen Haken bleibt Syslog, wie es ist.",
           "syslog_again": "Ohne diesen Haken läuft Syslog unverändert weiter. Mit dem Haken bekommt die Firewall einen neuen Syslog-Server für Home Assistant; einer, den Home Assistant früher angelegt hat, wird entfernt. Die Übertragung fragt die nächste Seite ab.",

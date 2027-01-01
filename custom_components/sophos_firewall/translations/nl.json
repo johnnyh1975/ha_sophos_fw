@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "Wat mag Home Assistant doen?",
-        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
+        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat\n- Lege SNMP-instellingen die de firewall vereist, krijgen een tijdelijke tekst: {snmp_filled}\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
         "data": {
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
@@ -400,11 +400,11 @@
       },
       "done": {
         "title": "Bevestig om af te ronden",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Lege SNMP-instellingen ingevuld: {snmp_filled}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Bevestig om af te ronden, met hiaten",
-        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
+        "description": "**Nog niet afgerond: kies Verzend.** Sluit je dit venster of laat je het 15 minuten open, dan verwijdert Home Assistant wat dit venster heeft aangemaakt.\n\nHome Assistant heeft nu een eigen account op de firewall:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`\n- SNMPv3-gebruiker: {snmp_user}\n- Lege SNMP-instellingen ingevuld: {snmp_filled}\n- Syslogserver: {syslog_server}\n- NetFlow-server: {netflow_server}\n- Ermee gelezen: {rules} firewallregels, {interfaces} interfaces\n\nHet kan deze onderdelen (Engelse namen) niet lezen, hoewel het profiel dat toestaat. De bijbehorende entiteiten zijn niet beschikbaar; al het andere werkt:\n\n{areas}"
       },
       "admin_login": {
         "title": "Beheerderslogin",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Lege SNMP-instellingen die de firewall vereist, krijgen een tijdelijke tekst: {snmp_filled}.",
           "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
           "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
           "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Lege SNMP-instellingen die de firewall vereist, krijgen een tijdelijke tekst: {snmp_filled}.",
           "snmp_again": "Zonder dit vinkje blijft SNMP ongewijzigd werken. Met het vinkje vervangt de nieuwe gebruiker `{snmp_user}` de SNMP-toegang die tot nu toe werd gebruikt.",
           "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. De volgende pagina vraagt om het transport en de poort. Zonder dit blijft syslog zoals het is.",
           "syslog_again": "Zonder dit vinkje blijft syslog ongewijzigd werken. Met het vinkje krijgt de firewall een nieuwe syslogserver voor Home Assistant; een die Home Assistant eerder heeft toegevoegd, wordt verwijderd. De volgende pagina vraagt om het transport.",

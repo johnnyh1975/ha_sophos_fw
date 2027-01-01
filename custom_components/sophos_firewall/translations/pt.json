@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "O que pode o Home Assistant fazer?",
-        "description": "Este acesso é de um administrador completo. O Home Assistant usa-o apenas para esta configuração e não o guarda. Cria a sua própria conta, só com os direitos necessários:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n- Utilizador SNMPv3 `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Se nas definições SNMP da firewall o nome, a localização ou o contacto estiverem vazios, é colocado um texto provisório, porque a firewall os exige\n\nO Home Assistant gera as palavras-passe e guarda-as. Se algo falhar, remove o que criou.",
+        "description": "Este acesso é de um administrador completo. O Home Assistant usa-o apenas para esta configuração e não o guarda. Cria a sua própria conta, só com os direitos necessários:\n\n- Conta `{account}` com o perfil de administrador `{profile}`; só pode iniciar sessão a partir do endereço deste Home Assistant\n- Utilizador SNMPv3 `{snmp_user}`; o serviço SNMP é ativado se estiver desligado\n- As definições SNMP vazias que a firewall exige recebem um texto provisório: {snmp_filled}\n\nO Home Assistant gera as palavras-passe e guarda-as. Se algo falhar, remove o que criou.",
         "data": {
           "mode": "O Home Assistant pode",
           "allow_zone": "Permitir SNMP na zona {zone}",
@@ -400,11 +400,11 @@
       },
       "done": {
         "title": "Confirmar para terminar",
-        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces"
+        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Definições SNMP vazias preenchidas: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirmar para terminar, com lacunas",
-        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nNão consegue ler estas áreas (nomes em inglês), embora o perfil o permita. As respetivas entidades estarão indisponíveis; tudo o resto funciona:\n\n{areas}"
+        "description": "**Ainda não terminou: escolha Enviar.** Se fechar esta janela ou a deixar aberta durante 15 minutos, o Home Assistant remove o que esta janela criou.\n\nO Home Assistant tem agora a sua própria conta na firewall:\n\n- Conta `{account}` com o perfil de administrador `{profile}`\n- Utilizador SNMPv3: {snmp_user}\n- Definições SNMP vazias preenchidas: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Lido com ela: {rules} regras de firewall, {interfaces} interfaces\n\nNão consegue ler estas áreas (nomes em inglês), embora o perfil o permita. As respetivas entidades estarão indisponíveis; tudo o resto funciona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Acesso de administrador",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "O Home Assistant está nesta zona e a firewall ainda não responde aí a SNMP. A alteração vale para todos os dispositivos da zona; continuam a precisar do utilizador SNMPv3. Sem ela, o SNMP não funciona.",
-          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está. Se nas definições SNMP da firewall o nome, a localização ou o contacto estiverem vazios, é colocado um texto provisório, porque a firewall os exige.",
+          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está. As definições SNMP vazias que a firewall exige recebem um texto provisório: {snmp_filled}.",
           "snmp_again": "Sem esta marca, o SNMP continua como está. Com ela, o novo utilizador `{snmp_user}` substitui o acesso SNMP usado até agora.",
           "syslog": "Adiciona na firewall um servidor syslog que envia os seus eventos de administração para o Home Assistant. A página seguinte pergunta o transporte e a porta. Sem isto, o syslog fica como está.",
           "syslog_again": "Sem esta marca, o syslog continua como está. Com ela, a firewall recebe um novo servidor syslog para o Home Assistant, e o que o Home Assistant adicionou antes é removido. A página seguinte pergunta o transporte.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "O Home Assistant está nesta zona e a firewall ainda não responde aí a SNMP. A alteração vale para todos os dispositivos da zona; continuam a precisar do utilizador SNMPv3. Sem ela, o SNMP não funciona.",
-          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está.",
+          "snmp": "Utilizador `{snmp_user}`; o serviço SNMP é ativado se estiver desligado. Substitui o acesso SNMP usado até agora. Sem isto, o SNMP fica como está. As definições SNMP vazias que a firewall exige recebem um texto provisório: {snmp_filled}.",
           "snmp_again": "Sem esta marca, o SNMP continua como está. Com ela, o novo utilizador `{snmp_user}` substitui o acesso SNMP usado até agora.",
           "syslog": "Adiciona na firewall um servidor syslog que envia os seus eventos de administração para o Home Assistant. A página seguinte pergunta o transporte e a porta. Sem isto, o syslog fica como está.",
           "syslog_again": "Sem esta marca, o syslog continua como está. Com ela, a firewall recebe um novo servidor syslog para o Home Assistant, e o que o Home Assistant adicionou antes é removido. A página seguinte pergunta o transporte.",
