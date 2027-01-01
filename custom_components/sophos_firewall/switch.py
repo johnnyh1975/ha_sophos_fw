@@ -60,7 +60,13 @@ from .entity import (
     build_unique_id,
 )
 from .mac_hosts import mac_host_device_info, rule_members
-from .nat import ForwardedServer, forwarded_servers, port_forward_signal, write_order
+from .nat import (
+    ForwardedServer,
+    forwarded_servers,
+    forwards_to_bring_along,
+    port_forward_signal,
+    write_order,
+)
 from .port_forwards import forward_items, port_forwards_device_info
 from .models import (
     FirewallRule,
@@ -1188,7 +1194,9 @@ class SophosPortForwardSwitch(_TimedSwitch):
     (test from outside, #67). On enables what Home Assistant disabled; if
     it disabled nothing, or a poll shows one of those rules changed on the
     firewall since, every forward and loopback rule to the server (agreed
-    in #67). Reflexive rules stay as they are.
+    in #67). A disabled forward comes along with the loopback rules being
+    enabled if it opens nothing they don't (``forwards_to_bring_along``).
+    Reflexive rules stay as they are.
 
     Opening can be timed (the select, the set_port_forward action): the
     switch closes the server again when the time is up (``_TimedSwitch``).
@@ -1253,6 +1261,10 @@ class SophosPortForwardSwitch(_TimedSwitch):
                     # off stays off; it may be off on purpose (review of #286).
                     return []
                 chosen = list(item.rules)
+            # A loopback rule alone opens the server too, with the client's
+            # address hidden: its forward comes along if it opens nothing
+            # more (XGS test and johnnyh1975, #67).
+            chosen += forwards_to_bring_along(item.rules, chosen)
             return write_order(chosen, opening=True)
 
         try:

@@ -224,15 +224,24 @@ under the firewall.
     loopback rule of a closed server, and changes nothing on an open one.
     After a write that only partly went through, the list holds what really
     changed. The list survives a restart.
+  - When *On* enables a loopback rule, a forward of the same server that is
+    off comes along, if it opens nothing the loopback rules being enabled
+    don't: the same original destination and source networks, and all its
+    services among theirs (a loopback rule for any service covers every
+    forward). A loopback rule alone would open the server from outside
+    anyway, with the client's address hidden behind the firewall's (#67). A
+    forward that doesn't match stays off, and so does one with an unknown
+    status. A forward that comes back doesn't bring its loopback rule along:
+    that may be off on purpose.
   - Which rules belong to the server is read inside the write itself, not
     taken from the last poll: a rule added, deleted or pointed elsewhere on
     the firewall since then is seen.
   - One write takes up to five rules; a server with more gets several, one
     after the other. Each rule is read back afterwards. Measured on SFOS
     22.0.1 MR-1: one rule 6–9 s, two rules 12–14 s.
-  - Measured only for new connections: with the forward and its loopback
-    rule off, a fresh connection from outside timed out. Whether a connection
-    that is already open ends too is not measured.
+  - With the forward and its loopback rule off, a fresh connection from
+    outside timed out, and one that was open already ended (XGS, SFOS
+    22.0.3, #67).
   - Writing NAT rules needs the same right as firewall rules (*Firewall* on
     *Read-write*, measured on SFOS 22.0.1 MR-1).
   - When only some rules could be changed, the error says how many and

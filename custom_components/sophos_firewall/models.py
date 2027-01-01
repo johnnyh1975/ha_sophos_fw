@@ -119,6 +119,9 @@ class NatRule:
     services: tuple[str, ...] = ()  # OriginalServices; empty = any service
     inbound_interfaces: tuple[str, ...] = ()
     ip_family: str | None = None
+    # OriginalDestinationNetworks / OriginalSourceNetworks; empty = any.
+    destinations: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
