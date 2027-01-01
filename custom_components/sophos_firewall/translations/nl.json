@@ -1132,7 +1132,7 @@
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
       "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst.",
       "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen.",
-      "functions_left_out": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld: {functions}. Open om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag."
+      "functions_left_out": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld:\n\n{functions}\n\nOpen om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."

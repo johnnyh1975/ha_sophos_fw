@@ -239,7 +239,7 @@ async def test_allow_changes_names_what_was_left_out(
     result = await _pages(hass, "write_access")
     assert result["errors"] == {}
     text = result["description_placeholders"]["left_out"]
-    assert "without them: VPN connections, Start a backup of the firewall." in text
+    assert "without them:\n\n- VPN connections\n- Start a backup of the firewall\n\n" in text
 
 
 @pytest.mark.parametrize("functions", [(), ALL])

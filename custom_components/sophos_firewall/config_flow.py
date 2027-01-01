@@ -1451,7 +1451,9 @@ class SophosOptionsFlow(OptionsFlow):
             )
             placeholders["left_out"] = texts.get(
                 f"component.{DOMAIN}.options.error.functions_left_out", "{functions}"
-            ).format(functions=", ".join(await async_function_names(self.hass, left_out)))
+            ).format(functions="\n".join(
+                f"- {name}" for name in await async_function_names(self.hass, left_out)
+            ))
         return self.async_show_form(
             step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
             description_placeholders=placeholders,

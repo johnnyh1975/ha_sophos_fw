@@ -1132,7 +1132,7 @@
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
       "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij.",
       "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź.",
-      "functions_left_out": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień: {functions}. Aby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant."
+      "functions_left_out": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień:\n\n{functions}\n\nAby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."

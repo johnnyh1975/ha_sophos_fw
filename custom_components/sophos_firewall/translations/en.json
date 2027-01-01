@@ -1132,7 +1132,7 @@
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
       "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
       "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that.",
-      "functions_left_out": "No switches for the following, because Home Assistant's account was set up without them: {functions}. To add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
+      "functions_left_out": "No switches for the following, because Home Assistant's account was set up without them:\n\n{functions}\n\nTo add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."

@@ -1132,7 +1132,7 @@
       "port_used_twice": "O syslog e o NetFlow precisam de portas diferentes. Se acabou de desligar o outro, guarde primeiro.",
       "port_forward_timer_running": "{names}: ainda aberto com temporizador. Feche-o primeiro.",
       "write_needs_rights": "A conta do Home Assistant na firewall por enquanto só pode ler. Para mudar isso, marque Permitir alterações e submeta.",
-      "functions_left_out": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos: {functions}. Para os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer."
+      "functions_left_out": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos:\n\n{functions}\n\nPara os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer."
     },
     "progress": {
       "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."

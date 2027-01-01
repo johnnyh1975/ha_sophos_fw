@@ -1132,7 +1132,7 @@
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
       "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
       "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez.",
-      "functions_left_out": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits : {functions}. Pour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
+      "functions_left_out": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits :\n\n{functions}\n\nPour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."
