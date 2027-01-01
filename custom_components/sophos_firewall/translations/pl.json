@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
-        "description": "{left_out}",
         "data": {
           "write_access": "Zezwalaj na zmiany"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Chronione przekierowania portów"
             }
+          },
+          "left_out": {
+            "name": "Funkcje bez przełączników",
+            "description": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień: {functions}. Aby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
       "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij.",
       "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź.",
-      "functions_left_out": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień:\n\n{functions}\n\nAby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant.",
       "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
       "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
       "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: reguła kontroli rodzicielskiej zawiera inne obiekty",
       "description": "Reguła kontroli rodzicielskiej **{rule}** ma sieci źródłowe, których nie wybrano w Home Assistant: {objects}. Są blokowane zawsze, gdy reguła jest włączona, i żaden przełącznik tego nie pokazuje.\n\nUsuń je z reguły na zaporze albo wybierz je w opcjach integracji, w sekcji **Kontrola rodzicielska**, jeśli mają dostać przełącznik."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: przekierowanie portu jest nadal otwarte",
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie po każdym udanym odczycie. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Jeśli brakuje uprawnienia, konto używane przez Home Assistant nie może zmieniać reguł. Ten komunikat zniknie, gdy będą zamknięte."
     },
     "setup_leftover": {
       "title": "Pozostałości po konfiguracji Sophos Firewall",

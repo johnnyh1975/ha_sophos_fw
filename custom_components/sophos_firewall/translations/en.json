@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Allow changes",
-        "description": "{left_out}",
         "data": {
           "write_access": "Allow changes"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Protected port forwards"
             }
+          },
+          "left_out": {
+            "name": "Functions without switches",
+            "description": "No switches for the following, because Home Assistant's account was set up without them: {functions}. To add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
       "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
       "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that.",
-      "functions_left_out": "No switches for the following, because Home Assistant's account was set up without them:\n\n{functions}\n\nTo add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do.",
       "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
       "own_certificate_upload_again": "This file is no longer there. Choose it again.",
       "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: parental-control rule holds other objects",
       "description": "The parental-control rule **{rule}** has source networks that were not chosen in Home Assistant: {objects}. They are blocked whenever the rule is on, and no switch shows it.\n\nRemove them from the rule on the firewall, or choose them under **Parental control** in the integration's options if they should get a switch."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: a port forward is still open",
+      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nThe answer was: {error}\n\nHome Assistant tries again after every successful poll. To close them now, tap their switch, or turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). If a right is missing, the account Home Assistant uses may not change rules. This message disappears once they are closed."
     },
     "setup_leftover": {
       "title": "Left over from the setup of the Sophos Firewall",

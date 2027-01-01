@@ -346,7 +346,8 @@ wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them. An account Home Assistant created shows entities only for
 what it may change; add more under
-[*Reconfigure*](#change-the-connection-or-the-account). If that account may only
+[*Reconfigure*](#change-the-connection-or-the-account). The page names what the
+account was set up without. If that account may only
 read, the page says so, and leads there when you tick *Allow changes*. The other
 way round, *View and switch* under *Reconfigure* turns *Allow changes* on, and
 *View only* turns it off.
@@ -471,7 +472,9 @@ settings below: submit them, then choose *Save and close*.
 
 A name the firewall already has is refused: choose another one, or pick the
 existing rule or list. If the firewall refuses for another reason, the page
-shows its answer.
+shows its answer. If Home Assistant's own account lacks a right for it, a page
+says which one before anything is created, and leads to *Reconfigure*, where it
+is ticked already.
 
 **Later,** the page offers *Add a child*, *Choose children and switches* (the
 settings) and *Change the block rule*. If *Allow changes* is ticked but not
@@ -497,9 +500,10 @@ below.
 The same check runs when all switches would go: when you turn *Allow
 changes* off, turn off reading the firewall rules or MAC hosts, or take the
 right for the rules from Home Assistant's account.
-Removing the integration is not checked like this: a child blocked then
-stays blocked, and running pauses and "allowed for a while" stop. Allow
-everyone first.
+*Remove the integration and its account* asks for the same. Home Assistant's
+own *Delete* and *Disable* can't be refused: a child blocked then stays blocked,
+and a running pause or "allowed for a while" never ends. Allow everyone first;
+otherwise a repair notice names who is left.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
 device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
@@ -1042,9 +1046,11 @@ the next attempt.
 
 **Repair notice "the account lacks rights"**
 The profile of the account may not read some areas; the notice lists them. The
-entities that need them are unavailable, everything else works. Set these areas
+entities that need them are unavailable, everything else works. With an account
+Home Assistant created, go through *⋮ → Reconfigure → Change what Home Assistant
+may do*: it sets the rights up again. With your own, set these areas
 to **Read-only** under **Profiles > Device access** (**Read-write** to switch
-things), or switch off their polling in the options. The notice disappears once
+things). Or switch off their polling in the options. The notice disappears once
 every poll has succeeded; reloading the integration checks at once.
 
 **Repair notice "Home Assistant uses an account with far more rights than it needs"**
@@ -1099,9 +1105,21 @@ The firewall runs a new firmware and the check of the connection found something
 Open *Configure → Check the connection*.
 
 **"The account Home Assistant uses may not …"**
-A change was refused because the account's profile lacks the right; the message
-names the area. With an account Home Assistant created, use *Reconfigure → Change
-what Home Assistant may do*; with your own, set the area to **Read-write**.
+A change was refused because the account lacks the right. With an account Home
+Assistant created, the message names the function to tick under *⋮ → Reconfigure
+→ Change what Home Assistant may do*; with your own, the area of its profile to
+set to **Read-write**.
+
+**Repair notice "a port forward is still open"**
+The time of a port forward opened for a while is up, but the firewall refused to
+close it or did not answer. The notice names the server and the answer. Home
+Assistant tries again after every successful poll. To close it now, tap its
+switch or turn its rules off on the firewall. The notice then disappears.
+
+**Repair notice "A port forward stays open", "A child stays blocked" or "A child is no longer blocked"**
+The integration was deleted or disabled while only it would have ended that. The
+notice names the rules; change them on the firewall, then ignore the notice. If
+the integration is only disabled, enabling it again is enough: its timers go on.
 
 **Repair notice "SNMP agent not answering"**
 Appears when the agent has not answered for over 10 minutes since the
@@ -1230,13 +1248,18 @@ pause.
 
 ## 8. Remove the integration
 
+Before you start, close the port forwards that are open for a while, and allow
+every child: only Home Assistant ends these. *Remove the integration and its
+account* asks for it. After *Delete*, a repair notice names what is left.
+
 1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
    integration and its account*. It asks for a full administrator and removes
    the account, its profile, its SNMP user and the syslog and NetFlow servers it
    added from the firewall, then this firewall from Home Assistant. This can
    take a minute or two. The SNMP agent and the zones stay as they are.
    Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
-   integration's repair notices.
+   integration's repair notices, except those about something left on the
+   firewall.
 2. Remove the integration in the Marketplace or HACS, or delete the
    `config/custom_components/sophos_firewall` folder if you installed it by
    hand.

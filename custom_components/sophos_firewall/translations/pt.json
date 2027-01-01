@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Permitir alterações",
-        "description": "{left_out}",
         "data": {
           "write_access": "Permitir alterações"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Reencaminhamentos de portas protegidos"
             }
+          },
+          "left_out": {
+            "name": "Funções sem interruptores",
+            "description": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos: {functions}. Para os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "O syslog e o NetFlow precisam de portas diferentes. Se acabou de desligar o outro, guarde primeiro.",
       "port_forward_timer_running": "{names}: ainda aberto com temporizador. Feche-o primeiro.",
       "write_needs_rights": "A conta do Home Assistant na firewall por enquanto só pode ler. Para mudar isso, marque Permitir alterações e submeta.",
-      "functions_left_out": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos:\n\n{functions}\n\nPara os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer.",
       "own_certificate_unreadable": "Não é possível ler este ficheiro. Tem de estar no formato PEM e começar por \"-----BEGIN\".",
       "own_certificate_upload_again": "Este ficheiro já não existe. Escolha-o de novo.",
       "own_certificate_password": "Não foi possível abrir a chave. Verifique a palavra-passe; só é necessária se a chave estiver cifrada. Os ficheiros continuam lá.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: a regra de controlo parental contém outros objetos",
       "description": "A regra de controlo parental **{rule}** tem redes de origem que não foram escolhidas no Home Assistant: {objects}. Ficam bloqueadas sempre que a regra está ativa, e nenhum interruptor o mostra.\n\nRemova-as da regra na firewall, ou escolha-as nas opções da integração, em **Controlo parental**, se devem ter um interruptor."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: um reencaminhamento de portas continua aberto",
+      "description": "O tempo acabou, mas o Home Assistant não conseguiu fechar estes reencaminhamentos de portas na Sophos Firewall em {host}:\n\n{servers}\n\nA resposta foi: {error}\n\nO Home Assistant tenta de novo após cada consulta bem-sucedida. Para os fechar agora, toque no respetivo interruptor ou desative as regras na consola web da firewall (**Rules and policies > NAT rules**). Se faltar um direito, a conta usada pelo Home Assistant não pode alterar regras. Esta mensagem desaparece assim que estiverem fechados."
     },
     "setup_leftover": {
       "title": "Restos da configuração da Sophos Firewall",

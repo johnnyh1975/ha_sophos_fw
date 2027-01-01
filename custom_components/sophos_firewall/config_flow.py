@@ -1426,6 +1426,17 @@ class SophosOptionsFlow(OptionsFlow):
                 CONF_WRITE_ACCESS, default=options.get(CONF_WRITE_ACCESS, False)
             ): bool,
         }
+        if not read_only and (left_out := [
+            function for function in WriteFunction if lacks_right(self.config_entry, function)
+        ]):
+            # Otherwise nothing says why there is no switch for them. A section
+            # without fields: its text is in the reader's language, and it is
+            # only there when there is something to say (review of #329).
+            # Plain text there, no list, and some names have a comma in them.
+            placeholders["functions"] = "; ".join(
+                await async_function_names(self.hass, left_out)
+            )
+            schema[vol.Optional("left_out")] = _fold({}, opened=True)
         if candidates:
             stored = options.get(CONF_ALLOWED_USERS, ())
             users = [uid for uid in candidates if uid in stored]
@@ -1451,19 +1462,6 @@ class SophosOptionsFlow(OptionsFlow):
                     )
                 ),
             }, opened=bool(protected))
-        placeholders["left_out"] = ""
-        if not read_only and (left_out := [
-            function for function in WriteFunction if lacks_right(self.config_entry, function)
-        ]):
-            # Otherwise nothing says why there is no switch for them.
-            texts = await async_get_translations(
-                self.hass, self.hass.config.language, "options", {DOMAIN}
-            )
-            placeholders["left_out"] = texts.get(
-                f"component.{DOMAIN}.options.error.functions_left_out", "{functions}"
-            ).format(functions="\n".join(
-                f"- {name}" for name in await async_function_names(self.hass, left_out)
-            ))
         return self.async_show_form(
             step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
             description_placeholders=placeholders,

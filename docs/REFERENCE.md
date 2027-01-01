@@ -53,7 +53,7 @@ created when the firewall delivers data.
 | Logbook | — | An entry for each change by a switch or an action that the firewall confirmed, naming who or what asked for it (event `sophos_firewall_change`) |
 | Failed admin sign-ins | Syslog | An event when somebody fails to sign in repeatedly, the address it came from, and whether syslog arrives; off by default ⚗️ |
 | NetFlow reception | NetFlow | Whether the firewall's NetFlow arrives; the connections are not evaluated yet; off by default ⚗️ |
-| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login has far more rights than needed, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, SNMP does not answer (with its own text for SNMPv3), syslog or NetFlow does not arrive or its port can't be opened, NetFlow servers are missing after a change, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
+| Repairs | — | Notices under *Settings → Repairs* when the firewall denies API access, the stored login has far more rights than needed, the account may not read some areas, something no longer works after a firmware update, the setup left something on the firewall, a port forward could not be closed when its time was up, a deleted or disabled integration left a port forward open or a child blocked, SNMP does not answer (with its own text for SNMPv3), syslog or NetFlow does not arrive or its port can't be opened, NetFlow servers are missing after a change, the certificate changed, a license runs out (with SNMP), or the parental-control rule can't block as the switches show |
 
 Without SNMP, the XML features remain: interfaces (on/off only), firewall
 rules, DHCP, web filter, backup, wireless networks, MAC hosts and the actions.
@@ -263,7 +263,11 @@ under the firewall.
     Assistant is off, or can't reach the firewall, the server stays open
     past its time. It closes once Home Assistant runs again and the firewall
     answers: the end time survives a restart, and a close that fails is
-    tried again after the next successful poll.
+    tried again after the next successful poll. Until then a repair notice
+    names the server and the firewall's answer.
+  - **Deleting or disabling the integration** ends its timers. A repair notice
+    then names the rules that stay open. Enabled again within 7 days, it closes
+    the server, at once if the time is up.
   - **The switch must stay enabled.** A disabled switch has no timer: the
     server stays open until somebody closes it. The action refuses a server
     whose switch is disabled.
@@ -393,7 +397,8 @@ never for a while. While a server's timer runs and the server isn't closed
 yet, it can't be ticked as protected, and neither *Allow changes* nor the
 *Port forwards* source can be turned off: its switch, and with it the timer,
 would go, and it would stay open. A server closed already, for example on
-the firewall, doesn't hold these back. After an opening that failed or got
+the firewall, doesn't hold these back. *Remove the integration and its account*
+waits for the same. After an opening that failed or got
 no answer, the server counts as open until its timer has closed it, even if
 its switch shows off. For the same reason *Reconfigure* doesn't take the right
 to change rules from Home Assistant's own account meanwhile.
@@ -507,7 +512,9 @@ logged once, and the write is tried again after every successful poll until
 the firewall confirms it. Turning *Allow changes* off removes the switches,
 and their running timers stop. Home Assistant keeps their restore data for 7
 days: if *Allow changes* is turned on again within that time, an overdue
-timer runs at once and writes its end state.
+timer runs at once and writes its end state. The same goes for an integration
+that was disabled. While it is, and after it was deleted, a repair notice names
+who stays blocked, or stays allowed although the time is up.
 
 **Several children at once.** The *Internet access* switches of one block
 rule share one writer. Taps that wait while another request is with the

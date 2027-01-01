@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Consenti modifiche",
-        "description": "{left_out}",
         "data": {
           "write_access": "Consenti modifiche"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Inoltri di porte protetti"
             }
+          },
+          "left_out": {
+            "name": "Funzioni senza interruttori",
+            "description": "Nessun interruttore per quanto segue, perché l'account di Home Assistant è stato configurato senza questi diritti: {functions}. Per aggiungerli, apri il menu ⋮ dell'integrazione e scegli Riconfigura > Modifica ciò che Home Assistant può fare."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog e NetFlow richiedono porte diverse. Se hai appena disattivato l'altro, salva prima.",
       "port_forward_timer_running": "{names}: ancora aperto a tempo. Chiudilo prima.",
       "write_needs_rights": "L'account di Home Assistant sul firewall per ora può solo leggere. Per cambiarlo, seleziona Consenti modifiche e conferma.",
-      "functions_left_out": "Nessun interruttore per quanto segue, perché l'account di Home Assistant è stato configurato senza questi diritti:\n\n{functions}\n\nPer aggiungerli, apri il menu ⋮ dell'integrazione e scegli Riconfigura > Modifica ciò che Home Assistant può fare.",
       "own_certificate_unreadable": "Questo file non è leggibile. Deve essere in formato PEM e iniziare con \"-----BEGIN\".",
       "own_certificate_upload_again": "Questo file non c'è più. Sceglilo di nuovo.",
       "own_certificate_password": "Non è stato possibile aprire la chiave. Controlla la password; serve solo se la chiave è cifrata. I file ci sono ancora.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: la regola di controllo parentale contiene altri oggetti",
       "description": "La regola di controllo parentale **{rule}** ha reti di origine non scelte in Home Assistant: {objects}. Sono bloccate ogni volta che la regola è attiva, e nessun interruttore lo mostra.\n\nRimuovile dalla regola sul firewall, oppure sceglile nelle opzioni dell'integrazione, in **Controllo parentale**, se devono avere un interruttore."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: un inoltro di porta è ancora aperto",
+      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nLa risposta è stata: {error}\n\nHome Assistant riprova dopo ogni interrogazione riuscita. Per chiuderli ora, tocca il loro interruttore o disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Se manca un diritto, l'account usato da Home Assistant non può modificare le regole. Questo messaggio scompare quando sono chiusi."
     },
     "setup_leftover": {
       "title": "Residui della configurazione del Sophos Firewall",
