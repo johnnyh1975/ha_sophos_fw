@@ -84,6 +84,7 @@ from .snmp_client import SNMPClient as SNMPClient  # re-exported for tests
 from .snmp_client import snmp_client_from_options
 from .rights import own_account
 from .setup_journal import (
+    async_forget_entry,
     LEFT_OLD,
     account_objects,
     async_raise_leftovers,
@@ -92,6 +93,7 @@ from .setup_journal import (
 from .sophos_client import SophosClient, SophosConnectionError, SophosError, url_host
 from .netflow_receiver import NetflowReceiver, async_start_netflow
 from .syslog_receiver import SyslogReceiver, async_start_syslog
+from .unfinished import Switches, async_removed, async_unloaded
 
 if TYPE_CHECKING:
     from .switch import (
@@ -230,6 +232,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> bo
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Its switches and their timers run again.
+    await async_forget_entry(hass, entry.entry_id)
     done = time.monotonic()
     _LOGGER.debug(
         "Setup of %s took %.2f s: XML admin settings %.2f s, SNMP preload %.2f s, "
@@ -379,12 +383,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> b
     Polling stops before the on-unload callbacks close the XML session and
     the SNMP engine, so no poll uses them closed (#133).
     """
+    switches = Switches.of(entry)
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     runtime = entry.runtime_data
     await runtime.xml.async_stop_updates()
     if runtime.snmp is not None:
         await runtime.snmp.async_stop_updates()
+    await async_unloaded(hass, switches)
     return True
 
 
@@ -398,6 +404,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SophosConfigEntry) -> N
     hass.data.get(_WATCHED, set()).discard(entry.entry_id)
     hass.data.get(SLOTS, {}).pop(entry.entry_id, None)
     await async_forget(hass, entry)
+    await async_removed(hass, entry)
     if account := entry.data.get(CONF_ACCOUNT):
         await async_report_left(
             hass, entry.data[CONF_HOST], account_objects(account), LEFT_OLD

@@ -32,6 +32,8 @@ from .const import (
     DOMAIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_CA,
+    XML_TAG_FIREWALL_RULE,
+    XML_TAG_NAT_RULE,
     XML_TAG_NETFLOW,
     XML_TAG_SNMP_AGENT,
     XML_TAG_SNMP_USER,
@@ -49,6 +51,9 @@ LOST_NETFLOW = "netflow_servers_lost"
 #: Neither: a profile in use whose rights may not be the ones chosen, because
 #: a change of them was cut off or could not be taken back.
 RIGHTS_UNSURE = "rights_unsure"
+#: Not objects of ours either: what a deleted or disabled entry would have
+#: ended (unfinished.py).
+LEFT_OPEN, LEFT_BLOCKED, LEFT_ALLOWED = "left_open", "left_blocked", "left_allowed"
 
 #: (type, name) on the firewall.
 Objects = list[tuple[str, str]]
@@ -58,6 +63,8 @@ Objects = list[tuple[str, str]]
 #: help calls the page "NetFlow configuration".
 _WHERE: Final = {
     XML_TAG_SNMP_AGENT: "Administration > SNMP",
+    XML_TAG_FIREWALL_RULE: "Rules and policies > Firewall rules: {name}",
+    XML_TAG_NAT_RULE: "Rules and policies > NAT rules: {name}",
     XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
     XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
     XML_TAG_NETFLOW: "Administration > NetFlow: {name}",
@@ -112,9 +119,11 @@ class JournalRecord:
 
     def __init__(
         self, hass: HomeAssistant, host: str, text: str,
-        functions: Iterable[str] | None = None,
+        functions: Iterable[str] | None = None, entry_id: str | None = None,
     ) -> None:
-        """``functions``: with RIGHTS_UNSURE, what the profile is to allow."""
+        """``functions``: with RIGHTS_UNSURE, what the profile is to allow.
+        ``entry_id``: the entry that makes the notice void once it runs again."""
+        self._entry_id = entry_id
         self._functions = None if functions is None else sorted(functions)
         self._journal = _journal(hass)
         self._id = f"{text}_{ulid_now()}"
@@ -134,6 +143,7 @@ class JournalRecord:
             journal.records[self._id] = {
                 "host": self._host, "text": self._text, "objects": [list(o) for o in objects],
                 **({} if self._functions is None else {"functions": self._functions}),
+                **({} if self._entry_id is None else {"entry_id": self._entry_id}),
             }
         elif journal.records.pop(self._id, None) is None:
             return
@@ -151,11 +161,24 @@ class JournalRecord:
 
 
 async def async_report_left(
-    hass: HomeAssistant, host: str, left: Objects, text: str = LEFT_SETUP
+    hass: HomeAssistant, host: str, left: Objects, text: str = LEFT_SETUP,
+    entry_id: str | None = None,
 ) -> None:
     """A notice for objects that nobody takes care of any more, or none."""
     if left:
-        await JournalRecord(hass, host, text).finish(left)
+        await JournalRecord(hass, host, text, entry_id=entry_id).finish(left)
+
+
+async def async_forget_entry(hass: HomeAssistant, entry_id: str) -> None:
+    """Take back the notices that hold only while this entry doesn't run."""
+    journal = _journal(hass)
+    await journal.load()
+    gone = [key for key, record in journal.records.items() if record.get("entry_id") == entry_id]
+    for key in gone:
+        del journal.records[key]
+        ir.async_delete_issue(hass, DOMAIN, key)
+    if gone:
+        await journal.save()
 
 
 async def async_raise_leftovers(

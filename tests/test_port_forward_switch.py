@@ -382,3 +382,144 @@ async def test_a_refused_write_that_changed_nothing_is_a_plain_failure(
     with pytest.raises(HomeAssistantError) as err:
         await _switch(hass, entity_id, False)
     assert err.value.translation_key == "write_failed"
+
+
+# ── Opening brings back a forward with its loopback rule (#67) ───────────────
+
+NPM_HTTP_FORWARD = "DNAT to NPM_1690983513991"
+NPM_HTTP_LOOPBACK = "Loopback_NAT#9_DNAT to NPM_1690983513991"
+NPM_HTTPS_FORWARD = "DNAT to HASSIO_1686373527680"
+NPM_HTTPS_LOOPBACK = "Loopback_NAT#6_DNAT to HASSIO_1686373527680"
+HASSIO_FORWARD = "Home Asistant"
+HASSIO_LOOPBACK = "Loopback_NAT#3_Home Asistant"
+
+
+async def _loopback_closed_by_the_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi, server: str, loopback: str, *forwards: str
+) -> str:
+    """The case of the XGS test (#67): the server open, its forwards
+    disabled by hand on the firewall, then the switch closes the rest, which
+    is only the loopback rule."""
+    entity_id = _entity_id(hass, server)
+    assert entity_id is not None
+    if hass.states.get(entity_id).state == STATE_OFF:  # type: ignore[union-attr]
+        await _switch(hass, entity_id, True)  # nothing remembered: every rule
+    for forward in forwards:
+        _set_status(xml_api, forward, "Disable")
+    await _poll(hass)
+    await _switch(hass, entity_id, False)
+    assert _closed(hass, entity_id) == [loopback]
+    return entity_id
+
+
+async def test_opening_a_loopback_rule_brings_back_its_forward(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Forward off by hand, loopback rule closed by the switch, then "open":
+    the loopback rule alone would open the server from outside with the
+    client's address hidden, so the forward for the same service comes back
+    in the same write (XGS, SFOS 22.0.3, #67)."""
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, SERVER_B, B1_LOOPBACK, B1_FORWARD
+    )
+    sets = len(xml_api.set_operations)
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, B1_FORWARD) == _status(xml_api, B1_LOOPBACK) == "Enable"
+    assert len(xml_api.set_operations) == sets + 1
+    assert _closed(hass, entity_id) == []
+
+
+async def test_a_forward_with_more_services_than_its_loopback_stays_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """SERVER_A1's forward has SVC_A1 and SVC_A2, its loopback rule only
+    SVC_A1 (capture): bringing the forward back would open SVC_A2 to the
+    internet in a rule somebody disabled by hand."""
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, SERVER_A, A1_LOOPBACK, A1_FORWARD
+    )
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, A1_LOOPBACK) == "Enable"
+    assert _status(xml_api, A1_FORWARD) == "Disable"
+
+
+async def test_a_forward_to_another_destination_stays_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """"Home Asistant" has the destination HASSIO_Public_IP, its loopback
+    rule #Port2 (capture): if that is a second address, the forward would
+    open it."""
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, "HASSIO", HASSIO_LOOPBACK, HASSIO_FORWARD
+    )
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, HASSIO_LOOPBACK) == "Enable"
+    assert _status(xml_api, HASSIO_FORWARD) == "Disable"
+
+
+async def test_one_loopback_rule_for_two_forwards_brings_back_both(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """npm with one loopback rule for HTTP and HTTPS instead of one each:
+    together the forwards open nothing more than the loopback rule."""
+    records = xml_api.records["NATRule"]
+    records[:] = [r for r in records if r["Name"] != NPM_HTTPS_LOOPBACK]
+    next(r for r in records if r["Name"] == NPM_HTTP_LOOPBACK)["OriginalServices"] = {
+        "Service": ["HTTP", "HTTPS"]
+    }
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, "npm", NPM_HTTP_LOOPBACK, NPM_HTTP_FORWARD, NPM_HTTPS_FORWARD
+    )
+    await _switch(hass, entity_id, True)
+    assert {_status(xml_api, name) for name in (
+        NPM_HTTP_LOOPBACK, NPM_HTTP_FORWARD, NPM_HTTPS_FORWARD
+    )} == {"Enable"}
+
+
+async def test_a_forward_other_than_the_pair_stays_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """npm as captured: each forward has its own loopback rule. Only the
+    loopback rule for HTTP is closed by the switch, so only the HTTP forward
+    comes back; the HTTPS forward, off by hand too, stays off."""
+    await _setup(hass)
+    entity_id = _entity_id(hass, "npm")
+    assert entity_id is not None
+    _set_status(xml_api, NPM_HTTP_FORWARD, "Disable")
+    _set_status(xml_api, NPM_HTTPS_FORWARD, "Disable")
+    _set_status(xml_api, NPM_HTTPS_LOOPBACK, "Disable")
+    await _poll(hass)
+    await _switch(hass, entity_id, False)
+    assert _closed(hass, entity_id) == [NPM_HTTP_LOOPBACK]
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, NPM_HTTP_LOOPBACK) == _status(xml_api, NPM_HTTP_FORWARD) == "Enable"
+    assert _status(xml_api, NPM_HTTPS_FORWARD) == _status(xml_api, NPM_HTTPS_LOOPBACK) == "Disable"
+
+
+@pytest.mark.parametrize(
+    ("rule", "field", "value"),
+    [
+        pytest.param(B1_LOOPBACK, "InboundInterfaces", {"Interface": "Port1"}, id="loopback-lan-only"),
+        pytest.param(B1_LOOPBACK, "TranslatedService", "SVC_OTHER_PORT", id="other-translated-port"),
+        pytest.param(B1_FORWARD, "IPFamily", "IPv6", id="other-ip-family"),
+    ],
+)
+async def test_a_forward_that_would_open_more_stays_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi, rule: str, field: str, value: Any
+) -> None:
+    """SERVER_B1 as recorded brings its forward back (test above). Changed in
+    one field, it must not (#322 review): a loopback rule limited to the LAN
+    would bring back the forward from the WAN port, and another translated
+    service or IP family opens something else."""
+    next(r for r in xml_api.records["NATRule"] if r["Name"] == rule)[field] = value
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, SERVER_B, B1_LOOPBACK, B1_FORWARD
+    )
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, B1_LOOPBACK) == "Enable"
+    assert _status(xml_api, B1_FORWARD) == "Disable"
