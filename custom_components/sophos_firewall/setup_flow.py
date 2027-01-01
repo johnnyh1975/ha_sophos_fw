@@ -92,6 +92,7 @@ from .own_certificate import OwnCertificateError, Uploads, page_schema
 from .parental import children_in_the_way
 from .port_forwards import timed_forwards
 from .provisioning import (
+    AGENT_PLACEHOLDERS,
     ACCOUNT_NAME,
     PROFILE_NAME,
     SNMP_USER_NAME,
@@ -820,6 +821,7 @@ class AccountSetupFlow(ConfigFlow):
                 "account": free_name(ACCOUNT_NAME, seen.accounts, "-"),
                 "profile": free_name(PROFILE_NAME, seen.profiles, " "),
                 "snmp_user": free_name(SNMP_USER_NAME, seen.snmp_users, "-"),
+                "snmp_filled": _filled(seen.agent_fills),
                 "zone": seen.zone or "–",
                 "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
                 "old_profile": "–" if ours is None else ours[CONF_ACCOUNT_PROFILE],
@@ -1717,6 +1719,7 @@ class AccountSetupFlow(ConfigFlow):
             description_placeholders={
                 "account": plan.account, "profile": plan.profile,
                 "snmp_user": plan.snmp_user or self._kept_snmp_user() or "–",
+                "snmp_filled": _filled(outcome.agent_filled),
                 "syslog_server": outcome.syslog_server or self._kept_server("syslog") or "–",
                 "netflow_server": (
                     self._kept_server("netflow") or "–" if outcome.netflow_server is None
@@ -1744,6 +1747,11 @@ def made_servers(outcome: Outcome) -> dict[str, Any]:
     if outcome.netflow_server is not None:
         made[CONF_ACCOUNT_NETFLOW_SERVER] = outcome.netflow_server.label
     return made
+
+
+def _filled(fields: tuple[str, ...]) -> str:
+    """The SNMP agent's fields that get a placeholder, named as on the firewall."""
+    return ", ".join(f"{name} `{AGENT_PLACEHOLDERS[name]}`" for name in fields) or "–"
 
 
 def _options(plan: Plan, outcome: Outcome) -> dict[str, Any]:

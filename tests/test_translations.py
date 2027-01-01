@@ -153,7 +153,7 @@ VERIFIED_MDI = {
 
 # Entities whose icon comes from their device class (temperature, power).
 DEVICE_CLASS_ICON = {
-    # The "Closes at" sensor is a timestamp: Home Assistant's clock icon (#67).
+    # The "Closes" sensor is a timestamp: Home Assistant's clock icon (#67).
     "sensor": {"cpu_temperature", "npu_temperature", "port_forward_closes_at"},
     "binary_sensor": {"psu_status"},
 }
