@@ -1612,6 +1612,10 @@
       "title": "{title}: reguła kontroli rodzicielskiej zawiera inne obiekty",
       "description": "Reguła kontroli rodzicielskiej **{rule}** ma sieci źródłowe, których nie wybrano w Home Assistant: {objects}. Są blokowane zawsze, gdy reguła jest włączona, i żaden przełącznik tego nie pokazuje.\n\nUsuń je z reguły na zaporze albo wybierz je w opcjach integracji, w sekcji **Kontrola rodzicielska**, jeśli mają dostać przełącznik."
     },
+    "port_forward_overdue": {
+      "title": "{title}: przekierowanie portu jest nadal otwarte",
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie po każdym udanym odczycie. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Jeśli brakuje uprawnienia, konto używane przez Home Assistant nie może zmieniać reguł. Ten komunikat zniknie, gdy będą zamknięte."
+    },
     "setup_leftover": {
       "title": "Pozostałości po konfiguracji Sophos Firewall",
       "description": "Podczas konfiguracji Home Assistant wprowadził na Sophos Firewall pod adresem {host} zmiany, których nie potrzebuje. Tych nie mógł wycofać, na przykład dlatego, że został zatrzymany lub zapora nie odpowiedziała:\n\n{objects}\n\nNiektórych może tam nie być. Pozostałe usuń lub przywróć w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Następnie zignoruj ten komunikat."

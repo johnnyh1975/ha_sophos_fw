@@ -1612,6 +1612,10 @@
       "title": "{title} : la règle de contrôle parental contient d'autres objets",
       "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
     },
+    "port_forward_overdue": {
+      "title": "{title} : une redirection de port est encore ouverte",
+      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLa réponse était : {error}\n\nHome Assistant réessaie après chaque interrogation réussie. Pour les fermer maintenant, appuyez sur leur interrupteur ou désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). S'il manque un droit, le compte utilisé par Home Assistant n'est pas autorisé à modifier des règles. Ce message disparaît dès qu'elles sont fermées."
+    },
     "setup_leftover": {
       "title": "Restes de la configuration du Sophos Firewall",
       "description": "Lors d'une configuration, Home Assistant a fait sur le Sophos Firewall à {host} des modifications dont il n'a pas besoin. Il n'a pas pu annuler celles-ci, par exemple parce qu'il a été arrêté ou que le pare-feu n'a pas répondu :\n\n{objects}\n\nCertaines n'existent peut-être pas. Supprimez ou rétablissez les autres dans la console web du pare-feu : `User` et `AdministrationProfile` sont le compte et son profil d'administrateur, `SNMPv3User` se trouve sous **Administration > SNMP**. Ignorez ensuite ce message."

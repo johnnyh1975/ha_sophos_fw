@@ -16,6 +16,10 @@ unavailable and are logged once:
   ignores a wrong community). A warning, not an error: SNMP is optional.
   With SNMPv3 the same issue uses the text ``snmp_unreachable_v3``, which
   names the SNMPv3 user and its passwords instead of a community.
+* ``port_forward_overdue`` — a server opened for a while is still open after
+  its time, because the firewall refused to close it or did not answer (#67).
+  An error: only Home Assistant was to close it. Cleared once it is closed,
+  by the next try or by anybody, or opened on purpose.
 * ``license_expiring_<module>``, ``license_expired_<module>`` — a
   subscription module runs out within 30 days (a warning) or has expired
   (an error), one issue per module (R3, ``licenses.py``). Each clears once
@@ -100,6 +104,7 @@ def typed_names_removed(action: str) -> str:
 _TYPED_NAMES = tuple(typed_names_removed(action) for action in TYPED_NAMES_ACTIONS)
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_FULL_ADMIN = "full_admin"
+ISSUE_PORT_FORWARD_OVERDUE = "port_forward_overdue"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
 ISSUE_AFTER_UPDATE = "after_update"
 ISSUE_SYSLOG_PORT = "syslog_port_unavailable"
@@ -137,6 +142,7 @@ ISSUES = (
     ISSUE_SYSLOG_SILENT,
     ISSUE_NETFLOW_PORT,
     ISSUE_NETFLOW_SILENT,
+    ISSUE_PORT_FORWARD_OVERDUE,
     *_TYPED_NAMES,
     *PARENTAL_ISSUES,
 )

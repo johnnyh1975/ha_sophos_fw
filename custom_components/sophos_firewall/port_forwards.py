@@ -19,6 +19,7 @@ from .const import CONF_PROTECTED_FORWARDS, DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
 from .devices import build_device_info, entry_device, remove_entry_device, via_firewall
 from .entity import SophosEntity
+from .issues import ISSUE_PORT_FORWARD_OVERDUE, async_clear_issue, async_raise_issue
 from .models import XmlData
 from .nat import ForwardedServer, forwarded_servers, port_forward_signal
 
@@ -67,6 +68,31 @@ def timed_forwards(entry: ConfigEntry) -> list[str]:
     runtime = getattr(entry, "runtime_data", None)
     switches: dict[str, SophosPortForwardSwitch] = {} if runtime is None else runtime.port_forwards
     return sorted(name for name, switch in switches.items() if switch.end_owed)
+
+
+@callback
+def async_check_overdue(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Say which servers are open past their time because the firewall
+    refused to close them, or take the notice back.
+
+    The switch tries again after every successful poll. Nothing but a line in
+    the log said so, and the server could stay open for days (second
+    independent review of 1.6.0).
+    """
+    overdue = {
+        server: error for server, switch in sorted(entry.runtime_data.port_forwards.items())
+        if (error := switch.overdue) is not None
+    }
+    if overdue:
+        async_raise_issue(
+            hass, entry, ISSUE_PORT_FORWARD_OVERDUE,
+            servers="\n".join(f"- {server}" for server in overdue),
+            error="\n".join(dict.fromkeys(overdue.values())),
+        )
+    elif entry.runtime_data.xml.fetched_at(EP_NAT_RULES) is not None:
+        # Not before the rules were read: after a reload the switches, and
+        # their timers with them, are only back then.
+        async_clear_issue(hass, entry, ISSUE_PORT_FORWARD_OVERDUE)
 
 
 def forward_items(

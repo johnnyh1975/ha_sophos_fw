@@ -1612,6 +1612,10 @@
       "title": "{title}: regel voor ouderlijk toezicht bevat andere objecten",
       "description": "De regel voor ouderlijk toezicht **{rule}** heeft bronnetwerken die niet in Home Assistant zijn gekozen: {objects}. Ze zijn geblokkeerd zolang de regel aan staat, en geen schakelaar toont dat.\n\nHaal ze op de firewall uit de regel, of kies ze in de opties van de integratie onder **Ouderlijk toezicht** als ze een schakelaar moeten krijgen."
     },
+    "port_forward_overdue": {
+      "title": "{title}: een port forward staat nog open",
+      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet antwoord was: {error}\n\nHome Assistant probeert het na elke geslaagde opvraging opnieuw. Tik op hun schakelaar om ze nu te sluiten, of schakel de regels uit in de webbeheerconsole van de firewall (**Rules and policies > NAT rules**). Ontbreekt er een recht, dan mag het account dat Home Assistant gebruikt geen regels wijzigen. Deze melding verdwijnt zodra ze gesloten zijn."
+    },
     "setup_leftover": {
       "title": "Overblijfsel van de installatie van de Sophos Firewall",
       "description": "Tijdens een installatie heeft Home Assistant op de Sophos Firewall op {host} wijzigingen gemaakt die het niet nodig heeft. Deze kon het niet ongedaan maken, bijvoorbeeld omdat het werd gestopt of de firewall niet antwoordde:\n\n{objects}\n\nSommige bestaan misschien niet. Verwijder of herstel de andere in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Negeer daarna deze melding."

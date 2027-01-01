@@ -1612,6 +1612,10 @@
       "title": "{title}: la regola di controllo parentale contiene altri oggetti",
       "description": "La regola di controllo parentale **{rule}** ha reti di origine non scelte in Home Assistant: {objects}. Sono bloccate ogni volta che la regola è attiva, e nessun interruttore lo mostra.\n\nRimuovile dalla regola sul firewall, oppure sceglile nelle opzioni dell'integrazione, in **Controllo parentale**, se devono avere un interruttore."
     },
+    "port_forward_overdue": {
+      "title": "{title}: un inoltro di porta è ancora aperto",
+      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nLa risposta è stata: {error}\n\nHome Assistant riprova dopo ogni interrogazione riuscita. Per chiuderli ora, tocca il loro interruttore o disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Se manca un diritto, l'account usato da Home Assistant non può modificare le regole. Questo messaggio scompare quando sono chiusi."
+    },
     "setup_leftover": {
       "title": "Residui della configurazione del Sophos Firewall",
       "description": "Durante una configurazione, Home Assistant ha apportato al Sophos Firewall su {host} modifiche che non gli servono. Non è riuscito ad annullare queste, per esempio perché è stato arrestato o il firewall non ha risposto:\n\n{objects}\n\nAlcune potrebbero non esserci. Rimuovi o ripristina le altre nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Poi ignora questo messaggio."

@@ -1612,6 +1612,10 @@
       "title": "{title}: la regla de control parental contiene otros objetos",
       "description": "La regla de control parental **{rule}** tiene redes de origen que no se eligieron en Home Assistant: {objects}. Quedan bloqueadas siempre que la regla está activa, y ningún interruptor lo muestra.\n\nQuítalas de la regla en el firewall, o elígelas en las opciones de la integración, en **Control parental**, si deben tener un interruptor."
     },
+    "port_forward_overdue": {
+      "title": "{title}: una redirección de puertos sigue abierta",
+      "description": "El tiempo ha acabado, pero Home Assistant no ha podido cerrar estas redirecciones de puertos en el Sophos Firewall en {host}:\n\n{servers}\n\nLa respuesta fue: {error}\n\nHome Assistant lo intenta de nuevo tras cada consulta correcta. Para cerrarlas ahora, toca su interruptor o desactiva las reglas en la consola web del firewall (**Rules and policies > NAT rules**). Si falta un permiso, la cuenta que usa Home Assistant no puede cambiar reglas. Este mensaje desaparece cuando están cerradas."
+    },
     "setup_leftover": {
       "title": "Restos de la configuración del Sophos Firewall",
       "description": "Durante una configuración, Home Assistant hizo cambios en el Sophos Firewall en {host} que no necesita. No pudo deshacer estos, por ejemplo porque se detuvo o el firewall no respondió:\n\n{objects}\n\nPuede que alguno no exista. Elimina o restablece los demás en la consola web del firewall: `User` y `AdministrationProfile` son la cuenta y su perfil de administrador, `SNMPv3User` está en **Administration > SNMP**. Después ignora este mensaje."

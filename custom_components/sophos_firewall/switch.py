@@ -67,7 +67,7 @@ from .nat import (
     port_forward_signal,
     write_order,
 )
-from .port_forwards import forward_items, port_forwards_device_info
+from .port_forwards import async_check_overdue, forward_items, port_forwards_device_info
 from .models import (
     FirewallRule,
     MacHost,
@@ -133,6 +133,9 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
     _setup_parental_control(hass, entry, async_add_entities)
+    entry.async_on_unload(
+        runtime.xml.async_add_listener(lambda: async_check_overdue(hass, entry))
+    )
     _remove_protected_switches(hass, entry)
     families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
         DynamicFamily("switch_fwrule_", EP_FIREWALL_RULES, _rule_items, SophosFirewallRuleSwitch),
@@ -708,6 +711,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         # a second one (#192 review, findings 3 and 5).
         self._reverting = False
         self._revert_warned: TimedAccess | None = None
+        self._revert_error = ""
         # A timer kept after a write that failed but may have changed the
         # firewall: its end is written whatever the last poll said.
         self._unsure: TimedAccess | None = None
@@ -727,6 +731,17 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         (#287 review, follow-up)."""
         timed = self._timed
         return timed is not None and (timed is self._unsure or self.is_on != timed.revert_to)
+
+    @property
+    def overdue(self) -> str | None:
+        """Why the end is still owed although its time is up and the write was
+        tried: the firewall's answer. None if it isn't."""
+        failed = self._timed is not None and self._timed is self._revert_warned
+        return self._revert_error if failed and self.end_owed else None
+
+    @callback
+    def _revert_failed(self) -> None:
+        """The write at the end of the time failed."""
 
     def _extra_restore(self) -> dict[str, Any]:
         """More restore data of a subclass, next to the timer's."""
@@ -941,12 +956,14 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             # Warned once per timer; the retries after each poll log at debug.
             log = _LOGGER.debug if self._revert_warned is timed else _LOGGER.warning
             self._revert_warned = timed
+            self._revert_error = str(err.__cause__ or err)
             log(
                 "Could not %s %s when its time ran out, will try again after the next "
                 "successful poll: %s",
                 self._revert_words[0] if timed.revert_to else self._revert_words[1],
                 self._object_name, err,
             )
+            self._revert_failed()
         else:
             if self._generation == generation:
                 self._settle_end(timed)
@@ -1352,6 +1369,16 @@ class SophosPortForwardSwitch(_TimedSwitch):
         """Open or close, and when opening optionally only for ``duration``
         (select, set_port_forward action). ``context`` is the caller's."""
         await self._change(on, duration, context)
+
+    @callback
+    def _revert_failed(self) -> None:
+        """Nobody watches this write, and the server is still open."""
+        async_check_overdue(self.hass, self.coordinator.config_entry)
+
+    @callback
+    def _settle_end(self, timed: TimedAccess) -> None:
+        super()._settle_end(timed)
+        async_check_overdue(self.hass, self.coordinator.config_entry)
 
     @callback
     def _handle_coordinator_update(self) -> None:
