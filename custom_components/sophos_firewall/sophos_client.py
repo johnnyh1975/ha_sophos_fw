@@ -129,6 +129,10 @@ class SophosError(Exception):
     #: firewall had before the write, so the failure doesn't concern them
     #: (``set_internet_access_of``).
     already: tuple[str, ...] = ()
+    #: The firewall may have a write that this error reports as failed: it
+    #: went out, but its answer never came (#323). Not for a request that
+    #: failed before, like the read in front of the write.
+    maybe_written: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -781,9 +785,9 @@ class SophosClient:
         except TimeoutError as exc:
             # aiohttp raises the builtin TimeoutError (not a ClientError) when
             # the total timeout expires — it must not escape as a raw exception.
-            raise SophosTimeoutError(
-                f"Timeout talking to {self._host}:{self._port}"
-            ) from exc
+            timed_out = SophosTimeoutError(f"Timeout talking to {self._host}:{self._port}")
+            timed_out.maybe_written = write
+            raise timed_out from exc
         except aiohttp.ServerFingerprintMismatch as exc:
             # A ServerConnectionError: caught before ClientError, or a changed
             # certificate would look like an outage (#151).
@@ -796,9 +800,10 @@ class SophosClient:
                 f"Certificate of {self._host}:{self._port} not trusted: {exc}"
             ) from exc
         except aiohttp.ClientError as exc:
-            raise SophosConnectionError(
-                f"Cannot talk to {self._host}:{self._port}: {exc}"
-            ) from exc
+            failed = SophosConnectionError(f"Cannot talk to {self._host}:{self._port}: {exc}")
+            # A ClientConnectorError is raised before anything is sent.
+            failed.maybe_written = write and not isinstance(exc, aiohttp.ClientConnectorError)
+            raise failed from exc
         finally:
             done = time.monotonic()
             _LOGGER.debug(
@@ -1245,15 +1250,22 @@ class SophosClient:
         todo = [name for name in pick(rules) if name in records and not done(records, name)]
         if not todo:
             return todo
+        confirmed = False
         try:
             for start in range(0, len(todo), XML_MAX_RECORDS_PER_SET):
                 batch = todo[start:start + XML_MAX_RECORDS_PER_SET]
                 await self._set_nat_batch(records, batch, target, read, done)
+                confirmed = True
             after = await read()
         except SophosError as err:
             try:
                 now = await read()
             except SophosError:
+                # An earlier <Set> went through, or this one was refused, which
+                # may be true of one of its rules only.
+                err.maybe_written |= confirmed or (
+                    isinstance(err, SophosWriteError) and len(todo) > 1
+                )
                 raise err from None
             err.partial = PartialWrite(
                 tuple(n for n in todo if done(now, n)), tuple(n for n in todo if not done(now, n))

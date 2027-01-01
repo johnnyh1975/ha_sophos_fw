@@ -84,9 +84,7 @@ from .sophos_client import (
     NO_PRIVILEGE_CODE,
     SophosAPIError,
     SophosAuthError,
-    SophosCertificateError,
     SophosClient,
-    SophosConnectionError,
     SophosError,
     SophosPermissionError,
     SophosWriteError,
@@ -839,14 +837,14 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             kept = mine is not None and self._may_have_changed(err)
             if self._sent[0] == generation and not kept:
                 self._sent = (self._settled_generation, self._settled)  # not on the firewall
+            if kept and generation > self._settled_generation:
+                # Part of it, or maybe all, is on the firewall: the timer
+                # stays and ends it (#287 review). Also when a later tap
+                # waits already: if that one fails, this timer runs on.
+                self._settled, self._settled_generation = mine, generation
+                self._unsure = mine
             if self._generation == generation:
-                if kept:
-                    # Part of it, or maybe all, is on the firewall: the
-                    # timer stays and ends it; if nothing is left to undo
-                    # then, ``_expired`` writes nothing (#287 review).
-                    self._settled, self._settled_generation = mine, generation
-                    self._unsure = mine
-                else:
+                if not kept:
                     self._cancel_timer()
                     if self._settled is not None:
                         self._start_timer(self._settled)
@@ -856,9 +854,12 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             self._settled, self._settled_generation = mine, generation
 
     def _may_have_changed(self, err: HomeAssistantError) -> bool:
-        """Whether a failed timed change may have changed the firewall
-        all the same; then its timer stays."""
-        return False
+        """Whether a failed timed change may have changed the firewall all
+        the same: it went out, but its answer and the read-back never came
+        (#323). Then its timer stays and ends it. A read-back that did come
+        counts as it is."""
+        cause = err.__cause__
+        return isinstance(cause, SophosError) and cause.maybe_written and cause.partial is None
 
     @callback
     def _start_timer(self, timed: TimedAccess) -> None:
@@ -1310,18 +1311,10 @@ class SophosPortForwardSwitch(_TimedSwitch):
         return bool(written)
 
     def _may_have_changed(self, err: HomeAssistantError) -> bool:
-        """An opening that only some rules took, or whose answer and
-        read-back never came, may have left the server open: its timer
-        must close it (#287 review). Only a firewall that refused every
-        rule, or a write that was never sent, changed nothing."""
-        cause = err.__cause__
-        if not isinstance(cause, SophosError):
-            return False
-        if cause.partial is not None:
-            return bool(cause.partial.changed)
-        return isinstance(cause, SophosConnectionError) and not isinstance(
-            cause, SophosCertificateError
-        )
+        """An opening that only some rules took may have left the server
+        open, too: its timer must close it (#287 review)."""
+        partial = getattr(err.__cause__, "partial", None)
+        return bool(partial.changed) if partial is not None else super()._may_have_changed(err)
 
     def _track(self, on: bool, changed: Sequence[str]) -> None:
         """Keep what Home Assistant closed in step with what really changed,
