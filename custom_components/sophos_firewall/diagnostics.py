@@ -169,11 +169,20 @@ def _nat_rule_shape(data: dict[str, Any]) -> None:
     service_2 ...), so a report still shows which forward and loopback
     share a service, which is what the matching in nat.py depends on.
     "Original" (no translation) stays as it is.
+
+    The original destination and source networks get placeholders the same
+    way (network_1 ...): they are host objects that the wizard names after
+    their address and server ("192.0.2.117-SERVER_A1" as a reflexive rule's
+    source, capture in #67), and opening a server compares them (nat.py).
     """
     numbers: dict[str, str] = {}
+    networks: dict[str, str] = {}
 
     def placeholder(name: str) -> str:
         return numbers.setdefault(name, f"service_{len(numbers) + 1}")
+
+    def network(name: str) -> str:
+        return networks.setdefault(name, f"network_{len(networks) + 1}")
 
     shaped = []
     for rule in (data.get("nat_rules") or {}).values():
@@ -185,6 +194,8 @@ def _nat_rule_shape(data: dict[str, Any]) -> None:
             "name": REDACTED,
             "services": [placeholder(name) for name in rule.get("services") or ()],
             "translated_service": translated,
+            "destinations": [network(name) for name in rule.get("destinations") or ()],
+            "sources": [network(name) for name in rule.get("sources") or ()],
         })
     data["nat_rules"] = shaped
 

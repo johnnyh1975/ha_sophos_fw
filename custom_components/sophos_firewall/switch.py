@@ -60,7 +60,13 @@ from .entity import (
     build_unique_id,
 )
 from .mac_hosts import mac_host_device_info, rule_members
-from .nat import ForwardedServer, forwarded_servers, port_forward_signal, write_order
+from .nat import (
+    ForwardedServer,
+    forwarded_servers,
+    forwards_to_bring_along,
+    port_forward_signal,
+    write_order,
+)
 from .port_forwards import forward_items, port_forwards_device_info
 from .models import (
     FirewallRule,
@@ -79,14 +85,12 @@ from .parental import (
     parental_items,
     parental_rule,
 )
-from .rights import WriteFunction, may_change
+from .rights import WriteFunction, async_not_allowed, may_change
 from .sophos_client import (
     NO_PRIVILEGE_CODE,
     SophosAPIError,
     SophosAuthError,
-    SophosCertificateError,
     SophosClient,
-    SophosConnectionError,
     SophosError,
     SophosPermissionError,
     SophosWriteError,
@@ -351,7 +355,11 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 # "None" that read is refused; asking for read-only here would
                 # only lead to the next refusal.
                 area = exc.write_area
-            key = "write_failed" if area is None else "write_not_allowed"
+            key = "write_failed"
+            if area is not None:
+                key, area = await async_not_allowed(
+                    self.hass, self.coordinator.config_entry, "write_not_allowed", area
+                )
             if isinstance(exc, SophosAuthError):
                 key = "login_rejected"
             placeholders = {"name": self._object_name, "error": str(exc), "area": area or ""}
@@ -696,6 +704,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         self._settled_generation = 0
         # The change of the write that went out last, and its timer.
         self._sent: tuple[int, TimedAccess | None] = (0, None)
+        # Changes that a later one in the same write replaced: never sent.
+        self._replaced: set[asyncio.Future[None]] = set()
         # Whether this object was added before (another entity ID).
         self._known = False
         # The write when the time is up is running; a poll must not start
@@ -746,7 +756,9 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
 
     def _take_batch(self) -> list[tuple[bool, asyncio.Future[None]]]:
         self._sent = (self._generation, self._timed)
-        return super()._take_batch()
+        batch = super()._take_batch()
+        self._replaced.update(done for _, done in batch[:-1])
+        return batch
 
     @callback
     def _drop_waiting(self, batch: Sequence[tuple[bool, asyncio.Future[None]]] = ()) -> None:
@@ -836,29 +848,36 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         try:
             await self._await_write(allowed, done)
         except HomeAssistantError as err:
-            kept = mine is not None and self._may_have_changed(err)
+            kept = (
+                mine is not None and done not in self._replaced and self._may_have_changed(err)
+            )
             if self._sent[0] == generation and not kept:
                 self._sent = (self._settled_generation, self._settled)  # not on the firewall
+            if kept and generation > self._settled_generation:
+                # Part of it, or maybe all, is on the firewall: the timer
+                # stays and ends it (#287 review). Also when a later tap
+                # waits already: if that one fails, this timer runs on.
+                self._settled, self._settled_generation = mine, generation
+                self._unsure = mine
             if self._generation == generation:
-                if kept:
-                    # Part of it, or maybe all, is on the firewall: the
-                    # timer stays and ends it; if nothing is left to undo
-                    # then, ``_expired`` writes nothing (#287 review).
-                    self._settled, self._settled_generation = mine, generation
-                    self._unsure = mine
-                else:
+                if not kept:
                     self._cancel_timer()
                     if self._settled is not None:
                         self._start_timer(self._settled)
                 self.async_write_ha_state()
             raise
+        finally:
+            self._replaced.discard(done)
         if generation > self._settled_generation:
             self._settled, self._settled_generation = mine, generation
 
     def _may_have_changed(self, err: HomeAssistantError) -> bool:
-        """Whether a failed timed change may have changed the firewall
-        all the same; then its timer stays."""
-        return False
+        """Whether a failed timed change may have changed the firewall all
+        the same: it went out, but its answer and the read-back never came
+        (#323). Then its timer stays and ends it. A read-back that did come
+        counts as it is."""
+        cause = err.__cause__
+        return isinstance(cause, SophosError) and cause.maybe_written and cause.partial is None
 
     @callback
     def _start_timer(self, timed: TimedAccess) -> None:
@@ -1233,7 +1252,9 @@ class SophosPortForwardSwitch(_TimedSwitch):
     (test from outside, #67). On enables what Home Assistant disabled; if
     it disabled nothing, or a poll shows one of those rules changed on the
     firewall since, every forward and loopback rule to the server (agreed
-    in #67). Reflexive rules stay as they are.
+    in #67). A disabled forward comes along with the loopback rules being
+    enabled if it opens nothing they don't (``forwards_to_bring_along``).
+    Reflexive rules stay as they are.
 
     Opening can be timed (the select, the set_port_forward action): the
     switch closes the server again when the time is up (``_TimedSwitch``).
@@ -1273,6 +1294,13 @@ class SophosPortForwardSwitch(_TimedSwitch):
     def _item(self) -> ForwardedServer | None:
         return forwarded_servers((self.coordinator.data.nat_rules or {}).values()).get(self._suffix)
 
+    @property
+    def rules_to_close(self) -> list[str]:
+        """The rules that keep the server open, by the last poll: none right
+        after an opening, then all of them."""
+        rules = item.rules if (item := self._item()) else ()
+        return [r.name for r in rules if r.enabled] or [r.name for r in rules]
+
     def _actual(self) -> bool | None:
         item = self._item()
         return item.is_open if item else None
@@ -1298,6 +1326,10 @@ class SophosPortForwardSwitch(_TimedSwitch):
                     # off stays off; it may be off on purpose (review of #286).
                     return []
                 chosen = list(item.rules)
+            # A loopback rule alone opens the server too, with the client's
+            # address hidden: its forward comes along if it opens nothing
+            # more (XGS test and johnnyh1975, #67).
+            chosen += forwards_to_bring_along(item.rules, chosen)
             return write_order(chosen, opening=True)
 
         try:
@@ -1310,18 +1342,10 @@ class SophosPortForwardSwitch(_TimedSwitch):
         return bool(written)
 
     def _may_have_changed(self, err: HomeAssistantError) -> bool:
-        """An opening that only some rules took, or whose answer and
-        read-back never came, may have left the server open: its timer
-        must close it (#287 review). Only a firewall that refused every
-        rule, or a write that was never sent, changed nothing."""
-        cause = err.__cause__
-        if not isinstance(cause, SophosError):
-            return False
-        if cause.partial is not None:
-            return bool(cause.partial.changed)
-        return isinstance(cause, SophosConnectionError) and not isinstance(
-            cause, SophosCertificateError
-        )
+        """An opening that only some rules took may have left the server
+        open, too: its timer must close it (#287 review)."""
+        partial = getattr(err.__cause__, "partial", None)
+        return bool(partial.changed) if partial is not None else super()._may_have_changed(err)
 
     def _track(self, on: bool, changed: Sequence[str]) -> None:
         """Keep what Home Assistant closed in step with what really changed,

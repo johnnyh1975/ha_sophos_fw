@@ -89,8 +89,6 @@ from .const import (
 from .netflow_receiver import async_test_port as async_test_netflow_port
 from .netflow_servers import NoPlaceError, with_server
 from .own_certificate import OwnCertificateError, Uploads, page_schema
-from .parental import children_in_the_way
-from .port_forwards import timed_forwards
 from .provisioning import (
     AGENT_PLACEHOLDERS,
     ACCOUNT_NAME,
@@ -136,6 +134,7 @@ from .syslog_receiver import (
     port_errors,
 )
 from .syslog_tls import ADDRESS, OWN, is_named_after, make_certificate, own_for
+from .unfinished import in_the_way
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -503,6 +502,7 @@ class AccountSetupFlow(ConfigFlow):
         self._after_undo = "refused"
         self._error = ""
         self._tick: str | None = None  # what the options asked for
+        self._missing: tuple[WriteFunction, ...] = ()  # and the functions it lacked
         self._forgotten: CALLBACK_TYPE | None = None
         self._said_untested = False
         # An account of an earlier setup stays if it can: where it may log in
@@ -792,9 +792,7 @@ class AccountSetupFlow(ConfigFlow):
                 if existing is not None and WriteFunction.RULES not in functions:
                     # Without this right the port forwards and the children
                     # lose their switches.
-                    if names := timed_forwards(existing):
-                        errors["base"] = "port_forward_timer_running"
-                    elif (held := children_in_the_way(existing)) is not None:
+                    if (held := in_the_way(existing)) is not None:
                         errors["base"], names = held
                 if not errors:
                     if user_input["syslog"] or user_input["netflow"]:
@@ -1168,9 +1166,10 @@ class AccountSetupFlow(ConfigFlow):
         details[vol.Required("address", default=self._address or "")] = str
         if self._usable_account() is not None:
             details[vol.Required("renew", default=self._renew)] = bool
-        # Open if something in it has to be filled in.
+        # Open if something in it has to be filled in, or was ticked for the user.
         fields[vol.Required("details")] = section(
-            vol.Schema(details), {"collapsed": self._address is not None}
+            vol.Schema(details),
+            {"collapsed": self._address is not None and not self._missing},
         )
         if existing:
             return vol.Schema(fields)

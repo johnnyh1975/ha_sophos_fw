@@ -760,6 +760,7 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
+        "description": "{left_out}",
         "data": {
           "write_access": "Wijzigingen toestaan"
         },
@@ -986,6 +987,18 @@
           "other_macs": "Gescheiden door komma's, bijvoorbeeld AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "Het account mist rechten",
+        "description": "Hiervoor heeft het account van Home Assistant op de firewall ook nodig:\n\n{functions}\n\nEr is niets aangemaakt of gewijzigd.",
+        "menu_options": {
+          "write_access_firewall": "Deze rechten toevoegen",
+          "parental_back": "Terug"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Vraagt eenmalig om een beheerder. Wat ontbreekt, is daar al aangevinkt onder Details.",
+          "parental_back": "Naar ouderlijk toezicht; er verandert niets."
+        }
+      },
       "check_ok": {
         "title": "Alles werkt",
         "description": "De login werkt, het account mag alles lezen wat de integratie nodig heeft en SNMP antwoordt.\n\nZojuist gelezen: {rules} firewallregels, {interfaces} interfaces. API-versie van de firewall: {version}."
@@ -1001,6 +1014,10 @@
       "check_rights": {
         "title": "Het account mist rechten",
         "description": "Het account mag deze onderdelen van de firewall niet lezen:\n\n{areas}\n\nOpen op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet ze op **Read-only**. Voor schakelaars is **Read-write** nodig.\n\nHeb je ze niet nodig, zet dan het opvragen uit in de opties voor gegevens en intervallen."
+      },
+      "check_rights_ha_account": {
+        "title": "Het account mist rechten",
+        "description": "Het account van Home Assistant mag deze onderdelen van de firewall niet lezen (Engelse namen):\n\n{areas}\n\nOpen het menu ⋮ van de integratie, kies **Herconfigureer** en daar **Wijzigen wat Home Assistant mag**. Doorloop de pagina's; je hoeft er niets te wijzigen. Home Assistant stelt de rechten van zijn account dan opnieuw in.\n\nHeb je ze niet nodig, zet dan het opvragen uit in de opties voor gegevens en intervallen."
       },
       "check_unread": {
         "title": "De firewall gaf een onverwacht antwoord",
@@ -1180,6 +1197,7 @@
       "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_create_failed": "De firewall weigerde: {error}",
       "parental_create_not_allowed": "Het account dat Home Assistant gebruikt mag dit niet aanmaken. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write.",
+      "parental_create_not_allowed_ha_account": "Het account van Home Assistant mag dit niet aanmaken op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink het aan onder Details.",
       "parental_name_taken": "De firewall heeft al een regel met de naam {name}. Kies een andere naam. Is het je blokkeerregel, kies hem dan onder \"Ik heb al een blokkeerregel\".",
       "parental_list_name_taken": "De firewall heeft al een object met de naam {name}. Kies een andere naam. Is het de MAC-lijst van dit kind, kies die dan uit de bestaande MAC-hosts en -lijsten.",
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
@@ -1200,6 +1218,7 @@
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
       "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst.",
       "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen.",
+      "functions_left_out": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld:\n\n{functions}\n\nOpen om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag.",
       "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
       "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
       "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
@@ -1530,6 +1549,9 @@
     "write_not_allowed": {
       "message": "Kan {name} niet wijzigen: het account dat Home Assistant gebruikt mag dat niet. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "Kan {name} niet wijzigen: het account van Home Assistant mag dat niet op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink het aan onder Details."
+    },
     "no_data": {
       "message": "De Sophos Firewall op {host} gaf geen bruikbare gegevens terug: {error}"
     },
@@ -1611,6 +1633,9 @@
     "backup_not_allowed": {
       "message": "Het account van Home Assistant mag geen back-up starten. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} op Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "Het account van Home Assistant mag op de firewall geen back-up starten. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink '{area}' aan onder Details."
+    },
     "backup_unconfirmed": {
       "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
     },
@@ -1644,6 +1669,10 @@
     "missing_rights": {
       "title": "{title}: het account mist rechten",
       "description": "Het account dat Home Assistant op de Sophos Firewall op {host} gebruikt, mag niet alles lezen. Deze onderdelen van het beheerdersprofiel zijn gesloten (Engelse namen):\n\n{areas}\n\nDe entiteiten die ze nodig hebben zijn niet beschikbaar; al het andere werkt.\n\nOpen op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet deze onderdelen op **Read-only**. Om hun schakelaars te gebruiken is **Read-write** nodig.\n\nHeb je deze entiteiten niet nodig, schakel dan het opvragen ervan uit in de opties. Deze melding verdwijnt na de volgende geslaagde opvraging; dat kan zo lang duren als het langste opvraaginterval. De integratie herladen controleert meteen."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: het account mist rechten",
+      "description": "Het account van Home Assistant op de Sophos Firewall op {host} mag niet alles lezen. Deze onderdelen van het beheerdersprofiel zijn gesloten (Engelse namen):\n\n{areas}\n\nDe entiteiten die ze nodig hebben zijn niet beschikbaar; al het andere werkt.\n\nOpen het menu ⋮ van de integratie, kies **Herconfigureer** en daar **Wijzigen wat Home Assistant mag**. Doorloop de pagina's; je hoeft er niets te wijzigen. Home Assistant stelt de rechten van zijn account dan opnieuw in.\n\nHeb je deze entiteiten niet nodig, schakel dan het opvragen ervan uit in de opties. Deze melding verdwijnt na de volgende geslaagde opvraging; dat kan zo lang duren als het langste opvraaginterval. De integratie herladen controleert meteen."
     },
     "snmp_unreachable": {
       "title": "{title}: SNMP-agent reageert niet",
@@ -1721,6 +1750,18 @@
     "account_leftover": {
       "title": "Op de Sophos Firewall staat nog iets dat Home Assistant niet meer gebruikt",
       "description": "Home Assistant heeft deze objecten op de Sophos Firewall op {host} aangemaakt en heeft ze niet meer nodig:\n\n{objects}\n\nVerwijder ze in de webbeheerconsole van de firewall: `User` en `AdministrationProfile` zijn het account en het beheerdersprofiel, `SNMPv3User` staat onder **Administration > SNMP**. Staat er een account in de lijst, verwijder dat dan vóór het profiel. Negeer daarna deze melding."
+    },
+    "left_open": {
+      "title": "Een port forward blijft open op de Sophos Firewall",
+      "description": "Home Assistant zou deze port forwards op de Sophos Firewall op {host} sluiten als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus ze blijven open:\n\n{objects}\n\nSchakel deze regels uit in de webbeheerconsole van de firewall en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan sluit ze de port forwards, meteen als de tijd al om is."
+    },
+    "left_blocked": {
+      "title": "Een kind blijft geblokkeerd op de Sophos Firewall",
+      "description": "Home Assistant heeft de internettoegang op de Sophos Firewall op {host} geblokkeerd. De integratie is verwijderd of uitgeschakeld, dus toestaan kan niet meer vanuit Home Assistant. De regel, met de geblokkeerden tussen haakjes:\n\n{objects}\n\nSchakel deze regel uit in de webbeheerconsole van de firewall om toegang toe te staan en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen en de schakelaars *Internettoegang* gebruiken."
+    },
+    "left_allowed": {
+      "title": "Een kind wordt niet meer geblokkeerd op de Sophos Firewall",
+      "description": "Home Assistant zou de internettoegang op de Sophos Firewall op {host} weer blokkeren als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus de toegang blijft toegestaan. De regel, met de toegestanen tussen haakjes:\n\n{objects}\n\nVoeg om te blokkeren hun apparaten toe aan de bronnetwerken van deze regel in de webbeheerconsole van de firewall en schakel de regel in. Negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan blokkeert ze weer, meteen als de tijd al om is."
     },
     "netflow_servers_lost": {
       "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",

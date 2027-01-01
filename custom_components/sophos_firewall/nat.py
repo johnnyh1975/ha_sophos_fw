@@ -35,8 +35,9 @@ and a service (the original service, which is what arrives from outside;
 ``TranslatedService`` is only shown). It is open while at least one enabled
 forward or loopback rule translates that service to that server, and
 unknown while none is known to be on but one has an unknown status. Original
-destinations are not compared: a forward and its loopback rule can differ
-there (#67).
+destinations are not compared for that: a forward and its loopback rule can
+differ there (#67). They are compared when opening a server brings a forward
+back along with its loopback rules (``forwards_to_bring_along``).
 """
 from __future__ import annotations
 
@@ -174,6 +175,68 @@ def write_order(rules: Iterable[NatRule], *, opening: bool) -> list[str]:
     forwards = sorted(r.name for r in rules if r.kind == KIND_FORWARD)
     loopbacks = sorted(r.name for r in rules if r.kind == KIND_LOOPBACK)
     return loopbacks + forwards if opening else forwards + loopbacks
+
+
+def _translated_service(rule: NatRule) -> str:
+    """A missing TranslatedService counts as "Original", like the others."""
+    return (rule.translated_service or "Original").lower()
+
+
+def forwards_to_bring_along(
+    rules: Iterable[NatRule], enabling: Iterable[NatRule]
+) -> list[NatRule]:
+    """The forwards that opening ``enabling`` brings back too (#67).
+
+    Enabling a loopback rule alone opens the server from outside anyway (its
+    source translation hides the client's address), so a disabled forward
+    comes along, but only if it opens nothing that the loopback rules being
+    enabled don't open already (johnnyh1975, #67):
+
+    * the same original destination and source networks as those loopback
+      rules (compared as sets; empty means any);
+    * the same translated service ("Original" when missing) and IP family:
+      otherwise the forward reaches another port, or the server over the
+      other protocol (#322 review);
+    * its inbound interfaces among the loopback rule's, if that names any: a
+      loopback rule limited to the inside (e.g. Port1) must not bring back a
+      forward from the WAN port (#322 review). The wizard's loopback rules
+      name none (recording in #67), so its pairs still come back;
+    * every service of the forward is among their services taken together;
+      a loopback rule for any service covers every forward, and a forward for
+      any service needs a loopback rule for any service.
+
+    In doubt the forward stays off: a forward whose status is unknown, or one
+    that matches no loopback rule. A remembered forward never pulls its
+    loopback rule in; that may be off on purpose (#67).
+    """
+    chosen = list(enabling)
+    names = {rule.name for rule in chosen}
+    loopbacks = [rule for rule in chosen if rule.kind == KIND_LOOPBACK]
+    along = []
+    for forward in rules:
+        if forward.kind != KIND_FORWARD or forward.enabled is not False or forward.name in names:
+            continue
+        matching = [
+            loop for loop in loopbacks
+            if set(loop.destinations) == set(forward.destinations)
+            and set(loop.sources) == set(forward.sources)
+            and _translated_service(loop) == _translated_service(forward)
+            and loop.ip_family == forward.ip_family
+            and (
+                not loop.inbound_interfaces
+                or bool(forward.inbound_interfaces)
+                and set(forward.inbound_interfaces) <= set(loop.inbound_interfaces)
+            )
+        ]
+        if not matching:
+            continue
+        if any(not loop.services for loop in matching):
+            along.append(forward)  # a loopback rule for any service
+        elif forward.services and set(forward.services) <= {
+            service for loop in matching for service in loop.services
+        }:
+            along.append(forward)
+    return along
 
 
 def port_forward_signal(entry: ConfigEntry, server: str) -> str:

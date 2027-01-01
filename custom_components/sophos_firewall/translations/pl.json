@@ -760,6 +760,7 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
+        "description": "{left_out}",
         "data": {
           "write_access": "Zezwalaj na zmiany"
         },
@@ -986,6 +987,18 @@
           "other_macs": "Rozdzielone przecinkami, na przykład AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "Kontu brakuje uprawnień",
+        "description": "Do tego konto Home Assistant na zaporze potrzebuje jeszcze:\n\n{functions}\n\nNiczego nie utworzono ani nie zmieniono.",
+        "menu_options": {
+          "write_access_firewall": "Dodaj te uprawnienia",
+          "parental_back": "Wstecz"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Jednorazowo pyta o administratora. To, czego brakuje, jest tam już zaznaczone w sekcji Szczegóły.",
+          "parental_back": "Do kontroli rodzicielskiej; nic się nie zmienia."
+        }
+      },
       "check_ok": {
         "title": "Wszystko działa",
         "description": "Logowanie działa, konto może odczytać wszystko, czego potrzebuje integracja, a SNMP odpowiada.\n\nOdczytano teraz: reguły zapory: {rules}, interfejsy: {interfaces}. Wersja API zapory: {version}."
@@ -1001,6 +1014,10 @@
       "check_rights": {
         "title": "Kontu brakuje uprawnień",
         "description": "Konto nie może odczytać tych obszarów zapory:\n\n{areas}\n\nNa zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw je na **Read-only**. Do przełączników potrzebne jest **Read-write**.\n\nJeśli ich nie potrzebujesz, wyłącz ich odpytywanie w opcjach danych i interwałów."
+      },
+      "check_rights_ha_account": {
+        "title": "Kontu brakuje uprawnień",
+        "description": "Konto Home Assistant nie może odczytać tych obszarów zapory (nazwy angielskie):\n\n{areas}\n\nOtwórz menu ⋮ integracji, wybierz **Rekonfiguracja**, a tam **Zmień, co może robić Home Assistant**. Przejdź przez strony; nie trzeba na nich nic zmieniać. Home Assistant ustawi wtedy uprawnienia swojego konta od nowa.\n\nJeśli ich nie potrzebujesz, wyłącz ich odpytywanie w opcjach danych i interwałów."
       },
       "check_unread": {
         "title": "Zapora odpowiedziała nieoczekiwanie",
@@ -1180,6 +1197,7 @@
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_create_failed": "Zapora odmówiła: {error}",
       "parental_create_not_allowed": "Konto używane przez Home Assistant nie może tego utworzyć. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write.",
+      "parental_create_not_allowed_ha_account": "Konto Home Assistant na zaporze nie może tego utworzyć. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz to w sekcji Szczegóły.",
       "parental_name_taken": "Zapora ma już regułę o nazwie {name}. Wybierz inną nazwę. Jeśli to Twoja reguła blokująca, wybierz ją w opcji „Mam już regułę blokującą”.",
       "parental_list_name_taken": "Zapora ma już obiekt o nazwie {name}. Wybierz inną nazwę. Jeśli to lista MAC tego dziecka, wybierz ją spośród istniejących hostów i list MAC.",
       "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
@@ -1200,6 +1218,7 @@
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
       "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij.",
       "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź.",
+      "functions_left_out": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień:\n\n{functions}\n\nAby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant.",
       "own_certificate_unreadable": "Nie można odczytać tego pliku. Musi być w formacie PEM i zaczynać się od \"-----BEGIN\".",
       "own_certificate_upload_again": "Tego pliku już nie ma. Wybierz go ponownie.",
       "own_certificate_password": "Nie udało się otworzyć klucza. Sprawdź hasło; jest potrzebne tylko wtedy, gdy klucz jest zaszyfrowany. Pliki nadal są na miejscu.",
@@ -1530,6 +1549,9 @@
     "write_not_allowed": {
       "message": "Nie udało się zmienić {name}: konto używane przez Home Assistant nie ma do tego uprawnień. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "Nie udało się zmienić {name}: konto Home Assistant na zaporze nie ma do tego uprawnień. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz to w sekcji Szczegóły."
+    },
     "no_data": {
       "message": "Urządzenie Sophos Firewall pod adresem {host} nie zwróciło użytecznych danych: {error}"
     },
@@ -1611,6 +1633,9 @@
     "backup_not_allowed": {
       "message": "Konto używane przez Home Assistant nie może uruchomić kopii zapasowej. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} na Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "Konto Home Assistant na zaporze nie może uruchomić kopii zapasowej. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz „{area}” w sekcji Szczegóły."
+    },
     "backup_unconfirmed": {
       "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
     },
@@ -1644,6 +1669,10 @@
     "missing_rights": {
       "title": "{title}: kontu brakuje uprawnień",
       "description": "Konto, którego Home Assistant używa na Sophos Firewall pod adresem {host}, nie może odczytać wszystkiego. Te obszary jego profilu administratora są zamknięte (nazwy angielskie):\n\n{areas}\n\nEncje, które ich potrzebują, są niedostępne; wszystko inne działa.\n\nNa zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw te obszary na **Read-only**. Do używania ich przełączników potrzebne jest **Read-write**.\n\nJeśli nie potrzebujesz tych encji, wyłącz ich odpytywanie w opcjach. Ten komunikat zniknie po następnym udanym odczycie, co może potrwać tyle, ile najdłuższy interwał odpytywania. Ponowne załadowanie integracji sprawdza to od razu."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: kontu brakuje uprawnień",
+      "description": "Konto Home Assistant na Sophos Firewall pod adresem {host} nie może odczytać wszystkiego. Te obszary jego profilu administratora są zamknięte (nazwy angielskie):\n\n{areas}\n\nEncje, które ich potrzebują, są niedostępne; wszystko inne działa.\n\nOtwórz menu ⋮ integracji, wybierz **Rekonfiguracja**, a tam **Zmień, co może robić Home Assistant**. Przejdź przez strony; nie trzeba na nich nic zmieniać. Home Assistant ustawi wtedy uprawnienia swojego konta od nowa.\n\nJeśli nie potrzebujesz tych encji, wyłącz ich odpytywanie w opcjach. Ten komunikat zniknie po następnym udanym odczycie, co może potrwać tyle, ile najdłuższy interwał odpytywania. Ponowne załadowanie integracji sprawdza to od razu."
     },
     "snmp_unreachable": {
       "title": "{title}: agent SNMP nie odpowiada",
@@ -1721,6 +1750,18 @@
     "account_leftover": {
       "title": "Na Sophos Firewall nadal jest coś, czego Home Assistant już nie używa",
       "description": "Home Assistant utworzył te obiekty na Sophos Firewall pod adresem {host} i już ich nie potrzebuje:\n\n{objects}\n\nUsuń je w webowej konsoli zapory: `User` i `AdministrationProfile` to konto i jego profil administratora, `SNMPv3User` jest w **Administration > SNMP**. Jeśli na liście jest konto, usuń je przed jego profilem. Następnie zignoruj ten komunikat."
+    },
+    "left_open": {
+      "title": "Przekierowanie portu pozostaje otwarte na Sophos Firewall",
+      "description": "Home Assistant miał zamknąć te przekierowania portów na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc pozostają otwarte:\n\n{objects}\n\nWyłącz te reguły w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy je zamknie, od razu, jeśli czas już minął."
+    },
+    "left_blocked": {
+      "title": "Dziecko pozostaje zablokowane na Sophos Firewall",
+      "description": "Home Assistant zablokował dostęp do internetu na Sophos Firewall pod adresem {host}. Integrację usunięto lub wyłączono, więc z Home Assistant nie można go już przywrócić. Reguła, w nawiasie zablokowani:\n\n{objects}\n\nAby przywrócić dostęp, wyłącz tę regułę w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie i użyć przełączników *Dostęp do internetu*."
+    },
+    "left_allowed": {
+      "title": "Dziecko nie jest już blokowane na Sophos Firewall",
+      "description": "Home Assistant miał ponownie zablokować dostęp do internetu na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc dostęp pozostaje dozwolony. Reguła, w nawiasie osoby z dostępem:\n\n{objects}\n\nAby zablokować, dodaj ich urządzenia do sieci źródłowych tej reguły w webowej konsoli zapory i włącz regułę. Potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy znów zablokuje, od razu, jeśli czas już minął."
     },
     "netflow_servers_lost": {
       "title": "Na Sophos Firewall brakuje serwerów NetFlow",

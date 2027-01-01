@@ -333,7 +333,7 @@ async def test_a_server_whose_timer_runs_cannot_be_protected(
         result["flow_id"], in_sections(result, {"write_access": True, "protected_port_forwards": [SERVER_B]}),
     )
     assert result["errors"] == {"base": "port_forward_timer_running"}
-    assert result["description_placeholders"] == {"names": SERVER_B}
+    assert result["description_placeholders"]["names"] == SERVER_B
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], in_sections(result, {"write_access": True, "protected_port_forwards": [SERVER_A]}),
     )
@@ -408,7 +408,7 @@ async def test_allow_changes_cannot_go_off_while_a_timer_runs(
     await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
     result = await _options_page(hass, "write_access", {"write_access": False})
     assert result["errors"] == {"base": "port_forward_timer_running"}
-    assert result["description_placeholders"] == {"names": SERVER_B}
+    assert result["description_placeholders"]["names"] == SERVER_B
 
 
 async def test_the_port_forwards_source_cannot_go_off_while_a_timer_runs(
@@ -428,7 +428,7 @@ async def test_the_port_forwards_source_cannot_go_off_while_a_timer_runs(
     }
     result = await _options_page(hass, "data", data)
     assert result["errors"] == {"base": "port_forward_timer_running"}
-    assert result["description_placeholders"] == {"names": SERVER_B}
+    assert result["description_placeholders"]["names"] == SERVER_B
     # Off is the default, and still the section is open: the box to tick
     # again must not hide in it.
     assert page_field(result, "poll_xml_nat_rules")[2] is False
@@ -558,7 +558,7 @@ async def test_an_opening_whose_answer_never_came_still_holds_it_back(
     assert _state(hass, _switch_of(hass, SERVER_B)).state == STATE_OFF
     result = await _options_page(hass, "write_access", {"write_access": False})
     assert result["errors"] == {"base": "port_forward_timer_running"}
-    assert result["description_placeholders"] == {"names": SERVER_B}
+    assert result["description_placeholders"]["names"] == SERVER_B
 
 
 async def _save_options(hass: HomeAssistant, page: str, data: dict[str, Any]) -> None:

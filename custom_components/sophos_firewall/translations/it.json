@@ -760,6 +760,7 @@
       },
       "write_access": {
         "title": "Consenti modifiche",
+        "description": "{left_out}",
         "data": {
           "write_access": "Consenti modifiche"
         },
@@ -986,6 +987,18 @@
           "other_macs": "Separati da virgole, per esempio AA:BB:CC:DD:EE:FF."
         }
       },
+      "parental_needs_rights": {
+        "title": "All'account mancano dei diritti",
+        "description": "Per questo, l'account di Home Assistant sul firewall ha bisogno anche di:\n\n{functions}\n\nNon è stato creato né modificato nulla.",
+        "menu_options": {
+          "write_access_firewall": "Aggiungere questi diritti",
+          "parental_back": "Indietro"
+        },
+        "menu_option_descriptions": {
+          "write_access_firewall": "Chiede una volta un amministratore. Ciò che manca è già selezionato lì, in Dettagli.",
+          "parental_back": "Al controllo parentale; non cambia nulla."
+        }
+      },
       "check_ok": {
         "title": "Tutto funziona",
         "description": "L'accesso funziona, l'account può leggere tutto ciò che serve all'integrazione e SNMP risponde.\n\nLetto ora: {rules} regole firewall, {interfaces} interfacce. Versione API del firewall: {version}."
@@ -1001,6 +1014,10 @@
       "check_rights": {
         "title": "All'account mancano dei diritti",
         "description": "L'account non può leggere queste aree del firewall:\n\n{areas}\n\nSul firewall apri **Profiles > Device access**, modifica il profilo di questo account e impostale su **Read-only**. Per gli interruttori serve **Read-write**.\n\nSe non ti servono, disattiva la loro interrogazione nelle opzioni su dati e intervalli."
+      },
+      "check_rights_ha_account": {
+        "title": "All'account mancano dei diritti",
+        "description": "L'account di Home Assistant non può leggere queste aree del firewall (nomi in inglese):\n\n{areas}\n\nApri il menu ⋮ dell'integrazione, scegli **Riconfigura** e lì **Modifica ciò che Home Assistant può fare**. Scorri le pagine; non occorre modificarvi nulla. Home Assistant imposta allora di nuovo i diritti del suo account.\n\nSe non ti servono, disattiva la loro interrogazione nelle opzioni su dati e intervalli."
       },
       "check_unread": {
         "title": "Il firewall ha risposto in modo inatteso",
@@ -1180,6 +1197,7 @@
       "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
       "parental_create_failed": "Il firewall ha rifiutato: {error}",
       "parental_create_not_allowed": "L'account usato da Home Assistant non può crearlo. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write.",
+      "parental_create_not_allowed_ha_account": "L'account di Home Assistant sul firewall non può crearlo. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e selezionalo in Dettagli.",
       "parental_name_taken": "Il firewall ha già una regola chiamata {name}. Scegli un altro nome. Se è la tua regola di blocco, selezionala invece in «Ho già una regola di blocco».",
       "parental_list_name_taken": "Il firewall ha già un oggetto chiamato {name}. Scegli un altro nome. Se è la lista MAC di questo bambino, selezionala invece tra gli host e le liste MAC esistenti.",
       "parental_list_empty": "Scegli almeno un dispositivo o digita un indirizzo MAC.",
@@ -1200,6 +1218,7 @@
       "port_used_twice": "Syslog e NetFlow richiedono porte diverse. Se hai appena disattivato l'altro, salva prima.",
       "port_forward_timer_running": "{names}: ancora aperto a tempo. Chiudilo prima.",
       "write_needs_rights": "L'account di Home Assistant sul firewall per ora può solo leggere. Per cambiarlo, seleziona Consenti modifiche e conferma.",
+      "functions_left_out": "Nessun interruttore per quanto segue, perché l'account di Home Assistant è stato configurato senza questi diritti:\n\n{functions}\n\nPer aggiungerli, apri il menu ⋮ dell'integrazione e scegli Riconfigura > Modifica ciò che Home Assistant può fare.",
       "own_certificate_unreadable": "Questo file non è leggibile. Deve essere in formato PEM e iniziare con \"-----BEGIN\".",
       "own_certificate_upload_again": "Questo file non c'è più. Sceglilo di nuovo.",
       "own_certificate_password": "Non è stato possibile aprire la chiave. Controlla la password; serve solo se la chiave è cifrata. I file ci sono ancora.",
@@ -1530,6 +1549,9 @@
     "write_not_allowed": {
       "message": "Impossibile modificare {name}: l'account usato da Home Assistant non è autorizzato. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write."
     },
+    "write_not_allowed_ha_account": {
+      "message": "Impossibile modificare {name}: l'account di Home Assistant sul firewall non è autorizzato. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e selezionalo in Dettagli."
+    },
     "no_data": {
       "message": "Il Sophos Firewall all'indirizzo {host} non ha restituito dati utilizzabili: {error}"
     },
@@ -1611,6 +1633,9 @@
     "backup_not_allowed": {
       "message": "L'account usato da Home Assistant non può avviare un backup. Sul firewall apri Profiles > Device access, modifica il profilo di questo account e imposta {area} su Read-write."
     },
+    "backup_not_allowed_ha_account": {
+      "message": "L'account di Home Assistant sul firewall non può avviare un backup. Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e seleziona «{area}» in Dettagli."
+    },
     "backup_unconfirmed": {
       "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
     },
@@ -1644,6 +1669,10 @@
     "missing_rights": {
       "title": "{title}: all'account mancano dei diritti",
       "description": "L'account che Home Assistant usa sul Sophos Firewall all'indirizzo {host} non può leggere tutto. Queste aree del suo profilo amministratore sono chiuse (nomi in inglese):\n\n{areas}\n\nLe entità che ne hanno bisogno non sono disponibili; tutto il resto funziona.\n\nSul firewall, apri **Profiles > Device access**, modifica il profilo di questo account e imposta queste aree su **Read-only**. Per usare i relativi interruttori serve **Read-write**.\n\nSe queste entità non servono, disattiva invece la loro interrogazione nelle opzioni. Questo messaggio scompare dopo la prossima interrogazione riuscita, che può richiedere fino all'intervallo di interrogazione più lungo. Ricaricando l'integrazione il controllo è immediato."
+    },
+    "missing_rights_ha_account": {
+      "title": "{title}: all'account mancano dei diritti",
+      "description": "L'account di Home Assistant sul Sophos Firewall all'indirizzo {host} non può leggere tutto. Queste aree del suo profilo amministratore sono chiuse (nomi in inglese):\n\n{areas}\n\nLe entità che ne hanno bisogno non sono disponibili; tutto il resto funziona.\n\nApri il menu ⋮ dell'integrazione, scegli **Riconfigura** e lì **Modifica ciò che Home Assistant può fare**. Scorri le pagine; non occorre modificarvi nulla. Home Assistant imposta allora di nuovo i diritti del suo account.\n\nSe queste entità non servono, disattiva invece la loro interrogazione nelle opzioni. Questo messaggio scompare dopo la prossima interrogazione riuscita, che può richiedere fino all'intervallo di interrogazione più lungo. Ricaricando l'integrazione il controllo è immediato."
     },
     "snmp_unreachable": {
       "title": "{title}: l'agente SNMP non risponde",
@@ -1721,6 +1750,18 @@
     "account_leftover": {
       "title": "Sul Sophos Firewall c'è ancora qualcosa che Home Assistant non usa più",
       "description": "Home Assistant ha creato questi oggetti sul Sophos Firewall su {host} e non ne ha più bisogno:\n\n{objects}\n\nRimuovili nella console web del firewall: `User` e `AdministrationProfile` sono l'account e il suo profilo amministratore, `SNMPv3User` si trova in **Administration > SNMP**. Se nell'elenco c'è un account, rimuovilo prima del suo profilo. Poi ignora questo messaggio."
+    },
+    "left_open": {
+      "title": "Un inoltro di porta resta aperto sul Sophos Firewall",
+      "description": "Home Assistant doveva chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi restano aperti:\n\n{objects}\n\nDisattiva queste regole nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora li chiude, subito se il tempo è già scaduto."
+    },
+    "left_blocked": {
+      "title": "Un bambino resta bloccato sul Sophos Firewall",
+      "description": "Home Assistant ha bloccato l'accesso a internet sul Sophos Firewall all'indirizzo {host}. L'integrazione è stata eliminata o disattivata, quindi non si può più consentirlo da Home Assistant. La regola, con i bloccati tra parentesi:\n\n{objects}\n\nPer consentire l'accesso, disattiva questa regola nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla e usare gli interruttori *Accesso a internet*."
+    },
+    "left_allowed": {
+      "title": "Un bambino non viene più bloccato sul Sophos Firewall",
+      "description": "Home Assistant doveva bloccare di nuovo l'accesso a internet sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi l'accesso resta consentito. La regola, con i consentiti tra parentesi:\n\n{objects}\n\nPer bloccare, aggiungi i loro dispositivi alle reti di origine di questa regola nella console web del firewall e attiva la regola. Poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora blocca di nuovo, subito se il tempo è già scaduto."
     },
     "netflow_servers_lost": {
       "title": "Mancano server NetFlow sul Sophos Firewall",

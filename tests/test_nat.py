@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -32,6 +33,7 @@ from custom_components.sophos_firewall.nat import (
     ExposedService,
     exposed_services,
     forwarded_servers,
+    forwards_to_bring_along,
     nat_items,
     write_order,
 )
@@ -332,3 +334,140 @@ def test_forwards_close_first_and_open_last() -> None:
     kinds = {rule.name: rule.kind for rule in npm.rules}
     assert [kinds[name] for name in closing] == [KIND_FORWARD] * 2 + [KIND_LOOPBACK] * 2
     assert [kinds[name] for name in opening] == [KIND_LOOPBACK] * 2 + [KIND_FORWARD] * 2
+
+
+# ── Which forwards come along when loopback rules are enabled (#67) ──────────
+
+
+def _pair(
+    forward_services: tuple[str, ...], loopback_services: tuple[str, ...], *,
+    forward: dict[str, Any] | None = None, loopback: dict[str, Any] | None = None,
+) -> tuple[NatRule, NatRule]:
+    common = {"translated_destination": "srv", "destinations": ("#Port2",)}
+    return (
+        NatRule("fwd", False, KIND_FORWARD, services=forward_services, **{**common, **(forward or {})}),
+        NatRule("loop", False, KIND_LOOPBACK, services=loopback_services, **{**common, **(loopback or {})}),
+    )
+
+
+@pytest.mark.parametrize(
+    ("forward_services", "loopback_services", "along"),
+    [
+        pytest.param(("HTTPS",), ("HTTPS",), True, id="same-service"),
+        pytest.param(("HTTPS",), (), True, id="loopback-any-covers-all"),
+        pytest.param((), (), True, id="any-with-any"),
+        pytest.param((), ("HTTPS",), False, id="forward-any-needs-loopback-any"),
+        pytest.param(("SVC_A1", "SVC_A2"), ("SVC_A1",), False, id="forward-opens-more"),
+        pytest.param(("HTTP",), ("HTTP", "HTTPS"), True, id="loopback-opens-more"),
+    ],
+)
+def test_a_forward_comes_along_only_if_it_opens_nothing_more(
+    forward_services: tuple[str, ...], loopback_services: tuple[str, ...], along: bool
+) -> None:
+    forward, loopback = _pair(forward_services, loopback_services)
+    assert forwards_to_bring_along([forward, loopback], [loopback]) == ([forward] if along else [])
+
+
+@pytest.mark.parametrize(
+    ("forward", "loopback"),
+    [
+        pytest.param({"destinations": ("HASSIO_Public_IP",)}, {}, id="other-destination"),
+        pytest.param({"destinations": ()}, {}, id="destination-any-vs-one"),
+        pytest.param({"sources": ("Kids",)}, {}, id="other-source"),
+        pytest.param({"enabled": None}, {}, id="status-unknown"),
+        pytest.param({"enabled": True}, {}, id="on-already"),
+    ],
+)
+def test_in_doubt_the_forward_stays_off(
+    forward: dict[str, Any], loopback: dict[str, Any]
+) -> None:
+    enabled = forward.pop("enabled", False)
+    fwd, loop = _pair(("HTTPS",), ("HTTPS",), forward=forward, loopback=loopback)
+    fwd = replace(fwd, enabled=enabled)
+    assert forwards_to_bring_along([fwd, loop], [loop]) == []
+
+
+@pytest.mark.parametrize(
+    ("forward_interfaces", "loopback_interfaces", "along"),
+    [
+        pytest.param(("Port2",), (), True, id="loopback-any-interface"),
+        pytest.param(("Port2",), ("Port1",), False, id="loopback-lan-only"),
+        pytest.param((), ("Port1",), False, id="forward-any-interface"),
+        pytest.param(("Port1",), ("Port1", "Port3"), True, id="forward-within-loopback"),
+    ],
+)
+def test_inbound_interfaces_of_the_loopback_limit_the_forward(
+    forward_interfaces: tuple[str, ...], loopback_interfaces: tuple[str, ...], along: bool
+) -> None:
+    forward, loopback = _pair(
+        ("HTTPS",), ("HTTPS",),
+        forward={"inbound_interfaces": forward_interfaces},
+        loopback={"inbound_interfaces": loopback_interfaces},
+    )
+    assert forwards_to_bring_along([forward, loopback], [loopback]) == ([forward] if along else [])
+
+
+@pytest.mark.parametrize(
+    ("forward", "loopback", "along"),
+    [
+        pytest.param({"translated_service": None}, {"translated_service": "Original"}, True,
+                     id="missing-is-original"),
+        pytest.param({"translated_service": "HTTPS_8443"}, {}, False, id="other-translated"),
+        pytest.param({"ip_family": "IPv6"}, {"ip_family": "IPv4"}, False, id="other-family"),
+        pytest.param({"ip_family": None}, {"ip_family": "IPv4"}, False, id="family-unknown"),
+    ],
+)
+def test_translated_service_and_ip_family_must_match(
+    forward: dict[str, Any], loopback: dict[str, Any], along: bool
+) -> None:
+    fwd, loop = _pair(("HTTPS",), ("HTTPS",), forward=forward, loopback=loopback)
+    assert forwards_to_bring_along([fwd, loop], [loop]) == ([fwd] if along else [])
+
+
+def test_networks_compare_as_sets_and_several_loopbacks_add_up() -> None:
+    fwd = NatRule(
+        "fwd", False, KIND_FORWARD, translated_destination="srv",
+        services=("HTTP", "HTTPS"), destinations=("a", "b"),
+    )
+    loops = [
+        NatRule("l1", False, KIND_LOOPBACK, services=("HTTP",), destinations=("b", "a")),
+        NatRule("l2", False, KIND_LOOPBACK, services=("HTTPS",), destinations=("a", "b")),
+    ]
+    assert forwards_to_bring_along([fwd, *loops], loops) == [fwd]
+    assert forwards_to_bring_along([fwd, *loops], loops[:1]) == []
+
+
+def test_without_a_loopback_rule_nothing_comes_along() -> None:
+    """A remembered forward never pulls its loopback rule in (#67)."""
+    forward, loopback = _pair(("HTTPS",), ("HTTPS",))
+    assert forwards_to_bring_along([forward, loopback], [forward]) == []
+
+
+def test_parser_reads_the_networks_of_the_capture() -> None:
+    rules = {rule.name: rule for rule in _rules()}
+    assert rules["Home Asistant"].destinations == ("HASSIO_Public_IP",)
+    assert rules["Loopback_NAT#3_Home Asistant"].destinations == ("#Port2",)
+    assert rules["Reflexive_NAT#6_DNAT to NPM_1686373527680"].sources == ("npm", "HASSIO")
+    forwards = [r for r in rules.values() if r.kind in (KIND_FORWARD, KIND_LOOPBACK)]
+    assert all(r.sources == () for r in forwards)  # none has source networks
+
+
+async def test_diagnostics_replace_network_names_consistently(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Network objects are named after their address and server; the same
+    one keeps the same placeholder, so a report shows which rules match."""
+    entry = make_entry(NAT, snmp_enabled=False)
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    shaped = diagnostics["xml"]["data"]["nat_rules"]
+    text = repr(diagnostics)
+    for name in ("HASSIO_Public_IP", "#Port2", SERVER_A):
+        assert f"'{name}'" not in text
+    seen: dict[str, str] = {}
+    for original, rule in zip(_rules(), shaped, strict=True):
+        for field in ("destinations", "sources"):
+            assert all(re.fullmatch(r"network_\d+", n) for n in rule[field])
+            for name, placeholder in zip(getattr(original, field), rule[field], strict=True):
+                assert seen.setdefault(name, placeholder) == placeholder
+    assert len(set(seen.values())) == len(seen) > 1

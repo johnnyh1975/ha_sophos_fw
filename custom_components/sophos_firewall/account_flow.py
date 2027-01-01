@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import voluptuous as vol
@@ -75,6 +75,7 @@ from .setup_flow import (
     running_clean_ups,
 )
 from .setup_journal import LEFT_OLD, Objects, account_objects, async_report_left
+from .unfinished import in_the_way
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,6 +87,8 @@ ADMIN_LOGIN_STEPS = (
 
 #: What the options ask *Reconfigure* to choose beforehand, or to switch off.
 CONF_TICK = "tick"
+#: Functions the user was missing there, ticked as well.
+CONF_MISSING = "missing"
 TICK_SWITCH, TICK_SYSLOG, TICK_NETFLOW = "switch", "syslog", "netflow"
 SYSLOG_OFF, NETFLOW_OFF = "syslog_off", "netflow_off"
 
@@ -214,7 +217,13 @@ class ExistingAccountFlow(AccountSetupFlow):
     async def async_step_remove_account(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Remove the account from the firewall and the entry with it."""
+        """Remove the account from the firewall and the entry with it.
+
+        Not while something only Home Assistant would end still runs; said
+        before the password is entered (second independent review of 1.6.0).
+        """
+        if (held := in_the_way(self._entry)) is not None:
+            return self._show_login("remove_account", {"base": held[0]}, user_input, held[1])
         return await self._async_login("remove_account", user_input)
 
     async def async_step_syslog_off(
@@ -231,7 +240,7 @@ class ExistingAccountFlow(AccountSetupFlow):
 
     def _show_login(
         self, step_id: str, errors: dict[str, str] | None = None,
-        entered: Mapping[str, Any] | None = None,
+        entered: Mapping[str, Any] | None = None, names: Sequence[str] = (),
     ) -> ConfigFlowResult:
         self._login_step = step_id
         entry = self._entry
@@ -242,6 +251,7 @@ class ExistingAccountFlow(AccountSetupFlow):
             description_placeholders={
                 "host": entry.data[CONF_HOST], "account": entry.data[CONF_USERNAME],
                 "server": own_server(entry, step_id.removesuffix("_off")) or "–",
+                "names": ", ".join(names),
             },
         )
 
@@ -279,6 +289,8 @@ class ExistingAccountFlow(AccountSetupFlow):
         if errors:
             return self._show_login(step_id, errors, connection)
         if step_id == "remove_account":
+            if (held := in_the_way(self._entry)) is not None:  # since the page opened
+                return self._show_login(step_id, {"base": held[0]}, connection, held[1])
             self._connection = connection
             return await self.async_step_removing()
         if step_id in (SYSLOG_OFF, NETFLOW_OFF):
@@ -323,6 +335,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         account = own_account(entry)
         if account is not None and account[CONF_ACCOUNT_FUNCTIONS]:
             functions = {f: f in account[CONF_ACCOUNT_FUNCTIONS] for f in WriteFunction}
+        functions |= dict.fromkeys(self._missing, True)
         options = entry.options
         return (
             MODE_SWITCH if self._tick == TICK_SWITCH or options.get(CONF_WRITE_ACCESS, False)

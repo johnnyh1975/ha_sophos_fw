@@ -224,15 +224,25 @@ under the firewall.
     loopback rule of a closed server, and changes nothing on an open one.
     After a write that only partly went through, the list holds what really
     changed. The list survives a restart.
+  - When *On* enables a loopback rule, a forward of the same server that is
+    off comes along, if it opens nothing the loopback rules being enabled
+    don't: the same original destination and source networks, translated
+    service and IP family, its inbound interfaces among theirs if they name
+    any, and all its services among theirs (a loopback rule for any service
+    covers every forward). A loopback rule alone would open the server from outside
+    anyway, with the client's address hidden behind the firewall's (#67). A
+    forward that doesn't match stays off, and so does one with an unknown
+    status. A forward that comes back doesn't bring its loopback rule along:
+    that may be off on purpose.
   - Which rules belong to the server is read inside the write itself, not
     taken from the last poll: a rule added, deleted or pointed elsewhere on
     the firewall since then is seen.
   - One write takes up to five rules; a server with more gets several, one
     after the other. Each rule is read back afterwards. Measured on SFOS
     22.0.1 MR-1: one rule 6–9 s, two rules 12–14 s.
-  - Measured only for new connections: with the forward and its loopback
-    rule off, a fresh connection from outside timed out. Whether a connection
-    that is already open ends too is not measured.
+  - With the forward and its loopback rule off, a fresh connection from
+    outside timed out, and one that was open already ended (XGS, SFOS
+    22.0.3, #67).
   - Writing NAT rules needs the same right as firewall rules (*Firewall* on
     *Read-write*, measured on SFOS 22.0.1 MR-1).
   - When only some rules could be changed, the error says how many and
@@ -488,7 +498,10 @@ afterwards stays, also after a restart or after *Allow changes* was off. A tap
 on the switch or a new timed change replaces the timer. A failed tap brings
 back the timer of the last confirmed change, if it had one. So does a tap that
 was still waiting for its turn when the integration was reloaded or the entity ID
-changed. If the write at
+changed. If the
+answer to a timed change is lost or unusable and no read-back shows what became
+of it, the change is reported as failed but may be on the firewall, so its timer
+stays. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
 logged once, and the write is tried again after every successful poll until
 the firewall confirms it. Turning *Allow changes* off removes the switches,
