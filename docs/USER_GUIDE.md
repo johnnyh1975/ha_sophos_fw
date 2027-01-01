@@ -312,6 +312,11 @@ integration reloads once. Until then the menu names the pages with unsaved
 changes. Closing the dialog without *Save and close* discards them. One exception: creating a block rule or a MAC list under *Parental
 control* saves everything and closes the dialog by itself.
 
+A page shows its main settings; the rest is in sections you fold out. A
+section is open from the start when something in it is set: when something is
+ticked or filled in, and on *Data and intervals* when something differs from the
+default.
+
 <img src="images/options-menu.png" alt="Options: Allow changes, Parental control, Data and intervals, SNMP, Syslog, NetFlow, Check the connection, Save and close" width="450">
 
 ### SNMP
@@ -329,7 +334,7 @@ The same choices as in [setup](#step-3-snmp):
 
 ### Allow changes
 
-<img src="images/options-allow-changes.png" alt="Allow changes: one switch, with what it creates" width="450">
+<img src="images/options-allow-changes.png" alt="Allow changes: the main switch, and the section Who can switch? folded out" width="450">
 
 Off by default. Creates switches for firewall rules, web filter policies,
 wireless networks and IPsec connections, and enables the
@@ -337,7 +342,9 @@ wireless networks and IPsec connections, and enables the
 permission for them. An account Home Assistant created shows entities only for
 what it may change; add more under
 [*Reconfigure*](#change-the-connection-or-the-account). If that account may only
-read, the page leads there itself.
+read, the page says so, and leads there when you tick *Allow changes*. The other
+way round, *View and switch* under *Reconfigure* turns *Allow changes* on, and
+*View only* turns it off.
 
 **Backup now** is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
@@ -354,10 +361,10 @@ disappear. Allow them first if that isn't what you want. The same applies to
 removing the integration.
 
 **Who can make changes.** Home Assistant administrators can use the switches
-and actions that change the firewall. On the same page, **Also allowed for**
-lists everyone without admin rights; tick the people who may use them too,
+and actions that change the firewall. On the same page, in the section *Who can
+switch?*, **Also allowed for** lists everyone without admin rights; tick the people who may use them too,
 for example a partner who blocks the kids' tablet in the evening. The list
-is per firewall, nobody is ticked by default, and the field is missing when
+is per firewall, nobody is ticked by default, and the section is missing when
 every user is an admin. Anyone else who tries gets the message "Only a Home
 Assistant administrator, or someone an administrator allowed under *Allow
 changes*, can change the firewall". Automations still work, also when someone
@@ -479,8 +486,9 @@ old rule (another rule, a child taken off the list, parental control off),
 the page refuses to save and names who: turn their switches on first.
 The same goes for a child that is allowed only for a while: end that first
 with a tap on their switch, otherwise the block would never come back.
-*Pause length* sets how long the pause button blocks (60 minutes by
-default); *Select per child* adds the select described below.
+In the section *Pause and select*, *Pause length* sets how long the pause button
+blocks (60 minutes by default); *Select per child* adds the select described
+below.
 The same check runs when all switches would go: when you turn *Allow
 changes* off, turn off reading the firewall rules or MAC hosts, or take the
 right for the rules from Home Assistant's account.
@@ -549,12 +557,18 @@ What is read from the firewall, by topic: *Network*, *Rules and web filter*,
 off what you don't need: the firewall gets fewer requests, and the entities of
 a source you turn off are removed; turn it on again and they come back.
 
-The intervals are in the collapsed section at the end. The defaults suit
+**Before you turn on *Port forwards*:** with *Allow changes* on, each server gets
+a switch as soon as you save. To protect one first, for example Home Assistant's
+own remote access, save with *Port forwards* on and *Allow changes* off. Then
+tick the server under *Allow changes → Protect servers* and turn *Allow changes*
+on.
+
+The intervals are in the last section. The defaults suit
 most installations; the XML API is slow, so short XML intervals mostly keep
 the firewall busy. A value outside its range is refused with the allowed
 range, and the section opens so you can correct it.
 
-<img src="images/options-data.png" alt="Data and intervals: the data sources by topic, the intervals collapsed" width="450">
+<img src="images/options-data.png" alt="Data and intervals: a section for each topic and one for the intervals, Rules and web filter folded out" width="450">
 
 Every source with its default, and every interval with its range:
 [options](REFERENCE.md#options).
@@ -587,7 +601,7 @@ the firewall's device:
 - **Syslog reception** shows whether lines arrive. After an hour without one it
   turns off, and a repair notice says what to check.
 
-<img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
+<img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port, and a section for another sender address" width="450">
 
 **The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
 later *Configure → Syslog → Set up, also on the firewall*. It asks once
@@ -644,8 +658,8 @@ firewall, and the steps in their order.
 **In a container,** publish the port, for UDP or TCP. The firewall must reach
 Home Assistant directly, and Home Assistant must see the firewall's own address
 as the sender: lines from any other address are ignored. If the firewall sends
-from another address than the one you set up, enter it under *Firewall's sender
-address*.
+from another address than the one you set up, enter it in the section *Firewall
+sends from another address*.
 
 Home Assistant does not store the lines. What you change under *Only in Home
 Assistant* does not reach the firewall: a new port has to be changed there as
@@ -686,8 +700,8 @@ Assistant does not change any rule. After an hour without NetFlow the sensor
 turns off, and a repair notice says what to check.
 
 NetFlow is UDP and not encrypted. In a container, publish the port. If the
-firewall sends from another address than the one you set up, enter it under
-*Firewall's sender address*.
+firewall sends from another address than the one you set up, enter it in the
+section *Firewall sends from another address*.
 
 ⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
 script, and NetFlow v5 arrived afterwards. The setup itself has added it on one

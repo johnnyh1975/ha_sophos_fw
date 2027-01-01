@@ -198,6 +198,8 @@ def shots(demo: Path, chrome: str) -> None:
             await options(page)
             await dialog(page, "options_menu")
             await page.get_by_text("Allow changes").first.click()
+            await page.get_by_text("Who can switch?").click()  # collapsed: nobody is ticked
+            await page.wait_for_timeout(600)  # until it is open
             await page.get_by_role("checkbox", name=HOUSEHOLD[1]).click(force=True)
             await dialog(page, "options_write_access")
             await next_step(page)
@@ -228,6 +230,7 @@ def shots(demo: Path, chrome: str) -> None:
             await options(page)
             await page.get_by_text("Data and intervals").click()
             await page.get_by_text("Polling intervals").wait_for()
+            await page.get_by_text("Rules and web filter").click()  # one open, as an example
             await dialog(page, "options_data")
             await page.keyboard.press("Escape")
 
