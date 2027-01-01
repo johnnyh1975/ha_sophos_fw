@@ -30,7 +30,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.sophos_firewall import switch as switch_module
 from custom_components.sophos_firewall.const import DOMAIN
 
-from .conftest import ENTRY_ID, make_entry, setup_entry
+from .conftest import ENTRY_ID, in_sections, make_entry, page_field, setup_entry
 from .fake_sophos import FakeSophosApi
 from .test_port_forward_switch import (
     A1_FORWARD,
@@ -330,12 +330,12 @@ async def test_a_server_whose_timer_runs_cannot_be_protected(
         result["flow_id"], {"next_step_id": "write_access"}
     )
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"write_access": True, "protected_port_forwards": [SERVER_B]},
+        result["flow_id"], in_sections(result, {"write_access": True, "protected_port_forwards": [SERVER_B]}),
     )
     assert result["errors"] == {"base": "port_forward_timer_running"}
     assert result["description_placeholders"] == {"names": SERVER_B}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"write_access": True, "protected_port_forwards": [SERVER_A]},
+        result["flow_id"], in_sections(result, {"write_access": True, "protected_port_forwards": [SERVER_A]}),
     )
     assert result["step_id"] == "unsaved"  # a server without a timer may be protected
 
@@ -394,7 +394,9 @@ async def _options_page(hass: HomeAssistant, page: str, data: dict[str, Any]) ->
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": page}
     )
-    return await hass.config_entries.options.async_configure(result["flow_id"], data)
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], in_sections(result, data)
+    )
 
 
 async def test_allow_changes_cannot_go_off_while_a_timer_runs(
@@ -427,6 +429,10 @@ async def test_the_port_forwards_source_cannot_go_off_while_a_timer_runs(
     result = await _options_page(hass, "data", data)
     assert result["errors"] == {"base": "port_forward_timer_running"}
     assert result["description_placeholders"] == {"names": SERVER_B}
+    # Off is the default, and still the section is open: the box to tick
+    # again must not hide in it.
+    assert page_field(result, "poll_xml_nat_rules")[2] is False
+    assert page_field(result, "poll_xml_backup")[2] is True
 
 
 @pytest.mark.parametrize("duration", [None, {"hours": 1}])
@@ -461,8 +467,9 @@ async def test_the_timer_message_keeps_what_was_entered(
         {"write_access": True, "protected_port_forwards": [SERVER_A, SERVER_B]},
     )
     assert result["errors"] == {"base": "port_forward_timer_running"}
-    defaults = {str(key): key.default() for key in result["data_schema"].schema}
-    assert sorted(defaults["protected_port_forwards"]) == sorted([SERVER_A, SERVER_B])
+    key, _selector, collapsed = page_field(result, "protected_port_forwards")
+    assert sorted(key.default()) == sorted([SERVER_A, SERVER_B])
+    assert collapsed is False
 
 
 async def test_closes_at_is_empty_once_the_server_was_closed_on_the_firewall(

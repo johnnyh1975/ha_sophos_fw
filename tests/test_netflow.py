@@ -27,7 +27,7 @@ from custom_components.sophos_firewall.diagnostics import async_get_config_entry
 from custom_components.sophos_firewall.netflow_receiver import SILENT_AFTER, async_test_port
 from custom_components.sophos_firewall.syslog_receiver import HEALTH_CONFIRM
 
-from .conftest import ENTRY_ID, make_entry, setup_entry
+from .conftest import ENTRY_ID, in_sections, make_entry, setup_entry
 from .fake_sophos import HOST, FakeSophosApi
 from .test_syslog import PORT as SYSLOG_PORT
 from .test_syslog import issue, port_is_free, state
@@ -177,10 +177,11 @@ async def test_the_options_page_switches_it_on_and_off(hass: HomeAssistant) -> N
     for enabled in (True, False):
         result = await options(hass, entry, "netflow")
         if enabled:
-            shown = {str(k): k.default() for k in result["data_schema"].schema if k != "netflow_source"}
+            shown = {str(k): k.default() for k in result["data_schema"].schema if k != "sender"}
             assert shown == {"netflow_enabled": False, "netflow_port": DEFAULT_NETFLOW_PORT}
         result = await flows.async_configure(
-            result["flow_id"], {"netflow_enabled": enabled, "netflow_port": PORT}
+            result["flow_id"],
+            in_sections(result, {"netflow_enabled": enabled, "netflow_port": PORT}),
         )
         assert result["type"] is FlowResultType.MENU
         await flows.async_configure(result["flow_id"], {"next_step_id": "save"})
@@ -198,15 +199,16 @@ async def test_errors_of_the_options_page(hass: HomeAssistant, entry: MockConfig
         other.bind((HOST, PORT + 1000))
         for entered, errors in (
             ({"netflow_port": PORT + 1000}, {"netflow_port": "syslog_port_in_use"}),
-            ({"netflow_source": "fw.invalid"}, {"netflow_source": "syslog_invalid_source"}),
+            ({"netflow_source": "fw.invalid"}, {"base": "syslog_invalid_source"}),
         ):
             result = await flows.async_configure(
-                result["flow_id"], {"netflow_enabled": True, "netflow_port": PORT, **entered}
+                result["flow_id"],
+                in_sections(result, {"netflow_enabled": True, "netflow_port": PORT, **entered}),
             )
             assert result["errors"] == errors
     # Its own port, while the entry listens there.
     result = await flows.async_configure(
-        result["flow_id"], {"netflow_enabled": True, "netflow_port": PORT}
+        result["flow_id"], in_sections(result, {"netflow_enabled": True, "netflow_port": PORT})
     )
     assert result["type"] is FlowResultType.MENU
     # Another sender on the same port: still its own.
@@ -220,13 +222,16 @@ async def test_one_port_for_syslog_and_netflow_is_an_error(
     flows = hass.config_entries.options
     result = await options(hass, entry, "syslog")
     syslog = {"syslog_enabled": True, "syslog_transport": "udp", "syslog_port": PORT}
-    result = await flows.async_configure(result["flow_id"], syslog)
+    result = await flows.async_configure(result["flow_id"], in_sections(result, syslog))
     assert result["errors"] == {"syslog_port": "port_used_twice"}
-    result = await flows.async_configure(result["flow_id"], {**syslog, "syslog_port": SYSLOG_PORT})
+    result = await flows.async_configure(
+        result["flow_id"], in_sections(result, {**syslog, "syslog_port": SYSLOG_PORT})
+    )
     for step in ("netflow", "netflow_here"):
         result = await flows.async_configure(result["flow_id"], {"next_step_id": step})
     result = await flows.async_configure(
-        result["flow_id"], {"netflow_enabled": True, "netflow_port": SYSLOG_PORT}
+        result["flow_id"],
+        in_sections(result, {"netflow_enabled": True, "netflow_port": SYSLOG_PORT}),
     )
     assert result["errors"] == {"netflow_port": "port_used_twice"}
 

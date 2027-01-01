@@ -125,6 +125,10 @@ class SophosError(Exception):
     #: has now, read back in the same request slot (``set_nat_rules_status``).
     #: None when there was nothing to read back or the read failed too.
     partial: PartialWrite | None = None
+    #: After a failed write of several targets in one record: those the
+    #: firewall had before the write, so the failure doesn't concern them
+    #: (``set_internet_access_of``).
+    already: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1425,6 +1429,9 @@ class SophosClient:
         targets, or a write confirmed but not visible), the error carries
         which networks the last read-back showed at their target
         (``SophosError.partial``), so each caller gets its own result.
+        Networks that were at their target before the write are in
+        ``SophosError.already``: the write changed nothing for them, so its
+        failure is not theirs.
         """
 
         def sources(elem: ET.Element) -> list[str]:
@@ -1443,9 +1450,11 @@ class SophosClient:
             return network not in current and (bool(current) or not enabled(elem))
 
         todo: list[str] = []
+        already: list[str] = []
 
         def change(elem: ET.Element) -> bool:
-            todo[:] = [network for network in targets if not at_target(elem, network)]
+            already[:] = [network for network in targets if at_target(elem, network)]
+            todo[:] = [network for network in targets if network not in already]
             if not todo:
                 return False
             status = elem.find("Status")
@@ -1484,6 +1493,8 @@ class SophosClient:
                 XML_TAG_FIREWALL_RULE, rule, change, verify=done, slot_held=slot_held
             )
         except SophosError as err:
+            # Not one that a read-back shows changed on the firewall since.
+            err.already = tuple(n for n in already if seen is None or at_target(seen, n))
             if seen is not None and todo:
                 err.partial = PartialWrite(
                     tuple(n for n in todo if at_target(seen, n)),

@@ -53,7 +53,7 @@ from custom_components.sophos_firewall.syslog_receiver import (
 )
 from custom_components.sophos_firewall.syslog_tls import make_certificate, usable_for
 
-from .conftest import ENTRY_ID, make_entry, setup_entry
+from .conftest import ENTRY_ID, in_sections, make_entry, page_field, setup_entry
 from .fake_sophos import HOST, FakeSophosApi
 
 #: One port per pytest-xdist worker and Python version, so that two runs never
@@ -373,7 +373,7 @@ async def submit(hass: HomeAssistant, entry: MockConfigEntry, **values: Any) -> 
     for step in ("syslog", "syslog_here"):
         result = await flow.async_configure(result["flow_id"], {"next_step_id": step})
         assert result["step_id"] == step
-    result = await flow.async_configure(result["flow_id"], {"syslog_port": PORT, **values})
+    result = await flow.async_configure(result["flow_id"], in_sections(result, {"syslog_port": PORT, **values}))
     if result["type"] is FlowResultType.MENU:
         result = await flow.async_configure(result["flow_id"], {"next_step_id": "save"})
         await hass.async_block_till_done(wait_background_tasks=True)
@@ -414,7 +414,9 @@ async def test_the_page_refuses_what_would_not_work(hass: HomeAssistant) -> None
         result = await submit(hass, entry, syslog_enabled=True)
     assert result["errors"] == {"syslog_port": "syslog_port_in_use"}
     result = await submit(hass, entry, syslog_enabled=True, syslog_source="fw.example")
-    assert result["errors"] == {"syslog_source": "syslog_invalid_source"}
+    # An error of the page: the field is in a section, where none is shown.
+    assert result["errors"] == {"base": "syslog_invalid_source"}
+    assert page_field(result, "syslog_source")[2] is False
     assert "syslog_enabled" not in entry.options
     await hass.config_entries.async_unload(entry.entry_id)
 
