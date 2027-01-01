@@ -1105,16 +1105,27 @@ class InternetAccessWriter:
         try:
             changed = await self._client.set_internet_access_of(self._rule, targets, slot_held=True)
         except Exception as exc:  # noqa: BLE001 -- every caller gets it
-            if len(batches) > 1 and _refused(exc):
+            already = exc.already if isinstance(exc, SophosError) else ()
+            concerned = {}
+            for switch, batch in batches.items():
+                if switch._name in already:
+                    # At its target before the write: nothing was written
+                    # for this child, so it succeeds and keeps its timer.
+                    # Failed with the others, one allowed "for an hour"
+                    # stayed allowed for good (review before 1.6.0b1).
+                    switch._batch_written(batch, False)
+                else:
+                    concerned[switch] = batch
+            if len(concerned) > 1 and _refused(exc):
                 # One child the firewall refuses, e.g. a MAC host deleted on
                 # the firewall while its switch is still here, must not hold
                 # back the others (#306 review, point 1): each once on its
                 # own, still in this slot, so only the refused one fails.
-                for switch, batch in batches.items():
+                for switch, batch in concerned.items():
                     await self._write({switch: batch})
                 return
             partial = exc.partial if isinstance(exc, SophosError) else None
-            for switch, batch in batches.items():
+            for switch, batch in concerned.items():
                 if partial is not None and switch._name in partial.changed:
                     # The read-back showed this child at its target.
                     switch._batch_written(batch, True)
