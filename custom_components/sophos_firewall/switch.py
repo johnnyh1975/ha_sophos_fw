@@ -85,7 +85,7 @@ from .parental import (
     parental_items,
     parental_rule,
 )
-from .rights import WriteFunction, may_change
+from .rights import WriteFunction, async_not_allowed, may_change
 from .sophos_client import (
     NO_PRIVILEGE_CODE,
     SophosAPIError,
@@ -355,7 +355,11 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 # "None" that read is refused; asking for read-only here would
                 # only lead to the next refusal.
                 area = exc.write_area
-            key = "write_failed" if area is None else "write_not_allowed"
+            key = "write_failed"
+            if area is not None:
+                key, area = await async_not_allowed(
+                    self.hass, self.coordinator.config_entry, "write_not_allowed", area
+                )
             if isinstance(exc, SophosAuthError):
                 key = "login_rejected"
             placeholders = {"name": self._object_name, "error": str(exc), "area": area or ""}

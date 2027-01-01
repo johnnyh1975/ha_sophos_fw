@@ -68,6 +68,7 @@ from homeassistant.helpers.selector import (
 
 from .account_flow import (
     ADMIN_LOGIN_STEPS,
+    CONF_MISSING,
     CONF_TICK,
     NETFLOW_OFF,
     SYSLOG_OFF,
@@ -186,7 +187,14 @@ from .nat import forwarded_servers
 from .own_login import OwnLoginFlow
 from .parental import children_in_the_way, overlaps, stranded
 from .port_forwards import timed_forwards
-from .rights import WRITE_AREA, WriteFunction, lacks_right, own_account
+from .rights import (
+    WriteFunction,
+    async_function_names,
+    async_not_allowed,
+    lacks_right,
+    own_account,
+    rights_text,
+)
 from .setup_flow import own_ipv4
 from .setup_journal import async_raise_leftovers
 from .snmp_client import SophosSNMPAuthError, SophosSNMPError, snmp_client_from_options
@@ -980,6 +988,7 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
         own = own_account(self._entry) is not None
         if user_input is not None and CONF_TICK in user_input:
             self._tick = user_input[CONF_TICK]
+            self._missing = tuple(WriteFunction(f) for f in user_input.get(CONF_MISSING, ()))
             if self._tick == SYSLOG_OFF:
                 return await self.async_step_syslog_off()
             if self._tick == NETFLOW_OFF:
@@ -1175,6 +1184,8 @@ class SophosOptionsFlow(OptionsFlow):
         self._pages: list[str] = []
         # What to go on with in *Reconfigure*.
         self._tick = TICK_SWITCH
+        # Functions the account lacks for what the user was about to do.
+        self._missing: list[WriteFunction] = []
 
     @property
     def _options(self) -> dict[str, Any]:
@@ -1191,6 +1202,7 @@ class SophosOptionsFlow(OptionsFlow):
         # Parental control is always listed, so it can be found; without
         # Allow changes its page says what to turn on first.
         menu = [*OPTION_PAGES, "check", "save"]
+        self._missing = []
         if self._options == self._before:
             return self.async_show_menu(step_id="init", menu_options=menu)
         return self.async_show_menu(
@@ -1252,7 +1264,10 @@ class SophosOptionsFlow(OptionsFlow):
             )
         self._found = self._checking.result()
         self._checking = None
-        self._pages = self._found.pages
+        self._pages = [
+            rights_text(self.config_entry, page) if page == "check_rights" else page
+            for page in self._found.pages
+        ]
         return self.async_show_progress_done(next_step_id="check_result")
 
     async def async_step_check_result(
@@ -1272,6 +1287,7 @@ class SophosOptionsFlow(OptionsFlow):
     async_step_check_ok_no_snmp = async_step_check_result
     async_step_check_failed = async_step_check_result
     async_step_check_rights = async_step_check_result
+    async_step_check_rights_ha_account = async_step_check_result
     async_step_check_unread = async_step_check_result
     async_step_check_snmp_login = async_step_check_result
     async_step_check_snmp_zone = async_step_check_result
@@ -1425,9 +1441,22 @@ class SophosOptionsFlow(OptionsFlow):
                     )
                 ),
             }, opened=bool(protected))
+        placeholders["left_out"] = ""
+        if not read_only and (left_out := [
+            function for function in WriteFunction if lacks_right(self.config_entry, function)
+        ]):
+            # Otherwise nothing says why there is no switch for them.
+            texts = await async_get_translations(
+                self.hass, self.hass.config.language, "options", {DOMAIN}
+            )
+            placeholders["left_out"] = texts.get(
+                f"component.{DOMAIN}.options.error.functions_left_out", "{functions}"
+            ).format(functions="\n".join(
+                f"- {name}" for name in await async_function_names(self.hass, left_out)
+            ))
         return self.async_show_form(
             step_id="write_access", data_schema=vol.Schema(schema), errors=errors,
-            description_placeholders=placeholders or None,
+            description_placeholders=placeholders,
         )
 
     def _open_for_a_while(self, chosen: Iterable[str] | None) -> list[str]:
@@ -1452,6 +1481,26 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         return await self._async_go_on_in_reconfigure(TICK_SWITCH)
+
+    async def _async_needs_rights(self, *functions: WriteFunction) -> ConfigFlowResult | None:
+        """The page that says what the account lacks, or None if nothing.
+
+        Before anything is filled in or created: a list or a rule on the
+        firewall without a switch in Home Assistant helps nobody.
+        """
+        self._missing = [f for f in functions if lacks_right(self.config_entry, f)]
+        return await self.async_step_parental_needs_rights() if self._missing else None
+
+    async def async_step_parental_needs_rights(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Parental control needs more than our account may: give it that, or leave it."""
+        names = await async_function_names(self.hass, self._missing)
+        return self.async_show_menu(
+            step_id="parental_needs_rights",
+            menu_options=["write_access_firewall", "parental_back"],
+            description_placeholders={"functions": "\n".join(f"- {name}" for name in names)},
+        )
 
     def _forwarded_servers(self) -> list[str]:
         """The servers to offer as protected (#67): those the last read of the
@@ -1520,6 +1569,7 @@ class SophosOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Return to the parental-control menu; nothing changes."""
+        self._missing = []
         return await self.async_step_parental_control()
 
     async def async_step_parental_pick_rule(
@@ -1530,6 +1580,8 @@ class SophosOptionsFlow(OptionsFlow):
         Refused like the settings page while it would leave a blocked child
         without a switch (parental.stranded).
         """
+        if (page := await self._async_needs_rights(WriteFunction.RULES)) is not None:
+            return page
         if self._parental_objects is None or user_input is not None:
             try:
                 self._parental_objects = await self._read_parental_objects()
@@ -1592,6 +1644,11 @@ class SophosOptionsFlow(OptionsFlow):
         since the page opened, and the check for stranded children needs
         the rule as it is now.
         """
+        stored_rule = self._options.get(CONF_PARENTAL_RULE) or ""
+        if not stored_rule and (
+            page := await self._async_needs_rights(WriteFunction.RULES)
+        ) is not None:
+            return page
         if self._parental_objects is None or user_input is not None:
             try:
                 self._parental_objects = await self._read_parental_objects()
@@ -1633,6 +1690,12 @@ class SophosOptionsFlow(OptionsFlow):
                 CONF_PARENTAL_SELECT: bool(user_input.get(CONF_PARENTAL_SELECT, False)),
             }
             if not errors:
+                if (
+                    rule and (rule != stored_rule
+                              or set(chosen) - set(self._options.get(CONF_PARENTAL_DEVICES, ())))
+                    and (page := await self._async_needs_rights(WriteFunction.RULES)) is not None
+                ):
+                    return page
                 if rule:
                     changes |= {CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True}
                 return await self._update(changes)
@@ -1697,6 +1760,8 @@ class SophosOptionsFlow(OptionsFlow):
         """
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return await self._parental_unreadable(user_input, "parental_new_rule")
+        if (page := await self._async_needs_rights(WriteFunction.RULES)) is not None:
+            return page
         if user_input == {}:  # Submit on the "could not be read" page
             return await self.async_step_init()
         client: SophosClient = self.config_entry.runtime_data.xml.client
@@ -1727,16 +1792,14 @@ class SophosOptionsFlow(OptionsFlow):
                         name, user_input["source_zone"], user_input["destination_zone"]
                     )
             except SophosError as err:
-                errors["base"] = _create_error(err, placeholders)
+                errors["base"] = await _async_create_error(
+                    self.hass, self.config_entry, err, placeholders
+                )
             if not errors:
                 return await self._async_save_created(**{
                     CONF_PARENTAL_RULE: name,
                     CONF_POLL_XML_FW_RULES: True, CONF_POLL_XML_MAC_HOSTS: True,
                 })
-        elif lacks_right(self.config_entry, WriteFunction.RULES):
-            # Said before anything is filled in, not after.
-            errors["base"] = "parental_create_not_allowed"
-            placeholders["area"] = WRITE_AREA[WriteFunction.RULES].label
         try:
             zones = await client.get_zone_names()
         except SophosError as err:
@@ -1768,6 +1831,11 @@ class SophosOptionsFlow(OptionsFlow):
         """
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return await self._parental_unreadable(user_input, "parental_new_list")
+        # Without the rules the list would be made, but get no switch.
+        if (page := await self._async_needs_rights(
+            WriteFunction.RULES, WriteFunction.OBJECTS
+        )) is not None:
+            return page
         if user_input == {}:  # Submit on the "could not be read" page
             return await self.async_step_init()
         known = _known_macs(self.hass, self.config_entry)
@@ -1809,17 +1877,15 @@ class SophosOptionsFlow(OptionsFlow):
                         errors["base"] = "parental_list_name_taken"
                         placeholders["name"] = name
                     else:
-                        errors["base"] = _create_error(err, placeholders)
+                        errors["base"] = await _async_create_error(
+                    self.hass, self.config_entry, err, placeholders
+                )
                 if not errors:
                     devices = list(self._options.get(CONF_PARENTAL_DEVICES, ()))
                     return await self._async_save_created(**{
                         CONF_PARENTAL_DEVICES: [*devices, name],
                         CONF_POLL_XML_MAC_HOSTS: True,
                     })
-        elif lacks_right(self.config_entry, WriteFunction.OBJECTS):
-            # Said before anything is filled in, not after.
-            errors["base"] = "parental_create_not_allowed"
-            placeholders["area"] = WRITE_AREA[WriteFunction.OBJECTS].label
         defaults = user_input or {}
         schema = {
             vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "")): TextSelector(),
@@ -2022,7 +2088,7 @@ class SophosOptionsFlow(OptionsFlow):
         flow = await self.hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": SOURCE_RECONFIGURE, "entry_id": entry_id},
-            data={CONF_TICK: self._tick},
+            data={CONF_TICK: self._tick, CONF_MISSING: list(self._missing)},
         )
         if flow["type"] is FlowResultType.ABORT:
             return await self.async_step_use_reconfigure()
@@ -2293,11 +2359,15 @@ def _normal_mac(text: str) -> str | None:
     return ":".join(digits[i:i + 2] for i in range(0, 12, 2))
 
 
-def _create_error(err: SophosError, placeholders: dict[str, str]) -> str:
+async def _async_create_error(
+    hass: HomeAssistant, entry: ConfigEntry, err: SophosError, placeholders: dict[str, str]
+) -> str:
     """Error key for an object the firewall refused to create; fills its placeholders."""
     if isinstance(err, SophosWriteError) and err.area is not None:
-        placeholders["area"] = err.area
-        return "parental_create_not_allowed"
+        key, placeholders["area"] = await async_not_allowed(
+            hass, entry, "parental_create_not_allowed", err.area
+        )
+        return key
     placeholders["error"] = str(err)
     return "parental_create_failed"
 

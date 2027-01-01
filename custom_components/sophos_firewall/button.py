@@ -26,7 +26,7 @@ from .entity import (
 from .mac_hosts import mac_host_device_info
 from .models import MacHost
 from .parental import parental_devices, parental_items, parental_pause
-from .rights import WriteFunction, may_change
+from .rights import WriteFunction, async_not_allowed, may_change
 from .sophos_client import SophosAuthError, SophosError, SophosTimeoutError, SophosWriteError
 
 # The switch serialises the writes; a press only waits for its own.
@@ -105,7 +105,11 @@ class SophosBackupButton(SophosEntity[SophosXmlCoordinator], ButtonEntity):
             await self.coordinator.client.start_backup()
         except SophosError as err:
             area = err.area if isinstance(err, SophosWriteError) else None
-            key = "backup_failed" if area is None else "backup_not_allowed"
+            key = "backup_failed"
+            if area is not None:
+                key, area = await async_not_allowed(
+                    self.hass, self.coordinator.config_entry, "backup_not_allowed", area
+                )
             if isinstance(err, SophosTimeoutError):
                 key = "backup_unconfirmed"
             if isinstance(err, SophosAuthError):

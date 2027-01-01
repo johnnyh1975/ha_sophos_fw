@@ -87,6 +87,8 @@ ADMIN_LOGIN_STEPS = (
 
 #: What the options ask *Reconfigure* to choose beforehand, or to switch off.
 CONF_TICK = "tick"
+#: Functions the user was missing there, ticked as well.
+CONF_MISSING = "missing"
 TICK_SWITCH, TICK_SYSLOG, TICK_NETFLOW = "switch", "syslog", "netflow"
 SYSLOG_OFF, NETFLOW_OFF = "syslog_off", "netflow_off"
 
@@ -333,6 +335,7 @@ class ExistingAccountFlow(AccountSetupFlow):
         account = own_account(entry)
         if account is not None and account[CONF_ACCOUNT_FUNCTIONS]:
             functions = {f: f in account[CONF_ACCOUNT_FUNCTIONS] for f in WriteFunction}
+        functions |= dict.fromkeys(self._missing, True)
         options = entry.options
         return (
             MODE_SWITCH if self._tick == TICK_SWITCH or options.get(CONF_WRITE_ACCESS, False)

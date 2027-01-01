@@ -48,7 +48,7 @@ from .issues import ISSUE_TYPED_NAMES_REMOVED, async_raise_issue, typed_names_re
 from .mac_hosts import mac_host_name
 from .models import NatRule
 from .nat import forwarded_servers, write_order
-from .rights import WriteFunction, may_change
+from .rights import WRITE_AREA, WriteFunction, async_not_allowed, may_change
 from .sophos_client import (
     SophosAuthError,
     SophosClient,
@@ -294,12 +294,13 @@ def _picked_network(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> 
     return name
 
 
-def _raise(
+async def _raise(
+    hass: HomeAssistant, entry: ConfigEntry,
     err: SophosError, name: str, host_name: str | None = None, network: str = ""
 ) -> NoReturn:
     """Translate a failed write; the firewall's code picks the message."""
     code = err.code if isinstance(err, SophosWriteError) else None
-    area = err.area if isinstance(err, SophosWriteError) else None
+    area = (err.area if isinstance(err, SophosWriteError) else None) or ""
     key = {
         "528": "group_not_editable",
         "522": "group_full", "523": "group_full", "524": "group_full", "525": "group_full",
@@ -314,10 +315,12 @@ def _raise(
         key = "login_rejected"
     if code == "502" and host_name is not None:
         key, name = "host_name_taken", host_name
+    if key == "write_not_allowed":
+        key, area = await async_not_allowed(hass, entry, key, area)
     raise HomeAssistantError(
         translation_domain=DOMAIN, translation_key=key,
         translation_placeholders={
-            "name": name, "network": network, "error": str(err), "area": area or "",
+            "name": name, "network": network, "error": str(err), "area": area,
         },
     ) from err
 
@@ -329,7 +332,7 @@ async def _set_url(hass: HomeAssistant, call: ServiceCall, present: bool) -> Ser
     try:
         changed = await client.set_url_in_group(group, call.data[ATTR_URL], present)
     except SophosError as err:
-        _raise(err, group)
+        await _raise(hass, entry, err, group)
     if changed:
         async_fire_change(
             hass, entry, KIND_URL_GROUP, group, context=call.context,
@@ -347,7 +350,7 @@ async def _block_device(hass: HomeAssistant, call: ServiceCall) -> ServiceRespon
     try:
         changed, host = await client.block_ip_in_group(group, ip, name)
     except SophosError as err:
-        _raise(err, group, host_name=name)
+        await _raise(hass, entry, err, group, host_name=name)
     if changed:
         async_fire_change(
             hass, entry, KIND_HOST_GROUP, group, context=call.context,
@@ -363,7 +366,7 @@ async def _unblock_device(hass: HomeAssistant, call: ServiceCall) -> ServiceResp
     try:
         changed, hosts = await client.unblock_ip_in_group(group, call.data[ATTR_IP_ADDRESS])
     except SophosError as err:
-        _raise(err, group)
+        await _raise(hass, entry, err, group)
     if changed:
         async_fire_change(
             hass, entry, KIND_HOST_GROUP, group, context=call.context,
@@ -384,7 +387,7 @@ async def _set_rule_source(hass: HomeAssistant, call: ServiceCall, present: bool
     try:
         per_network = await client.set_rule_source(rule, networks, present)
     except SophosError as err:
-        _raise(err, rule, network=", ".join(dict.fromkeys(networks)))
+        await _raise(hass, entry, err, rule, network=", ".join(dict.fromkeys(networks)))
     result: dict[str, JsonValueType] = dict(per_network)
     if changed_networks := [name for name, changed in per_network.items() if changed]:
         async_fire_change(
@@ -462,9 +465,9 @@ async def _create_mac_host(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
                 translation_domain=DOMAIN, translation_key="mac_host_name_taken",
                 translation_placeholders={"name": name},
             ) from err
-        _raise(err, name)
+        await _raise(hass, entry, err, name)
     except SophosError as err:
-        _raise(err, name)
+        await _raise(hass, entry, err, name)
     if changed:
         async_fire_change(
             hass, entry, KIND_MAC_HOST, host, context=call.context,
@@ -601,9 +604,14 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
     is_open: bool = call.data[ATTR_OPEN]
     duration: timedelta | None = call.data.get(ATTR_DURATION)
     if not may_change(entry, WriteFunction.RULES):
+        # Allow changes is on, or _entry() had refused: the account Home
+        # Assistant made was set up without this function.
+        key, area = await async_not_allowed(
+            hass, entry, "write_not_allowed", WRITE_AREA[WriteFunction.RULES].label
+        )
         raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="write_access_disabled",
-            translation_placeholders={"title": entry.title},
+            translation_domain=DOMAIN, translation_key=key,
+            translation_placeholders={"name": server, "area": area},
         )
     if duration is not None and not is_open:
         raise ServiceValidationError(
@@ -644,7 +652,7 @@ async def _set_port_forward(hass: HomeAssistant, call: ServiceCall) -> ServiceRe
     try:
         written = await xml.client.set_nat_rules_status(pick, is_open)
     except SophosError as err:
-        _raise(err, server)
+        await _raise(hass, entry, err, server)
     if written:
         async_fire_change(
             hass, entry, KIND_PORT_FORWARD, server, context=call.context,
