@@ -245,6 +245,7 @@ def test_issue_translations_exist() -> None:
                 # parental control (parental.py)
                 "rule", "devices", "after", "objects", "version",
                     "areas",  # missing rights (coordinator.py)
+                "servers", "error",  # port forwards (port_forwards.py)
             }
             assert placeholders <= allowed, f"{kind}.{field}: {placeholders}"
 

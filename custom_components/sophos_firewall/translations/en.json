@@ -1641,6 +1641,10 @@
       "title": "{title}: parental-control rule holds other objects",
       "description": "The parental-control rule **{rule}** has source networks that were not chosen in Home Assistant: {objects}. They are blocked whenever the rule is on, and no switch shows it.\n\nRemove them from the rule on the firewall, or choose them under **Parental control** in the integration's options if they should get a switch."
     },
+    "port_forward_overdue": {
+      "title": "{title}: a port forward is still open",
+      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nThe answer was: {error}\n\nHome Assistant tries again after every successful poll. To close them now, tap their switch, or turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). If a right is missing, the account Home Assistant uses may not change rules. This message disappears once they are closed."
+    },
     "setup_leftover": {
       "title": "Left over from the setup of the Sophos Firewall",
       "description": "During a setup, Home Assistant made changes to the Sophos Firewall at {host} that it does not need. It could not take these back, for example because it was stopped or the firewall did not answer:\n\n{objects}\n\nSome of them may not be there. Remove or reset the others in the firewall's web admin console: `User` and `AdministrationProfile` are the account and its admin profile, `SNMPv3User` is under **Administration > SNMP**. Then ignore this message."
