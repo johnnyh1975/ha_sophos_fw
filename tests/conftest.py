@@ -9,12 +9,15 @@ Nothing inside the integration is mocked.
 """
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncGenerator, Generator
+from pathlib import Path
 from typing import Any
 from unittest.mock import PropertyMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import section
 
 from custom_components.sophos_firewall import provisioning, setup_flow, sophos_client
 from custom_components.sophos_firewall.const import DOMAIN
@@ -27,6 +30,10 @@ from .fake_sophos import CERTIFICATE_SHA256, HOST, PASSWORD, PORT, USERNAME, Fak
 
 ENTRY_ID = "sophos_test_entry"
 KEYS = "generated-pass1"  # what the setup generates in the tests
+
+STRINGS = json.loads(
+    (Path(sophos_client.__file__).parent / "strings.json").read_text(encoding="utf-8")
+)
 
 SNMP_MODULE = "custom_components.sophos_firewall.snmp_client"
 CONFIG_FLOW_MODULE = "custom_components.sophos_firewall.config_flow"
@@ -252,6 +259,40 @@ async def start_reconfigure(
     return await hass.config_entries.flow.async_configure(
         result["flow_id"], {"next_step_id": page}
     )
+
+
+def page_field(result: Any, name: str) -> tuple[Any, Any, bool | None]:
+    """A field of an options page: its key, its selector, and whether its
+    section starts collapsed (None outside a section)."""
+    for key, value in result["data_schema"].schema.items():
+        if key == name:
+            return key, value, None
+        if isinstance(value, section):
+            for inner, selector in value.schema.schema.items():
+                if inner == name:
+                    return inner, selector, value.options["collapsed"]
+    raise KeyError(name)
+
+
+def in_sections(result: Any, values: dict[str, Any]) -> dict[str, Any]:
+    """What the frontend sends for a page: fields under their section, and
+    every section, also a collapsed one. For a menu, ``values`` as they are."""
+    if result["type"] != "form":
+        return values
+    texts = STRINGS["options"]["step"][result["step_id"]]
+    sent: dict[str, Any] = {}
+    left = dict(values)
+    for key, value in result["data_schema"].schema.items():
+        # A label in the wrong place shows the key itself on the page.
+        labels = texts["sections"][str(key)] if isinstance(value, section) else texts
+        fields = value.schema.schema if isinstance(value, section) else (key,)
+        assert {str(field) for field in fields} <= set(labels["data"])
+        if isinstance(value, section) and str(key) not in values:
+            sent[str(key)] = {
+                str(inner): left.pop(str(inner))
+                for inner in value.schema.schema if str(inner) in left
+            }
+    return {**left, **sent}
 
 
 async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:

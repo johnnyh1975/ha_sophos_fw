@@ -382,10 +382,7 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     def _batch_failed(self, batch: list[tuple[bool, asyncio.Future[None]]], exc: Exception) -> None:
         _settle(batch, exc)
         if not self._waiters:
-            # Flip back: to the confirmed write of this run, held until the
-            # re-read; else to the poll's state.
-            self._optimistic = self._confirmed
-            self._written_at = time.monotonic() if self._confirmed is not None else None
+            self._show_confirmed()  # flip back
         self._batch_done(batch)
 
     @callback
@@ -395,8 +392,15 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
             self._fire_change(self._confirmed, self._callers.get(batch[-1][1]))
         _settle(batch, None)
         if not self._waiters:
-            self._written_at = time.monotonic()
+            self._show_confirmed()
         self._batch_done(batch)
+
+    @callback
+    def _show_confirmed(self) -> None:
+        """No request is waiting: show the confirmed write of this run, held
+        until the re-read; else the poll's state."""
+        self._optimistic = self._confirmed
+        self._written_at = time.monotonic() if self._confirmed is not None else None
 
     @callback
     def _batch_done(self, batch: list[tuple[bool, asyncio.Future[None]]]) -> None:
@@ -458,8 +462,25 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
             context=context, state="on" if on else "off", entity_id=self.entity_id,
         )
 
-    async def async_will_remove_from_hass(self) -> None:
+    async def async_added_to_hass(self) -> None:
+        # Changing the entity ID removes this object and adds it again.
+        self._removed = False
+        await super().async_added_to_hass()
+
+    @callback
+    def _leave(self) -> None:
+        """The switch goes away, maybe only to come back under another
+        entity ID. A tap still waiting is dropped, so its target must not
+        stay: no poll clears it, and the switch would show a change that
+        never went out (review before 1.6.0b1). While a write is on its
+        way, its end settles that (``_batch_written``, ``_batch_failed``)."""
         self._removed = True
+        if self._waiters and not self._sending:
+            self._show_confirmed()
+            self._confirmed = None
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._leave()
         if self._writer is not None:
             if self._sending:
                 # A write already sent is never called back: it runs to its
@@ -468,6 +489,9 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
                 self._drop_waiting()
             else:
                 self._writer.cancel()
+                # Ended before the switch is back under its new entity ID;
+                # otherwise it would start as "pending".
+                await asyncio.wait([self._writer])
         await super().async_will_remove_from_hass()
 
     @property
@@ -964,7 +988,7 @@ class SophosInternetAccessSwitch(_TimedSwitch):
         # Only this switch's waiting change goes; the shared write and the
         # other children's changes stay (#268 review, point 3). A change
         # already sent runs to its end (#143).
-        self._removed = True
+        self._leave()
         self._drop_waiting()
         self.access_writer.discard(self)
         await super().async_will_remove_from_hass()
@@ -1105,16 +1129,27 @@ class InternetAccessWriter:
         try:
             changed = await self._client.set_internet_access_of(self._rule, targets, slot_held=True)
         except Exception as exc:  # noqa: BLE001 -- every caller gets it
-            if len(batches) > 1 and _refused(exc):
+            already = exc.already if isinstance(exc, SophosError) else ()
+            concerned = {}
+            for switch, batch in batches.items():
+                if switch._name in already:
+                    # At its target before the write: nothing was written
+                    # for this child, so it succeeds and keeps its timer.
+                    # Failed with the others, one allowed "for an hour"
+                    # stayed allowed for good (review before 1.6.0b1).
+                    switch._batch_written(batch, False)
+                else:
+                    concerned[switch] = batch
+            if len(concerned) > 1 and _refused(exc):
                 # One child the firewall refuses, e.g. a MAC host deleted on
                 # the firewall while its switch is still here, must not hold
                 # back the others (#306 review, point 1): each once on its
                 # own, still in this slot, so only the refused one fails.
-                for switch, batch in batches.items():
+                for switch, batch in concerned.items():
                     await self._write({switch: batch})
                 return
             partial = exc.partial if isinstance(exc, SophosError) else None
-            for switch, batch in batches.items():
+            for switch, batch in concerned.items():
                 if partial is not None and switch._name in partial.changed:
                     # The read-back showed this child at its target.
                     switch._batch_written(batch, True)
