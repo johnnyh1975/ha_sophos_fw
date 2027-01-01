@@ -8,6 +8,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sophos_firewall.const import DOMAIN
@@ -108,9 +109,21 @@ async def test_a_reload_keeps_it(
     """The timer goes on from the restore data and is refused again."""
     await _setup(hass)
     await _overdue(hass, xml_api, freezer)
+    actions: list[str] = []
+    hass.bus.async_listen(
+        ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED,
+        lambda event: actions.append(event.data["action"])
+        if event.data["issue_id"] == ISSUE else None,
+    )
     assert await hass.config_entries.async_reload(ENTRY_ID)
     await hass.async_block_till_done(wait_background_tasks=True)
+    freezer.tick(60)
+    await _poll(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert _issue(hass) is not None
+    # Not taken back in between, before the switch has tried again (Tim's
+    # review of #328).
+    assert "remove" not in actions
 
 
 async def test_an_account_that_only_reads(
@@ -127,3 +140,21 @@ async def test_an_account_that_only_reads(
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["servers"] == f"- {SERVER_A}"
     assert issue.translation_placeholders["host"] == HOST
+
+
+async def test_it_goes_after_a_reload_without_the_switch(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without the switch nobody tries to close the server any more, and the
+    notice, which says so, does not stay."""
+    await _setup(hass)
+    await _overdue(hass, xml_api, freezer)
+    er.async_get(hass).async_update_entity(
+        _id(hass, SWITCH_DOMAIN, "natsrv_", SERVER_B),
+        disabled_by=er.RegistryEntryDisabler.USER,
+    )
+    assert await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    freezer.tick(60)
+    await _poll(hass)
+    assert _issue(hass) is None

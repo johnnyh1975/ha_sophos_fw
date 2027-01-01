@@ -67,7 +67,12 @@ from .nat import (
     port_forward_signal,
     write_order,
 )
-from .port_forwards import async_check_overdue, forward_items, port_forwards_device_info
+from .port_forwards import (
+    async_check_overdue,
+    async_watch_overdue,
+    forward_items,
+    port_forwards_device_info,
+)
 from .models import (
     FirewallRule,
     MacHost,
@@ -133,9 +138,7 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
     _setup_parental_control(hass, entry, async_add_entities)
-    entry.async_on_unload(
-        runtime.xml.async_add_listener(lambda: async_check_overdue(hass, entry))
-    )
+    entry.async_on_unload(async_watch_overdue(hass, entry))
     _remove_protected_switches(hass, entry)
     families: list[DynamicFamily[SophosXmlCoordinator, Any]] = [
         DynamicFamily("switch_fwrule_", EP_FIREWALL_RULES, _rule_items, SophosFirewallRuleSwitch),
@@ -738,6 +741,12 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         tried: the firewall's answer. None if it isn't."""
         failed = self._timed is not None and self._timed is self._revert_warned
         return self._revert_error if failed and self.end_owed else None
+
+    @property
+    def end_due(self) -> bool:
+        """Whether the time is up and the end still owed, tried or not."""
+        timed = self._timed
+        return timed is not None and self.end_owed and timed.until <= dt_util.utcnow()
 
     @callback
     def _revert_failed(self) -> None:

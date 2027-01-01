@@ -89,10 +89,32 @@ def async_check_overdue(hass: HomeAssistant, entry: ConfigEntry) -> None:
             servers="\n".join(f"- {server}" for server in overdue),
             error="\n".join(dict.fromkeys(overdue.values())),
         )
-    elif entry.runtime_data.xml.fetched_at(EP_NAT_RULES) is not None:
-        # Not before the rules were read: after a reload the switches, and
-        # their timers with them, are only back then.
+    elif not any(switch.end_due for switch in entry.runtime_data.port_forwards.values()):
+        # A timer from before a reload whose end was not tried again yet keeps
+        # the notice: it would go and come back (review of #328).
         async_clear_issue(hass, entry, ISSUE_PORT_FORWARD_OVERDUE)
+
+
+@callback
+def async_watch_overdue(hass: HomeAssistant, entry: ConfigEntry) -> CALLBACK_TYPE:
+    """Check after every poll, from the second read of the rules on.
+
+    The first one only creates the switches, and with them come the timers
+    from before a reload: until then nothing is known about them.
+    """
+    xml: SophosXmlCoordinator = entry.runtime_data.xml
+    first = xml.fetched_at(EP_NAT_RULES)
+
+    @callback
+    def _check() -> None:
+        nonlocal first
+        fetched = xml.fetched_at(EP_NAT_RULES)
+        if first is None:
+            first = fetched
+        if fetched != first:
+            async_check_overdue(hass, entry)
+
+    return xml.async_add_listener(_check)
 
 
 def forward_items(
