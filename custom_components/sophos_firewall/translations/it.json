@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Consenti modifiche",
-        "description": "{left_out}",
         "data": {
           "write_access": "Consenti modifiche"
         },
@@ -722,6 +721,10 @@
           "write_access": "Crea interruttori per regole, filtro web, reti wireless, VPN e inoltri di porte, e consente le azioni che modificano il firewall. L'account del firewall richiede il permesso di scrittura."
         },
         "sections": {
+          "left_out": {
+            "name": "Funzioni senza interruttori",
+            "description": "Nessun interruttore per quanto segue, perché l'account di Home Assistant è stato configurato senza questi diritti: {functions}. Per aggiungerli, apri il menu ⋮ dell'integrazione e scegli Riconfigura > Modifica ciò che Home Assistant può fare."
+          },
           "people": {
             "name": "Chi può usarli?",
             "description": "Gli amministratori e le automazioni possono sempre. Il permesso appartiene all'account: vale su ogni dispositivo in cui qualcuno ha effettuato l'accesso con quell'account.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Inserisci un indirizzo IPv4, ad esempio 192.0.2.10.",
       "port_used_twice": "Syslog e NetFlow richiedono porte diverse. Se hai appena disattivato l'altro, salva prima.",
       "port_forward_timer_running": "{names}: ancora aperto a tempo. Chiudilo prima.",
-      "write_needs_rights": "L'account di Home Assistant sul firewall per ora può solo leggere. Per cambiarlo, seleziona Consenti modifiche e conferma.",
-      "functions_left_out": "Nessun interruttore per quanto segue, perché l'account di Home Assistant è stato configurato senza questi diritti:\n\n{functions}\n\nPer aggiungerli, apri il menu ⋮ dell'integrazione e scegli Riconfigura > Modifica ciò che Home Assistant può fare."
+      "write_needs_rights": "L'account di Home Assistant sul firewall per ora può solo leggere. Per cambiarlo, seleziona Consenti modifiche e conferma."
     },
     "progress": {
       "check": "Verifica della connessione. Può richiedere un minuto, perché il firewall risponde a una richiesta dopo l'altra."

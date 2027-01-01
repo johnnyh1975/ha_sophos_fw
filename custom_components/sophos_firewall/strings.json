@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Allow changes",
-        "description": "{left_out}",
         "data": {
           "write_access": "Allow changes"
         },
@@ -722,6 +721,10 @@
           "write_access": "Adds switches for rules, web filter, Wi-Fi, VPN and port forwards, and allows the actions that change the firewall. The firewall account needs write permission."
         },
         "sections": {
+          "left_out": {
+            "name": "Functions without switches",
+            "description": "No switches for the following, because Home Assistant's account was set up without them: {functions}. To add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
+          },
           "people": {
             "name": "Who can switch?",
             "description": "Administrators and automations always can. The right belongs to the account: it counts on every device somebody is signed in on.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
       "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
-      "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that.",
-      "functions_left_out": "No switches for the following, because Home Assistant's account was set up without them:\n\n{functions}\n\nTo add one, open the menu ⋮ of the integration and choose Reconfigure > Change what Home Assistant may do."
+      "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that."
     },
     "progress": {
       "check": "Checking the connection. This can take a minute, because the firewall answers one request after another."

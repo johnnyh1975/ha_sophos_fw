@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Permitir alterações",
-        "description": "{left_out}",
         "data": {
           "write_access": "Permitir alterações"
         },
@@ -722,6 +721,10 @@
           "write_access": "Cria interruptores para regras, filtro web, redes sem fios, VPN e reencaminhamentos de portas, e permite as ações que alteram a firewall. A conta da firewall precisa de permissão de escrita."
         },
         "sections": {
+          "left_out": {
+            "name": "Funções sem interruptores",
+            "description": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos: {functions}. Para os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer."
+          },
           "people": {
             "name": "Quem os pode usar?",
             "description": "Os administradores e as automatizações podem sempre. A permissão pertence à conta: vale em todos os dispositivos onde alguém tenha sessão iniciada com ela.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Introduza um endereço IPv4, por exemplo 192.0.2.10.",
       "port_used_twice": "O syslog e o NetFlow precisam de portas diferentes. Se acabou de desligar o outro, guarde primeiro.",
       "port_forward_timer_running": "{names}: ainda aberto com temporizador. Feche-o primeiro.",
-      "write_needs_rights": "A conta do Home Assistant na firewall por enquanto só pode ler. Para mudar isso, marque Permitir alterações e submeta.",
-      "functions_left_out": "Sem interruptores para o seguinte, porque a conta do Home Assistant foi configurada sem estes direitos:\n\n{functions}\n\nPara os adicionar, abra o menu ⋮ da integração e escolha Reconfigurar > Alterar o que o Home Assistant pode fazer."
+      "write_needs_rights": "A conta do Home Assistant na firewall por enquanto só pode ler. Para mudar isso, marque Permitir alterações e submeta."
     },
     "progress": {
       "check": "A verificar a ligação. Pode demorar um minuto, porque a firewall responde a um pedido de cada vez."
