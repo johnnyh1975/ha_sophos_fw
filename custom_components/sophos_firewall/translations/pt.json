@@ -1321,7 +1321,7 @@
         "name": "Último início de sessão de administrador falhado de"
       },
       "port_forward_closes_at": {
-        "name": "{name} fecha às"
+        "name": "{name} fecha"
       }
     },
     "switch": {
