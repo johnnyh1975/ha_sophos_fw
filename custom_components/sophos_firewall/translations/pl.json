@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Co może robić Home Assistant?",
-        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
+        "description": "To logowanie należy do pełnego administratora. Home Assistant używa go tylko do tej konfiguracji i nie zapisuje. Tworzy własne konto, tylko z potrzebnymi uprawnieniami:\n\n- Konto `{account}` z profilem administratora `{profile}`; może się logować tylko z adresu tej instancji Home Assistant\n- Użytkownik SNMPv3 `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga\n\nHome Assistant generuje hasła i je przechowuje. Jeśli coś się nie uda, usuwa to, co utworzył.",
         "data": {
           "mode": "Home Assistant może",
           "allow_zone": "Zezwól na SNMP w strefie {zone}",
@@ -298,6 +298,20 @@
           "zone": "Zezwól na SNMP w tej strefie"
         }
       },
+      "snmp_refused": {
+        "title": "Nie udało się skonfigurować SNMP",
+        "description": "Konto działa, SNMP nie:\n\n{error}\n\nHome Assistant nie mógł utworzyć użytkownika SNMP lub włączyć usługi SNMP. Strefa nie jest przyczyną. Spróbuj ponownie albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Rekonfiguracja” w menu integracji.",
+        "data": {
+          "next": "Jak kontynuować"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP jeszcze nie odpowiada",
+        "description": "Konto działa, SNMP nie:\n\n{error}\n\nZapora przyjęła zmiany, ale jej usługa SNMP nie odpowiada Home Assistant ({address}). Sprawdź na zaporze w **Administration > Device access**, czy SNMP jest dozwolone dla strefy, w której jest Home Assistant, i czy nic innego nie blokuje portu UDP 161. Potem spróbuj ponownie albo zakończ bez SNMP. Wtedy Home Assistant wycofa użytkownika SNMP i pozostałe zmiany dla SNMP; można je skonfigurować później przez „Rekonfiguracja” w menu integracji.",
+        "data": {
+          "next": "Jak kontynuować"
+        }
+      },
       "syslog_missing": {
         "title": "Brak syslog z zapory",
         "description": "Konto działa, syslog nie:\n\n{error}\n\nHome Assistant wycofał to, co w tym celu dodał. Jeśli czegoś nie dało się usunąć, wskazuje to komunikat w **Ustawienia > Naprawy**. Jeśli Home Assistant działa w kontenerze, jego port musi być opublikowany; zapora musi łączyć się z nim pod {address}. Spróbuj ponownie lub zakończ bez syslog. Możesz dodać go później.",
@@ -353,7 +367,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant jest w tej strefie, a zapora nie odpowiada tam jeszcze na SNMP. Zmiana dotyczy wszystkich urządzeń w strefie; nadal potrzebują one użytkownika SNMPv3. Bez niej SNMP nie działa.",
-          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian.",
+          "snmp": "Użytkownik `{snmp_user}`; usługa SNMP zostanie włączona, jeśli jest wyłączona. Zastępuje dotychczasowy dostęp SNMP. Bez tego SNMP pozostaje bez zmian. Jeśli w ustawieniach SNMP zapory nazwa, lokalizacja lub kontakt są puste, zostanie wpisany tekst zastępczy, bo zapora ich wymaga.",
           "syslog": "Dodaje na zaporze serwer syslog, który wysyła jej zdarzenia administracyjne do Home Assistant, nasłuchującego na porcie podanym w szczegółach. Bez tego syslog pozostaje bez zmian."
         },
         "sections": {
