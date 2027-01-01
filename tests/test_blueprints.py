@@ -27,6 +27,7 @@ from custom_components.sophos_firewall.const import DOMAIN
 
 from .conftest import ENTRY_ID, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
+from .test_syslog import FAILED_LOGIN, LOGINS, PORT, send
 
 BLUEPRINTS = Path(__file__).parent.parent / "blueprints" / "automation" / "sophos_firewall"
 RULE = "Block Guest"
@@ -119,6 +120,14 @@ async def _setup(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
     await setup_entry(
         hass, make_entry(snmp_enabled=False, write_access=True, poll_xml_mac_hosts=True)
     )
+    await _automation(
+        hass, blueprint,
+        firewall=ENTRY_ID, rule=_rule_switch(hass), device=_mac_host_device(hass), **inputs,
+    )
+
+
+async def _automation(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
+    """Set up one automation from the blueprint."""
     # Loaded in every real Home Assistant (a core integration); the
     # blueprints dismiss or show their notice with it (R65).
     assert await async_setup_component(hass, "persistent_notification", {})
@@ -141,12 +150,7 @@ async def _setup(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
                 "alias": "Block Shelly",
                 "use_blueprint": {
                     "path": f"sophos_firewall/{blueprint}",
-                    "input": {
-                        "firewall": ENTRY_ID,
-                        "rule": _rule_switch(hass),
-                        "device": _mac_host_device(hass),
-                        **inputs,
-                    },
+                    "input": inputs,
                 },
             }
         },
@@ -159,14 +163,15 @@ async def _setup(hass: HomeAssistant, blueprint: str, **inputs: Any) -> None:
 
 @pytest.mark.parametrize("blueprint", sorted(p.name for p in BLUEPRINTS.glob("*.yaml")))
 def test_blueprint_metadata(blueprint: str) -> None:
-    """Every blueprint names its own file as source and needs write access."""
+    """Every blueprint names its own file as source; the blocking ones need a rule."""
     from homeassistant.util.yaml import load_yaml_dict
 
     data = load_yaml_dict(BLUEPRINTS / blueprint)
     meta = data["blueprint"]
     assert meta["domain"] == "automation"
     assert meta["source_url"].endswith(f"/blueprints/automation/sophos_firewall/{blueprint}")
-    assert {"firewall", "rule", "device"} <= set(meta["input"])
+    if blueprint.startswith("block_"):
+        assert {"firewall", "rule", "device"} <= set(meta["input"])
 
 
 # ── Block with a switch ──────────────────────────────────────────────────────
@@ -541,3 +546,52 @@ async def test_schedule_from_sunday_ends_on_monday(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert HOST not in _sources(xml_api)
+
+
+# ── A message about failed admin sign-ins ────────────────────────────────────
+
+
+async def test_failed_sign_ins_send_one_message(
+    hass: HomeAssistant, xml_api: FakeSophosApi, socket_enabled: None
+) -> None:
+    """From the firewall's lines to the phone: the first event, a doubtful
+    address, and no message for the old event after a reload or a restart."""
+    sent: list[dict[str, Any]] = []
+    hass.services.async_register("notify", "my_phone", lambda call: sent.append(call.data))
+    await setup_entry(hass, make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT))
+    await _automation(
+        hass, "failed_admin_login_notify.yaml", event=LOGINS, notify_action=" notify.my_phone "
+    )
+    line = FAILED_LOGIN.format(name="somebody")
+    await send(hass, line, line)
+    assert sent == []
+
+    await send(hass, line)
+    message = "3 failed admin sign-ins from 192.0.2.7 (API)"
+    assert sent == [{"title": "Sophos Firewall", "message": message}]
+    assert _notifications(hass)[AUTOMATION]["message"] == message
+
+    await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    state = hass.states.get(LOGINS)
+    assert state is not None and state.attributes["source_address"] == "192.0.2.7"
+    assert len(sent) == 1
+
+    await send(hass, *[FAILED_LOGIN.format(name='x" src_ip="198.51.100.1')] * 3)
+    assert sent[1]["message"] == "3 failed admin sign-ins from ? (?)"
+    await hass.config_entries.async_unload(ENTRY_ID)
+
+
+async def test_the_message_in_own_words_and_run_by_hand(
+    hass: HomeAssistant, xml_api: FakeSophosApi, socket_enabled: None
+) -> None:
+    """"Run" in the menu shows what a message looks like, before any event too."""
+    await setup_entry(hass, make_entry(snmp_enabled=False, syslog_enabled=True, syslog_port=PORT))
+    await _automation(
+        hass, "failed_admin_login_notify.yaml",
+        event=LOGINS, title="Firewall", message="{attempts}x falsch von {address}",
+    )
+    await hass.services.async_call("automation", "trigger", {"entity_id": AUTOMATION}, blocking=True)
+    notice = _notifications(hass)[AUTOMATION]
+    assert (notice["title"], notice["message"]) == ("Firewall", "?x falsch von ?")
+    await hass.config_entries.async_unload(ENTRY_ID)

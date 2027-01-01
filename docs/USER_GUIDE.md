@@ -152,10 +152,27 @@ what it will create:
   need the SNMPv3 user.
 - **Details:** for *View and switch*, what Home Assistant may change, one by one,
   and the only IPv4 address the account may log in from. In a container or behind
-  another router, enter the address the firewall sees.
+  another router, enter the address the firewall sees. Starting a backup of the
+  firewall is not ticked: it takes a tick of its own.
+- **Report failed sign-ins of administrators (syslog)** adds a syslog server on
+  the firewall that sends its admin events to Home Assistant. Off by default.
+  What it brings: [syslog](#syslog).
+- **Receive NetFlow** adds a NetFlow server on the firewall that sends to Home
+  Assistant. Off by default. What it brings: [NetFlow](#netflow).
 - **Other ways:** without SNMP, with an account you made yourself, or with the
   administrator you entered. The last one stores its password and is not
   recommended.
+
+With syslog ticked, the next page asks for UDP or TLS. The page after has the
+ports, with the usual ones filled in: 5140 for syslog over UDP, 6514 over TLS and
+2055 for NetFlow. Then a page for each shows exactly what Home Assistant will add
+on the firewall. Nothing is written before you confirm it.
+
+<img src="images/setup-transport.png" alt="How syslog arrives: UDP or TLS" width="450">
+
+<img src="images/setup-reception.png" alt="Ports of Home Assistant: the syslog port and the NetFlow port, both filled in" width="450">
+
+<img src="images/setup-preview.png" alt="Preview: the NetFlow server to add, its address and port, and the servers that stay" width="450">
 
 Home Assistant then creates, checks and uses:
 
@@ -173,7 +190,9 @@ closed. What it could not remove is named in a repair notice, and so is what a
 restart of Home Assistant in the middle of the setup left behind.
 
 If SNMP does not answer, you can finish without it. Home Assistant then takes
-back the SNMP user and its other changes for SNMP, and keeps the account.
+back the SNMP user and its other changes for SNMP, and keeps the account. The
+same goes for syslog, if no line arrives, and for NetFlow, if its server could
+not be added.
 
 The account can log in only from Home Assistant's IPv4 address. If Home
 Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
@@ -293,7 +312,7 @@ integration reloads once. Until then the menu names the pages with unsaved
 changes. Closing the dialog without *Save and close* discards them. One exception: creating a block rule or a MAC list under *Parental
 control* saves everything and closes the dialog by itself.
 
-<img src="images/options-menu.png" alt="Options: Allow changes, Parental control, Data and intervals, SNMP, Check the connection, Save and close" width="450">
+<img src="images/options-menu.png" alt="Options: Allow changes, Parental control, Data and intervals, SNMP, Syslog, NetFlow, Check the connection, Save and close" width="450">
 
 ### SNMP
 
@@ -317,12 +336,13 @@ wireless networks and IPsec connections, and enables the
 [actions](#5-block-sites-and-devices). The firewall account needs write
 permission for them. An account Home Assistant created shows entities only for
 what it may change; add more under
-[*Reconfigure*](#change-the-connection-or-the-account).
+[*Reconfigure*](#change-the-connection-or-the-account). If that account may only
+read, the page leads there itself.
 
-**Backup now** ⚗️ is a button that makes the firewall back up at once, with the
+**Backup now** is a button that makes the firewall back up at once, with the
 backup settings stored there: local, FTP or e-mail. Nothing in them changes. The
-request was tested on real firewalls with FTP and e-mail, the button itself not
-yet. With e-mail, the firewall reports success even if the mail does not arrive:
+request was tested on real firewalls with FTP and e-mail, the button itself
+on SFOS 22.0.3 with e-mail. With e-mail, the firewall reports success even if the mail does not arrive:
 send a test mail first, under *Administration → Notification settings*, and look
 for the first backup yourself.
 The built-in mail server delivers directly over port 25, which often fails from a
@@ -461,12 +481,12 @@ The same goes for a child that is allowed only for a while: end that first
 with a tap on their switch, otherwise the block would never come back.
 *Pause length* sets how long the pause button blocks (60 minutes by
 default); *Select per child* adds the select described below.
-Turning *Allow changes* off or removing the integration is not checked
-like this: a child blocked then stays blocked, running pauses and
-"allowed for a while" stop, and the switches, the "Internet blocked" sensor
-and the repair notices disappear. Turned on again within 7 days, an overdue
-pause or "allowed for a while" ends at once. Allow everyone
-first.
+The same check runs when all switches would go: when you turn *Allow
+changes* off, turn off reading the firewall rules or MAC hosts, or take the
+right for the rules from Home Assistant's account.
+Removing the integration is not checked like this: a child blocked then
+stays blocked, and running pauses and "allowed for a while" stop. Allow
+everyone first.
 
 **The switch.** Each chosen list or host gets **Internet access** on its
 device (e.g. `switch.anna_internet_access`): on means allowed. Turn it off
@@ -546,6 +566,134 @@ the login, the rights of the account, SNMP, and whether this API version has bee
 tried before. It only reads. After a firmware update of the firewall the check
 runs by itself once, and a repair notice tells you if something no longer works.
 
+### Syslog
+
+⚗️ The firewall can send its log lines to Home Assistant, which then reports
+**failed sign-ins of administrators**. Off by default. Three entities appear on
+the firewall's device:
+
+- **Failed admin sign-ins** fires after three failed sign-ins from one address
+  within five minutes, then pauses for 15 minutes for that address. It shows the
+  address, the number of attempts and the service, never the user name: people
+  type a password there by mistake.
+  With a made-up user name somebody can put a false address into the log line:
+  the firewall writes the name down as typed. Home Assistant shows no address
+  and no service where it can tell. It can't always tell, least of all over
+  TLS, so don't let an automation act on such an event alone, for example by
+  blocking the address.
+- **Last failed admin sign-in from** shows the address of the latest such event,
+  also after a restart. *Unknown* until the first event, and when the address of
+  the latest one is in doubt.
+- **Syslog reception** shows whether lines arrive. After an hour without one it
+  turns off, and a repair notice says what to check.
+
+<img src="images/options-syslog.png" alt="Syslog: receive it, over UDP or TLS, the port and the firewall's sender address" width="450">
+
+**The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
+later *Configure → Syslog → Set up, also on the firewall*. It asks once
+for an administrator, then only for UDP or TLS, the port and Home Assistant's
+address, shows what it will write and changes both sides together: a new server
+replaces the one Home Assistant made before. Home Assistant's account stays as
+it is, also one you made yourself. Log types you ticked yourself on the replaced
+server are gone then.
+
+<img src="images/options-syslog-firewall.png" alt="Where the firewall sends: the port and Home Assistant's address" width="450">
+
+**A message on your phone:** the blueprint
+[Message about failed admin sign-ins](../blueprints/automation/sophos_firewall/failed_admin_login_notify.yaml)
+⚗️ sends the address, the number of attempts and the service, in your own words
+if you like. Pick the event entity and, for the phone, a notify action. *Run* in
+the automation's menu shows what the message looks like.
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnnyh1975%2Fha_sophos_fw%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fsophos_firewall%2Ffailed_admin_login_notify.yaml)
+
+**Turning it off:** *Configure → Syslog → Turn off, also on the firewall* asks
+once for an administrator, removes the server Home Assistant added and its
+certificate authority, and stops receiving. The account stays as it is. The
+entry is there only if Home Assistant added the server.
+
+If you changed other option pages before, Home Assistant asks whether to save
+them first. A Home Assistant that can't open those pages from the options shows
+a page that names the entry under *⋮ → Reconfigure* instead.
+
+**By hand:**
+
+1. *Configure → Syslog → Only in Home Assistant*: turn on *Receive syslog* and choose transport and port.
+   Then *Save and close*.
+2. On the firewall, under **System services → Log settings**, add a syslog
+   server with Home Assistant's IP address, that port and the format **Standard
+   syslog protocol**, and tick **Admin events** for it. SFOS takes five syslog
+   servers at most. Without *Admin events* there are no failed sign-ins to
+   report, and a quiet firewall gets the notice about missing lines: these
+   events include Home Assistant's own logins, which keep the check quiet.
+
+With TLS, the options also show a certificate authority to import on the
+firewall, and the steps in their order.
+
+**UDP or TLS?**
+
+- **UDP** is simple but not encrypted, and anyone in the network can send a line
+  in the firewall's name.
+- **TLS** is encrypted, and the firewall checks Home Assistant's certificate.
+  But the firewall connects only when its syslog server is saved, and otherwise
+  about every 45 minutes. After a restart of Home Assistant, or while a dialog
+  uses the same port, the lines until then are lost. If Home Assistant gets
+  another address, the certificate has to be made and imported again.
+  The last line of a burst can arrive up to a second later than over UDP.
+
+**In a container,** publish the port, for UDP or TCP. The firewall must reach
+Home Assistant directly, and Home Assistant must see the firewall's own address
+as the sender: lines from any other address are ignored. If the firewall sends
+from another address than the one you set up, enter it under *Firewall's sender
+address*.
+
+Home Assistant does not store the lines. What you change under *Only in Home
+Assistant* does not reach the firewall: a new port has to be changed there as
+well, and turning syslog off there leaves the server on the firewall.
+
+⚗️ Adding the syslog server, UDP and TLS were measured on SFOS 22.0.3 with a
+script. The setup itself has added it over TLS on one firewall (22.0.3), and the
+options have turned it off there; over UDP, and setting it up from the options,
+only on the simulated one. Of the
+failed sign-ins, one over the API has been seen as a real line, and three wrong
+ones at the web admin console gave the event with the right address (22.0.3,
+over TLS).
+
+### NetFlow
+
+⚗️ The firewall can report its connections to Home Assistant as NetFlow. **So
+far, Home Assistant only shows whether it arrives**, in the sensor *NetFlow
+reception*. It does not evaluate or store the connections. Off by default.
+
+**The easy way:** the tick in the [setup](#step-2-what-home-assistant-may-do), or
+later *Configure → NetFlow → Set up, also on the firewall*. That
+and *Turn off, also on the firewall* work as for [syslog](#syslog).
+
+The firewall keeps all its NetFlow servers in one list, five at most. Home
+Assistant writes the whole list, with your other servers unchanged, and only if
+it is still what the preview showed. Don't change the list in the web admin
+console meanwhile: a change saved in between would be overwritten.
+
+**By hand:**
+
+1. *Configure → NetFlow → Only in Home Assistant*: turn on *Receive NetFlow* and choose the port, 2055 by
+   default. It must differ from the syslog port. Then *Save and close*.
+2. On the firewall, under **Administration → NetFlow**, add a
+   server with Home Assistant's IP address and that port.
+
+**Only firewall rules with *Log firewall traffic* ticked send NetFlow.** Home
+Assistant does not change any rule. After an hour without NetFlow the sensor
+turns off, and a repair notice says what to check.
+
+NetFlow is UDP and not encrypted. In a container, publish the port. If the
+firewall sends from another address than the one you set up, enter it under
+*Firewall's sender address*.
+
+⚗️ Adding, changing and removing the server was measured on SFOS 22.0.3 with a
+script, and NetFlow v5 arrived afterwards. The setup itself has added it on one
+firewall (22.0.3), and the options have turned it off there; setting it up from
+the options only on the simulated one.
+
 ### Change the connection or the account
 
 *⋮ → Reconfigure* opens a menu. Entities and their history are kept.
@@ -560,11 +708,24 @@ runs by itself once, and a repair notice tells you if something no longer works.
   [setup](#step-2-what-home-assistant-may-do), then uses it instead. The account
   used so far stays on the firewall; remove it there if nothing else needs it.
 - **Change what Home Assistant may do:** with an account Home Assistant
-  created. It makes a new account with the new choice and removes the old one.
+  created. The account and its password stay; Home Assistant changes the rights in
+  the account's admin profile, and they count at once. If that fails, or you close
+  the dialog before it is done, the old rights go back. Home Assistant makes a new
+  account instead, and removes the old one, if you tick *Create a new account with
+  a new password* or enter another address under *Details*, or if the account got
+  another profile on the firewall. Rights you added to the profile by hand are removed. What works already (syslog, NetFlow,
+  SNMP) keeps running; its tick is only for setting it up anew. *Backup now*, for
+  example: choose *View and switch* and tick *Start a backup of the firewall* under
+  *Details*.
+
+  ⚗️ That new and removed rights count at once was measured on SFOS 22.0.3 with a
+  script; the dialog itself has changed them only on the simulated firewall.
+- **Turn syslog off, also on the firewall,** and the same for NetFlow: only if
+  Home Assistant added that server, see [Syslog](#syslog).
 - **Remove the integration and its account:** also with an account Home Assistant
   created, see [Remove the integration](#8-remove-the-integration).
 
-The last three ask once for a full administrator, which is not stored. If the
+All but the first ask once for a full administrator, which is not stored. If the
 firewall's certificate was never confirmed (installs from before 1.5.0 with
 verification off), it is shown first, before the password is sent.
 
@@ -852,10 +1013,35 @@ Assistant under another address, for example in a container or behind another
 router. The log viewer of the firewall (*Admin* events) shows the address. Try
 again and enter it under *Details*.
 
-**Repair notice "Left over from the setup" or "An account Home Assistant no longer uses"**
+**Repair notice "Left over from the setup" or "Something Home Assistant no longer uses"**
 Home Assistant could not remove something it had created, for example because the
 firewall was unreachable. The notice names it. Remove it in the web admin console,
 the account before its profile, then ignore the notice.
+
+**Repair notice "The rights of Home Assistant's account may not be the ones you chose"**
+A change of the rights was cut off, for example because Home Assistant stopped,
+the firewall never confirmed it and may still carry it out, or the old rights
+could not be written back. Choose them once more under
+*⋮ → Reconfigure → Change what Home Assistant may do*; the notice then disappears.
+
+**Repair notice "No syslog from …"**
+No line has arrived for an hour. On the firewall, check the syslog server under
+*System services → Log settings*: Home Assistant's address, the port and *Admin
+events*. Over TLS, save it there once more: the firewall then connects at once.
+
+**Repair notice "Syslog is not received from …"**
+Home Assistant could not open the port, usually because another program uses it,
+or it has no IP address to accept lines from. The notice says which.
+
+**Repair notice "No NetFlow from …" or "NetFlow is not received from …"**
+As for syslog. On the firewall, check the server under *Administration →
+NetFlow*, and that at least one rule that is used has *Log firewall
+traffic* ticked.
+
+**Repair notice "NetFlow servers are missing on the Sophos Firewall"**
+After a change by Home Assistant, the firewall no longer listed servers that were
+to stay. The notice names each with address and port. Check the list and add them
+again if you need them, then ignore the notice.
 
 **Repair notice "something no longer works after the update"**
 The firewall runs a new firmware and the check of the connection found something.
@@ -995,8 +1181,9 @@ pause.
 
 1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
    integration and its account*. It asks for a full administrator and removes
-   the account, its profile and its SNMP user from the firewall, then this
-   firewall from Home Assistant. The SNMP agent and the zones stay as they are.
+   the account, its profile, its SNMP user and the syslog and NetFlow servers it
+   added from the firewall, then this firewall from Home Assistant. This can
+   take a minute or two. The SNMP agent and the zones stay as they are.
    Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
    integration's repair notices.
 2. Remove the integration in the Marketplace or HACS, or delete the
