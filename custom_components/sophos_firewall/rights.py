@@ -201,6 +201,7 @@ async def async_not_allowed(
         for function, its_area in WRITE_AREA.items():
             if its_area.label == area:
                 area, = await async_function_names(hass, [function])
+                break
     return rights_text(entry, key), area
 
 

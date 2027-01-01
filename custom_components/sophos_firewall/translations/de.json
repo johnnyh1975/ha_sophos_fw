@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
-        "description": "{left_out}",
         "data": {
           "write_access": "Änderungen erlauben"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Geschützte Portweiterleitungen"
             }
+          },
+          "left_out": {
+            "name": "Funktionen ohne Schalter",
+            "description": "Hierfür gibt es keine Schalter, weil das Konto von Home Assistant ohne diese Rechte eingerichtet wurde: {functions}. Zum Ergänzen im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
       "port_forward_timer_running": "{names}: noch auf Zeit offen. Bitte zuerst schließen.",
       "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen.",
-      "functions_left_out": "Hierfür gibt es keine Schalter, weil das Konto von Home Assistant ohne diese Rechte eingerichtet wurde:\n\n{functions}\n\nZum Ergänzen im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen.",
       "own_certificate_unreadable": "Diese Datei ist nicht lesbar. Sie muss im PEM-Format sein und mit \"-----BEGIN\" beginnen.",
       "own_certificate_upload_again": "Diese Datei ist nicht mehr da. Bitte noch einmal auswählen.",
       "own_certificate_password": "Der Schlüssel ließ sich nicht öffnen. Das Passwort prüfen; es wird nur gebraucht, wenn der Schlüssel verschlüsselt ist. Die Dateien sind noch da.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: Jugendschutz-Regel enthält weitere Objekte",
       "description": "Die Jugendschutz-Regel **{rule}** hat Quellnetzwerke, die in Home Assistant nicht gewählt wurden: {objects}. Sie sind gesperrt, sobald die Regel an ist, und kein Schalter zeigt es.\n\nEntferne sie auf der Firewall aus der Regel, oder wähle sie in den Optionen der Integration unter **Jugendschutz**, wenn sie einen Schalter bekommen sollen."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: Eine Portweiterleitung ist noch offen",
+      "description": "Die Zeit ist um, aber Home Assistant konnte diese Portweiterleitungen auf der Sophos Firewall unter {host} nicht schließen:\n\n{servers}\n\nDie Antwort war: {error}\n\nHome Assistant versucht es nach jeder erfolgreichen Abfrage noch einmal. Um sie jetzt zu schließen, auf ihren Schalter tippen oder die Regeln in der Web-Admin-Konsole der Firewall ausschalten (**Rules and policies > NAT rules**). Fehlt ein Recht, darf das Konto von Home Assistant keine Regeln ändern. Diese Meldung verschwindet, sobald sie geschlossen sind."
     },
     "setup_leftover": {
       "title": "Rest von der Einrichtung der Sophos Firewall",

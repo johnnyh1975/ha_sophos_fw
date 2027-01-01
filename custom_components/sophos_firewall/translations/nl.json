@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
-        "description": "{left_out}",
         "data": {
           "write_access": "Wijzigingen toestaan"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Beschermde port forwards"
             }
+          },
+          "left_out": {
+            "name": "Functies zonder schakelaars",
+            "description": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld: {functions}. Open om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
       "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst.",
       "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen.",
-      "functions_left_out": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld:\n\n{functions}\n\nOpen om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag.",
       "own_certificate_unreadable": "Dit bestand is niet leesbaar. Het moet in PEM-indeling zijn en beginnen met \"-----BEGIN\".",
       "own_certificate_upload_again": "Dit bestand is er niet meer. Kies het opnieuw.",
       "own_certificate_password": "De sleutel kon niet worden geopend. Controleer het wachtwoord; het is alleen nodig als de sleutel versleuteld is. De bestanden zijn er nog.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title}: regel voor ouderlijk toezicht bevat andere objecten",
       "description": "De regel voor ouderlijk toezicht **{rule}** heeft bronnetwerken die niet in Home Assistant zijn gekozen: {objects}. Ze zijn geblokkeerd zolang de regel aan staat, en geen schakelaar toont dat.\n\nHaal ze op de firewall uit de regel, of kies ze in de opties van de integratie onder **Ouderlijk toezicht** als ze een schakelaar moeten krijgen."
+    },
+    "port_forward_overdue": {
+      "title": "{title}: een port forward staat nog open",
+      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet antwoord was: {error}\n\nHome Assistant probeert het na elke geslaagde opvraging opnieuw. Tik op hun schakelaar om ze nu te sluiten, of schakel de regels uit in de webbeheerconsole van de firewall (**Rules and policies > NAT rules**). Ontbreekt er een recht, dan mag het account dat Home Assistant gebruikt geen regels wijzigen. Deze melding verdwijnt zodra ze gesloten zijn."
     },
     "setup_leftover": {
       "title": "Overblijfsel van de installatie van de Sophos Firewall",

@@ -760,7 +760,6 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
-        "description": "{left_out}",
         "data": {
           "write_access": "Autoriser les modifications"
         },
@@ -781,6 +780,10 @@
             "data": {
               "protected_port_forwards": "Redirections de ports protégées"
             }
+          },
+          "left_out": {
+            "name": "Fonctions sans interrupteurs",
+            "description": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits : {functions}. Pour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
           }
         }
       },
@@ -1218,7 +1221,6 @@
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
       "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
       "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez.",
-      "functions_left_out": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits :\n\n{functions}\n\nPour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire.",
       "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
       "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
       "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
@@ -1738,6 +1740,10 @@
     "parental_foreign_source": {
       "title": "{title} : la règle de contrôle parental contient d'autres objets",
       "description": "La règle de contrôle parental **{rule}** a des réseaux source qui n'ont pas été choisis dans Home Assistant : {objects}. Ils sont bloqués dès que la règle est active, et aucun interrupteur ne l'indique.\n\nRetirez-les de la règle sur le pare-feu, ou choisissez-les dans les options de l'intégration, sous **Contrôle parental**, s'ils doivent avoir un interrupteur."
+    },
+    "port_forward_overdue": {
+      "title": "{title} : une redirection de port est encore ouverte",
+      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLa réponse était : {error}\n\nHome Assistant réessaie après chaque interrogation réussie. Pour les fermer maintenant, appuyez sur leur interrupteur ou désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). S'il manque un droit, le compte utilisé par Home Assistant n'est pas autorisé à modifier des règles. Ce message disparaît dès qu'elles sont fermées."
     },
     "setup_leftover": {
       "title": "Restes de la configuration du Sophos Firewall",
