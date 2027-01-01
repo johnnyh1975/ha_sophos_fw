@@ -38,6 +38,7 @@ The test firewall is a spare XGS136 with no role in anyone's network. Where it l
 | Card | Status |
 |---|---|
 | [Bridge pair: several ports in one LAN](catalogue/bridge.md) | read measured (XGS136, SFOS 22.0.3) |
+| [Port forwards: open for a while, close again](catalogue/port-forward.md) | write verified (XGS136, SFOS 22.0.3) |
 
 ## Tools
 
