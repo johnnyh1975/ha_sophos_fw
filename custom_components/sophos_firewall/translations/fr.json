@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
+        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé\n- Les réglages SNMP vides que le pare-feu exige reçoivent un texte provisoire, qui y reste : {snmp_filled}\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
         "data": {
           "mode": "Home Assistant peut",
           "allow_zone": "Autoriser SNMP dans la zone {zone}",
@@ -400,11 +400,11 @@
       },
       "done": {
         "title": "Confirmer pour terminer",
-        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime ce que cette boîte de dialogue a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Serveur NetFlow : {netflow_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces"
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime ce que cette boîte de dialogue a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Réglages SNMP vides complétés : {snmp_filled}\n- Serveur syslog : {syslog_server}\n- Serveur NetFlow : {netflow_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirmer pour terminer, avec des lacunes",
-        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime ce que cette boîte de dialogue a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Serveur syslog : {syslog_server}\n- Serveur NetFlow : {netflow_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}"
+        "description": "**Pas encore terminé : choisissez Valider.** Si vous fermez cette boîte de dialogue ou la laissez ouverte 15 minutes, Home Assistant supprime ce que cette boîte de dialogue a créé.\n\nHome Assistant a maintenant son propre compte sur le pare-feu :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}`\n- Utilisateur SNMPv3 : {snmp_user}\n- Réglages SNMP vides complétés : {snmp_filled}\n- Serveur syslog : {syslog_server}\n- Serveur NetFlow : {netflow_server}\n- Lu avec ce compte : {rules} règles de pare-feu, {interfaces} interfaces\n\nIl ne peut pas lire ces zones (noms en anglais) alors que son profil l'autorise. Les entités correspondantes seront indisponibles ; tout le reste fonctionne :\n\n{areas}"
       },
       "admin_login": {
         "title": "Identifiant administrateur",
@@ -476,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige.",
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel. Les réglages SNMP vides que le pare-feu exige reçoivent un texte provisoire, qui y reste : {snmp_filled}.",
           "snmp_again": "Sans cette case, SNMP continue sans changement. Avec elle, le nouvel utilisateur `{snmp_user}` remplace l'accès SNMP utilisé jusqu'ici.",
           "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
           "syslog_again": "Sans cette case, syslog continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur syslog pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé. La page suivante demande le transport.",
@@ -517,7 +517,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel. Les réglages SNMP vides que le pare-feu exige reçoivent un texte provisoire, qui y reste : {snmp_filled}.",
           "snmp_again": "Sans cette case, SNMP continue sans changement. Avec elle, le nouvel utilisateur `{snmp_user}` remplace l'accès SNMP utilisé jusqu'ici.",
           "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
           "syslog_again": "Sans cette case, syslog continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur syslog pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé. La page suivante demande le transport.",

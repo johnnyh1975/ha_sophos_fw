@@ -103,7 +103,8 @@ NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
 #: is the owner's business. No spaces: "Sophos Firewall" as the name was refused
 #: with 400 (XGS, SFOS 22.0.3, #303). That the space was the reason is a guess;
 #: the example of Sophos' Ansible collection has none ("testfirewall",
-#: sfos_snmp_agent). That a firewall takes these values is not measured.
+#: sfos_snmp_agent). A factory XGS took these and stored them as sent (same
+#: SFOS, #303).
 AGENT_PLACEHOLDERS = {
     "Name": "SophosFirewall", "Location": "Unspecified", "ContactPerson": "Unspecified",
 }
@@ -222,6 +223,8 @@ class Survey:
     profiles: frozenset[str] = frozenset()
     snmp_users: frozenset[str] = frozenset()
     agent_on: bool = False
+    #: What the setup will fill into the agent's record (AGENT_PLACEHOLDERS).
+    agent_fills: tuple[str, ...] = ()
     #: The zone Home Assistant's address belongs to, if an interface tells.
     zone: str | None = None
     zones_without_snmp: tuple[str, ...] = ()
@@ -365,6 +368,8 @@ class Outcome:
     snmp_error: str | None = None
     #: The user is there and the agent is on: what is left is the zone.
     snmp_agent_ready: bool = False
+    #: What was filled into the agent's record. It stays there.
+    agent_filled: tuple[str, ...] = ()
     #: What the syslog step made; the names only while it works.
     syslog_works: bool = False
     syslog_server: str | None = None
@@ -941,9 +946,10 @@ class SophosAdminClient(SophosClient):
         return _is_on(self._agent_switch(await self._agent()).text)
 
     async def switch_snmp_agent(
-        self, on: bool, before: Callable[[], Awaitable[None]] | None = None
+        self, on: bool, before: Callable[[tuple[str, ...]], Awaitable[None]] | None = None
     ) -> None:
-        """Switch the agent; ``before`` runs right before the change is sent.
+        """Switch the agent; ``before`` runs right before the change is sent,
+        with the fields that get a placeholder.
 
         The record has one instance and goes back whole. Everything else stays
         as it is, except that mandatory fields that are empty are filled in
@@ -962,13 +968,15 @@ class SophosAdminClient(SophosClient):
             switch = self._agent_switch(record)
             words = ("true", "false") if switch.tag == "EnableAgent" else ("Enable", "Disable")
             switch.text = words[0 if on else 1]
-            for name, placeholder in AGENT_PLACEHOLDERS.items():
-                if not (record.findtext(name) or "").strip():
-                    child = record.find(name)
-                    (ET.SubElement(record, name) if child is None else child).text = placeholder
+            empty = _empty_agent_fields(record)
+            for name in empty:
+                child = record.find(name)
+                if child is None:
+                    child = ET.SubElement(record, name)
+                child.text = AGENT_PLACEHOLDERS[name]
             body = ET.tostring(record, encoding="unicode")
             if before is not None:
-                await before()
+                await before(empty)
             try:
                 root = await self._post(
                     self._request(f'<Set operation="update">{body}</Set>'),
@@ -999,6 +1007,12 @@ class SophosAdminClient(SophosClient):
         return copy.deepcopy(records[XML_TAG_SNMP_AGENT][0])
 
 
+def _empty_agent_fields(record: ET.Element) -> tuple[str, ...]:
+    return tuple(
+        name for name in AGENT_PLACEHOLDERS if not (record.findtext(name) or "").strip()
+    )
+
+
 async def survey(
     client: SophosAdminClient, address: str | None, ours: tuple[str, str] | None = None
 ) -> Survey:
@@ -1023,6 +1037,9 @@ async def survey(
     usable, addresses = (False, ()) if ours is None else _account_state(
         users[XML_TAG_USER], records[XML_TAG_ADMIN_PROFILE], *ours
     )
+    agent_on = agent is not None and _is_on(
+        agent.findtext("EnableAgent") or agent.findtext("Configuration")
+    )
     return Survey(
         account_usable=usable,
         account_addresses=addresses,
@@ -1030,9 +1047,9 @@ async def survey(
         accounts=_names(users[XML_TAG_USER]),
         profiles=_names(records[XML_TAG_ADMIN_PROFILE]),
         snmp_users=_names(records[XML_TAG_SNMP_USER]),
-        agent_on=agent is not None and _is_on(
-            agent.findtext("EnableAgent") or agent.findtext("Configuration")
-        ),
+        agent_on=agent_on,
+        # Only together with the switch: a running agent is left alone.
+        agent_fills=() if agent is None or agent_on else _empty_agent_fields(agent),
         zone=_zone_of(address or "", (*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN])),
         zones_without_snmp=tuple(
             name for zone in zones
@@ -1429,11 +1446,13 @@ class Provisioner:
         return name
 
     async def _switch_agent_on(self) -> None:
-        async def note() -> None:
+        async def note(filled: tuple[str, ...]) -> None:
             def forget() -> None:
                 self._agent_switched = False
+                self.outcome.agent_filled = ()
 
             self._agent_switched = True
+            self.outcome.agent_filled = filled
             await self._save_new(forget)
 
         try:
@@ -1441,6 +1460,8 @@ class Provisioner:
         except SophosWriteError:
             # Refused, so it isn't ours if someone switches it on by hand.
             self._agent_switched = await self._admin.snmp_agent_on()
+            if not self._agent_switched:
+                self.outcome.agent_filled = ()
             raise
 
     async def _open_zone(self, zone: str) -> None:
