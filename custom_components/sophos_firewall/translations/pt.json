@@ -942,7 +942,7 @@
           "parental_devices": "Interruptores de acesso à internet"
         },
         "data_description": {
-          "parental_rule": "Só para o Home Assistant, acima de todas as regras. Vazia desliga o controlo parental e remove os interruptores.",
+          "parental_rule": "Só para o Home Assistant, acima de todas as regras. Vazia desliga o controlo parental e remove os interruptores. Escolher uma liga também a leitura das regras e dos hosts MAC.",
           "parental_devices": "Uma lista MAC por criança (número de endereços entre parênteses), hosts MAC isolados para dispositivos partilhados. Ligado significa permitido."
         },
         "sections": {
@@ -1048,7 +1048,7 @@
           "syslog_port": "Porta"
         },
         "data_description": {
-          "syslog_transport": "O UDP não é cifrado: só na sua própria rede. O TLS é cifrado, mas precisa de um certificado na firewall.",
+          "syslog_transport": "O UDP não é cifrado: só na sua própria rede. O TLS é cifrado, mas precisa de um certificado na firewall e, após reiniciar o Home Assistant, perdem-se as linhas de até 45 minutos.",
           "syslog_port": "A 5140 está livre na maioria dos sistemas."
         },
         "sections": {
