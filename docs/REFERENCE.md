@@ -835,7 +835,7 @@ Writes need *Allow changes*.
 |---|---|
 | `AdministrationProfile`, `User` | Create, check and remove the account and its profile, change the rights in the profile |
 | `UserGroup` | Names of the group and policies every account needs; they depend on the firewall's language |
-| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on |
+| `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on; an empty name, location or contact of the agent gets a placeholder, because SFOS requires them |
 | `SyslogServers`, `CertificateAuthority` | Add and remove the syslog server and, for TLS, the certificate authority made for it or the one of your own certificate, if you tick it ⚗️ |
 | `NetFlowConfiguration` | Add and remove the NetFlow server, if you tick it. The record holds all NetFlow servers, so the others are written back unchanged ⚗️ |
 | `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |

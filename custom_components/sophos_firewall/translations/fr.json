@@ -126,7 +126,7 @@
       },
       "scope": {
         "title": "Que peut faire Home Assistant ?",
-        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
+        "description": "Cet identifiant est un administrateur complet. Home Assistant ne l'utilise que pour cette configuration et ne l'enregistre pas. Il crée son propre compte, avec les seuls droits nécessaires :\n\n- Compte `{account}` avec le profil d'administrateur `{profile}` ; il ne peut se connecter que depuis l'adresse de ce Home Assistant\n- Utilisateur SNMPv3 `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige\n\nHome Assistant génère les mots de passe et les conserve. En cas d'échec, il supprime ce qu'il a créé.",
         "data": {
           "mode": "Home Assistant peut",
           "allow_zone": "Autoriser SNMP dans la zone {zone}",
@@ -360,6 +360,20 @@
           "zone": "Autoriser SNMP dans cette zone"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP n'a pas pu être configuré",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nHome Assistant n'a pas pu créer l'utilisateur SNMP ou activer le service SNMP. La zone n'est pas en cause. Réessayez, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
+        "data": {
+          "next": "Comment continuer"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP ne répond pas encore",
+        "description": "Le compte fonctionne, SNMP non :\n\n{error}\n\nLe pare-feu a accepté les modifications, mais son service SNMP ne répond pas à Home Assistant ({address}). Vérifiez sur le pare-feu, sous **Administration > Device access**, que SNMP est autorisé pour la zone où se trouve Home Assistant et que rien d'autre ne bloque le port UDP 161. Réessayez ensuite, ou terminez sans SNMP. Dans ce cas, Home Assistant annule l'utilisateur SNMP et ses autres modifications pour SNMP ; vous pourrez le configurer plus tard avec « Reconfigurer » dans le menu de l'intégration.",
+        "data": {
+          "next": "Comment continuer"
+        }
+      },
       "syslog_missing": {
         "title": "Pas de syslog du pare-feu",
         "description": "Le syslog n'a pas été configuré, tout le reste fonctionne :\n\n{error}\n\nHome Assistant a retiré ce qu'il avait ajouté pour cela. Si quelque chose n'a pas pu être supprimé, un message sous **Paramètres > Réparations** l'indique. Si Home Assistant s'exécute dans un conteneur, son port doit être publié ; le pare-feu doit le joindre à {address}. Réessayez ou terminez sans syslog. Vous pourrez l'ajouter plus tard.",
@@ -462,7 +476,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant est dans cette zone, et le pare-feu n'y répond pas encore à SNMP. La modification vaut pour tous les appareils de la zone ; il leur faut quand même l'utilisateur SNMPv3. Sans elle, SNMP ne fonctionne pas.",
-          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel.",
+          "snmp": "Utilisateur `{snmp_user}` ; le service SNMP est activé s'il est désactivé. Il remplace l'accès SNMP utilisé jusqu'ici. Sans cela, SNMP reste tel quel. Si le nom, l'emplacement ou le contact est vide dans les réglages SNMP du pare-feu, un texte provisoire est inscrit, car le pare-feu les exige.",
           "snmp_again": "Sans cette case, SNMP continue sans changement. Avec elle, le nouvel utilisateur `{snmp_user}` remplace l'accès SNMP utilisé jusqu'ici.",
           "syslog": "Ajoute sur le pare-feu un serveur syslog qui envoie ses événements d'administration à Home Assistant. La page suivante demande le transport et le port. Sans cela, syslog reste tel quel.",
           "syslog_again": "Sans cette case, syslog continue sans changement. Avec elle, le pare-feu reçoit un nouveau serveur syslog pour Home Assistant, et celui que Home Assistant avait ajouté est supprimé. La page suivante demande le transport.",

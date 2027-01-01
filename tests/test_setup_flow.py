@@ -297,6 +297,43 @@ async def test_firewall_stops_answering_while_looking(
     assert result["errors"] == {"base": "cannot_connect"}
 
 
+async def test_refused_snmp_agent_does_not_blame_the_zone(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """#303: no zone to pick, and a retry keeps the one from the preview."""
+    xml_api.reject_sets = {"SNMPAgentConfiguration"}
+    result = await next_page(hass, await login(hass), scope())
+    assert result["step_id"] == "snmp_refused"
+    assert "SNMPAgentConfiguration" in result["description_placeholders"]["error"]
+    assert "zone" not in result["data_schema"].schema
+    xml_api.reject_sets = set()
+    result = await next_page(hass, result, {"next": "retry"})
+    assert result["step_id"] == "done"
+    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
+    assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Enable"
+    await close(hass, result)
+
+
+async def test_no_zone_to_pick_when_ours_allows_snmp(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#303: the others can only be wrong then."""
+    async def silent(*_: str) -> None:
+        raise TimeoutError
+
+    monkeypatch.setattr(setup_flow.SetupWork, "_ask_snmp", silent)
+    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
+    zone["ApplianceAccess"] = {"OtherServices": {"SNMP": "Enable"}}
+    page = scope()
+    del page["allow_zone"]
+    result = await next_page(hass, await login(hass), page)
+    assert result["step_id"] == "snmp_silent"
+    assert "zone" not in result["data_schema"].schema
+    result = await next_page(hass, result, {"next": "finish"})
+    assert result["step_id"] == "done"
+    await close(hass, result)
+
+
 async def test_snmp_silent_then_finished_without(
     hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
