@@ -896,7 +896,7 @@
           "parental_devices": "Schalter für den Internetzugang"
         },
         "data_description": {
-          "parental_rule": "Nur für Home Assistant, ganz oben über allen Regeln. Leer schaltet den Jugendschutz aus und entfernt die Schalter.",
+          "parental_rule": "Nur für Home Assistant, ganz oben über allen Regeln. Leer schaltet den Jugendschutz aus und entfernt die Schalter. Eine Auswahl schaltet auch das Lesen der Regeln und MAC-Hosts ein.",
           "parental_devices": "Eine MAC-Liste pro Kind (Zahl der Adressen in Klammern), einzelne MAC-Hosts für gemeinsam genutzte Geräte. An heißt erlaubt."
         },
         "sections": {
@@ -1000,7 +1000,7 @@
           "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_transport": "UDP ist nicht verschlüsselt: nur im eigenen Netzwerk. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall.",
+          "syslog_transport": "UDP ist nicht verschlüsselt: nur im eigenen Netzwerk. TLS ist verschlüsselt, braucht aber ein Zertifikat auf der Firewall, und nach einem Neustart von Home Assistant fehlen die Zeilen von bis zu 45 Minuten.",
           "syslog_port": "5140 ist auf den meisten Systemen frei."
         },
         "sections": {

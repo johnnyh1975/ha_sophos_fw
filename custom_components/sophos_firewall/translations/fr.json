@@ -896,7 +896,7 @@
           "parental_devices": "Interrupteurs d'accès à Internet"
         },
         "data_description": {
-          "parental_rule": "Réservée à Home Assistant, au-dessus de toutes les règles. Vide désactive le contrôle parental et supprime les interrupteurs.",
+          "parental_rule": "Réservée à Home Assistant, au-dessus de toutes les règles. Vide désactive le contrôle parental et supprime les interrupteurs. En choisir une active aussi la lecture des règles et des hôtes MAC.",
           "parental_devices": "Une liste MAC par enfant (nombre d'adresses entre parenthèses), des hôtes MAC isolés pour les appareils partagés. Activé signifie autorisé."
         },
         "sections": {
@@ -1000,7 +1000,7 @@
           "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_transport": "UDP n'est pas chiffré : uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu.",
+          "syslog_transport": "UDP n'est pas chiffré : uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
           "syslog_port": "Le port 5140 est libre sur la plupart des systèmes."
         },
         "sections": {

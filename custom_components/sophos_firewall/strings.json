@@ -896,7 +896,7 @@
           "parental_devices": "Internet access switches"
         },
         "data_description": {
-          "parental_rule": "For Home Assistant alone, at the top of all rules. Empty turns parental control off and removes the switches.",
+          "parental_rule": "For Home Assistant alone, at the top of all rules. Empty turns parental control off and removes the switches. Choosing one also turns on reading the rules and MAC hosts.",
           "parental_devices": "One MAC list per child (number of addresses in brackets), single MAC hosts for shared devices. On means allowed."
         },
         "sections": {
@@ -1000,7 +1000,7 @@
           "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_transport": "UDP is not encrypted: only in your own network. TLS is encrypted, but needs a certificate on the firewall.",
+          "syslog_transport": "UDP is not encrypted: only in your own network. TLS is encrypted, but needs a certificate on the firewall, and up to 45 minutes of lines are lost after a restart of Home Assistant.",
           "syslog_port": "5140 is free on most systems."
         },
         "sections": {
