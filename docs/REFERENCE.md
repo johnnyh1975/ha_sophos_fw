@@ -226,9 +226,10 @@ under the firewall.
     changed. The list survives a restart.
   - When *On* enables a loopback rule, a forward of the same server that is
     off comes along, if it opens nothing the loopback rules being enabled
-    don't: the same original destination and source networks, and all its
-    services among theirs (a loopback rule for any service covers every
-    forward). A loopback rule alone would open the server from outside
+    don't: the same original destination and source networks, translated
+    service and IP family, its inbound interfaces among theirs if they name
+    any, and all its services among theirs (a loopback rule for any service
+    covers every forward). A loopback rule alone would open the server from outside
     anyway, with the client's address hidden behind the firewall's (#67). A
     forward that doesn't match stays off, and so does one with an unknown
     status. A forward that comes back doesn't bring its loopback rule along:

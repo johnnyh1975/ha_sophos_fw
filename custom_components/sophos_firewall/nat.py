@@ -177,6 +177,11 @@ def write_order(rules: Iterable[NatRule], *, opening: bool) -> list[str]:
     return loopbacks + forwards if opening else forwards + loopbacks
 
 
+def _translated_service(rule: NatRule) -> str:
+    """A missing TranslatedService counts as "Original", like the others."""
+    return (rule.translated_service or "Original").lower()
+
+
 def forwards_to_bring_along(
     rules: Iterable[NatRule], enabling: Iterable[NatRule]
 ) -> list[NatRule]:
@@ -189,6 +194,13 @@ def forwards_to_bring_along(
 
     * the same original destination and source networks as those loopback
       rules (compared as sets; empty means any);
+    * the same translated service ("Original" when missing) and IP family:
+      otherwise the forward reaches another port, or the server over the
+      other protocol (#322 review);
+    * its inbound interfaces among the loopback rule's, if that names any: a
+      loopback rule limited to the inside (e.g. Port1) must not bring back a
+      forward from the WAN port (#322 review). The wizard's loopback rules
+      name none (recording in #67), so its pairs still come back;
     * every service of the forward is among their services taken together;
       a loopback rule for any service covers every forward, and a forward for
       any service needs a loopback rule for any service.
@@ -208,6 +220,13 @@ def forwards_to_bring_along(
             loop for loop in loopbacks
             if set(loop.destinations) == set(forward.destinations)
             and set(loop.sources) == set(forward.sources)
+            and _translated_service(loop) == _translated_service(forward)
+            and loop.ip_family == forward.ip_family
+            and (
+                not loop.inbound_interfaces
+                or bool(forward.inbound_interfaces)
+                and set(forward.inbound_interfaces) <= set(loop.inbound_interfaces)
+            )
         ]
         if not matching:
             continue

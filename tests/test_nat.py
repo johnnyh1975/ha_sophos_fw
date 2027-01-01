@@ -387,6 +387,43 @@ def test_in_doubt_the_forward_stays_off(
     assert forwards_to_bring_along([fwd, loop], [loop]) == []
 
 
+@pytest.mark.parametrize(
+    ("forward_interfaces", "loopback_interfaces", "along"),
+    [
+        pytest.param(("Port2",), (), True, id="loopback-any-interface"),
+        pytest.param(("Port2",), ("Port1",), False, id="loopback-lan-only"),
+        pytest.param((), ("Port1",), False, id="forward-any-interface"),
+        pytest.param(("Port1",), ("Port1", "Port3"), True, id="forward-within-loopback"),
+    ],
+)
+def test_inbound_interfaces_of_the_loopback_limit_the_forward(
+    forward_interfaces: tuple[str, ...], loopback_interfaces: tuple[str, ...], along: bool
+) -> None:
+    forward, loopback = _pair(
+        ("HTTPS",), ("HTTPS",),
+        forward={"inbound_interfaces": forward_interfaces},
+        loopback={"inbound_interfaces": loopback_interfaces},
+    )
+    assert forwards_to_bring_along([forward, loopback], [loopback]) == ([forward] if along else [])
+
+
+@pytest.mark.parametrize(
+    ("forward", "loopback", "along"),
+    [
+        pytest.param({"translated_service": None}, {"translated_service": "Original"}, True,
+                     id="missing-is-original"),
+        pytest.param({"translated_service": "HTTPS_8443"}, {}, False, id="other-translated"),
+        pytest.param({"ip_family": "IPv6"}, {"ip_family": "IPv4"}, False, id="other-family"),
+        pytest.param({"ip_family": None}, {"ip_family": "IPv4"}, False, id="family-unknown"),
+    ],
+)
+def test_translated_service_and_ip_family_must_match(
+    forward: dict[str, Any], loopback: dict[str, Any], along: bool
+) -> None:
+    fwd, loop = _pair(("HTTPS",), ("HTTPS",), forward=forward, loopback=loopback)
+    assert forwards_to_bring_along([fwd, loop], [loop]) == ([fwd] if along else [])
+
+
 def test_networks_compare_as_sets_and_several_loopbacks_add_up() -> None:
     fwd = NatRule(
         "fwd", False, KIND_FORWARD, translated_destination="srv",

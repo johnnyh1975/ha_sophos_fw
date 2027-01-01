@@ -498,3 +498,28 @@ async def test_a_forward_other_than_the_pair_stays_off(
     await _switch(hass, entity_id, True)
     assert _status(xml_api, NPM_HTTP_LOOPBACK) == _status(xml_api, NPM_HTTP_FORWARD) == "Enable"
     assert _status(xml_api, NPM_HTTPS_FORWARD) == _status(xml_api, NPM_HTTPS_LOOPBACK) == "Disable"
+
+
+@pytest.mark.parametrize(
+    ("rule", "field", "value"),
+    [
+        pytest.param(B1_LOOPBACK, "InboundInterfaces", {"Interface": "Port1"}, id="loopback-lan-only"),
+        pytest.param(B1_LOOPBACK, "TranslatedService", "SVC_OTHER_PORT", id="other-translated-port"),
+        pytest.param(B1_FORWARD, "IPFamily", "IPv6", id="other-ip-family"),
+    ],
+)
+async def test_a_forward_that_would_open_more_stays_off(
+    hass: HomeAssistant, xml_api: FakeSophosApi, rule: str, field: str, value: Any
+) -> None:
+    """SERVER_B1 as recorded brings its forward back (test above). Changed in
+    one field, it must not (#322 review): a loopback rule limited to the LAN
+    would bring back the forward from the WAN port, and another translated
+    service or IP family opens something else."""
+    next(r for r in xml_api.records["NATRule"] if r["Name"] == rule)[field] = value
+    await _setup(hass)
+    entity_id = await _loopback_closed_by_the_switch(
+        hass, xml_api, SERVER_B, B1_LOOPBACK, B1_FORWARD
+    )
+    await _switch(hass, entity_id, True)
+    assert _status(xml_api, B1_LOOPBACK) == "Enable"
+    assert _status(xml_api, B1_FORWARD) == "Disable"
