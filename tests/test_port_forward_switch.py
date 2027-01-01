@@ -27,7 +27,7 @@ from pytest_homeassistant_custom_component.common import mock_restore_cache_with
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.diagnostics import async_get_config_entry_diagnostics
 
-from .conftest import ENTRY_ID, make_entry, setup_entry
+from .conftest import ENTRY_ID, in_sections, make_entry, page_field, setup_entry
 from .fake_sophos import FakeSophosApi
 
 NAT = {"poll_xml_nat_rules": True}
@@ -212,11 +212,12 @@ async def test_the_options_offer_the_forwarded_servers(
 ) -> None:
     await _setup(hass)
     result = await _options(hass)
-    field = next(key for key in result["data_schema"].schema if key == "protected_port_forwards")
-    options = result["data_schema"].schema[field].config["options"]
+    _key, selector, collapsed = page_field(result, "protected_port_forwards")
+    assert collapsed is True  # none is ticked
+    options = selector.config["options"]
     assert options == sorted([SERVER_A, SERVER_B, "HASSIO", "npm"])
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"write_access": True, "protected_port_forwards": ["npm"]},
+        result["flow_id"], in_sections(result, {"write_access": True, "protected_port_forwards": ["npm"]}),
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "save"}
@@ -233,9 +234,10 @@ async def test_a_protected_server_stays_offered_while_its_rules_are_gone(
 ) -> None:
     await _setup(hass, protected_port_forwards=["old-server"])
     result = await _options(hass)
-    field = next(key for key in result["data_schema"].schema if key == "protected_port_forwards")
-    assert "old-server" in result["data_schema"].schema[field].config["options"]
-    assert field.default() == ["old-server"]
+    key, selector, collapsed = page_field(result, "protected_port_forwards")
+    assert "old-server" in selector.config["options"]
+    assert key.default() == ["old-server"]
+    assert collapsed is False
 
 
 async def test_no_protected_field_without_the_port_forwards_source(
@@ -243,7 +245,7 @@ async def test_no_protected_field_without_the_port_forwards_source(
 ) -> None:
     await setup_entry(hass, make_entry(snmp_enabled=False, write_access=True))
     result = await _options(hass)
-    assert "protected_port_forwards" not in result["data_schema"].schema
+    assert set(result["data_schema"].schema) == {"write_access"}
 
 
 # ── Review of #286: what "on" and "off" may change ────────────────────────────

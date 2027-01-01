@@ -10,7 +10,7 @@ from aiohttp.client_reqrep import ConnectionKey
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.sophos_firewall import config_flow, const
@@ -25,7 +25,14 @@ from custom_components.sophos_firewall.const import (
 from custom_components.sophos_firewall.rights import READ_AREA_OF_TAG
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from .conftest import CONNECTION, make_entry, setup_entry, start_reconfigure
+from .conftest import (
+    CONNECTION,
+    in_sections,
+    make_entry,
+    page_field,
+    setup_entry,
+    start_reconfigure,
+)
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import CERTIFICATE_SHA256, HOST, PORT, USERNAME, FakeSophosApi
 from .setup_pages import to_snmp
@@ -933,16 +940,16 @@ async def test_allow_changes_lists_users_without_admin_rights(
     )
     await setup_entry(hass, entry)
     result = await _options(hass, entry.entry_id, "write_access")
-    schema = result["data_schema"].schema
-    key = next(k for k in schema if k == "allowed_users")
-    config = schema[key].config
+    key, selector, collapsed = page_field(result, "allowed_users")
+    assert collapsed is False  # somebody is ticked
+    config = selector.config
     assert config["multiple"] is True and config["mode"] == "list"
     assert [(o["value"], o["label"]) for o in config["options"]] == [
         (alex.id, "Alex"), (sam.id, "sam")
     ]
     assert key.default() == [sam.id]  # the deleted user is not offered
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"write_access": True, "allowed_users": [alex.id, sam.id]}
+        result["flow_id"], in_sections(result, {"write_access": True, "allowed_users": [alex.id, sam.id]})
     )
     await _save_and_close(hass, result)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -994,10 +1001,45 @@ async def test_data_page_groups_by_topic_with_the_intervals_collapsed(
     result = await _options(hass, entry.entry_id, "data")
     sections = result["data_schema"].schema
     assert list(sections) == ["network", "rules", "vpn_wireless", "system", "intervals"]
-    assert [sections[name].options["collapsed"] for name in sections] == [
-        False, False, False, False, True
-    ]
+    # Every source and interval as it comes: nothing to point at (#291).
+    assert all(sections[name].options["collapsed"] for name in sections)
     assert _data_keys(result)["intervals"] == set(INTERVALS)
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "opened"),
+    [
+        ("poll_xml_mac_hosts", True, "rules"),  # off by default
+        ("poll_snmp_traffic", False, "network"),  # on by default
+        ("interval_static", 3600, "intervals"),
+    ],
+)
+async def test_data_page_opens_the_section_that_differs_from_the_default(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent,
+    option: str, value: Any, opened: str,
+) -> None:
+    """A collapsed section doesn't show what was changed in it (#291)."""
+    entry = make_entry(options={option: value})
+    await setup_entry(hass, entry)
+    sections = (await _options(hass, entry.entry_id, "data"))["data_schema"].schema
+    assert [name for name in sections if not sections[name].options["collapsed"]] == [opened]
+
+
+async def test_an_answer_without_a_section_clears_nothing(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Nobody ticked is an empty list in its section, not a missing section."""
+    await hass.auth.async_create_user("Parent", group_ids=[GROUP_ID_ADMIN])  # the owner
+    sam = await hass.auth.async_create_user("sam", group_ids=[GROUP_ID_USER])
+    entry = make_entry(snmp_enabled=False, write_access=True, allowed_users=[sam.id])
+    await setup_entry(hass, entry)
+    result = await _options(hass, entry.entry_id, "write_access")
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {"write_access": True}
+        )
+    assert entry.options["allowed_users"] == [sam.id]
+    hass.config_entries.options.async_abort(result["flow_id"])
 
 
 async def test_data_page_hides_snmp_sources_without_snmp_and_keeps_them(

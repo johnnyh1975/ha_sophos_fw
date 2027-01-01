@@ -610,8 +610,8 @@
       "netflow_server_exists": "A NetFlow server on the firewall already sends to Home Assistant at this port. Choose another port, or set up without NetFlow and turn it on in the integration's options afterwards.",
       "netflow_servers_full": "The firewall already has five NetFlow servers, its limit. Remove one there under Administration > NetFlow, or go on without NetFlow. If one of them is Home Assistant's own from before, remove that one.",
       "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
-      "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back.",
-      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it.",
+      "parental_timer_running": "{names}: still allowed on a timer. First tap their Internet access switch.",
+      "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
       "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
       "own_certificate_upload_again": "This file is no longer there. Choose it again.",
       "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",
@@ -760,16 +760,27 @@
       },
       "write_access": {
         "title": "Allow changes",
-        "description": "Home Assistant administrators can use these switches and actions, and so can the people chosen under *Also allowed for*. Automations can, whoever started them.",
         "data": {
-          "write_access": "Allow changes",
-          "allowed_users": "Also allowed for",
-          "protected_port_forwards": "Protected port forwards"
+          "write_access": "Allow changes"
         },
         "data_description": {
-          "write_access": "Creates switches for firewall rules, web filter policies, wireless networks, IPsec connections and port forwards, and allows the actions that add something to a rule or group or take it out. Without it, sensors show the state of the rules and wireless networks. The firewall account needs write permission.",
-          "allowed_users": "People without admin rights who may use these switches and actions too. The right belongs to the account, not the device: anyone signed in with that account can switch.",
-          "protected_port_forwards": "Servers whose port forwards get no switch, so no tap, scene or automation closes them by accident. Typical: Home Assistant's own remote access, or a reverse proxy in front of it. A server added later isn't protected until it's ticked here. Their state stays visible."
+          "write_access": "Adds switches for rules, web filter, Wi-Fi, VPN and port forwards, and allows the actions that change the firewall. The firewall account needs write permission."
+        },
+        "sections": {
+          "people": {
+            "name": "Who can switch?",
+            "description": "Administrators and automations always can. The right belongs to the account: it counts on every device somebody is signed in on.",
+            "data": {
+              "allowed_users": "Also allowed for"
+            }
+          },
+          "protection": {
+            "name": "Protect servers",
+            "description": "A protected server gets no switch, so nobody closes it by accident, for example your remote access. Tick servers added later here yourself.",
+            "data": {
+              "protected_port_forwards": "Protected port forwards"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -797,7 +808,7 @@
               "poll_snmp_poe": "PoE power (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "Link state, zone and IP assignment of every interface. Also decides which interfaces get their traffic rates enabled by default (only the ones listed here).",
+              "poll_xml_interfaces": "Link state, zone and IP assignment of every interface.",
               "poll_snmp_traffic": "Receive/transmit rate and byte counters of every interface (IF-MIB).",
               "poll_xml_dhcp": "State of every DHCP server and its static leases.",
               "poll_snmp_poe": "Power per PoE port on models with PoE. Not yet tested on real hardware."
@@ -814,8 +825,8 @@
             "data_description": {
               "poll_xml_fw_rules": "Enabled/disabled state of every firewall rule.",
               "poll_xml_webfilter": "Default action (allow/deny) of every web filter policy.",
-              "poll_xml_mac_hosts": "Every MAC host object on the firewall becomes a device of its own, linked to a device of another integration with the same MAC (e.g. UniFi, Shelly). One more XML request per cycle.",
-              "poll_xml_nat_rules": "Servers and services that the NAT rules forward to, usually what is open to the internet, on a device \"Ports\". With Allow changes, each server gets a switch. To protect a server before its switch appears, for example Home Assistant's own remote access: save with this on and Allow changes off, then tick the server under Allow changes > Protected port forwards. One more XML request per cycle."
+              "poll_xml_mac_hosts": "Every MAC host on the firewall becomes a device of its own. One more XML request per cycle.",
+              "poll_xml_nat_rules": "What the NAT rules forward to servers in your network. With Allow changes, each server gets a switch; protect yours there. One more XML request per cycle."
             }
           },
           "vpn_wireless": {
@@ -918,30 +929,39 @@
       },
       "parental_pick_rule": {
         "title": "Block rule",
-        "description": "Prepare one rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off. Home Assistant puts a child's MAC list or a device's MAC host into this rule to block it, and turns the rule on and off with it. Change nothing else in the rule on the firewall.",
+        "description": "A rule on the firewall for Home Assistant alone: action *Drop* or *Reject*, the destination to block (for example the zone WAN), at the top of all rules, switched off.\n\nHome Assistant adds the children's devices and turns the rule on and off. Change nothing else in it.",
         "data": {
           "parental_rule": "Block rule"
         }
       },
       "parental_settings": {
         "title": "Children and switches",
-        "description": "Choose which MAC lists and MAC hosts get an *Internet access* switch, and the block rule.",
+        "description": "Who gets an *Internet access* switch, and the rule that blocks.",
         "data": {
           "parental_rule": "Block rule",
-          "parental_devices": "Internet access switches",
-          "parental_pause_minutes": "Pause length (minutes)",
-          "parental_select": "Select per child"
+          "parental_devices": "Internet access switches"
         },
         "data_description": {
-          "parental_rule": "The rule Home Assistant manages, made for it alone: *Drop* or *Reject*, at the top of all rules. Leave it empty to turn parental control off; the switches are then removed.",
-          "parental_devices": "Each MAC list (number of addresses in brackets) or MAC host chosen here gets an *Internet access* switch on its device; on means allowed. Use one MAC list per family member and single MAC hosts for shared devices. Choosing a rule turns on reading firewall rules and MAC hosts.",
-          "parental_pause_minutes": "How long the *Pause internet* button of a child blocks the internet.",
-          "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*. The *Set internet access* action works without it."
+          "parental_rule": "For Home Assistant alone, at the top of all rules. Empty turns parental control off and removes the switches.",
+          "parental_devices": "One MAC list per child (number of addresses in brackets), single MAC hosts for shared devices. On means allowed."
+        },
+        "sections": {
+          "more": {
+            "name": "Pause and select",
+            "data": {
+              "parental_pause_minutes": "Pause length (minutes)",
+              "parental_select": "Select per child"
+            },
+            "data_description": {
+              "parental_pause_minutes": "How long the *Pause internet* button blocks.",
+              "parental_select": "Also gives each child a select with timed choices, such as *Blocked for 1 hour*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Create the block rule",
-        "description": "Home Assistant creates a firewall rule for parental control: action *Drop*, from the first zone to the second, first of all rules, switched off. It stays off until the first child is blocked. Change nothing else in it on the firewall.\n\nThe rule covers IPv4 only: a device that also has IPv6 internet can stay online over it.\n\nIt is created on the firewall at once. The options are then saved, with any other change made in this dialog, and the dialog closes. Open the options again to add the children.",
+        "description": "Creates a rule that blocks from the first zone to the second (*Drop*), before all other rules. It is off until a child is blocked. Change nothing else in it on the firewall.\n\nIPv4 only: a device with IPv6 internet can stay online over it.\n\n**Submit creates it at once**, saves all options and closes this dialog. Open the options again to add the children.",
         "data": {
           "name": "Rule name",
           "source_zone": "From zone",
@@ -954,7 +974,7 @@
       },
       "parental_new_list": {
         "title": "Add a child",
-        "description": "Creates a MAC list on the firewall with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets use a private Wi-Fi address for each network. Take the address the device shows in its Wi-Fi settings for your network, and set the private address there to fixed, not rotating.\n\nIt is created on the firewall at once. The options are then saved, with any other change made in this dialog, and the dialog closes. Open the options again to add another child.",
+        "description": "Creates a MAC list with the child's devices and gives it an *Internet access* switch.\n\nPhones and tablets: take the address from the device's Wi-Fi settings for your network, and set it to fixed there.\n\n**Submit creates it at once**, saves all options and closes this dialog.",
         "data": {
           "name": "Name",
           "devices": "Devices Home Assistant knows",
@@ -1021,18 +1041,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant listens for the firewall's log lines on a port. On the firewall, add a syslog server under **System services > Log settings** with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nChanges here do not reach the firewall. If Home Assistant added the server there, use the other entries of the page before to change or remove it.",
+        "description": "On the firewall, under **System services > Log settings**, add a syslog server with Home Assistant's IP address, this port and the format **Standard syslog protocol**, and tick **Admin events** for it.\n\nChanges here do not reach the firewall; the other entries of the page before do that.",
         "data": {
           "syslog_enabled": "Receive syslog",
           "syslog_transport": "Transport",
-          "syslog_port": "Port",
-          "syslog_source": "Firewall's sender address"
+          "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_enabled": "Listens on the port from the next save on.",
-          "syslog_transport": "UDP is not encrypted, so use it only in your own network. TLS is encrypted, but needs a certificate on the firewall, and after a restart of Home Assistant the lines of up to 45 minutes are lost.",
-          "syslog_port": "5140 is free on most systems. Ports below 1024 may need extra rights.",
-          "syslog_source": "The IP address the firewall sends from. Leave empty to use {host}."
+          "syslog_transport": "UDP is not encrypted: only in your own network. TLS is encrypted, but needs a certificate on the firewall.",
+          "syslog_port": "5140 is free on most systems."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall sends from another address",
+            "description": "Only needed if the firewall does not send from {host}.",
+            "data": {
+              "syslog_source": "Firewall's sender address"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1104,16 +1130,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant listens for the firewall's NetFlow on a UDP port. So far it only shows whether NetFlow arrives, in the sensor **NetFlow reception**; it does not evaluate or store the connections.\n\nOn the firewall, add a server under **Administration > NetFlow** with Home Assistant's IP address and this port. Only firewall rules with **Log firewall traffic** ticked send NetFlow.\n\nChanges here do not reach the firewall. If Home Assistant added the server there, use the other entries of the page before to change or remove it.",
+        "description": "On the firewall, under **Administration > NetFlow**, add a server with Home Assistant's IP address and this port. Only firewall rules with **Log firewall traffic** ticked send NetFlow. So far, Home Assistant only shows whether it arrives.\n\nChanges here do not reach the firewall; the other entries of the page before do that.",
         "data": {
           "netflow_enabled": "Receive NetFlow",
-          "netflow_port": "Port",
-          "netflow_source": "Firewall's sender address"
+          "netflow_port": "Port"
         },
         "data_description": {
-          "netflow_enabled": "Listens on the port from the next save on.",
-          "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port.",
-          "netflow_source": "The IP address the firewall sends from. Leave empty to use {host}."
+          "netflow_port": "2055 is the usual port for NetFlow. It must differ from the syslog port."
+        },
+        "sections": {
+          "sender": {
+            "name": "Firewall sends from another address",
+            "description": "Only needed if the firewall does not send from {host}.",
+            "data": {
+              "netflow_source": "Firewall's sender address"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1153,7 +1185,7 @@
       "parental_list_empty": "Choose at least one device or type a MAC address.",
       "parental_bad_mac": "Not a MAC address: {mac}",
       "parental_still_blocked": "{names}: still blocked by the current rule. Turn their Internet access switches on first; otherwise they would stay offline with no switch left.",
-      "parental_timer_running": "{names}: allowed only for a while. End that first by tapping their Internet access switch; otherwise the block would never come back.",
+      "parental_timer_running": "{names}: still allowed on a timer. First tap their Internet access switch.",
       "invalid_auth": "The firewall rejected the username or password.",
       "api_access_denied": "The firewall denies API access. Enable the XML API and allow this Home Assistant's IP address in the firewall's API configuration.",
       "certificate_changed": "The firewall presents a different certificate than the one confirmed for it. If the certificate was replaced, open the integration's menu and choose \"Reconfigure\" to confirm the new one.",
@@ -1163,10 +1195,11 @@
       "syslog_port_in_use": "Another program already uses this port.",
       "syslog_port_privileged": "Home Assistant may not open this port. Choose one above 1023.",
       "syslog_port_used_by_other": "Another integration already listens on this port with other settings.",
-      "syslog_invalid_source": "Enter the firewall's IP address here, not a host name.",
+      "syslog_invalid_source": "Firewall's sender address: enter an IP address, not a host name.",
       "syslog_tls_address": "Enter an IPv4 address, for example 192.0.2.10.",
       "port_used_twice": "Syslog and NetFlow need different ports. If you have just turned the other one off, save first.",
-      "port_forward_timer_running": "{names}: open for a while right now. Close it first, or wait until it closes; with this change nothing would close it.",
+      "port_forward_timer_running": "{names}: still open on a timer. Close it first.",
+      "write_needs_rights": "Home Assistant's account on the firewall may only read so far. Tick Allow changes and submit to change that.",
       "own_certificate_unreadable": "This file cannot be read. It must be in PEM format, starting with \"-----BEGIN\".",
       "own_certificate_upload_again": "This file is no longer there. Choose it again.",
       "own_certificate_password": "The key could not be opened. Check the password; it is only needed if the key is encrypted. The files are still there.",

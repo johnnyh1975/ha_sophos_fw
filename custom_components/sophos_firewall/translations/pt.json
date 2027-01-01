@@ -610,8 +610,8 @@
       "netflow_server_exists": "Um servidor NetFlow da firewall já envia para esta porta do Home Assistant. Escolha outra porta, ou configure sem NetFlow e ative-o depois nas opções da integração.",
       "netflow_servers_full": "A firewall já tem cinco servidores NetFlow, o seu limite. Remova um em Administration > NetFlow ou continue sem NetFlow. Se um deles for o que o Home Assistant adicionou antes, remova esse.",
       "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
-      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria.",
-      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; com esta alteração nada o fecharia.",
+      "parental_timer_running": "{names}: ainda permitido com temporizador. Toque primeiro no interruptor Acesso à internet.",
+      "port_forward_timer_running": "{names}: ainda aberto com temporizador. Feche-o primeiro.",
       "own_certificate_unreadable": "Não é possível ler este ficheiro. Tem de estar no formato PEM e começar por \"-----BEGIN\".",
       "own_certificate_upload_again": "Este ficheiro já não existe. Escolha-o de novo.",
       "own_certificate_password": "Não foi possível abrir a chave. Verifique a palavra-passe; só é necessária se a chave estiver cifrada. Os ficheiros continuam lá.",
@@ -760,16 +760,27 @@
       },
       "write_access": {
         "title": "Permitir alterações",
-        "description": "Os administradores do Home Assistant podem usar estes interruptores e ações, tal como as pessoas escolhidas em *Também permitido para*. As automatizações podem, seja quem for que as iniciou.",
         "data": {
-          "write_access": "Permitir alterações",
-          "allowed_users": "Também permitido para",
-          "protected_port_forwards": "Reencaminhamentos de portas protegidos"
+          "write_access": "Permitir alterações"
         },
         "data_description": {
-          "write_access": "Cria interruptores para regras da firewall, políticas do filtro web, redes sem fios, ligações IPsec e reencaminhamentos de portas, e permite as ações que acrescentam algo a uma regra ou grupo ou o retiram. Sem esta opção, sensores mostram o estado das regras e das redes sem fios. A conta da firewall precisa de permissão de escrita.",
-          "allowed_users": "Pessoas sem direitos de administrador que também podem usar estes interruptores e ações. A permissão pertence à conta, não ao dispositivo: quem tiver sessão iniciada com essa conta pode usá-los.",
-          "protected_port_forwards": "Servidores cujos reencaminhamentos de portas não recebem interruptor, para que nenhum toque, cena ou automatização os feche por engano. O típico: o acesso remoto ao próprio Home Assistant, ou um proxy inverso à frente dele. Um servidor acrescentado mais tarde só fica protegido depois de ser marcado aqui. O seu estado continua visível."
+          "write_access": "Cria interruptores para regras, filtro web, redes sem fios, VPN e reencaminhamentos de portas, e permite as ações que alteram a firewall. A conta da firewall precisa de permissão de escrita."
+        },
+        "sections": {
+          "people": {
+            "name": "Quem os pode usar?",
+            "description": "Os administradores e as automatizações podem sempre. A permissão pertence à conta: vale em todos os dispositivos onde alguém tenha sessão iniciada com ela.",
+            "data": {
+              "allowed_users": "Também permitido para"
+            }
+          },
+          "protection": {
+            "name": "Proteger servidores",
+            "description": "Um servidor protegido não recebe interruptor, para que ninguém o feche por engano, por exemplo o seu acesso remoto. Marque aqui os servidores acrescentados mais tarde.",
+            "data": {
+              "protected_port_forwards": "Reencaminhamentos de portas protegidos"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -797,7 +808,7 @@
               "poll_snmp_poe": "Potência PoE (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "Estado da ligação, zona e atribuição de IP de cada interface. Também decide que interfaces têm as taxas de tráfego ativadas por predefinição (apenas as aqui listadas).",
+              "poll_xml_interfaces": "Estado da ligação, zona e atribuição de IP de cada interface.",
               "poll_snmp_traffic": "Taxa de receção/envio e contadores de bytes de cada interface (IF-MIB).",
               "poll_xml_dhcp": "Estado de cada servidor DHCP e das respetivas concessões estáticas.",
               "poll_snmp_poe": "Potência por porta PoE nos modelos com PoE. Ainda não testado em hardware real."
@@ -814,8 +825,8 @@
             "data_description": {
               "poll_xml_fw_rules": "Estado ativado/desativado de cada regra da firewall.",
               "poll_xml_webfilter": "Ação predefinida (permitir/negar) de cada política do filtro web.",
-              "poll_xml_mac_hosts": "Cada objeto host MAC da firewall torna-se um dispositivo próprio, associado a um dispositivo de outra integração com o mesmo MAC (p. ex. UniFi, Shelly). Mais um pedido XML por ciclo.",
-              "poll_xml_nat_rules": "Servidores e serviços para os quais as regras NAT reencaminham, normalmente o que está aberto para a Internet, num dispositivo «Portas». Com Permitir alterações, cada servidor recebe um interruptor. Para proteger um servidor antes de aparecer o seu interruptor, por exemplo o acesso remoto ao próprio Home Assistant: guarde com esta opção ligada e Permitir alterações desligado, depois marque o servidor em Permitir alterações > Reencaminhamentos de portas protegidos. Mais um pedido XML por ciclo."
+              "poll_xml_mac_hosts": "Cada host MAC da firewall torna-se um dispositivo próprio. Mais um pedido XML por ciclo.",
+              "poll_xml_nat_rules": "O que as regras NAT reencaminham para servidores da sua rede. Com Permitir alterações, cada servidor recebe um interruptor; proteja aí o seu. Mais um pedido XML por ciclo."
             }
           },
           "vpn_wireless": {
@@ -918,30 +929,39 @@
       },
       "parental_pick_rule": {
         "title": "Regra de bloqueio",
-        "description": "Prepare na firewall uma regra só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada. O Home Assistant coloca nesta regra a lista MAC de uma criança ou o host MAC de um dispositivo para o bloquear, e ativa e desativa a regra com isso. Não altere mais nada na regra na firewall.",
+        "description": "Uma regra na firewall só para o Home Assistant: ação *Drop* ou *Reject*, o destino a bloquear (por exemplo a zona WAN), acima de todas as regras, desativada.\n\nO Home Assistant acrescenta os dispositivos das crianças e ativa e desativa a regra. Não altere mais nada nela.",
         "data": {
           "parental_rule": "Regra de bloqueio"
         }
       },
       "parental_settings": {
         "title": "Crianças e interruptores",
-        "description": "Escolha que listas MAC e hosts MAC recebem um interruptor *Acesso à internet*, e a regra de bloqueio.",
+        "description": "Quem recebe um interruptor *Acesso à internet*, e a regra que bloqueia.",
         "data": {
           "parental_rule": "Regra de bloqueio",
-          "parental_devices": "Interruptores de acesso à internet",
-          "parental_pause_minutes": "Duração da pausa (minutos)",
-          "parental_select": "Seletor por criança"
+          "parental_devices": "Interruptores de acesso à internet"
         },
         "data_description": {
-          "parental_rule": "A regra que o Home Assistant gere, criada só para ele: *Drop* ou *Reject*, acima de todas as regras. Deixe-a vazia para desligar o controlo parental; os interruptores são então removidos.",
-          "parental_devices": "Cada lista MAC (número de endereços entre parênteses) ou host MAC escolhido aqui recebe um interruptor *Acesso à internet* no seu dispositivo; ligado significa permitido. Use uma lista MAC por membro da família e hosts MAC isolados para dispositivos partilhados. Escolher uma regra liga a leitura das regras da firewall e dos hosts MAC.",
-          "parental_pause_minutes": "Quanto tempo o botão *Pausar internet* de uma criança bloqueia a internet.",
-          "parental_select": "Dá também a cada criança um seletor com durações, como *Bloqueado 1 hora*. A ação *Definir acesso à internet* funciona sem ele."
+          "parental_rule": "Só para o Home Assistant, acima de todas as regras. Vazia desliga o controlo parental e remove os interruptores.",
+          "parental_devices": "Uma lista MAC por criança (número de endereços entre parênteses), hosts MAC isolados para dispositivos partilhados. Ligado significa permitido."
+        },
+        "sections": {
+          "more": {
+            "name": "Pausa e seletor",
+            "data": {
+              "parental_pause_minutes": "Duração da pausa (minutos)",
+              "parental_select": "Seletor por criança"
+            },
+            "data_description": {
+              "parental_pause_minutes": "Quanto tempo bloqueia o botão *Pausar internet*.",
+              "parental_select": "Dá também a cada criança um seletor com durações, como *Bloqueado 1 hora*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Criar a regra de bloqueio",
-        "description": "O Home Assistant cria uma regra de firewall para o controlo parental: ação *Drop*, da primeira zona para a segunda, antes de todas as outras regras, desativada. Fica desativada até a primeira criança ser bloqueada. Não altere mais nada nela na firewall.\n\nA regra só abrange IPv4: um dispositivo que também tenha internet por IPv6 pode continuar online por essa via.\n\nÉ criada na firewall de imediato. Depois as opções são guardadas, com qualquer outra alteração feita nesta janela, e a janela fecha-se. Abra novamente as opções para adicionar as crianças.",
+        "description": "Cria uma regra que bloqueia da primeira zona para a segunda (*Drop*), antes de todas as outras regras. Fica desativada até uma criança ser bloqueada. Não altere mais nada nela na firewall.\n\nSó IPv4: um dispositivo com internet por IPv6 pode continuar online por essa via.\n\n**Submeter cria-a de imediato**, guarda todas as opções e fecha esta janela. Abra novamente as opções para adicionar as crianças.",
         "data": {
           "name": "Nome da regra",
           "source_zone": "Da zona",
@@ -954,7 +974,7 @@
       },
       "parental_new_list": {
         "title": "Adicionar uma criança",
-        "description": "Cria na firewall uma lista MAC com os dispositivos da criança e dá-lhe um interruptor *Acesso à internet*.\n\nTelemóveis e tablets usam um endereço Wi-Fi privado por rede. Use o endereço que o dispositivo mostra nas definições de Wi-Fi da sua rede e defina aí o endereço privado como fixo, não rotativo.\n\nÉ criada na firewall de imediato. Depois as opções são guardadas, com qualquer outra alteração feita nesta janela, e a janela fecha-se. Abra novamente as opções para adicionar outra criança.",
+        "description": "Cria uma lista MAC com os dispositivos da criança e dá-lhe um interruptor *Acesso à internet*.\n\nTelemóveis e tablets: use o endereço das definições de Wi-Fi do dispositivo para a sua rede e defina-o aí como fixo.\n\n**Submeter cria-a de imediato**, guarda todas as opções e fecha esta janela.",
         "data": {
           "name": "Nome",
           "devices": "Dispositivos que o Home Assistant conhece",
@@ -1021,18 +1041,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "O Home Assistant recebe as linhas de registo da firewall numa porta. Na firewall, adicione um servidor syslog em **System services > Log settings** com o endereço IP do Home Assistant, esta porta e o formato **Standard syslog protocol**, e assinale **Admin events** para ele.\n\nAs alterações feitas aqui não chegam à firewall. Se o Home Assistant adicionou lá o servidor, altere-o ou remova-o com as outras entradas da página anterior.",
+        "description": "Na firewall, em **System services > Log settings**, adicione um servidor syslog com o endereço IP do Home Assistant, esta porta e o formato **Standard syslog protocol**, e assinale **Admin events** para ele.\n\nAs alterações feitas aqui não chegam à firewall; para isso servem as outras entradas da página anterior.",
         "data": {
           "syslog_enabled": "Receber syslog",
           "syslog_transport": "Transporte",
-          "syslog_port": "Porta",
-          "syslog_source": "Endereço de envio da firewall"
+          "syslog_port": "Porta"
         },
         "data_description": {
-          "syslog_enabled": "Escuta na porta a partir da próxima gravação.",
-          "syslog_transport": "O UDP não é cifrado, por isso use-o apenas na sua própria rede. O TLS é cifrado, mas precisa de um certificado na firewall e, após reiniciar o Home Assistant, perdem-se as linhas de até 45 minutos.",
-          "syslog_port": "A 5140 está livre na maioria dos sistemas. As portas abaixo de 1024 podem exigir direitos especiais.",
-          "syslog_source": "O endereço IP a partir do qual a firewall envia. Deixe vazio para usar {host}."
+          "syslog_transport": "O UDP não é cifrado: só na sua própria rede. O TLS é cifrado, mas precisa de um certificado na firewall.",
+          "syslog_port": "A 5140 está livre na maioria dos sistemas."
+        },
+        "sections": {
+          "sender": {
+            "name": "A firewall envia de outro endereço",
+            "description": "Só é necessário se a firewall não enviar de {host}.",
+            "data": {
+              "syslog_source": "Endereço de envio da firewall"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1104,16 +1130,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "O Home Assistant recebe o NetFlow da firewall numa porta UDP. Por enquanto só mostra se o NetFlow chega, com o sensor **Receção de NetFlow**; não analisa nem guarda as ligações.\n\nNa firewall, adicione um servidor em **Administration > NetFlow** com o endereço IP do Home Assistant e esta porta. Só enviam NetFlow as regras de firewall com **Log firewall traffic** assinalado.\n\nAs alterações feitas aqui não chegam à firewall. Se o Home Assistant adicionou lá o servidor, altere-o ou remova-o com as outras entradas da página anterior.",
+        "description": "Na firewall, em **Administration > NetFlow**, adicione um servidor com o endereço IP do Home Assistant e esta porta. Só enviam NetFlow as regras de firewall com **Log firewall traffic** assinalado. Por enquanto, o Home Assistant só mostra se chega.\n\nAs alterações feitas aqui não chegam à firewall; para isso servem as outras entradas da página anterior.",
         "data": {
           "netflow_enabled": "Receber NetFlow",
-          "netflow_port": "Porta",
-          "netflow_source": "Endereço de envio da firewall"
+          "netflow_port": "Porta"
         },
         "data_description": {
-          "netflow_enabled": "Escuta na porta a partir da próxima gravação.",
-          "netflow_port": "2055 é a porta habitual do NetFlow. Tem de ser diferente da porta do syslog.",
-          "netflow_source": "O endereço IP a partir do qual a firewall envia. Deixe vazio para usar {host}."
+          "netflow_port": "2055 é a porta habitual do NetFlow. Tem de ser diferente da porta do syslog."
+        },
+        "sections": {
+          "sender": {
+            "name": "A firewall envia de outro endereço",
+            "description": "Só é necessário se a firewall não enviar de {host}.",
+            "data": {
+              "netflow_source": "Endereço de envio da firewall"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1153,7 +1185,7 @@
       "parental_list_empty": "Escolha pelo menos um dispositivo ou escreva um endereço MAC.",
       "parental_bad_mac": "Não é um endereço MAC: {mac}",
       "parental_still_blocked": "{names}: ainda bloqueados pela regra atual. Ligue primeiro os seus interruptores «Acesso à internet»; caso contrário ficariam offline sem interruptor.",
-      "parental_timer_running": "{names}: permitido só por algum tempo. Termine isso primeiro tocando no interruptor Acesso à internet; caso contrário, o bloqueio nunca voltaria.",
+      "parental_timer_running": "{names}: ainda permitido com temporizador. Toque primeiro no interruptor Acesso à internet.",
       "invalid_auth": "A firewall rejeitou o nome de utilizador ou a palavra-passe.",
       "api_access_denied": "A firewall nega o acesso à API. Ative a XML API e permita o endereço IP deste Home Assistant na configuração da API da firewall.",
       "certificate_changed": "A firewall apresenta um certificado diferente do confirmado para ela. Se o certificado foi substituído, abra o menu da integração e escolha «Reconfigurar» para confirmar o novo.",
@@ -1163,10 +1195,11 @@
       "syslog_port_in_use": "Outro programa já usa esta porta.",
       "syslog_port_privileged": "O Home Assistant não pode abrir esta porta. Escolha uma acima de 1023.",
       "syslog_port_used_by_other": "Outra integração já escuta nesta porta com outras definições.",
-      "syslog_invalid_source": "Introduza aqui o endereço IP da firewall, não um nome de anfitrião.",
+      "syslog_invalid_source": "Endereço de envio da firewall: introduza um endereço IP, não um nome de anfitrião.",
       "syslog_tls_address": "Introduza um endereço IPv4, por exemplo 192.0.2.10.",
       "port_used_twice": "O syslog e o NetFlow precisam de portas diferentes. Se acabou de desligar o outro, guarde primeiro.",
-      "port_forward_timer_running": "{names}: aberto por algum tempo neste momento. Feche-o primeiro ou espere que feche; com esta alteração nada o fecharia.",
+      "port_forward_timer_running": "{names}: ainda aberto com temporizador. Feche-o primeiro.",
+      "write_needs_rights": "A conta do Home Assistant na firewall por enquanto só pode ler. Para mudar isso, marque Permitir alterações e submeta.",
       "own_certificate_unreadable": "Não é possível ler este ficheiro. Tem de estar no formato PEM e começar por \"-----BEGIN\".",
       "own_certificate_upload_again": "Este ficheiro já não existe. Escolha-o de novo.",
       "own_certificate_password": "Não foi possível abrir a chave. Verifique a palavra-passe; só é necessária se a chave estiver cifrada. Os ficheiros continuam lá.",

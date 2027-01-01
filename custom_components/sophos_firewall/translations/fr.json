@@ -610,8 +610,8 @@
       "netflow_server_exists": "Un serveur NetFlow du pare-feu envoie déjà vers ce port de Home Assistant. Choisissez un autre port, ou configurez sans NetFlow et activez-le ensuite dans les options de l'intégration.",
       "netflow_servers_full": "Le pare-feu a déjà cinq serveurs NetFlow, sa limite. Supprimez-en un sous Administration > NetFlow ou continuez sans NetFlow. Si l'un d'eux est celui que Home Assistant avait ajouté auparavant, supprimez celui-là.",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
-      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
-      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait.",
+      "parental_timer_running": "{names} : encore autorisé avec minuterie. Touchez d'abord son interrupteur Accès à Internet.",
+      "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
       "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
       "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
       "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",
@@ -760,16 +760,27 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
-        "description": "Les administrateurs de Home Assistant peuvent utiliser ces interrupteurs et actions, ainsi que les personnes choisies sous *Également autorisé pour*. Les automatisations le peuvent, quel que soit celui qui les a lancées.",
         "data": {
-          "write_access": "Autoriser les modifications",
-          "allowed_users": "Également autorisé pour",
-          "protected_port_forwards": "Redirections de ports protégées"
+          "write_access": "Autoriser les modifications"
         },
         "data_description": {
-          "write_access": "Crée des interrupteurs pour les règles de pare-feu, les politiques de filtrage web, les réseaux sans fil, les connexions IPsec et les redirections de ports, et autorise les actions qui ajoutent quelque chose à une règle ou un groupe ou l'en retirent. Sans elle, des capteurs indiquent l'état des règles et des réseaux sans fil. Le compte du pare-feu doit disposer du droit d'écriture.",
-          "allowed_users": "Personnes sans droits d'administrateur qui peuvent elles aussi utiliser ces interrupteurs et actions. Le droit appartient au compte, pas à l'appareil : toute personne connectée avec ce compte peut les utiliser.",
-          "protected_port_forwards": "Serveurs dont les redirections de ports ne reçoivent pas d'interrupteur, pour qu'aucun appui, aucune scène ni aucune automatisation ne les ferme par erreur. Typiquement : l'accès à distance à Home Assistant lui-même, ou un proxy inverse placé devant. Un serveur ajouté plus tard n'est protégé qu'une fois coché ici. Leur état reste visible."
+          "write_access": "Crée des interrupteurs pour les règles, le filtrage web, les réseaux sans fil, le VPN et les redirections de ports, et autorise les actions qui modifient le pare-feu. Le compte du pare-feu doit disposer du droit d'écriture."
+        },
+        "sections": {
+          "people": {
+            "name": "Qui peut les utiliser ?",
+            "description": "Les administrateurs et les automatisations le peuvent toujours. Le droit appartient au compte : il vaut sur chaque appareil où quelqu'un est connecté avec ce compte.",
+            "data": {
+              "allowed_users": "Également autorisé pour"
+            }
+          },
+          "protection": {
+            "name": "Protéger des serveurs",
+            "description": "Un serveur protégé ne reçoit pas d'interrupteur, pour que personne ne le ferme par erreur, par exemple votre accès à distance. Cochez vous-même ici les serveurs ajoutés plus tard.",
+            "data": {
+              "protected_port_forwards": "Redirections de ports protégées"
+            }
+          }
         }
       },
       "write_needs_rights": {
@@ -797,7 +808,7 @@
               "poll_snmp_poe": "Puissance PoE (SNMP)"
             },
             "data_description": {
-              "poll_xml_interfaces": "État du lien, zone et attribution IP de chaque interface. Détermine aussi les interfaces dont les débits de trafic sont activés par défaut (uniquement celles listées ici).",
+              "poll_xml_interfaces": "État du lien, zone et attribution IP de chaque interface.",
               "poll_snmp_traffic": "Débit de réception/d'émission et compteurs d'octets de chaque interface (IF-MIB).",
               "poll_xml_dhcp": "État de chaque serveur DHCP et de ses baux statiques.",
               "poll_snmp_poe": "Puissance par port PoE sur les modèles avec PoE. Pas encore testé sur du matériel réel."
@@ -814,8 +825,8 @@
             "data_description": {
               "poll_xml_fw_rules": "État activé/désactivé de chaque règle de pare-feu.",
               "poll_xml_webfilter": "Action par défaut (autoriser/refuser) de chaque politique de filtrage web.",
-              "poll_xml_mac_hosts": "Chaque objet hôte MAC du pare-feu devient un appareil à part entière, lié à un appareil d'une autre intégration ayant la même MAC (par ex. UniFi, Shelly). Une requête XML de plus par cycle.",
-              "poll_xml_nat_rules": "Serveurs et services vers lesquels les règles NAT redirigent, en général ce qui est ouvert vers Internet, sur un appareil « Ports ». Avec Autoriser les modifications, chaque serveur reçoit un interrupteur. Pour protéger un serveur avant que son interrupteur n'apparaisse, par exemple l'accès à distance à Home Assistant lui-même : enregistrez avec cette option activée et Autoriser les modifications désactivé, puis cochez le serveur sous Autoriser les modifications > Redirections de ports protégées. Une requête XML de plus par cycle."
+              "poll_xml_mac_hosts": "Chaque hôte MAC du pare-feu devient un appareil à part entière. Une requête XML de plus par cycle.",
+              "poll_xml_nat_rules": "Ce que les règles NAT redirigent vers des serveurs de votre réseau. Avec Autoriser les modifications, chaque serveur reçoit un interrupteur ; protégez-y le vôtre. Une requête XML de plus par cycle."
             }
           },
           "vpn_wireless": {
@@ -918,30 +929,39 @@
       },
       "parental_pick_rule": {
         "title": "Règle de blocage",
-        "description": "Préparez sur le pare-feu une règle réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée. Home Assistant place la liste MAC d'un enfant ou l'hôte MAC d'un appareil dans cette règle pour le bloquer, et active ou désactive la règle en même temps. Ne modifiez rien d'autre dans la règle sur le pare-feu.",
+        "description": "Une règle sur le pare-feu réservée à Home Assistant : action *Drop* ou *Reject*, la destination à bloquer (par exemple la zone WAN), au-dessus de toutes les règles, désactivée.\n\nHome Assistant y ajoute les appareils des enfants et active ou désactive la règle. N'y modifiez rien d'autre.",
         "data": {
           "parental_rule": "Règle de blocage"
         }
       },
       "parental_settings": {
         "title": "Enfants et interrupteurs",
-        "description": "Choisissez quelles listes MAC et quels hôtes MAC reçoivent un interrupteur *Accès à Internet*, et la règle de blocage.",
+        "description": "Qui reçoit un interrupteur *Accès à Internet*, et la règle qui bloque.",
         "data": {
           "parental_rule": "Règle de blocage",
-          "parental_devices": "Interrupteurs d'accès à Internet",
-          "parental_pause_minutes": "Durée de la pause (minutes)",
-          "parental_select": "Liste de choix par enfant"
+          "parental_devices": "Interrupteurs d'accès à Internet"
         },
         "data_description": {
-          "parental_rule": "La règle que gère Home Assistant, réservée à lui seul : *Drop* ou *Reject*, au-dessus de toutes les règles. Laissez-la vide pour désactiver le contrôle parental ; les interrupteurs sont alors supprimés.",
-          "parental_devices": "Chaque liste MAC (nombre d'adresses entre parenthèses) ou hôte MAC choisi ici reçoit un interrupteur *Accès à Internet* sur son appareil ; activé signifie autorisé. Utilisez une liste MAC par membre de la famille et des hôtes MAC isolés pour les appareils partagés. Choisir une règle active la lecture des règles du pare-feu et des hôtes MAC.",
-          "parental_pause_minutes": "Combien de temps le bouton *Mettre Internet en pause* d'un enfant bloque Internet.",
-          "parental_select": "Donne aussi à chaque enfant une liste de choix avec des durées, comme *Bloqué 1 heure*. L'action *Définir l'accès à Internet* fonctionne sans."
+          "parental_rule": "Réservée à Home Assistant, au-dessus de toutes les règles. Vide désactive le contrôle parental et supprime les interrupteurs.",
+          "parental_devices": "Une liste MAC par enfant (nombre d'adresses entre parenthèses), des hôtes MAC isolés pour les appareils partagés. Activé signifie autorisé."
+        },
+        "sections": {
+          "more": {
+            "name": "Pause et liste de choix",
+            "data": {
+              "parental_pause_minutes": "Durée de la pause (minutes)",
+              "parental_select": "Liste de choix par enfant"
+            },
+            "data_description": {
+              "parental_pause_minutes": "Combien de temps le bouton *Mettre Internet en pause* bloque.",
+              "parental_select": "Donne aussi à chaque enfant une liste de choix avec des durées, comme *Bloqué 1 heure*."
+            }
+          }
         }
       },
       "parental_new_rule": {
         "title": "Créer la règle de blocage",
-        "description": "Home Assistant crée une règle de pare-feu pour le contrôle parental : action *Drop*, de la première zone vers la seconde, avant toutes les autres règles, désactivée. Elle reste désactivée jusqu'au blocage du premier enfant. Ne modifiez rien d'autre dans cette règle sur le pare-feu.\n\nLa règle ne couvre que l'IPv4 : un appareil qui a aussi Internet en IPv6 peut rester en ligne par ce biais.\n\nElle est créée tout de suite sur le pare-feu. Les options sont ensuite enregistrées, avec toute autre modification faite dans cette fenêtre, et la fenêtre se ferme. Rouvrez les options pour ajouter les enfants.",
+        "description": "Crée une règle qui bloque de la première zone vers la seconde (*Drop*), avant toutes les autres règles. Elle est désactivée jusqu'au blocage d'un enfant. N'y modifiez rien d'autre sur le pare-feu.\n\nIPv4 seulement : un appareil qui a Internet en IPv6 peut rester en ligne par ce biais.\n\n**Valider la crée tout de suite**, enregistre toutes les options et ferme cette fenêtre. Rouvrez les options pour ajouter les enfants.",
         "data": {
           "name": "Nom de la règle",
           "source_zone": "Depuis la zone",
@@ -954,7 +974,7 @@
       },
       "parental_new_list": {
         "title": "Ajouter un enfant",
-        "description": "Crée sur le pare-feu une liste MAC avec les appareils de l'enfant et lui donne un interrupteur *Accès à Internet*.\n\nLes téléphones et tablettes utilisent une adresse Wi-Fi privée par réseau. Prenez l'adresse que l'appareil affiche dans ses réglages Wi-Fi pour votre réseau et réglez-y l'adresse privée sur fixe, pas tournante.\n\nElle est créée tout de suite sur le pare-feu. Les options sont ensuite enregistrées, avec toute autre modification faite dans cette fenêtre, et la fenêtre se ferme. Rouvrez les options pour ajouter un autre enfant.",
+        "description": "Crée une liste MAC avec les appareils de l'enfant et lui donne un interrupteur *Accès à Internet*.\n\nTéléphones et tablettes : prenez l'adresse dans les réglages Wi-Fi de l'appareil pour votre réseau et réglez-la sur fixe.\n\n**Valider la crée tout de suite**, enregistre toutes les options et ferme cette fenêtre.",
         "data": {
           "name": "Nom",
           "devices": "Appareils connus de Home Assistant",
@@ -1021,18 +1041,24 @@
       },
       "syslog_here": {
         "title": "Syslog",
-        "description": "Home Assistant reçoit les lignes de journal du pare-feu sur un port. Sur le pare-feu, ajoutez un serveur syslog sous **System services > Log settings** avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu. Si Home Assistant y a ajouté le serveur, modifiez-le ou supprimez-le avec les autres entrées de la page précédente.",
+        "description": "Sur le pare-feu, sous **System services > Log settings**, ajoutez un serveur syslog avec l'adresse IP de Home Assistant, ce port et le format **Standard syslog protocol**, puis cochez **Admin events** pour ce serveur.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu ; les autres entrées de la page précédente s'en chargent.",
         "data": {
           "syslog_enabled": "Recevoir le syslog",
           "syslog_transport": "Transport",
-          "syslog_port": "Port",
-          "syslog_source": "Adresse d'envoi du pare-feu"
+          "syslog_port": "Port"
         },
         "data_description": {
-          "syslog_enabled": "Écoute sur le port dès le prochain enregistrement.",
-          "syslog_transport": "UDP n'est pas chiffré : utilisez-le uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu, et après un redémarrage de Home Assistant, jusqu'à 45 minutes de lignes sont perdues.",
-          "syslog_port": "Le port 5140 est libre sur la plupart des systèmes. Les ports inférieurs à 1024 peuvent exiger des droits particuliers.",
-          "syslog_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
+          "syslog_transport": "UDP n'est pas chiffré : uniquement dans votre propre réseau. TLS est chiffré, mais exige un certificat sur le pare-feu.",
+          "syslog_port": "Le port 5140 est libre sur la plupart des systèmes."
+        },
+        "sections": {
+          "sender": {
+            "name": "Le pare-feu envoie depuis une autre adresse",
+            "description": "Nécessaire seulement si le pare-feu n'envoie pas depuis {host}.",
+            "data": {
+              "syslog_source": "Adresse d'envoi du pare-feu"
+            }
+          }
         }
       },
       "syslog_tls": {
@@ -1104,16 +1130,22 @@
       },
       "netflow_here": {
         "title": "NetFlow",
-        "description": "Home Assistant reçoit le NetFlow du pare-feu sur un port UDP. Pour l'instant, il indique seulement si NetFlow arrive, avec le capteur **Réception du NetFlow** ; il n'analyse pas les connexions et ne les enregistre pas.\n\nSur le pare-feu, ajoutez un serveur sous **Administration > NetFlow** avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu. Si Home Assistant y a ajouté le serveur, modifiez-le ou supprimez-le avec les autres entrées de la page précédente.",
+        "description": "Sur le pare-feu, sous **Administration > NetFlow**, ajoutez un serveur avec l'adresse IP de Home Assistant et ce port. Seules les règles de pare-feu avec **Log firewall traffic** coché envoient du NetFlow. Pour l'instant, Home Assistant indique seulement s'il arrive.\n\nLes modifications faites ici n'arrivent pas sur le pare-feu ; les autres entrées de la page précédente s'en chargent.",
         "data": {
           "netflow_enabled": "Recevoir le NetFlow",
-          "netflow_port": "Port",
-          "netflow_source": "Adresse d'envoi du pare-feu"
+          "netflow_port": "Port"
         },
         "data_description": {
-          "netflow_enabled": "Écoute sur le port dès le prochain enregistrement.",
-          "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog.",
-          "netflow_source": "L'adresse IP depuis laquelle le pare-feu envoie. Laissez vide pour utiliser {host}."
+          "netflow_port": "2055 est le port habituel de NetFlow. Il doit être différent du port syslog."
+        },
+        "sections": {
+          "sender": {
+            "name": "Le pare-feu envoie depuis une autre adresse",
+            "description": "Nécessaire seulement si le pare-feu n'envoie pas depuis {host}.",
+            "data": {
+              "netflow_source": "Adresse d'envoi du pare-feu"
+            }
+          }
         }
       },
       "use_reconfigure": {
@@ -1153,7 +1185,7 @@
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
       "parental_bad_mac": "Pas une adresse MAC : {mac}",
       "parental_still_blocked": "{names} : encore bloqués par la règle actuelle. Activez d'abord leurs interrupteurs « Accès à Internet » ; sinon ils resteraient hors ligne sans interrupteur.",
-      "parental_timer_running": "{names} : autorisé seulement pour un moment. Terminez d'abord cela en touchant son interrupteur Accès à Internet ; sinon le blocage ne reviendrait jamais.",
+      "parental_timer_running": "{names} : encore autorisé avec minuterie. Touchez d'abord son interrupteur Accès à Internet.",
       "invalid_auth": "Le pare-feu a refusé le nom d'utilisateur ou le mot de passe.",
       "api_access_denied": "Le pare-feu refuse l'accès à l'API. Activez la XML API et autorisez l'adresse IP de ce Home Assistant dans la configuration de l'API du pare-feu.",
       "certificate_changed": "Le pare-feu présente un autre certificat que celui confirmé pour lui. Si le certificat a été remplacé, ouvrez le menu de l'intégration et choisissez « Reconfigurer » pour confirmer le nouveau.",
@@ -1163,10 +1195,11 @@
       "syslog_port_in_use": "Un autre programme utilise déjà ce port.",
       "syslog_port_privileged": "Home Assistant ne peut pas ouvrir ce port. Choisissez-en un au-dessus de 1023.",
       "syslog_port_used_by_other": "Une autre intégration écoute déjà sur ce port avec d'autres paramètres.",
-      "syslog_invalid_source": "Saisissez ici l'adresse IP du pare-feu, pas un nom d'hôte.",
+      "syslog_invalid_source": "Adresse d'envoi du pare-feu : saisissez une adresse IP, pas un nom d'hôte.",
       "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
-      "port_forward_timer_running": "{names} : ouvert pour un moment en ce moment. Fermez-le d'abord ou attendez qu'il se ferme ; avec ce changement, rien ne le fermerait.",
+      "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
+      "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez.",
       "own_certificate_unreadable": "Ce fichier est illisible. Il doit être au format PEM et commencer par \"-----BEGIN\".",
       "own_certificate_upload_again": "Ce fichier n'est plus là. Choisissez-le de nouveau.",
       "own_certificate_password": "La clé n'a pas pu être ouverte. Vérifiez le mot de passe ; il n'est nécessaire que si la clé est chiffrée. Les fichiers sont toujours là.",

@@ -30,7 +30,7 @@ from custom_components.sophos_firewall.issues import (
 )
 from custom_components.sophos_firewall.sophos_client import SophosClient, SophosTimeoutError
 
-from .conftest import KEYS, make_entry, setup_entry, start_reconfigure
+from .conftest import KEYS, in_sections, make_entry, setup_entry, start_reconfigure
 from .fake_snmp import FakeSnmpAgent
 from .fake_sophos import HOST, PASSWORD, USERNAME, FakeSophosApi
 from .setup_pages import (
@@ -454,6 +454,34 @@ async def test_allow_changes_needs_the_rights(hass: HomeAssistant, xml_api: Fake
     assert result["step_id"] == "init"  # nothing was changed
 
 
+async def test_allow_changes_says_first_that_the_account_may_only_read(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Before the box is ticked, not after (#67, test on an XGS). Left as it
+    is, the page goes back to the menu."""
+    entry = await _own_account(hass, xml_api)
+    await _settle(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "write_access"})
+    assert result["errors"] == {"base": "write_needs_rights"}
+    result = await flow.async_configure(result["flow_id"], {"write_access": False})
+    assert result["step_id"] == "init"
+    flow.async_abort(result["flow_id"])
+
+
+async def test_allow_changes_says_nothing_to_an_account_that_may_write(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    entry = await _own_account(hass, xml_api, functions=("rules",))
+    await _settle(hass)
+    flow = hass.config_entries.options
+    result = await flow.async_init(entry.entry_id)
+    result = await flow.async_configure(result["flow_id"], {"next_step_id": "write_access"})
+    assert not result["errors"]
+    flow.async_abort(result["flow_id"])
+
+
 async def test_the_other_fields_of_the_page_are_kept(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:
@@ -470,7 +498,7 @@ async def test_the_other_fields_of_the_page_are_kept(
         {"write_access": True, "protected_port_forwards": ["npm"]},
         {"next_step_id": "back"}, {"next_step_id": "save"},
     ):
-        result = await flow.async_configure(result["flow_id"], page)
+        result = await flow.async_configure(result["flow_id"], in_sections(result, page))
     await _settle(hass)
     assert not entry.options["write_access"]
     assert entry.options["protected_port_forwards"] == ["npm"]

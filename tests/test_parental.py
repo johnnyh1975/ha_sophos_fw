@@ -32,7 +32,7 @@ from custom_components.sophos_firewall.parental import overlaps
 from custom_components.sophos_firewall.sophos_client import SophosClient
 from custom_components.sophos_firewall.switch import SophosInternetAccessSwitch
 
-from .conftest import ENTRY_ID, make_entry, setup_entry
+from .conftest import ENTRY_ID, in_sections, make_entry, setup_entry
 from .fake_sophos import FakeSophosApi
 
 RULE = "HA Parental"
@@ -532,7 +532,7 @@ async def _settings(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
             result["flow_id"], {"next_step_id": "parental_pick_rule"}
         )
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {"parental_rule": RULE}
+            result["flow_id"], in_sections(result, {"parental_rule": RULE})
         )
         assert result["step_id"] == "parental_children", result
     return await hass.config_entries.options.async_configure(
@@ -592,7 +592,7 @@ async def test_options_page_lists_rules_and_hosts_and_saves(
         "Kids Devices", "Kids Tablet", "Shelly Plug",
     ]
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE, "parental_devices": ["Kids Devices"]})
     )
     assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.options.async_configure(
@@ -628,7 +628,9 @@ async def test_options_refuse_to_strand_a_blocked_child(
     if rule:
         data["parental_rule"] = rule
     result = await _settings(hass, entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], in_sections(result, data)
+    )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "parental_still_blocked"}
     assert result["description_placeholders"]["names"] == "Kids Devices"
@@ -636,7 +638,9 @@ async def test_options_refuse_to_strand_a_blocked_child(
 
     # Allowed again: the same change goes through.
     await _switch(hass, KIDS, True)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], in_sections(result, data)
+    )
     assert result["type"] is FlowResultType.MENU
 
 
@@ -649,7 +653,7 @@ async def test_options_keep_a_blocked_child_that_stays_chosen(
     await _switch(hass, KIDS, False)
     result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE, "parental_devices": ["Kids Devices"]})
     )
     assert result["type"] is FlowResultType.MENU
 
@@ -664,7 +668,7 @@ async def test_options_refuse_a_device_that_is_also_in_a_list(
     result = await _settings(hass, entry.entry_id)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"parental_rule": RULE, "parental_devices": ["Kids Devices", "Kids Tablet"]},
+        in_sections(result, {"parental_rule": RULE, "parental_devices": ["Kids Devices", "Kids Tablet"]}),
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "parental_overlap"}
@@ -757,7 +761,7 @@ async def test_create_the_block_rule_at_the_top(
     schema = {str(key): key for key in result["data_schema"].schema}
     assert schema["parental_rule"].description == {"suggested_value": RULE}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE, "parental_devices": ["Kids Devices"]})
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "save"}
@@ -815,7 +819,7 @@ async def test_creating_saves_the_other_changes_of_the_dialog(
     await setup_entry(hass, entry)
     result = await _open(hass, entry.entry_id, "parental_control", "parental_pick_rule")
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE})
     )
     assert "parental_rule" not in entry.options
     result = await hass.config_entries.options.async_configure(
@@ -1070,7 +1074,7 @@ async def test_without_a_rule_the_menu_starts_the_setup(
     rules = {str(k): v for k, v in result["data_schema"].schema.items()}["parental_rule"]
     assert set(rules.config["options"]) == {RULE, "Allow LAN to IoT", "Block Guest"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE})
     )
     assert result["menu_options"] == ["parental_new_list", "parental_settings", "parental_back"]
     # Back: the rule is picked, so the everyday menu shows.
@@ -1086,7 +1090,7 @@ async def test_without_a_rule_the_menu_starts_the_setup(
     schema = {str(key): key for key in result["data_schema"].schema}
     assert schema["parental_rule"].description == {"suggested_value": RULE}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"parental_rule": RULE, "parental_devices": ["Kids Devices"]}
+        result["flow_id"], in_sections(result, {"parental_rule": RULE, "parental_devices": ["Kids Devices"]})
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "save"}
@@ -1128,13 +1132,17 @@ async def test_changing_the_rule_refuses_to_strand_a_blocked_child(
         {"parental_rule": "Block Guest"} if step == "parental_pick_rule"
         else {"name": "New rule", "source_zone": "LAN", "destination_zone": "WAN"}
     )
-    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], in_sections(result, data)
+    )
     assert result["errors"] == {"base": "parental_still_blocked"}
     assert result["description_placeholders"]["names"] == "Kids Devices"
     assert len(xml_api.records["FirewallRule"]) == before
 
     await _switch(hass, KIDS, True)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], data)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], in_sections(result, data)
+    )
     if step == "parental_pick_rule":
         assert result["step_id"] == "parental_children"
     else:

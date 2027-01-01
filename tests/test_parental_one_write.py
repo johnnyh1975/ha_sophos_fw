@@ -8,6 +8,7 @@ timer (#94, #192).
 from __future__ import annotations
 
 import asyncio
+import copy
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -295,6 +296,82 @@ async def test_a_timeout_whose_read_back_shows_one_child_only(
     assert hass.states.get(KIDS).state == STATE_OFF
     assert hass.states.get(PLUG).state == STATE_ON
     assert [e.data["entity_id"] for e in events] == [KIDS]
+
+
+def _lose_writes(xml_api: FakeSophosApi) -> None:
+    """Every write of the block rule times out and never arrives, so no
+    read-back shows it."""
+    xml_api.timeout_sets.add("FirewallRule")
+    answer = xml_api._answer
+
+    def lost(*args: Any) -> Any:
+        before = copy.deepcopy(_rule(xml_api))
+        response = answer(*args)
+        if xml_api.requests[-1] == ("set", "FirewallRule"):
+            rules = xml_api.records["FirewallRule"]
+            rules[next(i for i, r in enumerate(rules) if r["Name"] == RULE)] = before
+        return response
+
+    xml_api._answer = lost  # type: ignore[method-assign]
+
+
+@pytest.mark.parametrize("failure", ["timeout", "missing right"])
+async def test_a_child_at_its_target_does_not_fail_with_the_others(
+    hass: HomeAssistant, xml_api: FakeSophosApi, failure: str
+) -> None:
+    """"Allow both for an hour" while Kids Devices is allowed already, and
+    the write for the plug fails: nothing was written for Kids Devices, so
+    its change stands and its timer runs, as before #306. Without the timer
+    it stayed allowed for good (review before 1.6.0b1)."""
+    await _setup(hass, xml_api)
+    await _action(hass, {ATTR_ENTITY_ID: PLUG, "allowed": False})
+    events: list[Event] = []
+    _collect(hass, events)
+    if failure == "timeout":
+        _lose_writes(xml_api)
+    else:
+        xml_api.set_codes["FirewallRule"] = "599"
+    sets = xml_api.count("set", "FirewallRule")
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(
+            hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": True, "duration": "01:00:00"}
+        )
+    assert err.value.translation_key == "internet_access_partly"
+    assert err.value.translation_placeholders["done"] == KIDS
+    assert xml_api.count("set", "FirewallRule") == sets + 1
+    assert hass.states.get(KIDS).state == STATE_ON
+    assert hass.states.get(KIDS).attributes["until"] is not None
+    assert hass.states.get(KIDS).attributes["pending"] is False
+    assert hass.states.get(PLUG).state == STATE_OFF
+    assert hass.states.get(PLUG).attributes["until"] is None
+    assert events == []  # nothing changed on the firewall
+
+
+async def test_a_child_changed_on_the_firewall_meanwhile_fails_with_the_others(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    """Allowed before the write, but the read-back shows it blocked: then
+    it isn't at its target any more."""
+    await _setup(hass, xml_api)
+    await _action(hass, {ATTR_ENTITY_ID: PLUG, "allowed": False})
+    _lose_writes(xml_api)
+    answer = xml_api._answer
+
+    def edited_after(*args: Any) -> Any:
+        response = answer(*args)
+        if xml_api.requests[-1] == ("set", "FirewallRule"):
+            _rule(xml_api)["NetworkPolicy"]["SourceNetworks"] = {
+                "Network": ["Shelly Plug", "Kids Devices"]
+            }
+        return response
+
+    xml_api._answer = edited_after  # type: ignore[method-assign]
+    with pytest.raises(HomeAssistantError) as err:
+        await _action(
+            hass, {ATTR_ENTITY_ID: [KIDS, PLUG], "allowed": True, "duration": "01:00:00"}
+        )
+    assert err.value.translation_key == "write_failed"
+    assert hass.states.get(KIDS).attributes["until"] is None
 
 
 async def test_a_child_at_its_target_already_is_not_in_the_logbook(
