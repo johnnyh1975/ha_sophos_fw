@@ -171,7 +171,7 @@
           "syslog_transport": "Syslog: transport"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld en heeft een certificaat nodig: Home Assistant maakt er een, of je uploadt je eigen. Na een herstart van Home Assistant gaan bij TLS de regels van maximaal 45 minuten verloren."
+          "syslog_transport": "UDP is niet versleuteld. TLS is versleuteld en heeft een certificaat nodig: Home Assistant maakt er een, of je uploadt je eigen. Na een herstart van Home Assistant gaan bij TLS de logregels van maximaal 45 minuten verloren."
         }
       },
       "reception": {
@@ -417,7 +417,7 @@
           "certificate": "TLS-certificaat"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
+          "syslog_transport": "UDP is niet versleuteld, gebruik het dus alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de logregels van maximaal 45 minuten verloren.",
           "syslog_port": "Leeg: 5140 voor UDP, 6514 voor TLS. Poorten onder 1024 vereisen soms extra rechten.",
           "certificate": "Een eigen certificaat is zinvol als je thuis al een certificeringsinstantie hebt. De volgende pagina vraagt dan om de bestanden."
         }
@@ -1048,7 +1048,7 @@
           "syslog_port": "Poort"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld: alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
+          "syslog_transport": "UDP is niet versleuteld: alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de logregels van maximaal 45 minuten verloren.",
           "syslog_port": "5140 is op de meeste systemen vrij."
         },
         "sections": {

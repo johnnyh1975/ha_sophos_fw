@@ -486,7 +486,9 @@ person). A poll that shows that state already, for example changed on the
 firewall, ends the timer at once, so a change back on the firewall
 afterwards stays, also after a restart or after *Allow changes* was off. A tap
 on the switch or a new timed change replaces the timer. A failed tap brings
-back the timer of the last confirmed change, if it had one. If the write at
+back the timer of the last confirmed change, if it had one. So does a tap that
+was still waiting for its turn when the integration was reloaded or the entity ID
+changed. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
 logged once, and the write is tried again after every successful poll until
 the firewall confirms it. Turning *Allow changes* off removes the switches,
