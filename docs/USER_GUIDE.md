@@ -557,6 +557,12 @@ What is read from the firewall, by topic: *Network*, *Rules and web filter*,
 off what you don't need: the firewall gets fewer requests, and the entities of
 a source you turn off are removed; turn it on again and they come back.
 
+**Before you turn on *Port forwards*:** with *Allow changes* on, each server gets
+a switch as soon as you save. To protect one first, for example Home Assistant's
+own remote access, save with *Port forwards* on and *Allow changes* off. Then
+tick the server under *Allow changes → Protect servers* and turn *Allow changes*
+on.
+
 The intervals are in the last section. The defaults suit
 most installations; the XML API is slow, so short XML intervals mostly keep
 the firewall busy. A value outside its range is refused with the allowed

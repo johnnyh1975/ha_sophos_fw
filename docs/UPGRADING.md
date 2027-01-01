@@ -71,7 +71,7 @@ firewall's device. It starts a backup with the settings stored on the firewall.
 - With *Allow changes* on, each server gets a switch ⚗️ right after the
   update. To keep one without a switch, for example Home Assistant's own
   remote access or a reverse proxy in front of it, tick it under
-  *Configure → Allow changes → Protected port forwards*
+  *Configure → Allow changes → Protect servers*
   ([#67](https://github.com/johnnyh1975/ha_sophos_fw/issues/67)).
 
 **Failed sign-ins of administrators.** Nothing to do; off until you turn it on
