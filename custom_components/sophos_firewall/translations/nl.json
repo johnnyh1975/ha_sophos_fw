@@ -942,7 +942,7 @@
           "parental_devices": "Schakelaars voor internettoegang"
         },
         "data_description": {
-          "parental_rule": "Alleen voor Home Assistant, bovenaan alle regels. Leeg zet ouderlijk toezicht uit en verwijdert de schakelaars.",
+          "parental_rule": "Alleen voor Home Assistant, bovenaan alle regels. Leeg zet ouderlijk toezicht uit en verwijdert de schakelaars. Een keuze zet ook het lezen van de regels en MAC-hosts aan.",
           "parental_devices": "Eén MAC-lijst per kind (aantal adressen tussen haakjes), losse MAC-hosts voor gedeelde apparaten. Aan betekent toegestaan."
         },
         "sections": {
@@ -1048,7 +1048,7 @@
           "syslog_port": "Poort"
         },
         "data_description": {
-          "syslog_transport": "UDP is niet versleuteld: alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig.",
+          "syslog_transport": "UDP is niet versleuteld: alleen in je eigen netwerk. TLS is versleuteld, maar heeft een certificaat op de firewall nodig, en na een herstart van Home Assistant gaan de regels van maximaal 45 minuten verloren.",
           "syslog_port": "5140 is op de meeste systemen vrij."
         },
         "sections": {
