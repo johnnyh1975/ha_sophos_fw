@@ -694,6 +694,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         self._settled_generation = 0
         # The change of the write that went out last, and its timer.
         self._sent: tuple[int, TimedAccess | None] = (0, None)
+        # Changes that a later one in the same write replaced: never sent.
+        self._replaced: set[asyncio.Future[None]] = set()
         # Whether this object was added before (another entity ID).
         self._known = False
         # The write when the time is up is running; a poll must not start
@@ -744,7 +746,9 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
 
     def _take_batch(self) -> list[tuple[bool, asyncio.Future[None]]]:
         self._sent = (self._generation, self._timed)
-        return super()._take_batch()
+        batch = super()._take_batch()
+        self._replaced.update(done for _, done in batch[:-1])
+        return batch
 
     @callback
     def _drop_waiting(self, batch: Sequence[tuple[bool, asyncio.Future[None]]] = ()) -> None:
@@ -834,7 +838,9 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         try:
             await self._await_write(allowed, done)
         except HomeAssistantError as err:
-            kept = mine is not None and self._may_have_changed(err)
+            kept = (
+                mine is not None and done not in self._replaced and self._may_have_changed(err)
+            )
             if self._sent[0] == generation and not kept:
                 self._sent = (self._settled_generation, self._settled)  # not on the firewall
             if kept and generation > self._settled_generation:
@@ -850,6 +856,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
                         self._start_timer(self._settled)
                 self.async_write_ha_state()
             raise
+        finally:
+            self._replaced.discard(done)
         if generation > self._settled_generation:
             self._settled, self._settled_generation = mine, generation
 

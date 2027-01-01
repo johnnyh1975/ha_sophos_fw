@@ -489,8 +489,9 @@ on the switch or a new timed change replaces the timer. A failed tap brings
 back the timer of the last confirmed change, if it had one. So does a tap that
 was still waiting for its turn when the integration was reloaded or the entity ID
 changed. If the
-answer to a timed change is lost and reading it back fails too, the change is
-reported as failed but may be on the firewall, so its timer stays. If the write at
+answer to a timed change is lost or unusable and no read-back shows what became
+of it, the change is reported as failed but may be on the firewall, so its timer
+stays. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
 logged once, and the write is tried again after every successful poll until
 the firewall confirms it. Turning *Allow changes* off removes the switches,

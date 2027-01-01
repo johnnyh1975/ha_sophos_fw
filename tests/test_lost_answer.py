@@ -1,7 +1,7 @@
 """The timer when nobody knows whether a timed change arrived (#323).
 
-The firewall answers a <Set> only after applying it, so a lost answer says
-nothing (field data, #46). If the read-back fails too, the timer has to stay,
+The firewall answers a <Set> only after applying it, so a lost or unusable
+answer says nothing (field data, #46). If the read-back fails too, the timer has to stay,
 or a child stays allowed and a port forward open for good. If nothing went
 out, or the read-back shows that nothing changed, there is nothing to end.
 """
@@ -13,9 +13,10 @@ from typing import Any
 import aiohttp
 import pytest
 from aiohttp.client_reqrep import ConnectionKey
-from homeassistant.const import STATE_OFF
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
 from custom_components.sophos_firewall.sophos_client import (
     SophosClient,
@@ -26,6 +27,7 @@ from custom_components.sophos_firewall.sophos_client import (
 from .fake_sophos import HOST, PORT, FakeSophosApi
 from .test_dropped_tap import HOUR, _an_hour_later, _poll, _shows, _Timed, _until, timed  # noqa: F401
 from .test_nat_write import A1_FORWARD, A1_LOOPBACK, client, session  # noqa: F401
+from .test_parental_one_write import _slot_taken
 from .test_renamed_switch import _tap
 
 
@@ -85,6 +87,59 @@ async def test_a_refused_tap_behind_a_lost_answer(
     assert _until(hass, timed.entity_id) is not None
     await _an_hour_later(hass)
     assert not timed.is_on()
+
+
+@pytest.mark.parametrize("answer", ["", "<Response APIVersion=", "<Response/>", "HTTP 502"])
+async def test_an_unusable_answer_keeps_the_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi, timed: _Timed, answer: str,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The change is applied, but the answer doesn't say so. Nothing reads a
+    child's rule back then: that happens only after a timeout."""
+    real = xml_api._answer  # noqa: SLF001
+
+    def unusable(url: Any, data: Any) -> Any:
+        reply = real(url, data)
+        if "<Set" not in data["reqxml"]:
+            return reply
+        status = 502 if answer == "HTTP 502" else 200
+        return AiohttpClientMockResponse("post", url, status=status, text=answer)
+
+    monkeypatch.setattr(xml_api, "_answer", unusable)
+    sets = len(xml_api.set_operations)
+    xml_api.break_gets_after_set.add(timed.record)  # port forwards do read back
+    with pytest.raises(HomeAssistantError):
+        await timed.on_for(HOUR)
+    monkeypatch.setattr(xml_api, "_answer", real)
+    _all_well(xml_api)
+    assert len(xml_api.set_operations) == sets + 1  # never sent again
+    await _poll(hass)
+    assert timed.is_on()
+    assert _until(hass, timed.entity_id) is not None
+    await _an_hour_later(hass)
+    assert not timed.is_on()
+
+
+async def test_only_the_last_change_of_a_write_keeps_its_timer(
+    hass: HomeAssistant, xml_api: FakeSophosApi, timed: _Timed,  # noqa: F811
+) -> None:
+    """"For an hour" and a plain tap after it wait together and go out as one
+    write, with the plain tap's target: the hour must not come back."""
+    async with _slot_taken(hass):
+        for_an_hour = hass.async_create_task(timed.on_for(HOUR))  # type: ignore[arg-type]
+        await _shows(hass, timed.entity_id, STATE_ON)
+        for_good = _tap(hass, "turn_on", timed.entity_id)
+        while _until(hass, timed.entity_id) is not None:
+            await asyncio.sleep(0.01)
+        _lose_the_answer(xml_api, timed.record)
+    for failed in (for_an_hour, for_good):
+        with pytest.raises(HomeAssistantError):
+            await failed
+    _all_well(xml_api)
+    await _poll(hass)
+    assert _until(hass, timed.entity_id) is None
+    await _an_hour_later(hass)
+    assert timed.is_on()
 
 
 @pytest.mark.parametrize("lost", [TimeoutError(), aiohttp.ServerDisconnectedError()], ids=repr)

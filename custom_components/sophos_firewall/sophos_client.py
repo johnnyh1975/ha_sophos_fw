@@ -130,8 +130,9 @@ class SophosError(Exception):
     #: (``set_internet_access_of``).
     already: tuple[str, ...] = ()
     #: The firewall may have a write that this error reports as failed: it
-    #: went out, but its answer never came (#323). Not for a request that
-    #: failed before, like the read in front of the write.
+    #: went out, but no answer came that says what became of it (#323). Not
+    #: for a refusal, nor for a request that failed before, like the read in
+    #: front of the write.
     maybe_written: bool = False
 
 
@@ -205,6 +206,10 @@ class SophosAccessError(SophosError):
 
 class SophosAPIError(SophosError):
     """Any other API-level failure."""
+
+    def __init__(self, message: str, *, maybe_written: bool = False) -> None:
+        super().__init__(message)
+        self.maybe_written = maybe_written
 
 
 class SophosPermissionError(SophosAPIError):
@@ -778,7 +783,8 @@ class SophosClient:
                         )
                     if resp.status not in (200, 201):
                         raise SophosAPIError(
-                            f"Unexpected HTTP {resp.status} from {self._host}:{self._port}"
+                            f"Unexpected HTTP {resp.status} from {self._host}:{self._port}",
+                            maybe_written=write and resp.status >= 500,
                         )
                     text = await resp.text()
                     outcome = f"{len(text)} bytes"
@@ -815,7 +821,9 @@ class SophosClient:
         try:
             root = ET.fromstring(text)
         except ET.ParseError as exc:
-            raise SophosAPIError(f"Invalid XML response: {exc}") from exc
+            raise SophosAPIError(
+                f"Invalid XML response: {exc}", maybe_written=write
+            ) from exc
 
         self.api_version = root.get("APIVersion") or self.api_version
         login_el = root.find("Login/status")
@@ -993,7 +1001,9 @@ class SophosClient:
             (el for path in paths if (el := root.find(path)) is not None), None
         )
         if status_el is None:
-            raise SophosAPIError(f"{what}: the firewall did not confirm the change")
+            raise SophosAPIError(
+                f"{what}: the firewall did not confirm the change", maybe_written=True
+            )
         _raise_unless_success(root, status_el, what, paths[0].partition("/")[0])
 
     def _confirm_each(self, root: ET.Element, what: str, tag: str, count: int) -> None:
@@ -1011,7 +1021,8 @@ class SophosClient:
         if len(statuses) != count or any(el is None for el in statuses):
             raise SophosAPIError(
                 f"{what}: the firewall confirmed {sum(el is not None for el in statuses)}"
-                f" of {count} records"
+                f" of {count} records",
+                maybe_written=True,
             )
 
     async def _modify_record(
