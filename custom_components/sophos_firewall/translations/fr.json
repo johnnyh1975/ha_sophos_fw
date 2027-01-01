@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Autoriser les modifications",
-        "description": "{left_out}",
         "data": {
           "write_access": "Autoriser les modifications"
         },
@@ -722,6 +721,10 @@
           "write_access": "Crée des interrupteurs pour les règles, le filtrage web, les réseaux sans fil, le VPN et les redirections de ports, et autorise les actions qui modifient le pare-feu. Le compte du pare-feu doit disposer du droit d'écriture."
         },
         "sections": {
+          "left_out": {
+            "name": "Fonctions sans interrupteurs",
+            "description": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits : {functions}. Pour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
+          },
           "people": {
             "name": "Qui peut les utiliser ?",
             "description": "Les administrateurs et les automatisations le peuvent toujours. Le droit appartient au compte : il vaut sur chaque appareil où quelqu'un est connecté avec ce compte.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Saisissez une adresse IPv4, par exemple 192.0.2.10.",
       "port_used_twice": "Syslog et NetFlow ont besoin de ports différents. Si vous venez de désactiver l'autre, enregistrez d'abord.",
       "port_forward_timer_running": "{names} : encore ouvert avec minuterie. Fermez-le d'abord.",
-      "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez.",
-      "functions_left_out": "Pas d'interrupteurs pour ce qui suit, car le compte de Home Assistant a été créé sans ces droits :\n\n{functions}\n\nPour en ajouter, ouvrez le menu ⋮ de l'intégration et choisissez Reconfigurer > Modifier ce que Home Assistant peut faire."
+      "write_needs_rights": "Le compte de Home Assistant sur le pare-feu ne peut pour l'instant que lire. Pour changer cela, cochez Autoriser les modifications et validez."
     },
     "progress": {
       "check": "Vérification de la connexion. Cela peut prendre une minute, car le pare-feu répond aux requêtes l'une après l'autre."

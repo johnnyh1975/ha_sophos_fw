@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Zezwalaj na zmiany",
-        "description": "{left_out}",
         "data": {
           "write_access": "Zezwalaj na zmiany"
         },
@@ -722,6 +721,10 @@
           "write_access": "Tworzy przełączniki dla reguł, filtra WWW, sieci bezprzewodowych, VPN i przekierowań portów oraz zezwala na akcje, które zmieniają zaporę. Konto zapory wymaga uprawnień do zapisu."
         },
         "sections": {
+          "left_out": {
+            "name": "Funkcje bez przełączników",
+            "description": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień: {functions}. Aby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant."
+          },
           "people": {
             "name": "Kto może przełączać?",
             "description": "Administratorzy i automatyzacje mogą zawsze. Uprawnienie należy do konta: obowiązuje na każdym urządzeniu, na którym ktoś jest na nim zalogowany.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Wpisz adres IPv4, na przykład 192.0.2.10.",
       "port_used_twice": "Syslog i NetFlow wymagają różnych portów. Jeśli drugi odbiór został właśnie wyłączony, najpierw zapisz.",
       "port_forward_timer_running": "{names}: nadal otwarte czasowo. Najpierw zamknij.",
-      "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź.",
-      "functions_left_out": "Nie ma przełączników dla poniższych, bo konto Home Assistant skonfigurowano bez tych uprawnień:\n\n{functions}\n\nAby je dodać, otwórz menu ⋮ integracji i wybierz Rekonfiguracja > Zmień, co może robić Home Assistant."
+      "write_needs_rights": "Konto Home Assistant na zaporze może na razie tylko odczytywać. Aby to zmienić, zaznacz Zezwalaj na zmiany i zatwierdź."
     },
     "progress": {
       "check": "Sprawdzanie połączenia. Może to potrwać minutę, bo zapora odpowiada na żądania po kolei."

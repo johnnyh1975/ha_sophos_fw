@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Permitir cambios",
-        "description": "{left_out}",
         "data": {
           "write_access": "Permitir cambios"
         },
@@ -722,6 +721,10 @@
           "write_access": "Crea interruptores para reglas, filtro web, redes inalámbricas, VPN y redirecciones de puertos, y permite las acciones que cambian el firewall. La cuenta del firewall necesita permiso de escritura."
         },
         "sections": {
+          "left_out": {
+            "name": "Funciones sin interruptores",
+            "description": "No hay interruptores para lo siguiente, porque la cuenta de Home Assistant se configuró sin estos permisos: {functions}. Para añadirlos, abre el menú ⋮ de la integración y elige Reconfigurar > Cambiar lo que Home Assistant puede hacer."
+          },
           "people": {
             "name": "¿Quién puede usarlos?",
             "description": "Los administradores y las automatizaciones pueden siempre. El permiso es de la cuenta: vale en todos los dispositivos donde alguien haya iniciado sesión con ella.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Introduce una dirección IPv4, por ejemplo 192.0.2.10.",
       "port_used_twice": "Syslog y NetFlow necesitan puertos distintos. Si acabas de desactivar el otro, guarda primero.",
       "port_forward_timer_running": "{names}: todavía abierto con temporizador. Ciérralo primero.",
-      "write_needs_rights": "La cuenta de Home Assistant en el firewall por ahora solo puede leer. Para cambiarlo, marca Permitir cambios y envía la página.",
-      "functions_left_out": "No hay interruptores para lo siguiente, porque la cuenta de Home Assistant se configuró sin estos permisos:\n\n{functions}\n\nPara añadirlos, abre el menú ⋮ de la integración y elige Reconfigurar > Cambiar lo que Home Assistant puede hacer."
+      "write_needs_rights": "La cuenta de Home Assistant en el firewall por ahora solo puede leer. Para cambiarlo, marca Permitir cambios y envía la página."
     },
     "progress": {
       "check": "Comprobando la conexión. Puede tardar un minuto, porque el firewall responde a las solicitudes una tras otra."

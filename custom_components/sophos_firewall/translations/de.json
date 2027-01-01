@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Änderungen erlauben",
-        "description": "{left_out}",
         "data": {
           "write_access": "Änderungen erlauben"
         },
@@ -722,6 +721,10 @@
           "write_access": "Legt Schalter für Regeln, Web-Filter, WLAN, VPN und Portweiterleitungen an und erlaubt die Aktionen, die die Firewall ändern. Das Firewall-Konto braucht Schreibrecht."
         },
         "sections": {
+          "left_out": {
+            "name": "Funktionen ohne Schalter",
+            "description": "Hierfür gibt es keine Schalter, weil das Konto von Home Assistant ohne diese Rechte eingerichtet wurde: {functions}. Zum Ergänzen im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen."
+          },
           "people": {
             "name": "Wer darf schalten?",
             "description": "Administratoren und Automatisierungen dürfen immer. Das Recht gehört zum Konto: Es gilt auf jedem Gerät, auf dem jemand damit angemeldet ist.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Eine IPv4-Adresse eintragen, zum Beispiel 192.0.2.10.",
       "port_used_twice": "Syslog und NetFlow brauchen verschiedene Ports. Wurde das andere gerade erst ausgeschaltet, bitte zuerst speichern.",
       "port_forward_timer_running": "{names}: noch auf Zeit offen. Bitte zuerst schließen.",
-      "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen.",
-      "functions_left_out": "Hierfür gibt es keine Schalter, weil das Konto von Home Assistant ohne diese Rechte eingerichtet wurde:\n\n{functions}\n\nZum Ergänzen im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen."
+      "write_needs_rights": "Das Konto von Home Assistant darf auf der Firewall bisher nur lesen. Um das zu ändern, „Änderungen erlauben“ anhaken und OK wählen."
     },
     "progress": {
       "check": "Die Verbindung wird geprüft. Das kann eine Minute dauern, weil die Firewall eine Anfrage nach der anderen beantwortet."

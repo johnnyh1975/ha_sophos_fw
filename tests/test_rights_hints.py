@@ -238,8 +238,17 @@ async def test_allow_changes_names_what_was_left_out(
     await _account(hass, xml_api, functions=("rules", "objects", "web_filter", "wireless"))
     result = await _pages(hass, "write_access")
     assert result["errors"] == {}
-    text = result["description_placeholders"]["left_out"]
-    assert "without them:\n\n- VPN connections\n- Start a backup of the firewall\n\n" in text
+    assert "left_out" in result["data_schema"].schema
+    names = result["description_placeholders"]["functions"]
+    assert names == "VPN connections; Start a backup of the firewall"
+    # Its text is the page's own, so in the reader's language (review of #329).
+    texts = STRINGS["options"]["step"]["write_access"]["sections"]["left_out"]
+    assert "{functions}" in texts["description"]
+    # The frontend sends the section back, without a field in it.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"write_access": True, "left_out": {}}
+    )
+    assert result["type"] is FlowResultType.MENU
 
 
 @pytest.mark.parametrize("functions", [(), ALL])
@@ -249,7 +258,7 @@ async def test_allow_changes_has_nothing_to_name(
     """An account that only reads has its own text."""
     await _account(hass, xml_api, functions=functions)
     result = await _pages(hass, "write_access")
-    assert result["description_placeholders"]["left_out"] == ""
+    assert "left_out" not in result["data_schema"].schema
 
 
 # ── Texts ────────────────────────────────────────────────────────────────────

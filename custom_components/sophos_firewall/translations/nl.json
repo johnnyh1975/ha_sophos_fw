@@ -714,7 +714,6 @@
       },
       "write_access": {
         "title": "Wijzigingen toestaan",
-        "description": "{left_out}",
         "data": {
           "write_access": "Wijzigingen toestaan"
         },
@@ -722,6 +721,10 @@
           "write_access": "Maakt schakelaars voor regels, webfilter, draadloze netwerken, VPN en port forwards, en staat de acties toe die de firewall wijzigen. Het firewallaccount heeft schrijfrechten nodig."
         },
         "sections": {
+          "left_out": {
+            "name": "Functies zonder schakelaars",
+            "description": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld: {functions}. Open om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag."
+          },
           "people": {
             "name": "Wie mag schakelen?",
             "description": "Beheerders en automatiseringen mogen het altijd. Het recht hoort bij het account: het geldt op elk apparaat waarop iemand daarmee is aangemeld.",
@@ -1131,8 +1134,7 @@
       "syslog_tls_address": "Vul een IPv4-adres in, bijvoorbeeld 192.0.2.10.",
       "port_used_twice": "Syslog en NetFlow hebben verschillende poorten nodig. Heb je de andere net uitgezet, sla dan eerst op.",
       "port_forward_timer_running": "{names}: staat nog tijdelijk open. Sluit eerst.",
-      "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen.",
-      "functions_left_out": "Geen schakelaars voor het volgende, omdat het account van Home Assistant zonder deze rechten is ingesteld:\n\n{functions}\n\nOpen om ze toe te voegen het menu ⋮ van de integratie en kies Herconfigureer > Wijzigen wat Home Assistant mag."
+      "write_needs_rights": "Het account van Home Assistant mag op de firewall tot nu toe alleen lezen. Vink Wijzigingen toestaan aan en verzend de pagina om dat te veranderen."
     },
     "progress": {
       "check": "De verbinding wordt gecontroleerd. Dit kan een minuut duren, omdat de firewall verzoeken een voor een beantwoordt."
