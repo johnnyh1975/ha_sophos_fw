@@ -192,6 +192,9 @@
       },
       "parental_blocked": {
         "default": "mdi:web-cancel"
+      },
+      "last_failed_admin_login": {
+        "default": "mdi:shield-alert-outline"
       }
     },
     "switch": {
