@@ -93,6 +93,21 @@ SYSLOG_SERVER_NAME = "HomeAssistant"
 
 NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
 
+#: What the SNMP agent's record gets where it is empty. SFOS has no agent
+#: without these three (mandatory, up to 100 characters: API documentation
+#: 21.5 and 22.0, "SNMP Agent Configuration"), but they are empty on a factory
+#: firewall, which refuses its own record back: 501, all three under
+#: <InvalidParams> (XGS, SFOS 21.5, #300). Neutral on purpose: what they say
+#: is the owner's business. No spaces: "Sophos Firewall" as the name was refused
+#: with 400 (XGS, SFOS 22.0.3, #303). That the space was the reason is a guess;
+#: the example of Sophos' Ansible collection has none ("testfirewall",
+#: sfos_snmp_agent). That a firewall takes these values is not measured.
+AGENT_PLACEHOLDERS = {
+    "Name": "SophosFirewall", "Location": "Unspecified", "ContactPerson": "Unspecified",
+}
+#: SFOS' own zones no Home Assistant can be in: the firewall itself, and the
+#: one of ports that only listen. Names as on a factory XGS (SFOS 22.0.3, #303).
+ZONES_WITHOUT_HOSTS = frozenset({"local", "discover"})
 #: The new agent answers 5 to 10 s after it was switched on.
 SNMP_ANSWER_WITHIN = 60.0
 SNMP_RETRY_EVERY = 3.0
@@ -207,6 +222,14 @@ class Survey:
         """SNMP is not allowed in the zone Home Assistant is in."""
         return self.zone is not None and self.zone in self.zones_without_snmp
 
+    @property
+    def zones_to_offer(self) -> tuple[str, ...]:
+        """Where allowing SNMP can help. None when the zone Home Assistant is
+        in isn't among them: another one would be wrong."""
+        if self.zone is None or self.zone_needs_snmp:
+            return self.zones_without_snmp
+        return ()
+
 
 class SyslogPortError(Exception):
     """Home Assistant can't listen on the port. ``key``: the form's error."""
@@ -316,6 +339,8 @@ class Outcome:
     snmp_works: bool = False
     #: Why SNMP doesn't work, for the log and the dialog.
     snmp_error: str | None = None
+    #: The user is there and the agent is on: what is left is the zone.
+    snmp_agent_ready: bool = False
     #: What the syslog step made; the names only while it works.
     syslog_works: bool = False
     syslog_server: str | None = None
@@ -781,11 +806,12 @@ class SophosAdminClient(SophosClient):
     async def switch_snmp_agent(
         self, on: bool, before: Callable[[], Awaitable[None]] | None = None
     ) -> None:
-        """Switch the agent, everything else stays as it is. ``before`` runs
-        right before the change is sent.
+        """Switch the agent; ``before`` runs right before the change is sent.
 
-        The record has one instance; Name, Location and ContactPerson are
-        mandatory, so it goes back whole.
+        The record has one instance and goes back whole. Everything else stays
+        as it is, except that mandatory fields that are empty are filled in
+        (AGENT_PLACEHOLDERS). They stay when the agent goes off again: the
+        firewall refuses empty ones.
         """
         async def switched() -> bool:
             return _is_on(self._agent_switch(await self._agent(slot_held=True)).text) is on
@@ -799,6 +825,10 @@ class SophosAdminClient(SophosClient):
             switch = self._agent_switch(record)
             words = ("true", "false") if switch.tag == "EnableAgent" else ("Enable", "Disable")
             switch.text = words[0 if on else 1]
+            for name, placeholder in AGENT_PLACEHOLDERS.items():
+                if not (record.findtext(name) or "").strip():
+                    child = record.find(name)
+                    (ET.SubElement(record, name) if child is None else child).text = placeholder
             body = ET.tostring(record, encoding="unicode")
             if before is not None:
                 await before()
@@ -866,6 +896,7 @@ async def survey(client: SophosAdminClient, address: str | None) -> Survey:
             # Never offered: SNMP towards the internet. <Type> as in Sophos'
             # API documentation, "Zone".
             and (zone.findtext("Type") or "").strip().upper() != "WAN"
+            and name.casefold() not in ZONES_WITHOUT_HOSTS
         ),
         has_wireless=bool(records[XML_TAG_WIRELESS_NETWORKS]),
         has_vpn=await _has_vpn(client),
@@ -1135,7 +1166,7 @@ class Provisioner:
         if self.plan.snmp_user is None:
             return
         self.outcome.snmp_error = None
-        self.outcome.snmp_works = False
+        self.outcome.snmp_works = self.outcome.snmp_agent_ready = False
         try:
             name = await self._snmp_user()
             # Both are noted before they are sent, and only when they were off:
@@ -1143,6 +1174,7 @@ class Provisioner:
             # switch off what was on before.
             if not await self._admin.snmp_agent_on():
                 await self._switch_agent_on()
+            self.outcome.snmp_agent_ready = True
             zone = self.plan.snmp_zone
             for other in [z for z in self._opened_zones if z != zone]:
                 await self._admin.allow_snmp_in_zone(other, False)

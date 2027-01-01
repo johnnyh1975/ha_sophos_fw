@@ -122,7 +122,7 @@
       },
       "scope": {
         "title": "Wat mag Home Assistant doen?",
-        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
+        "description": "Deze login is een volledige beheerder. Home Assistant gebruikt hem alleen voor deze installatie en slaat hem niet op. Het maakt een eigen account aan, met alleen de benodigde rechten:\n\n- Account `{account}` met het beheerdersprofiel `{profile}`; het kan alleen inloggen vanaf het adres van deze Home Assistant\n- SNMPv3-gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist\n\nHome Assistant genereert de wachtwoorden en bewaart ze. Als er iets mislukt, verwijdert het wat het heeft aangemaakt.",
         "data": {
           "mode": "Home Assistant mag",
           "allow_zone": "SNMP toestaan in de zone {zone}",
@@ -312,6 +312,20 @@
           "zone": "SNMP toestaan in deze zone"
         }
       },
+      "snmp_refused": {
+        "title": "SNMP kon niet worden ingesteld",
+        "description": "Het account werkt, SNMP niet:\n\n{error}\n\nHome Assistant kon de SNMP-gebruiker niet aanmaken of de SNMP-dienst niet inschakelen. Aan de zone ligt het niet. Probeer het opnieuw, of rond af zonder SNMP. Home Assistant maakt dan de SNMP-gebruiker en zijn andere wijzigingen voor SNMP ongedaan; later kun je het instellen met \"Herconfigureer\" in het menu van de integratie.",
+        "data": {
+          "next": "Hoe verder"
+        }
+      },
+      "snmp_silent": {
+        "title": "SNMP antwoordt nog niet",
+        "description": "Het account werkt, SNMP niet:\n\n{error}\n\nDe firewall heeft de wijzigingen geaccepteerd, maar de SNMP-dienst antwoordt Home Assistant ({address}) niet. Controleer op de firewall onder **Administration > Device access** of SNMP is toegestaan voor de zone waarin Home Assistant zit, en of niets anders UDP-poort 161 blokkeert. Probeer het daarna opnieuw, of rond af zonder SNMP. Home Assistant maakt dan de SNMP-gebruiker en zijn andere wijzigingen voor SNMP ongedaan; later kun je het instellen met \"Herconfigureer\" in het menu van de integratie.",
+        "data": {
+          "next": "Hoe verder"
+        }
+      },
       "syslog_missing": {
         "title": "Geen syslog van de firewall",
         "description": "Het account werkt, syslog niet:\n\n{error}\n\nHome Assistant heeft teruggedraaid wat het hiervoor had toegevoegd. Kon iets niet worden verwijderd, dan noemt een melding onder **Instellingen > Reparaties** het. Draait Home Assistant in een container, dan moet de poort gepubliceerd zijn; de firewall moet hem op {address} bereiken. Probeer het opnieuw of rond af zonder syslog. Je kunt het later toevoegen.",
@@ -379,7 +393,7 @@
         },
         "data_description": {
           "allow_zone": "Home Assistant zit in deze zone, en de firewall beantwoordt daar nog geen SNMP. De wijziging geldt voor alle apparaten in de zone; die hebben nog steeds de SNMPv3-gebruiker nodig. Zonder deze wijziging werkt SNMP niet.",
-          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is.",
+          "snmp": "Gebruiker `{snmp_user}`; de SNMP-dienst wordt ingeschakeld als die uit staat. Vervangt de SNMP-toegang die tot nu toe werd gebruikt. Zonder dit blijft SNMP zoals het is. Zijn in de SNMP-instellingen van de firewall naam, locatie of contactpersoon leeg, dan komt er een tijdelijke tekst in, omdat de firewall ze vereist.",
           "syslog": "Voegt op de firewall een syslogserver toe die de beheergebeurtenissen naar Home Assistant stuurt. Home Assistant luistert daarvoor op de poort onder de details. Zonder dit blijft syslog zoals het is.",
           "netflow": "Voegt op de firewall een NetFlow-server toe die naar Home Assistant verzendt. Voorlopig toont een sensor alleen of NetFlow aankomt. Zonder dit blijft NetFlow zoals het is."
         },
