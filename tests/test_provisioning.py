@@ -1,7 +1,9 @@
 """Setting up profile, account and SNMP with the one-time admin login (#233)."""
 from __future__ import annotations
 
+import copy
 import string
+from dataclasses import replace
 from typing import Any
 from xml.etree import ElementTree as ET
 
@@ -39,7 +41,7 @@ PLAN = Plan(
     account="homeassistant", profile="Home Assistant", address=HERE,
     snmp_user="homeassistant", snmp_zone="LAN",
 )
-MADE = ("User", "AdministrationProfile", "SNMPv3User")
+MADE = ("User", "AdministrationProfile", "SNMPv3User", "LocalServiceACL", "IPHost")
 
 
 pytestmark = pytest.mark.usefixtures("full_admin")
@@ -68,10 +70,9 @@ class Agent:
     async def __call__(self, user: str, auth: str, priv: str) -> None:
         self.asked += 1
         record = _record(self.api, "SNMPv3User", user)
-        zone = _record(self.api, "Zone", "LAN")
         if (
             self.api.records["SNMPAgentConfiguration"][0]["EnableAgent"] != "true"
-            or zone.get("ApplianceAccess", {}).get("OtherServices", {}).get("SNMP") != "Enable"
+            or not self.api.snmp_open(HERE)
             or (record["AuthenticationPassword"], record["EncryptionPassword"]) != (auth, priv)
         ):
             raise TimeoutError
@@ -82,7 +83,10 @@ def _record(api: FakeSophosApi, tag: str, name: str) -> dict[str, Any]:
 
 
 def _names(api: FakeSophosApi) -> dict[str, list[str]]:
-    return {tag: [rec["Name"] for rec in api.records[tag]] for tag in MADE}
+    return {
+        tag: [rec.get("RuleName") or rec["Name"] for rec in api.records.get(tag, [])]
+        for tag in MADE
+    }
 
 
 def _provisioner(
@@ -113,8 +117,8 @@ async def test_survey(admin: SophosAdminClient, xml_api: FakeSophosApi) -> None:
     assert seen.profiles == {"audit admin"}
     assert seen.snmp_users == {"nagios"}
     assert not seen.agent_on
-    assert seen.zone == "LAN"
-    assert seen.zone_needs_snmp
+    assert seen.closed_zone(HERE) == "LAN"
+    assert seen.zones_to_offer(HERE) == ()  # any other would be wrong
     assert "WAN" not in seen.zones_without_snmp  # never offered
     assert not seen.has_wireless
     assert not seen.has_vpn
@@ -130,7 +134,7 @@ async def test_zone_of_home_assistant(
     admin: SophosAdminClient, address: str | None, zone: str | None
 ) -> None:
     """From a VLAN, behind another router, over IPv6, unknown."""
-    assert (await survey(admin, address)).zone == zone
+    assert (await survey(admin, address)).zone_of(address or "") == zone
 
 
 async def test_survey_survives_what_only_preselects(
@@ -294,7 +298,8 @@ async def test_timeouts_are_read_back_and_never_resent(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
     xml_api.timeout_sets = {
-        "User", "AdministrationProfile", "SNMPv3User", "SNMPAgentConfiguration", "Zone",
+        "User", "AdministrationProfile", "SNMPv3User", "SNMPAgentConfiguration",
+        "LocalServiceACL", "IPHost",
     }
     before = _names(xml_api)
     provisioner = _provisioner(hass, admin, xml_api)
@@ -384,9 +389,9 @@ async def test_everything_is_noted_before_it_is_sent(
     provisioner._note = note  # noqa: SLF001
     await _run(provisioner)
     assert noted[-1] == provisioner.touched == [
+        ("LocalServiceACL", "Home Assistant SNMP"), ("IPHost", "Home Assistant"),
         ("SNMPv3User", "homeassistant"), ("User", "homeassistant"),
         ("AdministrationProfile", "Home Assistant"), ("SNMPAgentConfiguration", ""),
-        ("Zone", "LAN"),
     ]
 
 
@@ -445,7 +450,7 @@ async def test_snmp_failure_keeps_the_account_and_can_be_repeated(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
     provisioner = _provisioner(hass, admin, xml_api)
-    xml_api.reject_sets.add("Zone")
+    xml_api.reject_sets.add("LocalServiceACL")
     await _run(provisioner)
     assert provisioner.outcome.snmp_error is not None
     assert not provisioner.outcome.snmp_works
@@ -488,12 +493,13 @@ async def test_agent_that_answers_only_after_a_while(
 async def test_agent_that_never_answers(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
-    """The zone stays as it is unless the user allowed the change."""
+    """There is no rule unless the user allowed it."""
     plan = Plan("homeassistant", "Home Assistant", HERE, snmp_user="homeassistant")
     provisioner = _provisioner(hass, admin, xml_api, plan)
     await _run(provisioner)
     assert provisioner.outcome.snmp_error == "TimeoutError"
-    assert ("set", "Zone") not in xml_api.requests
+    assert provisioner.outcome.snmp_ready
+    assert ("set", "LocalServiceACL") not in xml_api.requests
 
 
 async def test_snmp_name_taken(
@@ -536,13 +542,123 @@ async def test_refused_snmp_user_is_tried_again(
     assert provisioner.outcome.snmp_works
 
 
-def _snmp_in(api: FakeSophosApi, zone: str) -> str | None:
-    access = _record(api, "Zone", zone).get("ApplianceAccess", {})
-    value: str | None = access.get("OtherServices", {}).get("SNMP")
-    return value
+def _rules(api: FakeSophosApi) -> list[dict[str, Any]]:
+    return api.records.get("LocalServiceACL", [])
 
 
-async def test_the_wrong_zone_is_closed_again(
+async def test_snmp_is_allowed_for_one_address_only(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """#325: as measured on the XGS, and the zone stays closed."""
+    zones = copy.deepcopy(xml_api.records["Zone"])
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_works
+    assert _record(xml_api, "IPHost", "Home Assistant") == {
+        "Name": "Home Assistant", "IPFamily": "IPv4", "HostType": "IP", "IPAddress": HERE,
+    }
+    [rule] = _rules(xml_api)
+    assert rule == {
+        "RuleName": "Home Assistant SNMP", "Description": "Created by Home Assistant",
+        "Position": "bottom", "IPFamily": "IPv4", "SourceZone": "LAN",
+        "Hosts": {"Host": "Home Assistant"}, "Services": {"Service": "SNMP"}, "Action": "accept",
+    }
+    assert xml_api.records["Zone"] == zones
+    assert xml_api.snmp_open(HERE)
+    assert not xml_api.snmp_open("192.0.2.11")
+
+
+async def test_names_in_use_get_a_number(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
+) -> None:
+    """IP and MAC hosts share their names (#52); nobody else's is touched."""
+    xml_api.records["MACHost"].append({
+        "Name": "home assistant", "Type": "MACAddress", "MACAddress": "02:00:5E:10:00:09",
+    })
+    theirs = {
+        "RuleName": "Home Assistant SNMP", "SourceZone": "LAN", "Hosts": {"Host": "nas"},
+        "Services": {"Service": "HTTPS"}, "Action": "accept",
+    }
+    xml_api.records["LocalServiceACL"] = [theirs]
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_works
+    assert provisioner.outcome.snmp_host == "Home Assistant 2"
+    assert provisioner.outcome.snmp_rule == "Home Assistant SNMP 2"
+    assert await provisioner.undo() == []
+    assert _rules(xml_api) == [theirs]
+
+
+@pytest.mark.parametrize("zone_open", [True, False])
+async def test_no_rule_where_snmp_is_allowed_by_now(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi, zone_open: bool
+) -> None:
+    """Somebody opened the zone, or made such a rule, since the preview."""
+    if zone_open:
+        _record(xml_api, "Zone", "LAN")["ApplianceAccess"] = {"OtherServices": {"SNMP": "Enable"}}
+    else:
+        xml_api.records["IPHost"].append({"Name": "ha", "HostType": "IP", "IPAddress": HERE})
+        xml_api.records["LocalServiceACL"] = [{
+            "RuleName": "Mine", "SourceZone": "LAN", "Hosts": {"Host": "ha"},
+            "Services": {"Service": "SNMP"}, "Action": "accept",
+        }]
+        seen = await survey(admin, HERE)
+        assert seen.closed_zone(HERE) is None
+        assert seen.closed_zone("192.0.2.11") == "LAN"
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_works
+    assert provisioner.outcome.snmp_rule is None
+    assert not {("set", "LocalServiceACL"), ("set", "IPHost")} & set(xml_api.requests)
+
+
+async def test_a_rule_for_more_than_this_address_is_removed_at_once(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It would let others in, so it doesn't wait for the user."""
+    body = provisioning._rule_body  # noqa: SLF001
+    monkeypatch.setattr(
+        provisioning, "_rule_body",
+        lambda *args: body(*args).replace("</Services>", "<Service>HTTPS</Service></Services>"),
+    )
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert "another exception rule" in (provisioner.outcome.snmp_error or "")
+    assert not provisioner.outcome.snmp_ready
+    assert _rules(xml_api) == []
+    assert "Home Assistant" not in _names(xml_api)["IPHost"]
+
+
+async def test_a_rule_that_shows_up_after_a_lost_answer_is_ours(
+    hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Timed out and not seen; there when SNMP is tried again (#46)."""
+    monkeypatch.setattr(sophos_client, "WRITE_READBACK_ATTEMPTS", 1)
+    post, late = admin._post, []  # noqa: SLF001
+
+    async def slow(xml: str, label: str = "request", **kwargs: Any) -> Any:
+        if label == "Add LocalServiceACL" and not late:
+            late.append(xml)
+            raise SophosTimeoutError("no answer")
+        return await post(xml, label, **kwargs)
+
+    monkeypatch.setattr(admin, "_post", slow)
+    provisioner = _provisioner(hass, admin, xml_api)
+    await _run(provisioner)
+    assert provisioner.outcome.snmp_error
+    await post(late[0], "late")
+    await provisioner.set_up_snmp()
+    assert provisioner.outcome.snmp_works
+    assert provisioner.outcome.snmp_rule == "Home Assistant SNMP"
+    assert provisioner.outcome.snmp_host == "Home Assistant"
+    assert provisioner.leftovers == []
+    assert await provisioner.undo() == []
+    assert _rules(xml_api) == []
+
+
+async def test_the_rule_for_the_wrong_zone_goes(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
     plan = Plan(
@@ -551,25 +667,27 @@ async def test_the_wrong_zone_is_closed_again(
     provisioner = _provisioner(hass, admin, xml_api, plan)
     await _run(provisioner)
     assert not provisioner.outcome.snmp_works
-    assert _snmp_in(xml_api, "IoT") == "Enable"
-    provisioner.allow_zone("LAN")
+    assert [rule["SourceZone"] for rule in _rules(xml_api)] == ["IoT"]
+    provisioner.allow_in("LAN")
     await provisioner.set_up_snmp()
     assert provisioner.outcome.snmp_works
-    assert (_snmp_in(xml_api, "IoT"), _snmp_in(xml_api, "LAN")) == ("Disable", "Enable")
+    assert [rule["SourceZone"] for rule in _rules(xml_api)] == ["LAN"]
     assert await provisioner.undo() == []
-    assert _snmp_in(xml_api, "LAN") == "Disable"
+    assert _rules(xml_api) == []
 
 
-async def test_two_zones_that_stay_are_both_named(
+async def test_a_rule_for_the_wrong_zone_that_stays_is_named(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
-    provisioner = _provisioner(hass, admin, xml_api)
+    provisioner = _provisioner(hass, admin, xml_api, replace(PLAN, snmp_zone="IoT"))
     await _run(provisioner)
-    xml_api.reject_sets.add("Zone")
-    provisioner.allow_zone("IoT")
+    xml_api.reject_removes.add("LocalServiceACL")
+    provisioner.allow_in("LAN")
     await provisioner.set_up_snmp()
-    assert provisioner.outcome.snmp_error  # LAN could not be closed
-    assert ("Zone", "LAN") in await provisioner.undo()
+    assert provisioner.outcome.snmp_works
+    assert provisioner.leftovers == [
+        ("LocalServiceACL", "Home Assistant SNMP"), ("IPHost", "Home Assistant"),
+    ]
 
 
 async def test_going_on_without_snmp_leaves_nothing_of_it(
@@ -581,7 +699,8 @@ async def test_going_on_without_snmp_leaves_nothing_of_it(
     await provisioner.take_back_snmp()
     assert provisioner.plan.snmp_user is None
     assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "false"
-    assert _snmp_in(xml_api, "LAN") == "Disable"
+    assert not xml_api.snmp_open(HERE)
+    assert "Home Assistant" not in _names(xml_api)["IPHost"]
     assert "homeassistant" in _names(xml_api)["User"]
     # It is not the account's, so somebody has to be told.
     assert provisioner.leftovers == [("SNMPv3User", "homeassistant")]
@@ -594,7 +713,7 @@ async def test_an_agent_switched_on_by_hand_stays_on(
     xml_api.reject_sets = {"SNMPAgentConfiguration"}
     provisioner = _provisioner(hass, admin, xml_api)
     await _run(provisioner)
-    xml_api.reject_sets = {"Zone"}
+    xml_api.reject_sets = {"LocalServiceACL"}
     xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] = "true"
     await provisioner.set_up_snmp()
     xml_api.reject_sets = set()
@@ -603,7 +722,7 @@ async def test_an_agent_switched_on_by_hand_stays_on(
     assert provisioner.outcome.snmp_works
     assert await provisioner.undo() == []
     assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "true"
-    assert _snmp_in(xml_api, "LAN") == "Enable"
+    assert xml_api.snmp_open(HERE)
 
 
 async def test_an_agent_that_switches_late(
@@ -640,7 +759,7 @@ async def test_undo_takes_back_only_what_was_changed(
     await _run(provisioner)
     assert provisioner.outcome.snmp_works
     assert await provisioner.undo() == []
-    assert not {("set", "Zone"), ("set", "SNMPAgentConfiguration")} & set(xml_api.requests)
+    assert not {("set", "LocalServiceACL"), ("set", "SNMPAgentConfiguration")} & set(xml_api.requests)
     assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "true"
 
 
@@ -648,15 +767,14 @@ async def test_undo_after_everything(
     hass: HomeAssistant, admin: SophosAdminClient, xml_api: FakeSophosApi
 ) -> None:
     before = _names(xml_api)
-    _record(xml_api, "Zone", "LAN")["ApplianceAccess"] = {"AdminServices": {"HTTPS": "Enable"}}
+    zones = copy.deepcopy(xml_api.records["Zone"])
     provisioner = _provisioner(hass, admin, xml_api)
     await _run(provisioner)
     assert await provisioner.undo() == []
     assert _names(xml_api) == before
     assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "false"
-    assert _record(xml_api, "Zone", "LAN")["ApplianceAccess"] == {
-        "AdminServices": {"HTTPS": "Enable"}, "OtherServices": {"SNMP": "Disable"},
-    }
+    assert xml_api.records["Zone"] == zones  # never touched (#325)
+    assert ("set", "Zone") not in xml_api.requests
 
 
 async def test_undo_names_what_is_left(
@@ -665,12 +783,14 @@ async def test_undo_names_what_is_left(
     provisioner = _provisioner(hass, admin, xml_api)
     await _run(provisioner)
     xml_api.reject_removes.add("User")
-    xml_api.reject_sets = {"Zone", "SNMPAgentConfiguration"}
+    xml_api.reject_removes.add("LocalServiceACL")
+    xml_api.reject_sets = {"SNMPAgentConfiguration"}
     left = await provisioner.undo()
     assert left == [
+        ("LocalServiceACL", "Home Assistant SNMP"), ("IPHost", "Home Assistant"),
         # The profile is in use as long as the account is there.
         ("User", "homeassistant"), ("AdministrationProfile", "Home Assistant"),
-        ("SNMPAgentConfiguration", ""), ("Zone", "LAN"),
+        ("SNMPAgentConfiguration", ""),
     ]
     xml_api.reject_removes.clear()
     xml_api.reject_sets.clear()
@@ -708,9 +828,10 @@ async def test_zones_no_home_assistant_can_be_in(
     """The factory XGS had only these two left without SNMP (#303)."""
     xml_api.records["Zone"] += [{"Name": "LOCAL"}, {"Name": "Discover"}]
     seen = await survey(admin, "203.0.113.9")  # in no zone of the firewall
-    assert seen.zone is None
-    assert "LAN" in seen.zones_to_offer
-    assert not {"LOCAL", "Discover", "WAN"} & set(seen.zones_to_offer)
+    offered = seen.zones_to_offer("203.0.113.9")
+    assert seen.closed_zone("203.0.113.9") is None
+    assert "LAN" in offered
+    assert not {"LOCAL", "Discover", "WAN"} & set(offered)
 
 
 async def test_agent_fields_the_firewall_left_out(

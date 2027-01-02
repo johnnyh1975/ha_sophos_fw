@@ -43,6 +43,7 @@ from .setup_pages import (
     default,
     names,
     next_page,
+    pick,
 )
 from .test_port_forward_switch import SERVER_B
 
@@ -60,7 +61,7 @@ def _scope(**changes: Any) -> dict[str, Any]:
     """What the page for an existing entry sends."""
     details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
                **changes.pop("details", {})}
-    return {"mode": "view", "snmp": False, "syslog": False, "allow_zone": True, "details": details, **changes}
+    return {"mode": "view", "snmp": False, "syslog": False, "details": details, **changes}
 
 
 def _leftovers(hass: HomeAssistant) -> list[ir.IssueEntry]:
@@ -114,7 +115,7 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
     await setup_entry(hass, entry)
     result = await entry.start_reconfigure_flow(hass)
     texts = STRINGS["config"]["step"]["reconfigure"]
-    assert result["menu_options"] == ["reconfigure_connection", "new_account"]
+    assert result["menu_options"] == ["reconfigure_connection", "new_account", "add_snmp"]
     await close(hass, result)
     hass.config_entries.async_update_entry(entry, data={**entry.data, "account": {
         "account_name": USERNAME, "account_profile": "Home Assistant",
@@ -122,7 +123,9 @@ async def test_menu_fits_the_account(hass: HomeAssistant, xml_api: FakeSophosApi
     }})
     await _settle(hass)
     other = await entry.start_reconfigure_flow(hass)
-    assert other["menu_options"] == ["reconfigure_connection", "change_account", "remove_account"]
+    assert other["menu_options"] == [
+        "reconfigure_connection", "change_account", "add_snmp", "remove_account",
+    ]
     assert set(texts["menu_options"]) == set(texts["menu_option_descriptions"]) == {
         *result["menu_options"], *other["menu_options"], "syslog_off", "netflow_off",
     }
@@ -192,9 +195,7 @@ async def test_snmp_is_added_or_kept(
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
     snmp = next(key for key in result["data_schema"].schema if key == "snmp_again")
     assert snmp.default() is False
-    page = _scope()
-    del page["allow_zone"]  # the zone allows SNMP by now
-    result = await next_page(hass, result, page)
+    result = await next_page(hass, result, _scope())  # nothing asked about SNMP
     assert result["description_placeholders"]["snmp_user"] == "homeassistant"  # not "–"
     result = await next_page(hass, result, {})
     assert result["reason"] in STRINGS["config"]["abort"]
@@ -213,8 +214,8 @@ async def test_silent_new_snmp_does_not_replace_the_working_one(
     setup_agent.drop_all = True
     result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
     result = await next_page(hass, result, _scope(snmp=True))
-    assert result["step_id"] == "snmp_missing"
-    result = await next_page(hass, result, {"next": "finish", "zone": "none"})
+    assert result["step_id"] == "snmp_silent"
+    result = await pick(hass, result, "snmp_finish")
     setup_agent.drop_all = False
     await next_page(hass, result, {})
     await _settle(hass)
@@ -224,6 +225,136 @@ async def test_silent_new_snmp_does_not_replace_the_working_one(
     assert entry.data["account"]["account_snmp_user"] == "homeassistant"
     assert "homeassistant" in names(xml_api)["SNMPv3User"]
     assert "homeassistant-2" not in names(xml_api)["SNMPv3User"]
+
+
+async def _add_snmp(hass: HomeAssistant, entry: MockConfigEntry) -> Any:
+    result = await _open(hass, entry, "add_snmp")
+    assert result["step_id"] == "snmp_login"
+    return await next_page(hass, result, ADMIN)
+
+
+async def test_system_values_later(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """#325: only SNMP is set up, and the login of the user's own stays."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await _settle(hass)
+    result = await _add_snmp(hass, entry)
+    assert result["step_id"] == "snmp_closed"
+    result = await pick(hass, result, "snmp_allow")
+    assert result["reason"] == "snmp_set_up"
+    await _settle(hass)
+    assert entry.data["username"] == USERNAME
+    assert entry.data["account"] == {
+        "account_name": None, "account_profile": None, "functions": [],
+        "account_snmp_user": "homeassistant",
+        "snmp_rule": "Home Assistant SNMP", "snmp_host": "Home Assistant",
+    }
+    assert entry.options["snmp_enabled"]
+    assert entry.options["snmp_v3_user"] == "homeassistant"
+    assert xml_api.snmp_open(HERE)
+    assert names(xml_api)["User"] == ["admin"]
+    assert not _leftovers(hass)
+    menu = await entry.start_reconfigure_flow(hass)
+    assert "add_snmp" not in menu["menu_options"]
+    await close(hass, menu)
+
+
+async def test_system_values_later_after_all_not(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """No, or given up after a try: the entry stays as it is."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await _settle(hass)
+    before = (dict(entry.data), dict(entry.options))
+    result = await pick(hass, await _add_snmp(hass, entry), "snmp_leave")
+    assert result["reason"] == "server_unchanged"
+    setup_agent.drop_all = True
+    result = await pick(hass, await _add_snmp(hass, entry), "snmp_allow")
+    assert result["step_id"] == "snmp_silent"
+    result = await pick(hass, result, "snmp_finish")
+    assert result["reason"] == "server_unchanged"
+    await _settle(hass)
+    assert (dict(entry.data), dict(entry.options)) == before
+    assert not xml_api.records["LocalServiceACL"]
+    assert names(xml_api)["SNMPv3User"] == ["nagios"]
+
+
+async def test_system_values_later_from_a_container(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the user knows the address the firewall sees."""
+    entry = make_entry(snmp_enabled=False)
+    await setup_entry(hass, entry)
+    await _settle(hass)
+    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "203.0.113.9")
+    result = await _add_snmp(hass, entry)
+    assert result["step_id"] == "snmp_only"
+    result = await next_page(hass, result, {"address": "fd00::1"})
+    assert result["errors"] == {"base": "address_needed"}
+    result = await next_page(hass, result, {"address": HERE}, confirm=False)
+    assert result["step_id"] == "snmp_closed"
+    assert result["description_placeholders"]["address"] == HERE
+    await close(hass, result)
+
+
+async def _with_rule(
+    hass: HomeAssistant, api: FakeSophosApi, agent: FakeSnmpAgent
+) -> MockConfigEntry:
+    """An entry of ours that needs its exception rule."""
+    entry = await _own_account(hass, api)
+    result = await pick(hass, await _add_snmp(hass, entry), "snmp_allow")
+    assert result["reason"] == "snmp_set_up"
+    await _settle(hass)
+    assert entry.data["account"]["account_name"] == "homeassistant"
+    assert names(api)["SNMPv3User"] == ["nagios", "homeassistant-2"]  # the unused one went
+    return entry
+
+
+async def test_the_rule_stays_with_a_new_account(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """Nothing is asked twice, and the rule goes with the last account."""
+    entry = await _with_rule(hass, xml_api, setup_agent)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(hass, result, _scope(snmp=True), confirm=False)
+    assert result["step_id"] == "done"
+    assert "Home Assistant SNMP" in result["description_placeholders"]["snmp_rule"]
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert entry.data["username"] == "homeassistant-2"
+    assert entry.data["account"]["snmp_rule"] == "Home Assistant SNMP"
+    assert xml_api.snmp_open(HERE)
+    assert not _leftovers(hass)
+    result = await next_page(hass, await _open(hass, entry, "remove_account"), ADMIN)
+    assert result["reason"] == "account_removed"
+    await _settle(hass)
+    assert not xml_api.records["LocalServiceACL"]
+    assert "Home Assistant" not in str(xml_api.records["IPHost"])
+    assert not _leftovers(hass)
+
+
+async def test_the_rule_follows_a_new_address(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """Allowed once, so not asked again; the old address is shut out."""
+    entry = await _with_rule(hass, xml_api, setup_agent)
+    xml_api.client_address = there = "192.0.2.77"
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    result = await next_page(
+        hass, result, _scope(snmp=True, details={"address": there}), confirm=False
+    )
+    assert result["step_id"] == "done"
+    await next_page(hass, result, {})
+    await _settle(hass)
+    assert xml_api.snmp_open(there)
+    assert not xml_api.snmp_open(HERE)
+    [rule] = xml_api.records["LocalServiceACL"]
+    assert entry.data["account"]["snmp_rule"] == rule["RuleName"]
+    assert not _leftovers(hass)
 
 
 # ── Other rights, another password ───────────────────────────────────────────

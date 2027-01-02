@@ -169,12 +169,15 @@ def shots(demo: Path, chrome: str) -> None:
             await next_step(page)
             await page.get_by_text("What may Home Assistant do?").wait_for(timeout=30000)
             await page.get_by_text("View and switch").click()
-            await page.get_by_role("checkbox", name="Allow SNMP in the zone").click(force=True)
             await page.get_by_role("checkbox", name="Report failed sign-ins").click(force=True)
             await page.get_by_role("checkbox", name="Receive NetFlow").click(force=True)
             await dialog(page, "setup_scope")
-            # Over TLS, the longer way: a certificate, its import, a connection.
             await next_step(page)
+            # The firewall's zone is closed for SNMP.
+            await page.get_by_text("Show system values?").wait_for(timeout=30000)
+            await dialog(page, "setup_snmp")
+            await page.get_by_text("Yes, only for Home Assistant").click()
+            # Over TLS, the longer way: a certificate, its import, a connection.
             await page.get_by_text("How syslog arrives").wait_for(timeout=30000)
             await page.get_by_text("TLS, encrypted").click()
             await dialog(page, "setup_transport")
@@ -252,6 +255,7 @@ def shots(demo: Path, chrome: str) -> None:
 IMAGES: dict[str, tuple[str, int]] = {
     "setup_certificate": ("setup-certificate.png", 900),
     "setup_scope": ("setup-scope.png", 900),
+    "setup_snmp": ("setup-snmp.png", 900),
     "setup_transport": ("setup-transport.png", 900),
     "setup_reception": ("setup-reception.png", 900),
     "setup_preview": ("setup-preview.png", 900),

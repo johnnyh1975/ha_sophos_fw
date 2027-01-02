@@ -165,7 +165,7 @@ async def test_an_account_left_by_version_1_5(hass: HomeAssistant, xml_api: Fake
     hass.config_entries.async_update_entry(entry, data={**entry.data, "username": "byhand"})
     await _settle(hass)
     result = await entry.start_reconfigure_flow(hass)
-    assert result["menu_options"] == ["reconfigure_connection", "new_account"]
+    assert result["menu_options"] == ["reconfigure_connection", "new_account", "add_snmp"]
 
 
 async def test_a_certificate_nobody_saw_is_shown_after_disabling_too(
@@ -568,27 +568,19 @@ async def test_limit_does_not_end_a_page_that_is_being_submitted(
     assert (await step)["type"] == "create_entry"
 
 
-async def test_zone_in_use_is_not_named(
-    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent,
-    monkeypatch: pytest.MonkeyPatch,
+async def test_rule_in_use_is_not_named(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
 ) -> None:
+    """An earlier try left its rule, and this one gets through thanks to it."""
     result = await next_page(hass, await login(hass), scope())
     assert result["step_id"] == "done"
-    allow = SophosAdminClient.allow_snmp_in_zone
-
-    async def fails(self: Any, zone: str, allowed: bool = True) -> None:
-        if not allowed:
-            raise SophosTimeoutError("no answer")
-        await allow(self, zone, allowed)
-
-    monkeypatch.setattr(SophosAdminClient, "allow_snmp_in_zone", fails)
+    xml_api.reject_removes = {"LocalServiceACL"}
     await close(hass, result)
-    first = _objects(hass)
-    assert len(first) == 1
-    assert "Zones" in first[0]
-    again = {k: v for k, v in scope().items() if k != "allow_zone"}  # the zone is open by now
-    result = await next_page(hass, await login(hass), again)
-    assert result["step_id"] == "done"
+    [first] = _objects(hass)
+    assert "Administration > Device access: Home Assistant SNMP" in first
+    assert "Hosts and services > IP host: Home Assistant" in first
+    result = await next_page(hass, await login(hass), scope(), confirm=False)
+    assert result["step_id"] == "done"  # nothing to ask
     result = await next_page(hass, result, {})
     await _settle(hass)
     entry = result["result"]
