@@ -476,7 +476,7 @@ async def test_zone_of_the_address_that_was_entered(
     hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """In a container: the zone follows the address the firewall sees."""
-    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "172.30.33.2")
+    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "203.0.113.9")
     result = await next_page(
         hass, await login(hass), scope(details={"address": "198.51.100.7"}), confirm=False
     )

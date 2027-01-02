@@ -290,7 +290,7 @@ async def test_system_values_later_from_a_container(
     entry = make_entry(snmp_enabled=False)
     await setup_entry(hass, entry)
     await _settle(hass)
-    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "172.30.33.2")
+    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "203.0.113.9")
     result = await _add_snmp(hass, entry)
     assert result["step_id"] == "snmp_only"
     result = await next_page(hass, result, {"address": "fd00::1"})
