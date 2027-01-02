@@ -36,6 +36,10 @@ from tests.fake_sophos import URL_API, FakeSophosApi  # noqa: E402
 from tests.test_syslog import LOGIN  # noqa: E402
 
 
+#: Home Assistant's address as this firewall sees it, in the zone LAN.
+ADDRESS = "192.0.2.10"
+
+
 class _Port161(socket.socket):
     """The fake agent binds a free port for the tests; the integration asks 161."""
 
@@ -94,10 +98,9 @@ async def main(cert: Path, key: Path) -> None:
     api = FakeSophosApi()
     api.send_syslog = _Syslog()
     api.netflow = [("Collector", "192.0.2.50", "2055")]  # somebody else's
-    # Home Assistant runs on this machine, so it is in the zone of this port.
-    api.client_address = "127.0.0.1"
-    port = next(i for i in api.records["Interface"] if i["NetworkZone"] == "LAN")
-    port["IPAddress"], port["Netmask"] = "127.0.0.1", "255.0.0.0"
+    # Everything runs on this machine, but the pictures show an address as in a
+    # network: demo.py enters this one, as a user in a container does.
+    assert api.client_address == ADDRESS
     known = {user["Name"] for user in api.records["SNMPv3User"]}
 
     async def handle(request: web.Request) -> web.Response:

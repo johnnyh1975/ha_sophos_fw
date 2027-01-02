@@ -1048,7 +1048,7 @@
       },
       "check_snmp_zone": {
         "title": "O SNMP não responde",
-        "description": "O Home Assistant está na zona **{zone}**, onde a firewall não permite SNMP. Na firewall, abra **Administration > Device access** e assinale SNMP para esta zona."
+        "description": "O Home Assistant está na zona **{zone}**, onde a firewall não lhe permite SNMP. Na firewall, abra **Administration > Device access** e adicione uma regra de exceção com esta zona, um host IP com o endereço do Home Assistant, o serviço SNMP e a ação Accept. Assinalar SNMP na própria zona deixaria passar todos os dispositivos dela."
       },
       "check_snmp_silent": {
         "title": "O SNMP não responde",

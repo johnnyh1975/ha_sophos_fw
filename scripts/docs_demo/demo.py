@@ -172,6 +172,9 @@ def shots(demo: Path, chrome: str) -> None:
             await page.get_by_role("checkbox", name="Report failed sign-ins").click(force=True)
             await page.get_by_role("checkbox", name="Receive NetFlow").click(force=True)
             await dialog(page, "setup_scope")
+            # The address as firewall.py sees it, not this machine's 127.0.0.1.
+            await page.get_by_text("Details", exact=True).click()
+            await page.get_by_role("textbox", name="IPv4 address").fill("192.0.2.10")
             await next_step(page)
             # The firewall's zone is closed for SNMP.
             await page.get_by_text("Show system values?").wait_for(timeout=30000)
@@ -223,6 +226,7 @@ def shots(demo: Path, chrome: str) -> None:
             await page.get_by_text("How syslog arrives").wait_for(timeout=60000)
             await next_step(page)
             await page.get_by_text("Where the firewall sends").wait_for(timeout=60000)
+            await page.get_by_role("textbox", name="IPv4 address").fill("192.0.2.10")
             await dialog(page, "options_syslog_firewall")
             await next_step(page)
             await page.get_by_text("Write this to the firewall").click(timeout=60000)

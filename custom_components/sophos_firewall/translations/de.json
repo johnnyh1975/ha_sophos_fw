@@ -1048,7 +1048,7 @@
       },
       "check_snmp_zone": {
         "title": "SNMP antwortet nicht",
-        "description": "Home Assistant steht in der Zone **{zone}**, und dort erlaubt die Firewall kein SNMP. Auf der Firewall unter **Administration > Device access** SNMP für diese Zone ankreuzen."
+        "description": "Home Assistant steht in der Zone **{zone}**, und dort erlaubt ihm die Firewall kein SNMP. Auf der Firewall unter **Administration > Device access** eine Ausnahmeregel anlegen: mit dieser Zone, einem IP-Host mit der Adresse von Home Assistant, dem Dienst SNMP und der Aktion Accept. Ein Haken für SNMP bei der Zone selbst würde alle Geräte darin zulassen."
       },
       "check_snmp_silent": {
         "title": "SNMP antwortet nicht",
