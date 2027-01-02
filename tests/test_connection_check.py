@@ -141,6 +141,37 @@ async def test_zone_without_snmp_is_named(
     assert "LAN" not in str(check.as_diagnostics())
 
 
+@pytest.mark.parametrize("there, code, step", [
+    (True, None, "check_snmp_silent"),  # the rule is right: something else
+    (False, None, "check_snmp_zone"),  # somebody removed it
+    (False, "599", "check_snmp_silent"),  # not readable: nothing to say about it
+])
+async def test_exception_rule_that_is_gone(
+    hass: HomeAssistant, xml_api: FakeSophosApi, snmp_agent: FakeSnmpAgent,
+    there: bool, code: str | None, step: str,
+) -> None:
+    snmp_agent.drop_all = True
+    if there:
+        xml_api.records["IPHost"].append({
+            "Name": "Home Assistant", "IPFamily": "IPv4", "HostType": "IP",
+            "IPAddress": "192.0.2.10",
+        })
+        xml_api.records.setdefault("LocalServiceACL", []).append({
+            "RuleName": "Home Assistant SNMP", "SourceZone": "LAN",
+            "Hosts": {"Host": "Home Assistant"}, "Services": {"Service": "SNMP"},
+            "Action": "accept",
+        })
+    if code:
+        xml_api.fail_tags["LocalServiceACL"] = code
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, data={
+        **entry.data, "account": {"snmp_rule": "Home Assistant SNMP"},
+    })
+    [page] = await _pages(hass, entry)
+    assert page["step_id"] == step
+
+
 async def test_diagnostics_carry_the_last_check(
     hass: HomeAssistant, xml_api: FakeSophosApi
 ) -> None:

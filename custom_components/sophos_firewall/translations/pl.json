@@ -1094,7 +1094,7 @@
       },
       "check_snmp_zone": {
         "title": "SNMP nie odpowiada",
-        "description": "Home Assistant jest w strefie **{zone}**, a zapora nie zezwala tam na SNMP. Na zaporze otwórz **Administration > Device access** i zaznacz SNMP dla tej strefy."
+        "description": "Home Assistant jest w strefie **{zone}**, a zapora nie zezwala mu tam na SNMP. Na zaporze otwórz **Administration > Device access** i dodaj regułę wyjątku z tą strefą, hostem IP z adresem Home Assistant, usługą SNMP i akcją Accept. Zaznaczenie SNMP dla samej strefy wpuściłoby wszystkie urządzenia w niej."
       },
       "check_snmp_silent": {
         "title": "SNMP nie odpowiada",

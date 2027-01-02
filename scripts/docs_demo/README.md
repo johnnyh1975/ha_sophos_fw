@@ -40,8 +40,9 @@ firewall and Home Assistant listen on `127.0.0.1` only.
 
 The firewall is the one the tests talk to: a virtual appliance named
 MyFirewall with invented rules, interfaces, VPN connections and a placeholder
-serial number. Its address is `127.0.0.1`; the passwords exist only in the
-demo.
+serial number. Its address is `127.0.0.1`, and it takes Home Assistant for
+`192.0.2.10` (RFC 5737), so that the pictures show an address as in a network;
+the passwords exist only in the demo.
 
 With `run.sh` stopped after the screenshots, the Home Assistant in the demo
 folder is an ordinary one: start the firewall and Home Assistant again and log
