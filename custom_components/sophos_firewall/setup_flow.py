@@ -50,6 +50,8 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_HOST,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
@@ -155,7 +157,6 @@ _CLEANUPS: HassKey[dict[str, set[asyncio.Task[None]]]] = HassKey(f"{DOMAIN}_setu
 MODE_VIEW, MODE_SWITCH = "view", "switch"
 WAY_CREATE, WAY_NO_SNMP, WAY_OWN, WAY_ADMIN = "create", "no_snmp", "own_account", "admin"
 NEXT_RETRY, NEXT_FINISH = "retry", "finish"
-KEEP_ZONES = "none"
 
 SNMP_AUTH, SNMP_PRIV = "sha256", "aes"
 
@@ -194,8 +195,6 @@ class SetupWork:
         ), slot=slot)
         self.admin.on_netflow_lost = self._report_lost
         self.provisioner: Provisioner | None = None
-        #: The zone the stored account asks SNMP from, if it does.
-        self.snmp_zone: str | None = None
         self._record: JournalRecord | None = None
         #: The same for the rights of an account that stays.
         self._rights_record: JournalRecord | None = None
@@ -268,18 +267,19 @@ class SetupWork:
             await asyncio.sleep(ENTRY_SAVED_AFTER)
             if not self._entry_is_starting():
                 await asyncio.sleep(ENTRY_SAVED_AFTER)
-        rights_set = None
+        rights_set = snmp_host = None
         if self.provisioner is not None and self._record is not None:
             await self._record.finish(self.provisioner.leftovers)
             if self._rights_record is not None:
                 await self._rights_record.finish([])
                 rights_set = self.connection[CONF_HOST], self.provisioner.plan.profile
+            if self.provisioner.outcome.snmp_works and self.provisioner.outcome.snmp_rule is None:
+                snmp_host = self.connection[CONF_HOST]
             self.provisioner = None
         # An earlier try may have left a notice with a name used now.
-        zone = self.snmp_zone
-        await async_raise_leftovers(self._hass, rights_set=rights_set, snmp_zone=(
-            None if zone is None else (self.connection[CONF_HOST], zone)
-        ))
+        await async_raise_leftovers(
+            self._hass, rights_set=rights_set, snmp_host=snmp_host
+        )
 
     async def note_retired(self, objects: Objects) -> JournalRecord:
         """Write down an account that is no longer used, before anything else."""
@@ -292,8 +292,7 @@ class SetupWork:
     async def retire(self, objects: Objects, record: JournalRecord | None = None) -> Objects:
         """Remove an account that is no longer used; name and return what stays.
 
-        The SNMP agent and the zones stay as they are: other tools may use
-        SNMP by now.
+        The SNMP agent stays as it is: other tools may use SNMP by now.
         """
         if record is None:
             record = await self.note_retired(objects)
@@ -528,7 +527,7 @@ class AccountSetupFlow(ConfigFlow):
     async def _async_store_server(
         self, kind: str, outcome: Outcome, options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
-        """Store a new syslog or NetFlow server alone; closes ``work``."""
+        """Store a new syslog or NetFlow server, or SNMP, alone; closes ``work``."""
         raise NotImplementedError
 
     async def _async_account_ready(
@@ -660,7 +659,7 @@ class AccountSetupFlow(ConfigFlow):
         self._work = SetupWork(
             self.hass, connection, slot=self._slot(connection), entry=self._existing_entry()
         )
-        if self._only_server() is not None and not running_clean_ups(self.hass, self._work):
+        if self._only_reception() and not running_clean_ups(self.hass, self._work):
             # Nothing to wait for. A page with progress that ends at once can
             # leave the browser on it (seen in the demo, HA 2026.10).
             self._survey = Survey(restricted=False)
@@ -679,7 +678,7 @@ class AccountSetupFlow(ConfigFlow):
                 self.hass, self._work, self._address,
                 # For a server alone nothing of it is needed, and it takes up
                 # to a minute.
-                nothing=self._only_server() is not None,
+                nothing=self._only_reception(),
                 ours=None if ours is None else (
                     ours[CONF_ACCOUNT_NAME], ours[CONF_ACCOUNT_PROFILE]
                 ),
@@ -707,7 +706,7 @@ class AccountSetupFlow(ConfigFlow):
             self._works_from = self._address
         return self.async_show_progress_done(
             next_step_id="keep_login" if self._survey.restricted
-            else "scope" if self._only_server() is None else "reception_only"
+            else {None: "scope", "snmp": "snmp_only"}.get(self._only_server(), "reception_only")
         )
 
     async def async_step_look_failed(
@@ -771,7 +770,6 @@ class AccountSetupFlow(ConfigFlow):
                 self._plan = plan = Plan(
                     account, profile, address, functions,
                     snmp_user=None if way == WAY_NO_SNMP else snmp_user,
-                    snmp_zone=seen.zone if user_input.get("allow_zone") else None,
                 )
                 if (
                     existing is not None and (ours := self._usable_account()) is not None
@@ -787,9 +785,7 @@ class AccountSetupFlow(ConfigFlow):
                     if (held := in_the_way(existing)) is not None:
                         errors["base"], names = held
                 if not errors:
-                    if user_input["syslog"] or user_input["netflow"]:
-                        return self._show_first()
-                    return await self._async_preview(plan, None, None)
+                    return await self._async_ask_snmp(plan)
         return self._show_scope(seen, errors, user_input, names)
 
     def _show_scope(
@@ -812,19 +808,135 @@ class AccountSetupFlow(ConfigFlow):
                 "profile": free_name(PROFILE_NAME, seen.profiles, " "),
                 "snmp_user": free_name(SNMP_USER_NAME, seen.snmp_users, "-"),
                 "snmp_filled": _filled(seen.agent_fills),
-                "zone": seen.zone or "–",
                 "old_account": "–" if existing is None else existing.data[CONF_USERNAME],
                 "old_profile": "–" if ours is None else ours[CONF_ACCOUNT_PROFILE],
                 **({"names": ", ".join(names)} if names else {}),
             },
         )
 
+    # ── Page: SNMP where it is closed (#325) ──────────────────────────────────
+
+    async def _async_ask_snmp(self, plan: Plan) -> ConfigFlowResult:
+        """Ask before SNMP is allowed for Home Assistant's address, or before a
+        try that may fail. Nothing to ask where SNMP is allowed already."""
+        seen = self._survey
+        assert seen is not None
+        self._plan = plan
+        if plan.snmp_user is not None:
+            if (zone := seen.closed_zone(plan.address)) is not None:
+                if not self._own_account_data().get(CONF_ACCOUNT_SNMP_RULE):
+                    return await self.async_step_snmp_closed()
+                # Allowed before; this is the same for another address.
+                self._plan = replace(plan, snmp_zone=zone)
+            elif seen.zones_to_offer(plan.address):
+                return await self.async_step_snmp_unsure()
+        return await self._async_after_question()
+
+    async def async_step_snmp_only(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """SNMP and nothing else, from *Reconfigure*."""
+        if (page := self._gone_on()) is not None:  # sent twice
+            return await page
+        if self._survey is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        errors: dict[str, str] = {}
+        # In a container the firewall sees another address. That of an account
+        # of ours is right: it can log in only from there.
+        ask = self._address is None or (
+            self._works_from is None and self._survey.zone_of(self._address) is None
+        )
+        if user_input is not None:
+            try:
+                self._address = str(ipaddress.IPv4Address(user_input["address"].strip()))
+                ask = False
+            except ValueError:
+                errors["base"] = "address_needed"
+        if ask or errors:
+            return self.async_show_form(
+                step_id="snmp_only",
+                data_schema=self.add_suggested_values_to_schema(vol.Schema({
+                    vol.Required("address", default=self._address or ""): str,
+                }), user_input),
+                errors=errors,
+            )
+        account = self._own_account_data()
+        return await self._async_ask_snmp(Plan(
+            account.get(CONF_ACCOUNT_NAME) or "", account.get(CONF_ACCOUNT_PROFILE) or "",
+            self._address or "",
+            snmp_user=free_name(SNMP_USER_NAME, self._survey.snmp_users, "-"),
+        ))
+
+    async def async_step_snmp_closed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """SNMP is not allowed where Home Assistant is."""
+        plan, seen = self._plan, self._survey
+        if plan is None or seen is None:
+            return self.async_abort(reason="setup_expired")
+        return self.async_show_menu(
+            step_id="snmp_closed", menu_options=["snmp_allow", "snmp_leave"],
+            description_placeholders={
+                "zone": seen.zone_of(plan.address) or "–", "address": plan.address,
+            },
+        )
+
+    async def async_step_snmp_unsure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Nothing tells whether it is allowed there."""
+        if self._plan is None:
+            return self.async_abort(reason="setup_expired")
+        return self.async_show_menu(
+            step_id="snmp_unsure", menu_options=["snmp_try", "snmp_leave"],
+            description_placeholders={"address": self._plan.address},
+        )
+
+    async def async_step_snmp_allow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Yes: an exception rule for this one address."""
+        if self._plan is not None and self._survey is not None:
+            self._plan = replace(
+                self._plan, snmp_zone=self._survey.closed_zone(self._plan.address)
+            )
+        return await self._async_after_question()
+
+    async def async_step_snmp_try(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Yes, and see whether it answers."""
+        return await self._async_after_question()
+
+    async def async_step_snmp_leave(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """No: no user, no agent, no requests."""
+        if self._only_server() is not None:
+            return self.async_abort(reason="server_unchanged")
+        if self._plan is not None:
+            self._plan = replace(self._plan, snmp_user=None, snmp_zone=None)
+        return await self._async_after_question()
+
+    async def _async_after_question(self) -> ConfigFlowResult:
+        """On to the ports, or to the work."""
+        if (page := self._gone_on()) is not None:  # sent twice
+            return await page
+        if self._plan is None or self._work is None:
+            return self.async_abort(reason="setup_expired")
+        if any(self._servers_wanted()):
+            return self._show_first()
+        return await self._async_preview(self._plan, None, None)
+
     # ── Page: how syslog and NetFlow arrive ───────────────────────────────────
 
     def _only_server(self) -> str | None:
-        """"syslog" or "netflow" if only that server is set up, and the account
+        """"syslog", "netflow" or "snmp" if only that is set up, and the account
         stays as it is; account_flow.py knows when."""
         return None
+
+    def _only_reception(self) -> bool:
+        return self._only_server() in ("syslog", "netflow")
 
     def _servers_wanted(self) -> tuple[bool, bool]:
         """Whether syslog, and whether NetFlow is to be set up."""
@@ -1082,9 +1194,6 @@ class AccountSetupFlow(ConfigFlow):
                  and options.get(CONF_SNMP_PROTOCOL) == SNMP_V3, snmp)
         tick("syslog", options.get(CONF_SYSLOG_ENABLED, False), self._preselected_syslog()[0])
         tick("netflow", options.get(CONF_NETFLOW_ENABLED, False), self._preselected_netflow()[0])
-        if seen.zone_needs_snmp:
-            # A change to something that is there: only with a tick of its own.
-            fields[vol.Required("allow_zone", default=False)] = bool
         details: dict[vol.Marker, Any] = {
             vol.Required(f.value, default=on): bool for f, on in functions.items()
         }
@@ -1491,60 +1600,86 @@ class AccountSetupFlow(ConfigFlow):
         provisioner = self._finished()
         if provisioner is None or self._survey is None:
             return self.async_abort(reason="setup_expired")
-        if user_input is not None:
-            if user_input["next"] == NEXT_FINISH:
-                self._phases = [("take_back_snmp", 1.0, provisioner.take_back_snmp)]
-                return await self.async_step_create()
-            if (zone := user_input.get("zone")) is not None:  # else as planned
-                provisioner.allow_zone(None if zone == KEEP_ZONES else zone)
-            self._phases = [("set_up_snmp", 1.0, provisioner.set_up_snmp)]
-            return await self.async_step_create()
-        fields: dict[vol.Marker, Any] = {
-            vol.Required("next", default=NEXT_RETRY): choice(
-                (NEXT_RETRY, NEXT_FINISH), "setup_next"
-            ),
-        }
-        zones = self._survey.zones_to_offer
-        if not provisioner.outcome.snmp_agent_ready:
-            # Failed before the zone came into it (#303).
+        outcome, menu = provisioner.outcome, ["snmp_finish", "snmp_retry"]
+        step_id = "snmp_silent"
+        if not outcome.snmp_ready:
             step_id = "snmp_refused"
-        elif not zones:
-            step_id = "snmp_silent"
-        else:
+        elif self._survey.zones_to_offer(provisioner.plan.address):
             step_id = "snmp_missing"
-            # The one that is open by now stays open unless another is picked.
-            zone = provisioner.plan.snmp_zone
-            if zone not in zones:
-                zone = KEEP_ZONES
-            fields[vol.Required("zone", default=zone)] = SelectSelector(
-                SelectSelectorConfig(
-                    options=[KEEP_ZONES, *zones],
-                    translation_key="setup_zone", mode=SelectSelectorMode.DROPDOWN,
-                )
-            )
-        return self.async_show_form(
-            step_id=step_id, data_schema=vol.Schema(fields),
+            menu.insert(1, "snmp_zone")
+        return self.async_show_menu(
+            step_id=step_id, menu_options=menu,
             description_placeholders={
-                "error": provisioner.outcome.snmp_error or "–",
-                "address": provisioner.plan.address,
+                "error": outcome.snmp_error or "–", "address": provisioner.plan.address,
             },
         )
 
     async def async_step_snmp_refused(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The same when the SNMP user or the agent failed, not the zone."""
-        return await self.async_step_snmp_missing(user_input)
+        """The same when the firewall refused one of the changes."""
+        return await self.async_step_snmp_missing()
 
     async def async_step_snmp_silent(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """The same when no other zone can help."""
-        return await self.async_step_snmp_missing(user_input)
+        """The same when no exception rule can help."""
+        return await self.async_step_snmp_missing()
+
+    async def async_step_snmp_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Go on without SNMP."""
+        return await self._async_snmp_phase("take_back_snmp")
+
+    async def async_step_snmp_retry(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same once more."""
+        return await self._async_snmp_phase("set_up_snmp")
+
+    async def _async_snmp_phase(self, name: str) -> ConfigFlowResult:
+        provisioner = self._finished()
+        if provisioner is None:
+            return self.async_abort(reason="setup_expired")
+        if self._waiter is None:  # else sent twice
+            self._phases = [(name, 1.0, getattr(provisioner, name))]
+        return await self.async_step_create()
+
+    async def async_step_snmp_zone(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Where Home Assistant comes in, for an exception rule there."""
+        provisioner = self._finished()
+        if provisioner is None or self._survey is None:
+            return self.async_abort(reason="setup_expired")
+        if user_input is not None:
+            provisioner.allow_in(user_input["zone"])
+            return await self._async_snmp_phase("set_up_snmp")
+        address = provisioner.plan.address
+        return self.async_show_form(
+            step_id="snmp_zone",
+            data_schema=vol.Schema({
+                # Nothing chosen beforehand: a wrong zone would be of no use.
+                vol.Required("zone"): SelectSelector(SelectSelectorConfig(
+                    options=list(self._survey.zones_to_offer(address)),
+                    mode=SelectSelectorMode.DROPDOWN,
+                )),
+            }),
+            description_placeholders={"address": address},
+        )
 
     def _kept_snmp_user(self) -> str | None:
         """None for a new setup; account_flow.py knows the user of today."""
         return None
+
+    def _shown_rule(self, outcome: Outcome) -> str:
+        """The exception rule and its IP host, new or of today."""
+        made = made_objects(outcome)
+        if CONF_ACCOUNT_SNMP_RULE not in made:
+            made = dict(self._own_account_data())
+        names = [made.get(key) for key in (CONF_ACCOUNT_SNMP_RULE, CONF_ACCOUNT_SNMP_HOST)]
+        return ", ".join(f"`{name}`" for name in names if name) or "–"
 
     def _reuses_a_removed_server(self, plan: Plan, outcome: Outcome) -> bool:
         """Another dialog removed a server of ours that this one built on."""
@@ -1572,7 +1707,9 @@ class AccountSetupFlow(ConfigFlow):
             return self.async_abort(reason="setup_expired")
         plan, outcome = provisioner.plan, provisioner.outcome
         only = self._only_server()
-        if only is not None and not (outcome.syslog_works or outcome.netflow_works):
+        if only is not None and not (
+            outcome.syslog_works or outcome.netflow_works or outcome.snmp_works
+        ):
             return self.async_abort(reason="server_unchanged")
         if user_input is not None or only is not None or plan.keeps_account:
             # A server alone was confirmed in its preview, and an account that
@@ -1601,7 +1738,7 @@ class AccountSetupFlow(ConfigFlow):
                     CONF_ACCOUNT_FUNCTIONS: sorted(plan.functions),
                 },
             }
-            data[CONF_ACCOUNT].update(made_servers(outcome))
+            data[CONF_ACCOUNT].update(made_objects(outcome))
             if self._survey is not None and self._survey.hostname:
                 data[CONF_FIREWALL_NAME] = self._survey.hostname
             # From here on it is not taken back any more.
@@ -1609,9 +1746,6 @@ class AccountSetupFlow(ConfigFlow):
             work, self._work = self._work, None
             assert work is not None
             work.hand_over_syslog()
-            if plan.snmp_user is not None:
-                seen = self._survey
-                work.snmp_zone = plan.snmp_zone or (None if seen is None else seen.zone)
             if existing is not None:
                 return await self._async_switch_account(data, options, work)
             async_clean_up(self.hass, work, work.settle())
@@ -1622,6 +1756,7 @@ class AccountSetupFlow(ConfigFlow):
                 "account": plan.account, "profile": plan.profile,
                 "snmp_user": plan.snmp_user or self._kept_snmp_user() or "–",
                 "snmp_filled": _filled(outcome.agent_filled),
+                "snmp_rule": self._shown_rule(outcome),
                 "syslog_server": outcome.syslog_server or self._kept_server("syslog") or "–",
                 "netflow_server": (
                     self._kept_server("netflow") or "–" if outcome.netflow_server is None
@@ -1640,9 +1775,13 @@ class AccountSetupFlow(ConfigFlow):
         return await self.async_step_done(user_input)
 
 
-def made_servers(outcome: Outcome) -> dict[str, Any]:
-    """What an account remembers of the servers the setup made."""
+def made_objects(outcome: Outcome) -> dict[str, Any]:
+    """What an account remembers of the servers and the exception rule for SNMP
+    the setup made."""
     made: dict[str, Any] = {}
+    if outcome.snmp_rule is not None:
+        made[CONF_ACCOUNT_SNMP_RULE] = outcome.snmp_rule
+        made[CONF_ACCOUNT_SNMP_HOST] = outcome.snmp_host
     if outcome.syslog_works:
         made[CONF_ACCOUNT_SYSLOG_SERVER] = outcome.syslog_server
         made[CONF_ACCOUNT_SYSLOG_CA] = outcome.syslog_ca

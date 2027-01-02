@@ -55,7 +55,7 @@ Assistant is to change. Which area opens what:
 
 **Applies to:** accounts you make yourself. With its own account, Home Assistant
 also creates the SNMPv3 user, turns the SNMP agent on and offers to allow SNMP
-in its zone.
+for its address.
 
 SNMP adds what the XML API does not offer: system statistics, traffic,
 services, licenses, VPN, hardware and cluster data. The integration speaks
@@ -78,7 +78,9 @@ anyone on the network path can read it.
    - **SNMPv2c:** create a community under "SNMPv1/v2c". The community name
      is the community string. Enter the Home Assistant IP as the authorized
      host and allow queries.
-2. **Administration → Device access:** allow SNMP for the Home Assistant zone.
+2. **Administration → Device access:** allow SNMP for Home Assistant, best with an
+   exception rule for its address only (source zone, an IP host with its address,
+   service SNMP). Allowed for the whole zone, every device there can ask.
 
 User names, passwords and the community name must be entered exactly as on
 the firewall; they are case-sensitive.
@@ -143,13 +145,10 @@ yourself, go on with [the next section](#with-an-account-you-made-yourself).
 Home Assistant looks at the firewall, which can take a minute, and then shows
 what it will create:
 
-<img src="images/setup-scope.png" alt="What may Home Assistant do: view only, or view and switch, with SNMP allowed in the zone" width="450">
+<img src="images/setup-scope.png" alt="What may Home Assistant do: view only, or view and switch, and what to set up besides" width="450">
 
 - **View only** or **View and switch**. The second also turns
   [*Allow changes*](#allow-changes) on.
-- **Allow SNMP in the zone …** appears if the firewall does not answer SNMP in
-  Home Assistant's zone yet. It applies to all devices in the zone; they still
-  need the SNMPv3 user.
 - **Details:** for *View and switch*, what Home Assistant may change, one by one,
   and the only IPv4 address the account may log in from. In a container or behind
   another router, enter the address the firewall sees. Starting a backup of the
@@ -162,6 +161,23 @@ what it will create:
 - **Other ways:** without SNMP, with an account you made yourself, or with the
   administrator you entered. The last one stores its password and is not
   recommended.
+
+If the firewall does not allow SNMP in Home Assistant's zone yet, a page asks
+whether you want the system values: CPU, memory, services, VPN connections,
+hardware health and licenses.
+
+<img src="images/setup-snmp.png" alt="Show system values: yes, only for Home Assistant, or no, without system values" width="450">
+
+- **Yes, only for Home Assistant** adds an exception rule for its address. The
+  zone stays closed for all other devices.
+- **No, without system values** sets up nothing for SNMP. You can do it later:
+  *⋮ → Reconfigure → Set up system values (SNMP)*.
+
+The page does not come where SNMP is allowed already. If Home Assistant's address
+is in no network of the firewall, for example behind another router, it asks
+whether to try. If SNMP stays silent then, you can name the zone Home Assistant
+comes in through, and the exception rule is made there. The zone to the internet
+is never offered.
 
 With syslog ticked, the next page asks for UDP or TLS. The page after has the
 ports, with the usual ones filled in: 5140 for syslog over UDP, 6514 over TLS and
@@ -181,6 +197,8 @@ Home Assistant then creates, checks and uses:
 | Administrator | `homeassistant` |
 | Admin profile with only the rights needed | `Home Assistant` |
 | SNMPv3 user (SHA256, AES) | `homeassistant` |
+| Exception rule under *Device access*, if you said yes | `Home Assistant SNMP` |
+| IP host for that rule, with Home Assistant's address | `Home Assistant` |
 
 If a name is taken, it picks another and shows it. It generates the passwords and
 never shows them. If something fails, or you close the dialog before the
@@ -197,11 +215,15 @@ not be added.
 The account can log in only from Home Assistant's IPv4 address. If Home
 Assistant reaches the firewall over IPv6, this can't work: enter the firewall's
 IPv4 address, or make the account yourself. SFOS has no such limit for the
-SNMPv3 user ([#108](https://github.com/johnnyh1975/ha_sophos_fw/issues/108)).
+SNMPv3 user ([#108](https://github.com/johnnyh1975/ha_sophos_fw/issues/108));
+the exception rule is what limits SNMP to Home Assistant's address. With
+another address, Home Assistant needs a new account: it then replaces the rule too.
 
 Tested on two firewalls with SFOS 22.0.3: a virtual appliance and a factory-fresh
 XGS. ⚗️ The pages that appear when SNMP is refused or stays silent have only run
-against the simulated firewall.
+against the simulated firewall. The exception rule was measured on an XGS with
+SFOS 22.0.3 ([#325](https://github.com/johnnyh1975/ha_sophos_fw/issues/325)), not
+on a virtual appliance, nor next to other exception rules for SNMP.
 
 #### With an account you made yourself
 
@@ -1087,7 +1109,8 @@ the integration is only disabled, enabling it again is enough: its timers go on.
 **Repair notice "SNMP agent not answering"**
 Appears when the agent has not answered for over 10 minutes since the
 integration started. The notice names what to check for the SNMP version in
-use. Check: agent enabled, SNMP allowed for the zone under *Device access*,
+use. Check: agent enabled, SNMP allowed under *Device access* (for the zone, or by
+an exception rule for Home Assistant's address that no other rule blocks),
 and the credentials. For SNMPv2c: the community name and the Home Assistant IP
 as authorized host. For SNMPv3: a user with *Accept queries* on, its user
 name, and the authentication and encryption passwords and algorithms. The firewall ignores a wrong community or an SNMPv3 request it
@@ -1217,9 +1240,9 @@ account* asks for it. After *Delete*, a repair notice names what is left.
 
 1. If Home Assistant created its own account: *⋮ → Reconfigure → Remove the
    integration and its account*. It asks for a full administrator and removes
-   the account, its profile, its SNMP user and the syslog and NetFlow servers it
-   added from the firewall, then this firewall from Home Assistant. This can
-   take a minute or two. The SNMP agent and the zones stay as they are.
+   the account, its profile, its SNMP user with the exception rule, and the
+   syslog and NetFlow servers it added from the firewall, then this firewall from
+   Home Assistant. This can take a minute or two. The SNMP agent stays as it is.
    Otherwise: *⋮ → Delete*. Both remove the device, the entities and the
    integration's repair notices, except those about something left on the
    firewall.

@@ -33,6 +33,8 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_HOST,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
@@ -56,7 +58,9 @@ from .const import (
     SNMP_V3,
     SNMP_V3_KEYS,
     SYSLOG_UDP,
+    XML_TAG_ACCESS_RULE,
     XML_TAG_CA,
+    XML_TAG_IP_HOST,
     XML_TAG_NETFLOW,
     XML_TAG_SNMP_USER,
     XML_TAG_SYSLOG_SERVER,
@@ -70,7 +74,7 @@ from .setup_flow import (
     AccountSetupFlow,
     SetupWork,
     async_clean_up,
-    made_servers,
+    made_objects,
     own_port,
     running_clean_ups,
 )
@@ -82,7 +86,7 @@ _LOGGER = logging.getLogger(__name__)
 #: The pages that ask for an administrator.
 ADMIN_LOGIN_STEPS = (
     "admin_login", "change_login", "reauth_account", "remove_account", "syslog_off", "netflow_off",
-    "server_login",
+    "server_login", "snmp_login",
 )
 
 #: What the options ask *Reconfigure* to choose beforehand, or to switch off.
@@ -102,6 +106,14 @@ def own_server(entry: ConfigEntry, kind: str) -> str | None:
     """
     key = {"syslog": CONF_ACCOUNT_SYSLOG_SERVER, "netflow": CONF_ACCOUNT_NETFLOW_SERVER}.get(kind)
     return None if key is None else (entry.data.get(CONF_ACCOUNT) or {}).get(key)
+
+
+def _ask_with(options: Mapping[str, Any], changed: dict[str, Any]) -> None:
+    """Turn SNMP with the user in ``options`` on in ``changed``."""
+    changed.update({
+        k: options[k]
+        for k in (CONF_SNMP_ENABLED, CONF_SNMP_PROTOCOL, *SNMP_V3_KEYS) if k in options
+    })
 
 
 def _receive_from(
@@ -205,7 +217,21 @@ class ExistingAccountFlow(AccountSetupFlow):
         NetFlow server. The account of the entry has no part in it."""
         return await self._async_login("server_login", user_input)
 
+    async def async_step_add_snmp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Menu: SNMP was left out, or is off."""
+        return self._show_login("snmp_login")
+
+    async def async_step_snmp_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """An administrator, then only SNMP. The account stays as it is."""
+        return await self._async_login("snmp_login", user_input)
+
     def _only_server(self) -> str | None:
+        if self._login_step == "snmp_login":
+            return "snmp"
         return self._tick if self._login_step == "server_login" else None
 
     async def async_step_reauth_account(
@@ -395,14 +421,19 @@ class ExistingAccountFlow(AccountSetupFlow):
             **with_all_areas(entry.options), CONF_WRITE_ACCESS: options[CONF_WRITE_ACCESS]
         }
         if new_snmp is not None:
-            changed.update({
-                k: options[k]
-                for k in (CONF_SNMP_ENABLED, CONF_SNMP_PROTOCOL, *SNMP_V3_KEYS) if k in options
-            })
+            _ask_with(options, changed)
         else:
             # SNMP stays as it is, and with it the user it needs.
             account[CONF_ACCOUNT_SNMP_USER] = old_snmp
             retired = [item for item in retired if item[0] != XML_TAG_SNMP_USER]
+        if old is not None and CONF_ACCOUNT_SNMP_RULE not in account:
+            # Nothing needed a new one: what lets SNMP through stays.
+            retired = [
+                item for item in retired if item[0] not in (XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST)
+            ]
+            account.update({
+                k: old[k] for k in (CONF_ACCOUNT_SNMP_RULE, CONF_ACCOUNT_SNMP_HOST) if k in old
+            })
         _receive_from(account, options, changed)
         if CONF_ACCOUNT_SYSLOG_SERVER not in account:
             # Syslog stays as it is, and with it what the firewall sends with.
@@ -435,7 +466,7 @@ class ExistingAccountFlow(AccountSetupFlow):
     async def _async_store_server(
         self, kind: str, outcome: Outcome, options: dict[str, Any], work: SetupWork
     ) -> ConfigFlowResult:
-        """Store the server, then remove the one it replaces. An entry with a
+        """Store the server or SNMP, then remove what it replaces. An entry with a
         login of the user's own gets an account without a name: that is where
         our objects are remembered (see ``_async_without_foreign_account``)."""
         entry = self._entry
@@ -443,9 +474,12 @@ class ExistingAccountFlow(AccountSetupFlow):
             CONF_ACCOUNT_NAME: None, CONF_ACCOUNT_PROFILE: None,
             CONF_ACCOUNT_SNMP_USER: None, CONF_ACCOUNT_FUNCTIONS: [],
         }
-        made = made_servers(outcome)
-        account = {**old, **made}
+        made = made_objects(outcome)
         changed = dict(entry.options)
+        if outcome.snmp_works:
+            made[CONF_ACCOUNT_SNMP_USER] = options[CONF_SNMP_V3_USER]
+            _ask_with(options, changed)
+        account = {**old, **made}
         _receive_from(made, options, changed)
         still = account_objects(account)
         retired = [item for item in account_objects(old) if item not in still]
@@ -651,6 +685,9 @@ class ExistingAccountFlow(AccountSetupFlow):
             **account, CONF_ACCOUNT_NAME: None, CONF_ACCOUNT_PROFILE: None,
             CONF_ACCOUNT_SNMP_USER: snmp_user, CONF_ACCOUNT_FUNCTIONS: [],
         }
+        if not entry.options.get(CONF_SNMP_ENABLED, False):  # else any user needs it
+            for key in (CONF_ACCOUNT_SNMP_RULE, CONF_ACCOUNT_SNMP_HOST):
+                kept.pop(key, None)
         if not entry.options.get(CONF_SYSLOG_ENABLED, False):
             for key in (CONF_ACCOUNT_SYSLOG_SERVER, CONF_ACCOUNT_SYSLOG_CA):
                 kept.pop(key, None)
