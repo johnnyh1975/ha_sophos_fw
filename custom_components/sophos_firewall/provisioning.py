@@ -1152,8 +1152,14 @@ def syslog_server_name(servers: Collection[SyslogServer]) -> str:
     return free_name(SYSLOG_SERVER_NAME, {s.name.casefold() for s in servers}, "_")
 
 
-async def zone_without_snmp(client: SophosAdminClient, address: str | None) -> str | None:
-    """The zone Home Assistant is in, if it does not allow SNMP; else None."""
+async def zone_without_snmp(
+    client: SophosAdminClient, address: str | None, *, had_rule: bool = False
+) -> str | None:
+    """The zone Home Assistant is in, if it does not allow SNMP; else None.
+
+    ``had_rule``: the setup made an exception rule. Only an answer without it
+    says that it is gone; if the rules can't be read, this raises.
+    """
     _, records = await client.get_many(XML_TAG_ZONE, XML_TAG_INTERFACE, XML_TAG_VLAN)
     name = _zone_of(
         address or "", _networks((*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN]))
@@ -1162,7 +1168,8 @@ async def zone_without_snmp(client: SophosAdminClient, address: str | None) -> s
         if (zone.findtext("Name") or "").strip() == name:
             if _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP")):
                 return None
-            return None if (name, address) in await _find_exceptions(client) else name
+            found = await (_read_exceptions if had_rule else _find_exceptions)(client)
+            return None if (name, address) in found else name
     return None
 
 
@@ -1173,10 +1180,14 @@ async def _find_exceptions(client: SophosAdminClient) -> frozenset[tuple[str, st
     that may not be needed, and writing it says what is wrong.
     """
     try:
-        _, records = await client.get_many(XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST)
+        return await _read_exceptions(client)
     except SophosAPIError as err:
         _LOGGER.debug("Could not look at the exception rules: %s", err)
         return frozenset()
+
+
+async def _read_exceptions(client: SophosAdminClient) -> frozenset[tuple[str, str]]:
+    _, records = await client.get_many(XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST)
     return _snmp_exceptions(records[XML_TAG_ACCESS_RULE], records[XML_TAG_IP_HOST])
 
 
