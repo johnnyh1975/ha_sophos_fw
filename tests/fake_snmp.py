@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from collections.abc import Callable
 from typing import Any
 
 from pysnmp.carrier.asyncio.dgram import udp
@@ -141,6 +142,8 @@ class FakeSnmpAgent:
         self.mib = {_key(oid): _value(value) for oid, value in mib.items()}
         self.community = community
         self.drop_all = False
+        #: Whether the firewall lets the request through to the agent.
+        self.let_in: Callable[[], bool] = lambda: True
         self.answer_limit: int | None = None
         self.drop_next = 0
         self.drop_prefixes: set[str] = set()
@@ -233,7 +236,7 @@ class FakeSnmpAgent:
 
     def _admit(self, kind: str, names: list[Any]) -> bool:
         """Apply the drop controls; record the request if it gets this far."""
-        if self.drop_all:
+        if self.drop_all or not self.let_in():
             return False
         if self.drop_next > 0:
             self.drop_next -= 1

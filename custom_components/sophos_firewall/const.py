@@ -38,6 +38,9 @@ CONF_ACCOUNT = "account"
 CONF_ACCOUNT_NAME = "account_name"
 CONF_ACCOUNT_PROFILE = "account_profile"
 CONF_ACCOUNT_SNMP_USER = "account_snmp_user"
+# What lets only Home Assistant's address use SNMP in a closed zone (#325).
+CONF_ACCOUNT_SNMP_RULE = "snmp_rule"
+CONF_ACCOUNT_SNMP_HOST = "snmp_host"
 CONF_ACCOUNT_FUNCTIONS = "functions"
 # Only there if the setup added a syslog server, and a CA for TLS (#125).
 CONF_ACCOUNT_SYSLOG_SERVER = "syslog_server"
@@ -286,6 +289,7 @@ XML_TAG_MAC_HOST       = "MACHost"
 XML_TAG_NAT_RULE       = "NATRule"
 XML_TAG_ZONE           = "Zone"
 XML_TAG_SYSLOG_SERVER  = "SyslogServers"
+XML_TAG_ACCESS_RULE    = "LocalServiceACL"
 XML_TAG_NETFLOW        = "NetFlowConfiguration"
 XML_TAG_CA             = "CertificateAuthority"
 # Used by the setup with the one-time admin login (provisioning.py)

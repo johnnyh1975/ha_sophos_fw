@@ -248,6 +248,7 @@ def setup_agent(
     """An agent that knows the users the setup creates."""
     for name in ("homeassistant", "homeassistant-2"):
         snmp_agent.add_v3_user(name, "sha256", KEYS, "aes", KEYS)
+    snmp_agent.let_in = lambda: xml_api.snmp_open(xml_api.client_address)
     return snmp_agent
 
 

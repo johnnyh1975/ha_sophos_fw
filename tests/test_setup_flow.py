@@ -37,6 +37,7 @@ from .setup_pages import (
     next_page,
     scope,
     to_snmp,
+    pick,
 )
 
 def leftovers(hass: HomeAssistant) -> list[ir.IssueEntry]:
@@ -69,7 +70,7 @@ async def test_creates_the_account_and_forgets_the_administrator(
     assert result["step_id"] == "scope"
     assert result["description_placeholders"] == {
         "account": "homeassistant", "profile": "Home Assistant",
-        "snmp_user": "homeassistant", "snmp_filled": "–", "zone": "LAN",
+        "snmp_user": "homeassistant", "snmp_filled": "–",
         "old_account": "–", "old_profile": "–",
     }
     assert not [op for op, _tag in xml_api.requests if op != "get"]  # nothing before the go
@@ -87,6 +88,7 @@ async def test_creates_the_account_and_forgets_the_administrator(
     assert entry.data["account"] == {
         "account_name": "homeassistant", "account_profile": "Home Assistant",
         "account_snmp_user": "homeassistant", "functions": [],
+        "snmp_rule": "Home Assistant SNMP", "snmp_host": "Home Assistant",
     }
     assert PASSWORD not in str({**entry.data, **entry.options})
     assert USERNAME not in entry.data.values()
@@ -312,7 +314,7 @@ async def test_says_which_snmp_settings_it_fills_in(
     result = await next_page(hass, result, scope())
     assert result["step_id"] == "snmp_refused"
     xml_api.reject_sets = set()
-    result = await next_page(hass, result, {"next": "retry"})
+    result = await pick(hass, result, "snmp_retry")
     assert result["step_id"] == "done"
     assert result["description_placeholders"]["snmp_filled"] == filled
     await close(hass, result)
@@ -326,7 +328,7 @@ async def test_no_snmp_setting_named_when_none_was_filled_in(
     agent["Name"] = ""
     xml_api.reject_sets = {"SNMPAgentConfiguration"}
     result = await next_page(hass, await login(hass), scope())
-    result = await next_page(hass, result, {"next": "finish"})
+    result = await pick(hass, result, "snmp_finish")
     assert result["step_id"] == "done"
     assert result["description_placeholders"]["snmp_filled"] == "–"
     await close(hass, result)
@@ -339,17 +341,16 @@ async def test_no_snmp_setting_named_when_none_was_filled_in(
 async def test_refused_snmp_agent_does_not_blame_the_zone(
     hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
 ) -> None:
-    """#303: no zone to pick, and a retry keeps the one from the preview."""
+    """#303: no zone to pick, and a retry keeps the rule that was allowed."""
     xml_api.reject_sets = {"SNMPAgentConfiguration"}
     result = await next_page(hass, await login(hass), scope())
     assert result["step_id"] == "snmp_refused"
     assert "SNMPAgentConfiguration" in result["description_placeholders"]["error"]
-    assert "zone" not in result["data_schema"].schema
+    assert result["menu_options"] == ["snmp_finish", "snmp_retry"]
     xml_api.reject_sets = set()
-    result = await next_page(hass, result, {"next": "retry"})
+    result = await pick(hass, result, "snmp_retry")
     assert result["step_id"] == "done"
-    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
-    assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Enable"
+    assert xml_api.snmp_open(HERE)
     await close(hass, result)
 
 
@@ -363,12 +364,10 @@ async def test_no_zone_to_pick_when_ours_allows_snmp(
     monkeypatch.setattr(setup_flow.SetupWork, "_ask_snmp", silent)
     zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
     zone["ApplianceAccess"] = {"OtherServices": {"SNMP": "Enable"}}
-    page = scope()
-    del page["allow_zone"]
-    result = await next_page(hass, await login(hass), page)
+    result = await next_page(hass, await login(hass), scope(), confirm=False)
     assert result["step_id"] == "snmp_silent"
-    assert "zone" not in result["data_schema"].schema
-    result = await next_page(hass, result, {"next": "finish"})
+    assert result["menu_options"] == ["snmp_finish", "snmp_retry"]
+    result = await pick(hass, result, "snmp_finish")
     assert result["step_id"] == "done"
     await close(hass, result)
 
@@ -381,28 +380,109 @@ async def test_snmp_silent_then_finished_without(
         raise TimeoutError
 
     monkeypatch.setattr(setup_flow.SetupWork, "_ask_snmp", silent)
-    result = await next_page(hass, await login(hass), scope(allow_zone=False))
-    assert result["step_id"] == "snmp_missing"
-    result = await next_page(hass, result, {"next": "retry", "zone": "LAN"})
-    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
-    assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Enable"
-    assert result["step_id"] == "snmp_missing"
-    [picked] = [key for key in result["data_schema"].schema if key == "zone"]
-    assert picked.default() == "LAN"  # Submit alone doesn't close it again
-    result = await next_page(hass, result, {"next": "finish", "zone": "none"})
+    result = await next_page(hass, await login(hass), scope())
+    assert result["step_id"] == "snmp_silent"
+    assert xml_api.snmp_open(HERE)
+    result = await pick(hass, result, "snmp_finish")
     assert result["step_id"] == "done"
-    assert result["description_placeholders"]["snmp_user"] == "–"
-    # Nothing of it stays: not the user, not the agent, not the open zone.
-    zone = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
-    assert zone["ApplianceAccess"]["OtherServices"]["SNMP"] == "Disable"
+    shown = result["description_placeholders"]
+    assert (shown["snmp_user"], shown["snmp_rule"]) == ("–", "–")
+    # Nothing of it stays: not the user, not the agent, not the rule.
+    assert not xml_api.records["LocalServiceACL"]
+    assert "Home Assistant" not in str(xml_api.records["IPHost"])
     assert xml_api.records["SNMPAgentConfiguration"][0]["EnableAgent"] == "false"
     assert names(xml_api)["SNMPv3User"] == ["nagios"]
     result = await next_page(hass, result, {})
     assert not result["result"].options["snmp_enabled"]
     assert "snmp_v3_user" not in result["result"].options
-    assert result["result"].data["account"]["account_snmp_user"] is None
+    account = result["result"].data["account"]
+    assert account["account_snmp_user"] is None
+    assert "snmp_rule" not in account
     await hass.async_block_till_done(wait_background_tasks=True)
     assert not leftovers(hass)
+
+
+# ── SNMP where it is closed (#325) ───────────────────────────────────────────
+
+
+async def test_asks_before_allowing_snmp(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """A page of its own; yes lets in this address and nobody else."""
+    result = await next_page(hass, await login(hass), scope(), confirm=False)
+    assert result["step_id"] == "snmp_closed"
+    assert result["menu_options"] == ["snmp_allow", "snmp_leave"]
+    assert result["description_placeholders"] == {"zone": "LAN", "address": HERE}
+    assert not [op for op, _ in xml_api.requests if op == "set"]
+    result = await pick(hass, result, "snmp_allow")
+    assert result["step_id"] == "done"
+    assert result["description_placeholders"]["snmp_rule"] == (
+        "`Home Assistant SNMP`, `Home Assistant`"
+    )
+    result = await next_page(hass, result, {})
+    account = result["result"].data["account"]
+    assert account["snmp_rule"] == "Home Assistant SNMP"
+    assert account["snmp_host"] == "Home Assistant"
+    assert xml_api.snmp_open(HERE)
+    assert not xml_api.snmp_open("192.0.2.11")
+    assert ("set", "Zone") not in xml_api.requests
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not leftovers(hass)
+
+
+async def test_no_system_values_leaves_snmp_alone(
+    hass: HomeAssistant, xml_api: FakeSophosApi
+) -> None:
+    result = await next_page(hass, await login(hass), scope(), confirm=False)
+    result = await pick(hass, result, "snmp_leave")
+    assert result["step_id"] == "done"
+    assert not {"SNMPv3User", "SNMPAgentConfiguration", "LocalServiceACL", "IPHost"} & {
+        tag for op, tag in xml_api.requests if op == "set"
+    }
+    result = await next_page(hass, result, {})
+    assert not result["result"].options["snmp_enabled"]
+
+
+async def test_zone_unknown_tries_first_and_asks_then(
+    hass: HomeAssistant, xml_api: FakeSophosApi, setup_agent: FakeSnmpAgent
+) -> None:
+    """Behind another router: no rule without the zone the user names."""
+    there = "203.0.113.9"
+    xml_api.client_address = there
+    lan = next(z for z in xml_api.records["Zone"] if z["Name"] == "LAN")
+    page = scope(details={"address": there})
+    result = await next_page(hass, await login(hass), page, confirm=False)
+    assert result["step_id"] == "snmp_unsure"
+    result = await pick(hass, result, "snmp_try")
+    assert result["step_id"] == "snmp_missing"
+    assert ("set", "LocalServiceACL") not in xml_api.requests
+    assert result["menu_options"] == ["snmp_finish", "snmp_zone", "snmp_retry"]
+    result = await pick(hass, result, "snmp_zone")
+    assert result["step_id"] == "snmp_zone"
+    [(field, select)] = result["data_schema"].schema.items()
+    assert default(field) is None  # a wrong one would be of no use
+    assert "WAN" not in select.config["options"]
+    result = await next_page(hass, result, {"zone": "LAN"})
+    assert result["step_id"] == "done"
+    [rule] = xml_api.records["LocalServiceACL"]
+    assert rule["SourceZone"] == "LAN"
+    assert xml_api.snmp_open(there)
+    assert "ApplianceAccess" not in lan
+    await close(hass, result)
+    assert not xml_api.records["LocalServiceACL"]
+
+
+async def test_zone_of_the_address_that_was_entered(
+    hass: HomeAssistant, xml_api: FakeSophosApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a container: the zone follows the address the firewall sees."""
+    monkeypatch.setattr(setup_flow, "own_ipv4", lambda *_: "203.0.113.9")
+    result = await next_page(
+        hass, await login(hass), scope(details={"address": "198.51.100.7"}), confirm=False
+    )
+    assert result["step_id"] == "snmp_closed"
+    assert result["description_placeholders"]["zone"] == "IoT"
+    await close(hass, result)
 
 
 async def test_somebody_elses_snmp_user_stays_theirs(
@@ -427,7 +507,7 @@ async def test_snmp_that_cannot_be_taken_back_is_named(
     monkeypatch.setattr(setup_flow.SetupWork, "_ask_snmp", silent)
     xml_api.reject_removes = {"SNMPv3User"}
     result = await next_page(hass, await login(hass), scope())
-    result = await next_page(hass, result, {"next": "finish", "zone": "none"})
+    result = await pick(hass, result, "snmp_finish")
     result = await next_page(hass, result, {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -469,7 +549,7 @@ async def test_closing_during_a_write_waits_for_it(
     result = await login(hass)
     xml_api.delay = 0.05
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], first_page(scope())
+        result["flow_id"], first_page(scope(way="no_snmp"))
     )
     assert result["type"] is FlowResultType.SHOW_PROGRESS
     while ("set", "AdministrationProfile") not in xml_api.requests and xml_api.in_flight < 2:

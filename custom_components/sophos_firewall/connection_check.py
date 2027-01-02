@@ -24,6 +24,8 @@ from homeassistant.util.hass_dict import HassKey
 from . import session as xml_session
 from . import setup_flow
 from .const import (
+    CONF_ACCOUNT,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_CERTIFICATE_SHA256,
     CONF_LEFT_OUT,
     CONF_POLL_XML_DHCP,
@@ -276,10 +278,12 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
             address = await hass.async_add_executor_job(
                 setup_flow.own_ipv4, entry.data[CONF_HOST], entry.data.get(CONF_PORT, DEFAULT_PORT)
             )
-            _, zone = await async_try_xml(
-                entry.data, lambda client: _closed_zone(client, address),
-                SophosAdminClient, slot=slot,
-            )
+            # A closed zone is right where the setup made an exception rule.
+            if not (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SNMP_RULE):
+                _, zone = await async_try_xml(
+                    entry.data, lambda client: _closed_zone(client, address),
+                    SophosAdminClient, slot=slot,
+                )
             snmp = SNMP_SILENT if zone is None else SNMP_ZONE
         check = ConnectionCheck(now, None, *answer, snmp, zone)
     hass.data.setdefault(_LAST, {})[entry.entry_id] = check

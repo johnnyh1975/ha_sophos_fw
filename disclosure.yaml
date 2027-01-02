@@ -131,7 +131,8 @@ credentials:
       Nobody enters them: the setup generates the passwords, sends them to the
       firewall and does not show them or send them to the browser. The account
       may read, change only what the user allows, and log in only from Home
-      Assistant's address. SFOS does not limit an SNMPv3 user to an address.
+      Assistant's address. SFOS does not limit an SNMPv3 user to an address,
+      so the exception rule below does it where the user lets the setup add it.
       Until a setup is finished or taken back, the names of what it created
       (no passwords) are also kept in Home Assistant's storage folder, so that
       a restart in between does not leave them unnoticed.
@@ -185,8 +186,10 @@ x-changes:
   - what: >-
       The setup creates an administrator account, its admin profile and an
       SNMPv3 user, and turns the SNMP agent on. If the agent's name, location or
-      contact is empty, it fills in a placeholder, which stays. It allows SNMP
-      in Home Assistant's zone if the user ticks that. With the syslog tick it
+      contact is empty, it fills in a placeholder, which stays. If SNMP
+      is not allowed in Home Assistant's zone and the user agrees, it adds an
+      exception rule that allows SNMP for Home Assistant's address alone, with an
+      IP host for that address; the zone stays closed. With the syslog tick it
       adds a syslog server that sends the admin events to Home Assistant and,
       for TLS, imports a certificate authority made only for that, or the one of
       a certificate the user uploaded. With the NetFlow tick it adds a NetFlow

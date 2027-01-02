@@ -528,7 +528,7 @@ async def change(hass: HomeAssistant, entry: ConfigEntry, **values: Any) -> Any:
     assert result["step_id"] in ("scope_existing", "scope_rights")
     details = {**ALL, "address": HERE, "syslog_transport": "tls", "syslog_port": PORT}
     return await next_page(hass, result, {
-        "mode": "view", "snmp": False, "allow_zone": True, "syslog": False, "details": details,
+        "mode": "view", "snmp": False, "syslog": False, "details": details,
         **values,
     })
 
@@ -565,7 +565,7 @@ async def test_the_page_says_what_works_already(
     # A tick survives the way back from an error.
     details = {**ALL, "address": "not one"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {
-        "mode": "view", "snmp": False, "allow_zone": True, "syslog_again": True,
+        "mode": "view", "snmp": False, "syslog_again": True,
         "netflow": False, "details": details,
     })
     assert result["errors"] == {"base": "address_needed"}
@@ -720,7 +720,7 @@ async def test_syslog_alone_with_a_login_of_the_users_own(
     assert (account["account_name"], account["syslog_server"]) == (None, "HomeAssistant")
     assert {k: v for k, v in entry.data.items() if k != "account"} == before
     menu = await entry.start_reconfigure_flow(hass)
-    assert menu["menu_options"] == ["reconfigure_connection", "new_account", "syslog_off"]
+    assert menu["menu_options"] == ["reconfigure_connection", "new_account", "add_snmp", "syslog_off"]
     result = await next_page(hass, menu, {"next_step_id": "syslog_off"})
     result = await next_page(hass, result, {"username": "admin", "password": PASSWORD})
     assert result["reason"] == "syslog_off_done"

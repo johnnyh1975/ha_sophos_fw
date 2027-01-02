@@ -40,6 +40,15 @@ login.
 - Afterwards, change the password of the old administrator if it was used only
   by you and Home Assistant: a Home Assistant backup may still hold it.
 
+**SNMP in the whole zone.** *Applies to:* 1.6.0b1, if you ticked *Allow SNMP in the
+zone* there.
+
+- SNMP is still allowed for every device in that zone. To allow it for Home
+  Assistant only: under *Administration → Device access*, add an exception rule
+  with the zone, an IP host with Home Assistant's address and the service SNMP,
+  then take the tick for SNMP out at the zone
+  ([#325](https://github.com/johnnyh1975/ha_sophos_fw/issues/325)).
+
 **Rule actions.** *Applies to:* automations or scripts that call *Add to
 rule* or *Remove from rule* with a typed name.
 
