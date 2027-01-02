@@ -521,7 +521,8 @@ changes*](#allow-changes).
   on the switch cancels the timer. Once a poll shows the state already
   changed back, for example on the firewall, the timer ends, and a later
   change on the firewall stays. If the firewall refuses the change at the end time, it
-  is tried again after each successful poll.
+  is tried again after the next successful poll, then about every five
+  minutes.
 - **What a blocked device shows** is often not "no connection". The firewall
   may answer HTTPS itself: apps then report a certificate error, and a
   browser shows the firewall's block page behind a warning (seen on SFOS

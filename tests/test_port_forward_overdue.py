@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.sophos_firewall.const import DOMAIN
+from custom_components.sophos_firewall.switch import END_RETRY_INTERVAL
 
 from .conftest import ENTRY_ID
 from .fake_sophos import HOST, FakeSophosApi
@@ -66,12 +67,14 @@ async def test_a_notice_names_the_server(
 async def test_it_goes_once_the_server_is_closed(
     hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
 ) -> None:
-    """By the next try, which follows the next successful poll."""
+    """By the next try, which follows the first poll after the pause."""
     await _setup(hass)
     await _overdue(hass, xml_api, freezer)
+    freezer.tick(END_RETRY_INTERVAL)
     await _poll(hass)
     assert _issue(hass) is not None  # tried again, refused again
     del xml_api.set_codes["NATRule"]
+    freezer.tick(END_RETRY_INTERVAL)
     await _poll(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert _status(xml_api, B1_FORWARD) == "Disable"

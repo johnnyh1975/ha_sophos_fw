@@ -75,7 +75,7 @@ def async_check_overdue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Say which servers are open past their time because the firewall
     refused to close them, or take the notice back.
 
-    The switch tries again after every successful poll. Nothing but a line in
+    The switch tries again after polls, with a pause. Nothing but a line in
     the log said so, and the server could stay open for days (second
     independent review of 1.6.0).
     """

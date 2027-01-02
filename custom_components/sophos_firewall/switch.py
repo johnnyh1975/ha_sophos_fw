@@ -109,6 +109,11 @@ PARALLEL_UPDATES = 0
 
 _LOGGER = logging.getLogger(__name__)
 
+#: Seconds from a retry of a failed end write to the next one. A design value:
+#: short enough for a server that should be closed, long enough to leave the
+#: firewall's one request at a time to the polls.
+END_RETRY_INTERVAL = 300.0
+
 
 #: Switches by the prefix of their unique_id, and what they need to change.
 _FUNCTION_OF_FAMILY = {
@@ -323,21 +328,28 @@ class _SophosWriteSwitch[CoordinatorT: SophosCoordinator[Any, Any]](
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set(False)
 
-    async def _set(self, on: bool) -> None:
+    async def _set(self, on: bool, *, show: bool = True) -> None:
         # HA sets the caller's context on the entity before calling turn_on/off.
         # Read once, before the await: another call could set it meanwhile.
         context = self._context
         await async_require_admin(self.hass, context, self.coordinator.config_entry)
-        await self._await_write(on, self._enqueue(on, context))
+        await self._await_write(on, self._enqueue(on, context, show=show))
 
     @callback
-    def _enqueue(self, on: bool, context: Context | None) -> asyncio.Future[None]:
-        """Queue a write of ``on``; the future gets the write's result."""
+    def _enqueue(
+        self, on: bool, context: Context | None, *, show: bool = True
+    ) -> asyncio.Future[None]:
+        """Queue a write of ``on``; the future gets the write's result.
+
+        ``show``: the switch shows ``on`` at once, not only when it is
+        confirmed. Pending it is either way.
+        """
         done: asyncio.Future[None] = self.hass.loop.create_future()
         self._waiters.append((on, done))
         self._callers[done] = context
-        self._optimistic = on
-        self._written_at = None
+        if show:
+            self._optimistic = on
+            self._written_at = None
         self._start_writer()
         self.async_write_ha_state()
         return done
@@ -719,6 +731,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         self._reverting = False
         self._revert_warned: TimedAccess | None = None
         self._revert_error = ""
+        # No retry of a failed end write before this (time.monotonic()).
+        self._retry_at = 0.0
         # A timer kept after a write that failed but may have changed the
         # firewall: its end is written whatever the last poll said.
         self._unsure: TimedAccess | None = None
@@ -927,7 +941,8 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         """The time is up: write the end state.
 
         The timer stays until that write is confirmed. If it fails, the
-        next successful poll tries again, a restart or reload too (restore
+        next successful poll tries again, later ones not before
+        ``END_RETRY_INTERVAL`` is over, a restart or reload at once (restore
         data), and ``until`` stays in the past meanwhile, so the dashboard
         shows that the change is still owed. This is the one write nobody
         watches (#192 review, findings 3 and 5).
@@ -963,16 +978,23 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         # No user: the time running out is the integration's own doing.
         self.async_set_context(Context())
         generation = self._generation
+        again = self._revert_warned is timed
         try:
-            await self._set(timed.revert_to)
+            # A retry doesn't show its target: refused again and again, the
+            # switch would say "closed" each time although the server is open.
+            await self._set(timed.revert_to, show=not again)
         except HomeAssistantError as err:
-            # Warned once per timer; the retries after each poll log at debug.
-            log = _LOGGER.debug if self._revert_warned is timed else _LOGGER.warning
+            # Warned once per timer; the retries log at debug.
+            log = _LOGGER.debug if again else _LOGGER.warning
             self._revert_warned = timed
+            # The first retry follows the re-read after this write, which is
+            # enough for a passing fault. Every further write is followed by a
+            # re-read too, so without a pause a lasting refusal (a missing
+            # right) was tried again every 10 s, for good.
+            self._retry_at = time.monotonic() + END_RETRY_INTERVAL if again else 0.0
             self._revert_error = str(err.__cause__ or err)
             log(
-                "Could not %s %s when its time ran out, will try again after the next "
-                "successful poll: %s",
+                "Could not %s %s when its time ran out, will keep trying: %s",
                 self._revert_words[0] if timed.revert_to else self._revert_words[1],
                 self._object_name, err,
             )
@@ -1003,7 +1025,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             return
         if (
             timed is not None and self._unsub_timer is None and not self._reverting
-            and self.coordinator.last_update_success
+            and self.coordinator.last_update_success and time.monotonic() >= self._retry_at
         ):
             # An end write that failed: try again now that the firewall answers.
             self._expired(dt_util.utcnow())
