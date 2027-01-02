@@ -186,6 +186,9 @@ on the firewall. Nothing is written before you confirm it.
 
 <img src="images/setup-transport.png" alt="How syslog arrives: UDP or TLS" width="450">
 
+With TLS that page also asks for the certificate: one that Home Assistant
+creates (the default), or [your own](#your-own-certificate-for-syslog).
+
 <img src="images/setup-reception.png" alt="Ports of Home Assistant: the syslog port and the NetFlow port, both filled in" width="450">
 
 <img src="images/setup-preview.png" alt="Preview: the NetFlow server to add, its address and port, and the servers that stay" width="450">
@@ -701,6 +704,35 @@ one. Of the failed sign-ins, one over the API has been seen as a real line, and 
 ones at the web admin console gave the event with the right address (22.0.3,
 over TLS).
 
+#### Your own certificate for syslog
+
+*Applies to:* syslog over TLS, if you run a certificate authority of your own.
+Otherwise leave the choice at the certificate Home Assistant creates.
+
+⚗️ Several devices can then use certificates of one authority. Home Assistant
+asks for three files in PEM format:
+
+| File | What it has to be |
+|---|---|
+| Certificate | The common name (CN) is Home Assistant's IPv4 address, exactly as the firewall's syslog server has it. Alternative names (SAN), if it has any, have to include that address as an IP address; best give it both. Signed by the authority itself with SHA-256 or better, not by one in between. With an extended key usage, it has to include `serverAuth`. |
+| Private key | Belongs to the certificate; RSA with at least 2048 bits, or EC (P-256, P-384 or P-521). If it is encrypted, enter its password; Home Assistant does not store that. |
+| Certificate of the authority | The top one, which signed itself. The firewall needs it to trust the certificate. The authority's key is not needed: keep it to yourself. |
+
+Home Assistant checks that they belong together and are valid before anything is
+written. The setup adds the authority to the firewall like the one Home Assistant
+makes, and removes it again with the syslog server.
+
+**Renewing it:** 30 days before the certificate or its authority ends, a repair
+notice says so. Make a new certificate with the same authority and upload it under
+*Configure → Syslog → Replace the certificate*. Nothing changes on the firewall,
+but it may take up to 45 minutes to connect again; it connects at once if you save
+its syslog server there once more. Another authority needs *Set up, also on the
+firewall*.
+
+Only tried on the simulated firewall so far. On SFOS 22.0.3 a certificate of this
+kind was measured with RSA and the address both as its name and as alternative
+name; EC keys, or a certificate without alternative names, were not.
+
 ### NetFlow
 
 ⚗️ The firewall can report its connections to Home Assistant as NetFlow. **So
@@ -1071,6 +1103,11 @@ could not be written back. Choose them once more under
 No line has arrived for an hour. On the firewall, check the syslog server under
 *System services → Log settings*: Home Assistant's address, the port and *Admin
 events*. Over TLS, save it there once more: the firewall then connects at once.
+
+**Repair notice "… syslog certificate is valid until …"**
+[Your own certificate](#your-own-certificate-for-syslog) for syslog over TLS, or its
+authority, ends within 30 days. Upload a new one under *Configure → Syslog →
+Replace the certificate*.
 
 **Repair notice "Syslog is not received from …"**
 Home Assistant could not open the port, usually because another program uses it,
