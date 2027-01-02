@@ -243,7 +243,7 @@ under the firewall.
   - With the forward and its loopback rule off, a fresh connection from
     outside timed out, and one that was open already ended (XGS, SFOS
     22.0.3, #67).
-  - Writing NAT rules needs the same right as firewall rules (*Firewall* on
+  - Writing NAT rules needs the same right as firewall rules (*Rules and policies* on
     *Read-write*, measured on SFOS 22.0.1 MR-1).
   - When only some rules could be changed, the error says how many and
     which were not, for example "NPM is only partly closed: 3 of the 4 rules

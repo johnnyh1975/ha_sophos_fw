@@ -1114,7 +1114,7 @@
       "parental_needs_write": "Kontrola rodzicielska zmienia zaporę, dlatego wymaga „Zezwalaj na zmiany”. Najpierw włącz tę opcję w menu, a potem otwórz tę stronę ponownie. Zatwierdzenie wraca do menu.",
       "parental_create_failed": "Zapora odmówiła: {error}",
       "parental_create_not_allowed": "Konto używane przez Home Assistant nie może tego utworzyć. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write.",
-      "parental_create_not_allowed_ha_account": "Konto Home Assistant na zaporze nie może tego utworzyć. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz to w sekcji Szczegóły.",
+      "parental_create_not_allowed_ha_account": "Konto Home Assistant na zaporze nie może tego utworzyć. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i przejdź przez strony. Musi to być zaznaczone w sekcji Szczegóły.",
       "parental_name_taken": "Zapora ma już regułę o nazwie {name}. Wybierz inną nazwę. Jeśli to Twoja reguła blokująca, wybierz ją w opcji „Mam już regułę blokującą”.",
       "parental_list_name_taken": "Zapora ma już obiekt o nazwie {name}. Wybierz inną nazwę. Jeśli to lista MAC tego dziecka, wybierz ją spośród istniejących hostów i list MAC.",
       "parental_list_empty": "Wybierz co najmniej jedno urządzenie lub wpisz adres MAC.",
@@ -1454,7 +1454,7 @@
       "message": "Nie udało się zmienić {name}: konto używane przez Home Assistant nie ma do tego uprawnień. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} (nazwa angielska) na Read-write."
     },
     "write_not_allowed_ha_account": {
-      "message": "Nie udało się zmienić {name}: konto Home Assistant na zaporze nie ma do tego uprawnień. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz to w sekcji Szczegóły."
+      "message": "Nie udało się zmienić {name}: konto Home Assistant na zaporze nie ma do tego uprawnień. Brakuje mu: „{area}”. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i przejdź przez strony. Musi to być zaznaczone w sekcji Szczegóły."
     },
     "no_data": {
       "message": "Urządzenie Sophos Firewall pod adresem {host} nie zwróciło użytecznych danych: {error}"
@@ -1538,7 +1538,7 @@
       "message": "Konto używane przez Home Assistant nie może uruchomić kopii zapasowej. Na zaporze otwórz Profiles > Device access, edytuj profil tego konta i ustaw {area} na Read-write."
     },
     "backup_not_allowed_ha_account": {
-      "message": "Konto Home Assistant na zaporze nie może uruchomić kopii zapasowej. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i zaznacz „{area}” w sekcji Szczegóły."
+      "message": "Konto Home Assistant na zaporze nie może uruchomić kopii zapasowej. Otwórz menu ⋮ integracji, wybierz Rekonfiguracja > Zmień, co może robić Home Assistant i przejdź przez strony. „{area}” musi być zaznaczone w sekcji Szczegóły."
     },
     "backup_unconfirmed": {
       "message": "Zapora nie odpowiedziała na czas. Kopia może mimo to być w toku: przed kolejną próbą sprawdź miejsce docelowe kopii."
@@ -1645,7 +1645,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: przekierowanie portu jest nadal otwarte",
-      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie po każdym udanym odczycie. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Jeśli brakuje uprawnienia, konto używane przez Home Assistant nie może zmieniać reguł. Ten komunikat zniknie, gdy będą zamknięte."
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie po każdym udanym odczycie. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title}: przekierowanie portu jest nadal otwarte",
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto używane przez Home Assistant nie może zmieniać tam reguł. Na zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw **Rules and policies** na **Read-write**. Home Assistant zamknie wtedy przekierowania po następnym udanym odczycie.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title}: przekierowanie portu jest nadal otwarte",
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto Home Assistant nie może już zmieniać tam reguł. Otwórz menu ⋮ integracji, wybierz **Rekonfiguracja**, a tam **Zmień, co może robić Home Assistant**. Przejdź przez strony i pozostaw zaznaczone **Reguły zapory i NAT, kontrola rodzicielska**. Home Assistant ustawi wtedy uprawnienia swojego konta od nowa i zamknie przekierowania po następnym udanym odczycie.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
     },
     "setup_leftover": {
       "title": "Pozostałości po konfiguracji Sophos Firewall",
@@ -1661,7 +1669,7 @@
     },
     "left_open": {
       "title": "Przekierowanie portu pozostaje otwarte na Sophos Firewall",
-      "description": "Home Assistant miał zamknąć te przekierowania portów na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc pozostają otwarte:\n\n{objects}\n\nWyłącz te reguły w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy je zamknie, od razu, jeśli czas już minął."
+      "description": "Home Assistant miał zamknąć te przekierowania portów na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc pozostają otwarte:\n\n{objects}\n\nWyłącz te reguły w webowej konsoli zapory, a potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie w ciągu 7 dni: wtedy je zamknie, od razu, jeśli czas już minął."
     },
     "left_blocked": {
       "title": "Dziecko pozostaje zablokowane na Sophos Firewall",
@@ -1669,7 +1677,7 @@
     },
     "left_allowed": {
       "title": "Dziecko nie jest już blokowane na Sophos Firewall",
-      "description": "Home Assistant miał ponownie zablokować dostęp do internetu na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc dostęp pozostaje dozwolony. Reguła, w nawiasie osoby z dostępem:\n\n{objects}\n\nAby zablokować, dodaj ich urządzenia do sieci źródłowych tej reguły w webowej konsoli zapory i włącz regułę. Potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie: wtedy znów zablokuje, od razu, jeśli czas już minął."
+      "description": "Home Assistant miał ponownie zablokować dostęp do internetu na Sophos Firewall pod adresem {host} po upływie czasu. Integrację usunięto lub wyłączono wcześniej, więc dostęp pozostaje dozwolony. Reguła, w nawiasie osoby z dostępem:\n\n{objects}\n\nAby zablokować, dodaj ich urządzenia do sieci źródłowych tej reguły w webowej konsoli zapory i włącz regułę. Potem zignoruj ten komunikat. Jeśli integracja jest tylko wyłączona, możesz też włączyć ją ponownie w ciągu 7 dni: wtedy znów zablokuje, od razu, jeśli czas już minął."
     },
     "netflow_servers_lost": {
       "title": "Na Sophos Firewall brakuje serwerów NetFlow",

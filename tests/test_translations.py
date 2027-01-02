@@ -215,6 +215,7 @@ def test_issue_translations_exist() -> None:
         TYPED_NAMES_ACTIONS,
         ISSUE_TYPED_NAMES_REMOVED,
         ISSUES,
+        PORT_FORWARD_NOT_ALLOWED_TEXT,
         SNMP_UNREACHABLE_V3_TEXT,
         SYSLOG_NO_ADDRESS_TEXT,
         SYSLOG_SILENT_TLS_TEXT,
@@ -226,7 +227,8 @@ def test_issue_translations_exist() -> None:
     kinds = [kind for kind in ISSUES if kind not in per_action]
     for kind in (
         *kinds, SNMP_UNREACHABLE_V3_TEXT, SYSLOG_NO_ADDRESS_TEXT, SYSLOG_SILENT_TLS_TEXT,
-        ISSUE_TYPED_NAMES_REMOVED,
+        ISSUE_TYPED_NAMES_REMOVED, PORT_FORWARD_NOT_ALLOWED_TEXT,
+        f"{PORT_FORWARD_NOT_ALLOWED_TEXT}_ha_account",
     ):
         issue = STRINGS["issues"][kind]
         # A fixable issue has a fix flow instead of a description (hassfest:

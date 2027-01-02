@@ -1075,9 +1075,11 @@ set to **Read-write**.
 
 **Repair notice "a port forward is still open"**
 The time of a port forward opened for a while is up, but the firewall refused to
-close it or did not answer. The notice names the server and the answer. Home
-Assistant tries again after every successful poll. To close it now, tap its
-switch or turn its rules off on the firewall. The notice then disappears.
+close it or did not answer. The notice names the server and the answer; if the
+account may not change rules, it says where to give it the right back. Home
+Assistant tries again after every successful poll. To close it now, turn its
+rules off on the firewall or, if no right is missing, tap its switch. The notice
+then disappears.
 
 **Repair notice "A port forward stays open", "A child stays blocked" or "A child is no longer blocked"**
 The integration was deleted or disabled while only it would have ended that. The
