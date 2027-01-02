@@ -1200,7 +1200,7 @@
       "parental_needs_write": "Parental control changes the firewall, so it needs \"Allow changes\". Turn it on in the menu first, then open this page again. Submit returns to the menu.",
       "parental_create_failed": "The firewall refused: {error}",
       "parental_create_not_allowed": "The account Home Assistant uses may not create this. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write.",
-      "parental_create_not_allowed_ha_account": "Home Assistant's account on the firewall may not create this. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick it under Details.",
+      "parental_create_not_allowed_ha_account": "Home Assistant's account on the firewall may not create this. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and go through the pages. It must be ticked under Details.",
       "parental_name_taken": "The firewall already has a rule named {name}. Choose another name. If it is your block rule, pick it under \"I already have a block rule\" instead.",
       "parental_list_name_taken": "The firewall already has an object named {name}. Choose another name. If it is this child's MAC list, pick it from the existing MAC hosts and lists instead.",
       "parental_list_empty": "Choose at least one device or type a MAC address.",
@@ -1552,7 +1552,7 @@
       "message": "Could not change {name}: the account Home Assistant uses may not do that. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
     "write_not_allowed_ha_account": {
-      "message": "Could not change {name}: Home Assistant's account on the firewall may not do that. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick it under Details."
+      "message": "Could not change {name}: Home Assistant's account on the firewall may not do that. It lacks \"{area}\". Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and go through the pages. It must be ticked under Details."
     },
     "no_data": {
       "message": "The Sophos Firewall at {host} returned no usable data: {error}"
@@ -1636,7 +1636,7 @@
       "message": "The account Home Assistant uses may not start a backup. On the firewall, open Profiles > Device access, edit the profile of this account and set {area} to Read-write."
     },
     "backup_not_allowed_ha_account": {
-      "message": "Home Assistant's account on the firewall may not start a backup. Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and tick \"{area}\" under Details."
+      "message": "Home Assistant's account on the firewall may not start a backup. Open the menu ⋮ of the integration, choose Reconfigure > Change what Home Assistant may do, and go through the pages. \"{area}\" must be ticked under Details."
     },
     "backup_unconfirmed": {
       "message": "The firewall did not answer in time. The backup may be running all the same: check where your backups go before you start another one."
@@ -1743,7 +1743,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: a port forward is still open",
-      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nThe answer was: {error}\n\nHome Assistant tries again after every successful poll. To close them now, tap their switch, or turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). If a right is missing, the account Home Assistant uses may not change rules. This message disappears once they are closed."
+      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nThe answer was: {error}\n\nHome Assistant tries again about every five minutes. To close them now, tap their switch, or turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). This message disappears once they are closed."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title}: a port forward is still open",
+      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nThe account Home Assistant uses may not change rules there. On the firewall, open **Profiles > Device access**, edit the profile of this account and set **Rules and policies** to **Read-write**. Home Assistant then closes the port forwards at its next try, after about five minutes at most.\n\nTo close them now, turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). This message disappears once they are closed."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title}: a port forward is still open",
+      "description": "The time is up, but Home Assistant could not close these port forwards on the Sophos Firewall at {host}:\n\n{servers}\n\nHome Assistant's account may no longer change rules there. Open the menu ⋮ of the integration, choose **Reconfigure** and there **Change what Home Assistant may do**. Go through the pages and leave **Firewall and NAT rules, parental control** ticked. Home Assistant then sets up the rights of its account again, and closes the port forwards shortly afterwards.\n\nTo close them now, turn the rules off in the firewall's web admin console (**Rules and policies > NAT rules**). This message disappears once they are closed."
     },
     "setup_leftover": {
       "title": "Left over from the setup of the Sophos Firewall",
@@ -1759,7 +1767,7 @@
     },
     "left_open": {
       "title": "A port forward stays open on the Sophos Firewall",
-      "description": "Home Assistant was to close these port forwards on the Sophos Firewall at {host} when their time is up. The integration was deleted or disabled before that, so they stay open:\n\n{objects}\n\nTurn these rules off in the firewall's web admin console, then ignore this message. If the integration is only disabled, you can enable it again instead: it then closes them, at once if the time is up."
+      "description": "Home Assistant was to close these port forwards on the Sophos Firewall at {host} when their time is up. The integration was deleted or disabled before that, so they stay open:\n\n{objects}\n\nTurn these rules off in the firewall's web admin console, then ignore this message. If the integration is only disabled, you can enable it again within 7 days instead: it then closes them, at once if the time is up."
     },
     "left_blocked": {
       "title": "A child stays blocked on the Sophos Firewall",
@@ -1767,7 +1775,7 @@
     },
     "left_allowed": {
       "title": "A child is no longer blocked on the Sophos Firewall",
-      "description": "Home Assistant was to block internet access on the Sophos Firewall at {host} again when the time is up. The integration was deleted or disabled before that, so access stays allowed. The rule, with those allowed in brackets:\n\n{objects}\n\nTo block, add their devices to the source networks of this rule in the firewall's web admin console and turn it on. Then ignore this message. If the integration is only disabled, you can enable it again instead: it then blocks them, at once if the time is up."
+      "description": "Home Assistant was to block internet access on the Sophos Firewall at {host} again when the time is up. The integration was deleted or disabled before that, so access stays allowed. The rule, with those allowed in brackets:\n\n{objects}\n\nTo block, add their devices to the source networks of this rule in the firewall's web admin console and turn it on. Then ignore this message. If the integration is only disabled, you can enable it again within 7 days instead: it then blocks them, at once if the time is up."
     },
     "netflow_servers_lost": {
       "title": "NetFlow servers are missing on the Sophos Firewall",

@@ -1200,7 +1200,7 @@
       "parental_needs_write": "Der Jugendschutz ändert die Firewall und braucht deshalb „Änderungen erlauben“. Das zuerst im Menü einschalten und diese Seite dann erneut öffnen. OK führt zurück zum Menü.",
       "parental_create_failed": "Die Firewall hat abgelehnt: {error}",
       "parental_create_not_allowed": "Das Konto, das Home Assistant benutzt, darf das nicht anlegen. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen.",
-      "parental_create_not_allowed_ha_account": "Das Konto von Home Assistant darf das auf der Firewall nicht anlegen. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und es unter „Einzelheiten“ anhaken.",
+      "parental_create_not_allowed_ha_account": "Das Konto von Home Assistant darf das auf der Firewall nicht anlegen. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und die Seiten durchgehen. Es muss unter „Einzelheiten“ angehakt sein.",
       "parental_name_taken": "Auf der Firewall gibt es schon eine Regel namens {name}. Wähle einen anderen Namen. Ist es deine Sperrregel, wähle sie stattdessen unter „Ich habe schon eine Sperrregel“ aus.",
       "parental_list_name_taken": "Auf der Firewall gibt es schon ein Objekt namens {name}. Wähle einen anderen Namen. Ist es die MAC-Liste dieses Kindes, wähle sie stattdessen aus den vorhandenen MAC-Hosts und -Listen aus.",
       "parental_list_empty": "Mindestens ein Gerät wählen oder eine MAC-Adresse eintippen.",
@@ -1552,7 +1552,7 @@
       "message": "{name} konnte nicht geändert werden: Das Konto, das Home Assistant benutzt, darf das nicht. Auf der Firewall unter „Profile > Appliance-Zugriff“ das Profil dieses Kontos bearbeiten und den Bereich „{area}“ (englischer Name) auf „Lesen + Schreiben“ stellen."
     },
     "write_not_allowed_ha_account": {
-      "message": "{name} konnte nicht geändert werden: Das Konto von Home Assistant darf das auf der Firewall nicht. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und es unter „Einzelheiten“ anhaken."
+      "message": "{name} konnte nicht geändert werden: Das Konto von Home Assistant darf das auf der Firewall nicht. Ihm fehlt „{area}“. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und die Seiten durchgehen. Es muss unter „Einzelheiten“ angehakt sein."
     },
     "no_data": {
       "message": "Die Sophos Firewall unter {host} hat keine verwertbaren Daten geliefert: {error}"
@@ -1636,7 +1636,7 @@
       "message": "Das Konto von Home Assistant darf keine Sicherung starten. Auf der Firewall unter Profile > Appliance-Zugriff das Profil dieses Kontos bearbeiten und {area} auf Lesen + Schreiben stellen."
     },
     "backup_not_allowed_ha_account": {
-      "message": "Das Konto von Home Assistant darf auf der Firewall keine Sicherung starten. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und „{area}“ unter „Einzelheiten“ anhaken."
+      "message": "Das Konto von Home Assistant darf auf der Firewall keine Sicherung starten. Im Menü ⋮ der Integration „Neu konfigurieren“ > „Ändern, was Home Assistant darf“ wählen und die Seiten durchgehen. „{area}“ muss unter „Einzelheiten“ angehakt sein."
     },
     "backup_unconfirmed": {
       "message": "Die Firewall hat nicht rechtzeitig geantwortet. Die Sicherung kann trotzdem laufen: Vor einem neuen Versuch am Ziel der Sicherungen nachsehen."
@@ -1743,7 +1743,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: Eine Portweiterleitung ist noch offen",
-      "description": "Die Zeit ist um, aber Home Assistant konnte diese Portweiterleitungen auf der Sophos Firewall unter {host} nicht schließen:\n\n{servers}\n\nDie Antwort war: {error}\n\nHome Assistant versucht es nach jeder erfolgreichen Abfrage noch einmal. Um sie jetzt zu schließen, auf ihren Schalter tippen oder die Regeln in der Web-Admin-Konsole der Firewall ausschalten (**Rules and policies > NAT rules**). Fehlt ein Recht, darf das Konto von Home Assistant keine Regeln ändern. Diese Meldung verschwindet, sobald sie geschlossen sind."
+      "description": "Die Zeit ist um, aber Home Assistant konnte diese Portweiterleitungen auf der Sophos Firewall unter {host} nicht schließen:\n\n{servers}\n\nDie Antwort war: {error}\n\nHome Assistant versucht es etwa alle fünf Minuten noch einmal. Um sie jetzt zu schließen, auf ihren Schalter tippen oder die Regeln in der Web-Admin-Konsole der Firewall ausschalten (**Rules and policies > NAT rules**). Diese Meldung verschwindet, sobald sie geschlossen sind."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title}: Eine Portweiterleitung ist noch offen",
+      "description": "Die Zeit ist um, aber Home Assistant konnte diese Portweiterleitungen auf der Sophos Firewall unter {host} nicht schließen:\n\n{servers}\n\nDas Konto, das Home Assistant benutzt, darf dort keine Regeln ändern. Auf der Firewall unter **Profile > Appliance-Zugriff** das Profil dieses Kontos bearbeiten und **Regeln und Richtlinien** (Rules and policies) auf **Lesen + Schreiben** stellen. Home Assistant schließt die Portweiterleitungen dann beim nächsten Versuch, spätestens nach etwa fünf Minuten.\n\nUm sie jetzt zu schließen, die Regeln in der Web-Admin-Konsole der Firewall ausschalten (**Rules and policies > NAT rules**). Diese Meldung verschwindet, sobald sie geschlossen sind."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title}: Eine Portweiterleitung ist noch offen",
+      "description": "Die Zeit ist um, aber Home Assistant konnte diese Portweiterleitungen auf der Sophos Firewall unter {host} nicht schließen:\n\n{servers}\n\nDas Konto von Home Assistant darf dort keine Regeln mehr ändern. Im Menü ⋮ der Integration **Neu konfigurieren** und dort **Ändern, was Home Assistant darf** wählen. Die Seiten durchgehen und **Firewall- und NAT-Regeln, Jugendschutz** angehakt lassen. Home Assistant richtet die Rechte seines Kontos dann neu ein und schließt die Portweiterleitungen kurz danach.\n\nUm sie jetzt zu schließen, die Regeln in der Web-Admin-Konsole der Firewall ausschalten (**Rules and policies > NAT rules**). Diese Meldung verschwindet, sobald sie geschlossen sind."
     },
     "setup_leftover": {
       "title": "Rest von der Einrichtung der Sophos Firewall",
@@ -1759,7 +1767,7 @@
     },
     "left_open": {
       "title": "Eine Portweiterleitung bleibt auf der Sophos Firewall offen",
-      "description": "Home Assistant sollte diese Portweiterleitungen auf der Sophos Firewall unter {host} nach Ablauf der Zeit schließen. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleiben sie offen:\n\n{objects}\n\nDiese Regeln in der Web-Admin-Konsole der Firewall ausschalten und danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen wieder aktivieren: Dann schließt sie die Portweiterleitungen, sofort, wenn die Zeit schon um ist."
+      "description": "Home Assistant sollte diese Portweiterleitungen auf der Sophos Firewall unter {host} nach Ablauf der Zeit schließen. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleiben sie offen:\n\n{objects}\n\nDiese Regeln in der Web-Admin-Konsole der Firewall ausschalten und danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen innerhalb von 7 Tagen wieder aktivieren: Dann schließt sie die Portweiterleitungen, sofort, wenn die Zeit schon um ist."
     },
     "left_blocked": {
       "title": "Ein Kind bleibt auf der Sophos Firewall gesperrt",
@@ -1767,7 +1775,7 @@
     },
     "left_allowed": {
       "title": "Ein Kind wird auf der Sophos Firewall nicht mehr gesperrt",
-      "description": "Home Assistant sollte den Internetzugang auf der Sophos Firewall unter {host} nach Ablauf der Zeit wieder sperren. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleibt er erlaubt. Die Regel, in Klammern die Erlaubten:\n\n{objects}\n\nZum Sperren ihre Geräte in der Web-Admin-Konsole der Firewall zu den Quellnetzwerken dieser Regel hinzufügen und die Regel einschalten. Danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen wieder aktivieren: Dann sperrt sie wieder, sofort, wenn die Zeit schon um ist."
+      "description": "Home Assistant sollte den Internetzugang auf der Sophos Firewall unter {host} nach Ablauf der Zeit wieder sperren. Die Integration wurde vorher gelöscht oder deaktiviert, daher bleibt er erlaubt. Die Regel, in Klammern die Erlaubten:\n\n{objects}\n\nZum Sperren ihre Geräte in der Web-Admin-Konsole der Firewall zu den Quellnetzwerken dieser Regel hinzufügen und die Regel einschalten. Danach diese Meldung ignorieren. Ist die Integration nur deaktiviert, kannst du sie stattdessen innerhalb von 7 Tagen wieder aktivieren: Dann sperrt sie wieder, sofort, wenn die Zeit schon um ist."
     },
     "netflow_servers_lost": {
       "title": "Auf der Sophos Firewall fehlen NetFlow-Server",
