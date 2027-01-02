@@ -171,6 +171,7 @@ async def test_a_failed_close_is_tried_again_after_the_next_poll(
     assert _status(xml_api, B1_FORWARD) == "Enable"
     assert "Could not close 192.0.2.34-SERVER_B1" in caplog.text
     xml_api.reject_sets.clear()
+    freezer.tick(switch_module.END_RETRY_INTERVAL)
     coordinator = hass.config_entries.async_get_entry(ENTRY_ID).runtime_data.xml  # type: ignore[union-attr]
     await coordinator.async_refresh()
     await hass.async_block_till_done(wait_background_tasks=True)
