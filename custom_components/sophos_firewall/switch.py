@@ -718,7 +718,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         # a second one (#192 review, findings 3 and 5).
         self._reverting = False
         self._revert_warned: TimedAccess | None = None
-        self._revert_error = ""
+        self._revert_error: Exception | None = None
         # A timer kept after a write that failed but may have changed the
         # firewall: its end is written whatever the last poll said.
         self._unsure: TimedAccess | None = None
@@ -740,7 +740,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         return timed is not None and (timed is self._unsure or self.is_on != timed.revert_to)
 
     @property
-    def overdue(self) -> str | None:
+    def overdue(self) -> Exception | None:
         """Why the end is still owed although its time is up and the write was
         tried: the firewall's answer. None if it isn't."""
         failed = self._timed is not None and self._timed is self._revert_warned
@@ -969,7 +969,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             # Warned once per timer; the retries after each poll log at debug.
             log = _LOGGER.debug if self._revert_warned is timed else _LOGGER.warning
             self._revert_warned = timed
-            self._revert_error = str(err.__cause__ or err)
+            self._revert_error = err.__cause__ if isinstance(err.__cause__, SophosError) else err
             log(
                 "Could not %s %s when its time ran out, will try again after the next "
                 "successful poll: %s",

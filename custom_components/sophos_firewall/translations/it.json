@@ -1114,7 +1114,7 @@
       "parental_needs_write": "Il controllo parentale modifica il firewall, quindi richiede «Consenti modifiche». Attivalo prima nel menu, poi riapri questa pagina. Invia torna al menu.",
       "parental_create_failed": "Il firewall ha rifiutato: {error}",
       "parental_create_not_allowed": "L'account usato da Home Assistant non può crearlo. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write.",
-      "parental_create_not_allowed_ha_account": "L'account di Home Assistant sul firewall non può crearlo. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e selezionalo in Dettagli.",
+      "parental_create_not_allowed_ha_account": "L'account di Home Assistant sul firewall non può crearlo. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e scorri le pagine. Deve essere selezionato in Dettagli.",
       "parental_name_taken": "Il firewall ha già una regola chiamata {name}. Scegli un altro nome. Se è la tua regola di blocco, selezionala invece in «Ho già una regola di blocco».",
       "parental_list_name_taken": "Il firewall ha già un oggetto chiamato {name}. Scegli un altro nome. Se è la lista MAC di questo bambino, selezionala invece tra gli host e le liste MAC esistenti.",
       "parental_list_empty": "Scegli almeno un dispositivo o digita un indirizzo MAC.",
@@ -1454,7 +1454,7 @@
       "message": "Impossibile modificare {name}: l'account usato da Home Assistant non è autorizzato. Sul firewall, apri Profiles > Device access, modifica il profilo di questo account e imposta {area} (nome inglese) su Read-write."
     },
     "write_not_allowed_ha_account": {
-      "message": "Impossibile modificare {name}: l'account di Home Assistant sul firewall non è autorizzato. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e selezionalo in Dettagli."
+      "message": "Impossibile modificare {name}: l'account di Home Assistant sul firewall non è autorizzato. Gli manca «{area}». Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e scorri le pagine. Deve essere selezionato in Dettagli."
     },
     "no_data": {
       "message": "Il Sophos Firewall all'indirizzo {host} non ha restituito dati utilizzabili: {error}"
@@ -1538,7 +1538,7 @@
       "message": "L'account usato da Home Assistant non può avviare un backup. Sul firewall apri Profiles > Device access, modifica il profilo di questo account e imposta {area} su Read-write."
     },
     "backup_not_allowed_ha_account": {
-      "message": "L'account di Home Assistant sul firewall non può avviare un backup. Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e seleziona «{area}» in Dettagli."
+      "message": "L'account di Home Assistant sul firewall non può avviare un backup. Apri il menu ⋮ dell'integrazione, scegli Riconfigura > Modifica ciò che Home Assistant può fare e scorri le pagine. «{area}» deve essere selezionato in Dettagli."
     },
     "backup_unconfirmed": {
       "message": "Il firewall non ha risposto in tempo. Il backup potrebbe essere comunque in corso: controlla la destinazione dei backup prima di avviarne un altro."
@@ -1645,7 +1645,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: un inoltro di porta è ancora aperto",
-      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nLa risposta è stata: {error}\n\nHome Assistant riprova dopo ogni interrogazione riuscita. Per chiuderli ora, tocca il loro interruttore o disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Se manca un diritto, l'account usato da Home Assistant non può modificare le regole. Questo messaggio scompare quando sono chiusi."
+      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nLa risposta è stata: {error}\n\nHome Assistant riprova circa ogni cinque minuti. Per chiuderli ora, tocca il loro interruttore o disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Questo messaggio scompare quando sono chiusi."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title}: un inoltro di porta è ancora aperto",
+      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nL'account usato da Home Assistant non può modificare le regole lì. Sul firewall, apri **Profiles > Device access**, modifica il profilo di questo account e imposta **Rules and policies** su **Read-write**. Home Assistant chiude allora gli inoltri al tentativo successivo, al più tardi dopo circa cinque minuti.\n\nPer chiuderli ora, disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Questo messaggio scompare quando sono chiusi."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title}: un inoltro di porta è ancora aperto",
+      "description": "Il tempo è scaduto, ma Home Assistant non è riuscito a chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host}:\n\n{servers}\n\nL'account di Home Assistant non può più modificare le regole lì. Apri il menu ⋮ dell'integrazione, scegli **Riconfigura** e lì **Modifica ciò che Home Assistant può fare**. Scorri le pagine e lascia selezionato **Regole firewall e NAT, controllo parentale**. Home Assistant imposta allora di nuovo i diritti del suo account e chiude gli inoltri poco dopo.\n\nPer chiuderli ora, disattiva le regole nella console web del firewall (**Rules and policies > NAT rules**). Questo messaggio scompare quando sono chiusi."
     },
     "setup_leftover": {
       "title": "Residui della configurazione del Sophos Firewall",
@@ -1661,7 +1669,7 @@
     },
     "left_open": {
       "title": "Un inoltro di porta resta aperto sul Sophos Firewall",
-      "description": "Home Assistant doveva chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi restano aperti:\n\n{objects}\n\nDisattiva queste regole nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora li chiude, subito se il tempo è già scaduto."
+      "description": "Home Assistant doveva chiudere questi inoltri di porte sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi restano aperti:\n\n{objects}\n\nDisattiva queste regole nella console web del firewall, poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla entro 7 giorni: allora li chiude, subito se il tempo è già scaduto."
     },
     "left_blocked": {
       "title": "Un bambino resta bloccato sul Sophos Firewall",
@@ -1669,7 +1677,7 @@
     },
     "left_allowed": {
       "title": "Un bambino non viene più bloccato sul Sophos Firewall",
-      "description": "Home Assistant doveva bloccare di nuovo l'accesso a internet sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi l'accesso resta consentito. La regola, con i consentiti tra parentesi:\n\n{objects}\n\nPer bloccare, aggiungi i loro dispositivi alle reti di origine di questa regola nella console web del firewall e attiva la regola. Poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla: allora blocca di nuovo, subito se il tempo è già scaduto."
+      "description": "Home Assistant doveva bloccare di nuovo l'accesso a internet sul Sophos Firewall all'indirizzo {host} allo scadere del tempo. L'integrazione è stata eliminata o disattivata prima, quindi l'accesso resta consentito. La regola, con i consentiti tra parentesi:\n\n{objects}\n\nPer bloccare, aggiungi i loro dispositivi alle reti di origine di questa regola nella console web del firewall e attiva la regola. Poi ignora questo messaggio. Se l'integrazione è solo disattivata, puoi anche riattivarla entro 7 giorni: allora blocca di nuovo, subito se il tempo è già scaduto."
     },
     "netflow_servers_lost": {
       "title": "Mancano server NetFlow sul Sophos Firewall",
