@@ -1645,15 +1645,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: przekierowanie portu jest nadal otwarte",
-      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie po każdym udanym odczycie. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nOdpowiedź: {error}\n\nHome Assistant próbuje ponownie mniej więcej co pięć minut. Aby zamknąć je teraz, dotknij ich przełącznika albo wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
     },
     "port_forward_overdue_not_allowed": {
       "title": "{title}: przekierowanie portu jest nadal otwarte",
-      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto używane przez Home Assistant nie może zmieniać tam reguł. Na zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw **Rules and policies** na **Read-write**. Home Assistant zamknie wtedy przekierowania po następnym udanym odczycie.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto używane przez Home Assistant nie może zmieniać tam reguł. Na zaporze otwórz **Profiles > Device access**, edytuj profil tego konta i ustaw **Rules and policies** na **Read-write**. Home Assistant zamknie wtedy przekierowania przy następnej próbie, najpóźniej po około pięciu minutach.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
     },
     "port_forward_overdue_not_allowed_ha_account": {
       "title": "{title}: przekierowanie portu jest nadal otwarte",
-      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto Home Assistant nie może już zmieniać tam reguł. Otwórz menu ⋮ integracji, wybierz **Rekonfiguracja**, a tam **Zmień, co może robić Home Assistant**. Przejdź przez strony i pozostaw zaznaczone **Reguły zapory i NAT, kontrola rodzicielska**. Home Assistant ustawi wtedy uprawnienia swojego konta od nowa i zamknie przekierowania po następnym udanym odczycie.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
+      "description": "Czas minął, ale Home Assistant nie mógł zamknąć tych przekierowań portów na Sophos Firewall pod adresem {host}:\n\n{servers}\n\nKonto Home Assistant nie może już zmieniać tam reguł. Otwórz menu ⋮ integracji, wybierz **Rekonfiguracja**, a tam **Zmień, co może robić Home Assistant**. Przejdź przez strony i pozostaw zaznaczone **Reguły zapory i NAT, kontrola rodzicielska**. Home Assistant ustawi wtedy uprawnienia swojego konta od nowa i zamknie przekierowania chwilę później.\n\nAby zamknąć je teraz, wyłącz reguły w webowej konsoli zapory (**Rules and policies > NAT rules**). Ten komunikat zniknie, gdy będą zamknięte."
     },
     "setup_leftover": {
       "title": "Pozostałości po konfiguracji Sophos Firewall",

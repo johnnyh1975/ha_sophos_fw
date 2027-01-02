@@ -1077,7 +1077,7 @@ set to **Read-write**.
 The time of a port forward opened for a while is up, but the firewall refused to
 close it or did not answer. The notice names the server and the answer; if the
 account may not change rules, it says where to give it the right back. Home
-Assistant tries again after every successful poll. To close it now, turn its
+Assistant tries again about every five minutes. To close it now, turn its
 rules off on the firewall or, if no right is missing, tap its switch. The notice
 then disappears.
 

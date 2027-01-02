@@ -98,16 +98,14 @@ async def test_reconfigure_helps_an_account_home_assistant_made(
     off = {key: False for key in ("backup", "objects", "vpn", "web_filter", "wireless")}
     result = await next_page(hass, result, _scope(mode="switch", details=off))
     assert not result.get("errors")
+    del xml_api.set_codes["NATRule"]  # the fake does not tie writes to the profile
     await next_page(hass, result, {})
     await hass.async_block_till_done(wait_background_tasks=True)
     assert "Read-Write" in [
         r.get("Firewall") for r in xml_api.records["AdministrationProfile"]
         if r["Name"].startswith("Home Assistant")
     ]
-    del xml_api.set_codes["NATRule"]  # the fake does not tie writes to the profile
-    await _later(hass, freezer, 1)
-    await _poll(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    # Changing what it may do reloads the integration, which tries at once.
     assert _status(xml_api, B1_FORWARD) == "Disable"
     assert _issue(hass) is None
 
