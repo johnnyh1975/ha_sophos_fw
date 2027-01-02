@@ -46,6 +46,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HassJob, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .const import (
@@ -59,6 +60,7 @@ from .const import (
     SYSLOG_TLS,
 )
 from .issues import (
+    ISSUE_SYSLOG_CERTIFICATE,
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
     SYSLOG_NO_ADDRESS_TEXT,
@@ -66,7 +68,7 @@ from .issues import (
     async_clear_issue,
     async_raise_issue,
 )
-from .syslog_tls import certificate_files
+from .syslog_tls import OWN, certificate_files, valid_until
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +78,8 @@ _LOGGER = logging.getLogger(__name__)
 #: TLS. Entries with much longer intervals and few log types ticked
 #: could be quiet for longer; REFERENCE.md names what to tick.
 SILENT_AFTER: Final = 3600.0
+#: From then on a notice asks for a new certificate, like for the licences.
+EXPIRES_SOON: Final = timedelta(days=30)
 #: How often health is read, and how many reads in a row must show silence.
 HEALTH_INTERVAL: Final = timedelta(seconds=60)
 HEALTH_CONFIRM: Final = 3
@@ -217,6 +221,7 @@ class SyslogReceiver(Receiver):
         """``certificate``: receive over TLS with it (syslog_tls.py), else over UDP."""
         super().__init__(hass, entry, port=port, source=source)
         self._certificate = certificate
+        self._own_ends = valid_until(certificate) if certificate and certificate.get(OWN) else None
         self.failed_logins = 0
         self._events = asnf.EventDetector([parsers.SOPHOS_SFOS.rule(RULE_FAILED_LOGIN)])
         self._login_listeners: list[Callable[[asnf.Event], None]] = []
@@ -255,7 +260,20 @@ class SyslogReceiver(Receiver):
     @callback
     def _async_check_health(self, _now: Any = None) -> None:
         self._events.prune()
+        self.async_check_certificate()
         super()._async_check_health()
+
+    @callback
+    def async_check_certificate(self) -> None:
+        """Say when the user's own ends soon; the one Home Assistant makes
+        lasts for years (syslog_tls.py)."""
+        if self._own_ends is None or self._own_ends - dt_util.utcnow() > EXPIRES_SOON:
+            async_clear_issue(self.hass, self.entry, ISSUE_SYSLOG_CERTIFICATE)
+        else:
+            async_raise_issue(
+                self.hass, self.entry, ISSUE_SYSLOG_CERTIFICATE,
+                until=dt_util.as_local(self._own_ends).date().isoformat(),
+            )
 
     def diagnostics(self) -> dict[str, Any]:
         """Counters and health, without addresses, names or message text."""
@@ -310,6 +328,7 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
     if not entry.options.get(CONF_SYSLOG_ENABLED, False):
         async_clear_issue(hass, entry, ISSUE_SYSLOG_PORT)
         async_clear_issue(hass, entry, ISSUE_SYSLOG_SILENT)
+        async_clear_issue(hass, entry, ISSUE_SYSLOG_CERTIFICATE)
         return None
     port = int(entry.options.get(CONF_SYSLOG_PORT, DEFAULT_SYSLOG_PORT))
     # Resolved at every start, so a new address of the firewall is noticed.
@@ -321,6 +340,7 @@ async def async_start_syslog(hass: HomeAssistant, entry: ConfigEntry) -> SyslogR
         hass, entry, port=port, source=source,
         certificate=entry.options.get(CONF_SYSLOG_TLS, {}) if tls else None,
     )
+    receiver.async_check_certificate()  # also if the port can't be opened
     try:
         await receiver.async_start()
     except (AioSyslogNetflowError, OSError, ValueError, KeyError) as err:

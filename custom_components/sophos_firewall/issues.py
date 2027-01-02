@@ -60,6 +60,9 @@ unavailable and are logged once:
 * ``syslog_silent`` — no syslog line for an hour. A warning: polling still
   works. Cleared by the next line. Over TLS with the text
   ``syslog_silent_tls``, which names the certificate.
+* ``syslog_certificate_expiring`` — the user's own certificate for syslog over
+  TLS, or its CA, ends within 30 days (``own_certificate.py``). A warning,
+  checked every few minutes while syslog is on. Cleared once it is replaced.
 * ``netflow_port_unavailable``, ``netflow_silent`` — the same for NetFlow,
   with the text ``netflow_no_address``.
 
@@ -115,6 +118,7 @@ ISSUE_SYSLOG_SILENT = "syslog_silent"
 SYSLOG_NO_ADDRESS_TEXT = "syslog_no_address"
 #: Text of ISSUE_SYSLOG_SILENT over TLS, where the certificate can be the reason.
 SYSLOG_SILENT_TLS_TEXT = "syslog_silent_tls"
+ISSUE_SYSLOG_CERTIFICATE = "syslog_certificate_expiring"
 ISSUE_NETFLOW_PORT = "netflow_port_unavailable"
 ISSUE_NETFLOW_SILENT = "netflow_silent"
 NETFLOW_NO_ADDRESS_TEXT = "netflow_no_address"
@@ -142,6 +146,7 @@ ISSUES = (
     ISSUE_AFTER_UPDATE,
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
+    ISSUE_SYSLOG_CERTIFICATE,
     ISSUE_NETFLOW_PORT,
     ISSUE_NETFLOW_SILENT,
     ISSUE_PORT_FORWARD_OVERDUE,
@@ -159,6 +164,7 @@ _WARNINGS: tuple[str, ...] = (
     ISSUE_AFTER_UPDATE,
     ISSUE_SYSLOG_PORT,
     ISSUE_SYSLOG_SILENT,
+    ISSUE_SYSLOG_CERTIFICATE,
     ISSUE_NETFLOW_PORT,
     ISSUE_NETFLOW_SILENT,
     ISSUE_PARENTAL_NOT_TOP,

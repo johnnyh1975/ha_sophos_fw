@@ -618,7 +618,7 @@ async def test_the_options_lead_to_the_pages_that_change_the_firewall(
     assert shown["step_id"] == "reception_only"
     fields = {str(k) for k in shown["data_schema"].schema}
     assert fields == {"address"} | (
-        {"syslog_port"} if page == "syslog" else {"netflow_port"}
+        {"syslog_port", "certificate"} if page == "syslog" else {"netflow_port"}
     )
     flows.async_abort(flow_id)
     await hass.async_block_till_done(wait_background_tasks=True)
