@@ -29,6 +29,8 @@ from .connection_check import last_check
 from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_HOST,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,
@@ -75,6 +77,8 @@ TO_REDACT = {
     # the firewall's own name. What it may change stays readable.
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_HOST,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_SYSLOG_CA,

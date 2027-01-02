@@ -164,6 +164,7 @@ MANDATORY: dict[str, tuple[str, ...]] = {
     # Fields as sent and accepted, SFOS 22.0.3 (26.12.2026).
     "SyslogServers": ("Name", "ServerAddress", "Port", "Facility", "SeverityLevel", "Format"),
     "SNMPAgentConfiguration": ("Name", "Location", "ContactPerson"),
+    "LocalServiceACL": ("RuleName", "Services"),
 }
 NETFLOW_FIELDS = ("ServerName", "NetflowServer", "NetflowServerPort")
 # Tags whose names must be unique across each other (field data, #52).
@@ -178,8 +179,9 @@ def _is_default(record: dict[str, Any]) -> bool:
 
 
 def _name(record: dict[str, Any]) -> str | None:
-    """Up to SFOS 21 an SNMPv3 user has a Username only (Ansible collection)."""
-    return record.get("Name") or record.get("Username")
+    """Up to SFOS 21 an SNMPv3 user has a Username only (Ansible collection);
+    an exception rule has a RuleName (#325)."""
+    return record.get("Name") or record.get("Username") or record.get("RuleName")
 
 
 def _from_xml(elem: ET.Element) -> Any:
@@ -538,6 +540,8 @@ class FakeSophosApi:
                     # "Sophos Firewall" got this (XGS, SFOS 22.0.3, #303). That it
                     # was the space is a guess, and so is the element around it.
                     return f'<{tag} transactionid=""><Status code="400">Configuration parameters validation failed.</Status><InvalidParams><Params>/{tag}/Name</Params></InvalidParams></{tag}>'
+                if tag == "LocalServiceACL" and (refused := self._refused_rule(new)):
+                    return f'<{tag} transactionid="">{refused}</{tag}>'
                 if tag == "SNMPAgentConfiguration":  # one instance, whatever its name
                     index = 0
                 if index is not None and set_op == "update" and _is_default(records[index]):
@@ -566,6 +570,34 @@ class FakeSophosApi:
             return reply(login + "".join(one(each) for each in set_elem))
 
         return reply(login)
+
+    def _refused_rule(self, rule: dict[str, Any]) -> str | None:
+        """What an exception rule is refused for. Measured on an XGS, SFOS 22.0.3
+        (github.com/johnnyh1975/ha_sophos_fw/issues/325#issuecomment-8293107368):
+        a plain address instead of an IP host's name, and no source zone."""
+        hosts = {host["Name"] for host in self.records["IPHost"]}
+        if rule["Hosts"]["Host"] not in hosts:
+            return (
+                '<Status code="501">Configuration parameters validation failed.</Status>'
+                "<InvalidParams><Params>/LocalServiceACL/Hosts/Host</Params></InvalidParams>"
+            )
+        if not rule.get("SourceZone"):
+            return '<Status code="500">Operation could not be performed on Entity.</Status>'
+        return None
+
+    def snmp_open(self, address: str, zone: str = "LAN") -> bool:
+        """Whether SNMP gets through from there: the zone allows it, or a rule
+        does for an IP host with this address (same measurement)."""
+        hosts = {h["Name"]: h.get("IPAddress") for h in self.records["IPHost"]}
+        allowed = next(z for z in self.records["Zone"] if z["Name"] == zone)
+        return (
+            allowed.get("ApplianceAccess", {}).get("OtherServices", {}).get("SNMP") == "Enable"
+            or any(
+                rule["SourceZone"] == zone and rule["Services"]["Service"] == "SNMP"
+                and hosts.get(rule["Hosts"]["Host"]) == address
+                for rule in self.records.get("LocalServiceACL", [])
+            )
+        )
 
     def _log_login(self) -> None:
         if self.send_syslog is None:
@@ -649,9 +681,14 @@ class FakeSophosApi:
         """<Remove><Tag><Name/></Tag></Remove>, as measured in #233."""
         elem = request.find(f"Remove/{tag}")
         assert elem is not None
-        name = elem.findtext("Name") or elem.findtext("Username")
+        # An exception rule goes by RuleName and nothing else (#325).
+        name = elem.findtext("RuleName") if tag == "LocalServiceACL" else (
+            elem.findtext("Name") or elem.findtext("Username")
+        )
         used = tag == "AdministrationProfile" and any(
             user.get("Profile") == name for user in self.records["User"]
+        ) or tag == "IPHost" and any(  # not measured
+            rule["Hosts"]["Host"] == name for rule in self.records.get("LocalServiceACL", [])
         )
         records = self.records.get(tag, [])
         kept = [rec for rec in records if _name(rec) != name]

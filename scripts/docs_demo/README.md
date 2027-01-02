@@ -9,7 +9,7 @@ DEMO_PY=<venv>/bin/python CHROME=<chromium> \
   bash scripts/docs_demo/run.sh /tmp/sophos_firewall_demo
 ```
 
-It takes about three minutes and writes the eight pictures of `docs/images`.
+It takes about three minutes and writes the pictures of `docs/images`.
 Look at them before committing: a Home Assistant release that renames a
 button or moves a dialog breaks a step, or changes a picture.
 

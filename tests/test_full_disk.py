@@ -167,7 +167,7 @@ async def test_an_update_is_checked_once(
 
 
 OBJECTS = (
-    "AdministrationProfile", "User", "SNMPv3User", "SNMPAgentConfiguration", "Zone",
+    "AdministrationProfile", "User", "SNMPv3User", "SNMPAgentConfiguration", "IPHost", "LocalServiceACL",
     "CertificateAuthority", "SyslogServers", "NetFlowConfiguration",
 )
 

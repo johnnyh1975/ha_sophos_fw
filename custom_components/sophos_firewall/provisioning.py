@@ -1,14 +1,15 @@
 """Create what Home Assistant needs on the firewall with a one-time admin login.
 
 A profile with the smallest rights, an account with it, an SNMPv3 user, and if
-needed the SNMP agent and SNMP in one zone (#151, #233). No dialog in here:
+needed the SNMP agent and SNMP for this one address (#151, #233, #325). No
+dialog in here:
 ``Provisioner`` does the work step by step, remembers what it changed, and
 ``undo`` takes exactly that back.
 
 Rules that hold throughout:
-- Nothing that was there before is changed or removed, except the two
-  switches named above and the rights in the profile of an earlier setup,
-  and only when the plan says so.
+- Nothing that was there before is changed or removed, except the agent's
+  switch and the rights in the profile of an earlier setup, and only when
+  the plan says so.
 - The names are read again right before the first write, so an object somebody
   else made meanwhile is never taken for ours (and never removed).
 - A write that times out, or whose answer gets lost, is read back, never sent
@@ -47,10 +48,13 @@ from .const import (
     SYSLOG_UDP,
     XML_TAG_CA,
     XML_TAG_NETFLOW,
+    XML_TAG_ACCESS_RULE,
     XML_TAG_ADMIN,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_INTERFACE,
     XML_TAG_IPSEC_ACTION,
+    XML_TAG_IP_HOST,
+    XML_TAG_MAC_HOST,
     XML_TAG_SNMP_AGENT,
     XML_TAG_SNMP_USER,
     XML_TAG_SYSLOG_SERVER,
@@ -92,6 +96,9 @@ ACCOUNT_NAME = "homeassistant"
 PROFILE_NAME = "Home Assistant"
 SNMP_USER_NAME = "homeassistant"
 SYSLOG_SERVER_NAME = "HomeAssistant"
+#: The exception rule for SNMP and the IP host it names.
+SNMP_RULE_NAME = "Home Assistant SNMP"
+SNMP_HOST_NAME = "Home Assistant"
 
 NONE, READ, WRITE = "None", "Read-Only", "Read-Write"
 
@@ -123,7 +130,7 @@ SYSLOG_ASK_EVERY = 10.0
 #: this computer after a few (Administration > Admin and user settings).
 LOGIN_ATTEMPTS = 2
 LOGIN_RETRY_AFTER = 5.0
-#: Names tried for the SNMP user when others were faster.
+#: Names tried for an object when others were faster.
 NAME_ATTEMPTS = 3
 
 _OK_READ_CODES = frozenset({"", "526"})  # 526: record does not exist
@@ -134,7 +141,15 @@ NETFLOW_ASK_AGAIN = 5.0
 NETFLOW_STEADY_FOR = 20.0
 #: Types whose names decide what is created and removed: an answer without
 #: them is an error, not "none there". Other types may be unknown to a model.
-_MUST_ANSWER = frozenset({XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER})
+_MUST_ANSWER = frozenset({
+    XML_TAG_USER, XML_TAG_ADMIN_PROFILE, XML_TAG_SNMP_USER, XML_TAG_IP_HOST, XML_TAG_ACCESS_RULE,
+})
+#: What an object goes by in <Remove>. SNMPv3 users: Name on SFOS 22, Username
+#: is the older key. Exception rules: Sophos' Ansible collection,
+#: sfos_service_acl_exception.py; done so on SFOS 22.0.3 (#325).
+_KEYS = {XML_TAG_SNMP_USER: ("Name", "Username"), XML_TAG_ACCESS_RULE: ("RuleName",)}
+#: In the order they can be removed: the rule uses the host.
+_SNMP_ACCESS = (XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST)
 
 #: Areas and items of <AdministrationProfile> (Sophos SDK, createadminprofile.j2;
 #: API documentation 22.0). An area with items has no value of its own, so all
@@ -183,6 +198,10 @@ class ProfileNotStoredError(SophosError):
     """The firewall keeps other rights than the ones sent."""
 
 
+class RuleNotStoredError(SophosError):
+    """The exception rule on the firewall is not the one that was sent."""
+
+
 class AddressNotStoredError(SophosError):
     """The firewall lets the new account log in from everywhere."""
 
@@ -225,9 +244,11 @@ class Survey:
     agent_on: bool = False
     #: What the setup will fill into the agent's record (AGENT_PLACEHOLDERS).
     agent_fills: tuple[str, ...] = ()
-    #: The zone Home Assistant's address belongs to, if an interface tells.
-    zone: str | None = None
+    #: The networks of the interfaces, each with its zone.
+    networks: tuple[tuple[ipaddress.IPv4Network, str], ...] = ()
     zones_without_snmp: tuple[str, ...] = ()
+    #: (zone, address) that an exception rule lets use SNMP all the same.
+    snmp_exceptions: frozenset[tuple[str, str]] = frozenset()
     has_wireless: bool = False
     has_vpn: bool = False
     hostname: str | None = None
@@ -236,18 +257,29 @@ class Survey:
     account_usable: bool = False
     account_addresses: tuple[str, ...] = ()
 
-    @property
-    def zone_needs_snmp(self) -> bool:
-        """SNMP is not allowed in the zone Home Assistant is in."""
-        return self.zone is not None and self.zone in self.zones_without_snmp
+    def zone_of(self, address: str) -> str | None:
+        """The zone ``address`` is in, if an interface tells."""
+        return _zone_of(address, self.networks)
 
-    @property
-    def zones_to_offer(self) -> tuple[str, ...]:
-        """Where allowing SNMP can help. None when the zone Home Assistant is
-        in isn't among them: another one would be wrong."""
-        if self.zone is None or self.zone_needs_snmp:
-            return self.zones_without_snmp
-        return ()
+    def closed_zone(self, address: str) -> str | None:
+        """The zone ``address`` is in, if SNMP is not allowed from there."""
+        zone = self.zone_of(address)
+        if zone not in self.zones_without_snmp or self._excepted(zone, address):
+            return None
+        return zone
+
+    def zones_to_offer(self, address: str) -> tuple[str, ...]:
+        """Where allowing SNMP may help, if nothing tells the zone of
+        ``address``. Known, any other one would be wrong."""
+        if self.zone_of(address) is not None or self._excepted(None, address):
+            return ()
+        return self.zones_without_snmp
+
+    def _excepted(self, zone: str | None, address: str) -> bool:
+        return any(
+            allowed == address and zone in (None, source)
+            for source, allowed in self.snmp_exceptions
+        )
 
 
 class SyslogPortError(Exception):
@@ -338,7 +370,8 @@ class Plan:
     address: str
     functions: frozenset[WriteFunction] = frozenset()
     snmp_user: str | None = None
-    #: Zone to allow SNMP in, or None to leave the zones alone.
+    #: Zone in which an exception rule lets ``address`` use SNMP, or None for
+    #: no rule. The zone itself stays closed (#325).
     snmp_zone: str | None = None
     syslog: SyslogPlan | None = None
     netflow: NetflowPlan | None = None
@@ -366,8 +399,11 @@ class Outcome:
     snmp_works: bool = False
     #: Why SNMP doesn't work, for the log and the dialog.
     snmp_error: str | None = None
-    #: The user is there and the agent is on: what is left is the zone.
-    snmp_agent_ready: bool = False
+    #: The firewall took everything: what is left is its answer.
+    snmp_ready: bool = False
+    #: The exception rule and its IP host, if they are ours.
+    snmp_rule: str | None = None
+    snmp_host: str | None = None
     #: What was filled into the agent's record. It stays there.
     agent_filled: tuple[str, ...] = ()
     #: What the syslog step made; the names only while it works.
@@ -416,10 +452,11 @@ def _is_on(value: str | None) -> bool:
 
 
 def _names(records: Iterable[ET.Element]) -> frozenset[str]:
-    """Every name in use, casefolded; users have a Username besides the Name."""
+    """Every name in use, casefolded; users have a Username besides the Name,
+    exception rules only a RuleName."""
     return frozenset(
         text.casefold()
-        for record in records for tag in ("Name", "Username")
+        for record in records for tag in ("Name", "Username", "RuleName")
         if (text := (record.findtext(tag) or "").strip())
     )
 
@@ -535,18 +572,15 @@ def _policies(groups: Iterable[ET.Element]) -> dict[str, str]:
     }
 
 
-def _zone_of(address: str, interfaces: Iterable[ET.Element]) -> str | None:
-    """The zone of the interface whose network contains ``address``.
+def _networks(
+    interfaces: Iterable[ET.Element],
+) -> tuple[tuple[ipaddress.IPv4Network, str], ...]:
+    """The network and the zone of each interface.
 
     Fields: <Interface> has IPAddress, Netmask and NetworkZone, <VLAN> has
-    Zone instead (export of a firewall with SFOS 22.0.3). The smallest
-    network wins. None if Home Assistant sits behind another router.
+    Zone instead (export of a firewall with SFOS 22.0.3).
     """
-    try:
-        own = ipaddress.IPv4Address(address)
-    except ValueError:
-        return None
-    best: tuple[int, str] | None = None
+    found = []
     for item in interfaces:
         zone = (item.findtext("NetworkZone") or item.findtext("Zone") or "").strip()
         try:
@@ -557,9 +591,48 @@ def _zone_of(address: str, interfaces: Iterable[ET.Element]) -> str | None:
             )
         except ValueError:
             continue
-        if zone and own in network and (best is None or network.prefixlen > best[0]):
-            best = (network.prefixlen, zone)
-    return None if best is None else best[1]
+        if zone:
+            found.append((network, zone))
+    return tuple(found)
+
+
+def _zone_of(
+    address: str, networks: Iterable[tuple[ipaddress.IPv4Network, str]]
+) -> str | None:
+    """The zone of the smallest network that contains ``address``. None if Home
+    Assistant sits behind another router."""
+    try:
+        own = ipaddress.IPv4Address(address)
+    except ValueError:
+        return None
+    return max(
+        ((network.prefixlen, zone) for network, zone in networks if own in network),
+        default=(0, None), key=lambda found: found[0],
+    )[1]
+
+
+def _texts(record: ET.Element, path: str) -> list[str]:
+    return [text for item in record.findall(path) if (text := (item.text or "").strip())]
+
+
+def _snmp_exceptions(
+    rules: Iterable[ET.Element], hosts: Iterable[ET.Element]
+) -> frozenset[tuple[str, str]]:
+    """(zone, address) that the exception rules let use SNMP.
+
+    Only hosts with one address count, as ours has. Fields: see ``_rule_body``.
+    """
+    addresses = {
+        (host.findtext("Name") or "").strip(): (host.findtext("IPAddress") or "").strip()
+        for host in hosts if (host.findtext("HostType") or "").strip() == "IP"
+    }
+    return frozenset(
+        ((rule.findtext("SourceZone") or "").strip(), address)
+        for rule in rules
+        if "SNMP" in _texts(rule, "Services/Service")
+        and (rule.findtext("Action") or "").strip().lower() == "accept"
+        for name in _texts(rule, "Hosts/Host") if (address := addresses.get(name))
+    )
 
 
 def _tag(tag: str, text: str) -> str:
@@ -677,8 +750,7 @@ class SophosAdminClient(SophosClient):
             await self._remove_netflow(name)
             return
         answer = ""
-        # SNMPv3 users go by Name on SFOS 22; Username is the older key.
-        for key in ("Name", "Username") if tag == XML_TAG_SNMP_USER else ("Name",):
+        for key in _KEYS.get(tag, ("Name",)):
             if not await self.exists(tag, name):
                 return
             try:
@@ -913,33 +985,21 @@ class SophosAdminClient(SophosClient):
                 f"The firewall stored other rights than sent: {sorted(now.items())}"
             )
 
-    async def allow_snmp_in_zone(self, zone: str, allowed: bool = True) -> None:
-        """Set ApplianceAccess/OtherServices/SNMP; the rest of the zone stays."""
-        value = "Enable" if allowed else "Disable"
-
-        def switch(elem: ET.Element) -> ET.Element:
-            for part in ("ApplianceAccess", "OtherServices", "SNMP"):
-                child = elem.find(part)
-                elem = ET.SubElement(elem, part) if child is None else child
-            return elem
-
-        def change(elem: ET.Element) -> bool:
-            switch(elem).text = value
-            return True
-
-        await self._modify_record(
-            XML_TAG_ZONE, zone, change,
-            verify=lambda e: _is_on(e.findtext("ApplianceAccess/OtherServices/SNMP")) is allowed,
-        )
-
-    async def snmp_allowed_in(self, zone: str) -> bool:
-        """Whether a zone lets SNMP through."""
-        _, records = await self.get_many(XML_TAG_ZONE)
-        return any(
-            _is_on(record.findtext("ApplianceAccess/OtherServices/SNMP"))
-            for record in records[XML_TAG_ZONE]
-            if (record.findtext("Name") or "").strip() == zone
-        )
+    async def check_rule(self, name: str, zone: str, host: str) -> None:
+        """Raise unless the exception rule allows SNMP for this host alone."""
+        _, records = await self.get_many(XML_TAG_ACCESS_RULE)
+        for rule in records[XML_TAG_ACCESS_RULE]:
+            if (rule.findtext("RuleName") or "").strip() == name:
+                stored = (
+                    _texts(rule, "SourceZone"), _texts(rule, "Hosts/Host"),
+                    _texts(rule, "Services/Service"),
+                )
+                if stored == ([zone], [host], ["SNMP"]):
+                    return
+                raise RuleNotStoredError(
+                    f"The firewall stored another exception rule than sent: {stored}"
+                )
+        raise RuleNotStoredError("The exception rule is not there after creating it")
 
     async def snmp_agent_on(self) -> bool:
         """Whether the SNMP agent is switched on."""
@@ -1040,6 +1100,16 @@ async def survey(
     agent_on = agent is not None and _is_on(
         agent.findtext("EnableAgent") or agent.findtext("Configuration")
     )
+    networks = _networks((*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN]))
+    closed = tuple(
+        name for zone in zones
+        if (name := (zone.findtext("Name") or "").strip())
+        and not _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP"))
+        # Never offered: SNMP towards the internet. <Type> as in Sophos'
+        # API documentation, "Zone".
+        and (zone.findtext("Type") or "").strip().upper() != "WAN"
+        and name.casefold() not in ZONES_WITHOUT_HOSTS
+    )
     return Survey(
         account_usable=usable,
         account_addresses=addresses,
@@ -1050,15 +1120,12 @@ async def survey(
         agent_on=agent_on,
         # Only together with the switch: a running agent is left alone.
         agent_fills=() if agent is None or agent_on else _empty_agent_fields(agent),
-        zone=_zone_of(address or "", (*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN])),
-        zones_without_snmp=tuple(
-            name for zone in zones
-            if (name := (zone.findtext("Name") or "").strip())
-            and not _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP"))
-            # Never offered: SNMP towards the internet. <Type> as in Sophos'
-            # API documentation, "Zone".
-            and (zone.findtext("Type") or "").strip().upper() != "WAN"
-            and name.casefold() not in ZONES_WITHOUT_HOSTS
+        networks=networks,
+        zones_without_snmp=closed,
+        # One more request, only where a rule can matter.
+        snmp_exceptions=(
+            await _find_exceptions(client)
+            if closed and _zone_of(address or "", networks) in (None, *closed) else frozenset()
         ),
         has_wireless=bool(records[XML_TAG_WIRELESS_NETWORKS]),
         has_vpn=await _has_vpn(client),
@@ -1088,12 +1155,29 @@ def syslog_server_name(servers: Collection[SyslogServer]) -> str:
 async def zone_without_snmp(client: SophosAdminClient, address: str | None) -> str | None:
     """The zone Home Assistant is in, if it does not allow SNMP; else None."""
     _, records = await client.get_many(XML_TAG_ZONE, XML_TAG_INTERFACE, XML_TAG_VLAN)
-    name = _zone_of(address or "", (*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN]))
+    name = _zone_of(
+        address or "", _networks((*records[XML_TAG_INTERFACE], *records[XML_TAG_VLAN]))
+    )
     for zone in records[XML_TAG_ZONE]:
         if (zone.findtext("Name") or "").strip() == name:
-            allowed = _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP"))
-            return None if allowed else name
+            if _is_on(zone.findtext("ApplianceAccess/OtherServices/SNMP")):
+                return None
+            return None if (name, address) in await _find_exceptions(client) else name
     return None
+
+
+async def _find_exceptions(client: SophosAdminClient) -> frozenset[tuple[str, str]]:
+    """Who may use SNMP in a closed zone.
+
+    On its own and forgiving: without an answer the user is asked about a rule
+    that may not be needed, and writing it says what is wrong.
+    """
+    try:
+        _, records = await client.get_many(XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST)
+    except SophosAPIError as err:
+        _LOGGER.debug("Could not look at the exception rules: %s", err)
+        return frozenset()
+    return _snmp_exceptions(records[XML_TAG_ACCESS_RULE], records[XML_TAG_IP_HOST])
 
 
 async def _has_vpn(client: SophosAdminClient) -> bool:
@@ -1209,6 +1293,31 @@ def _snmp_body(name: str, address: str, outcome: Outcome, major: int) -> str:
     return f"<{XML_TAG_SNMP_USER}>{fields}{secrets_}</{XML_TAG_SNMP_USER}>"
 
 
+def _host_body(name: str, address: str) -> str:
+    """An IP host (API documentation 22.0, "IP Host")."""
+    return (
+        f"<{XML_TAG_IP_HOST}>{_tag('Name', name)}<IPFamily>IPv4</IPFamily>"
+        f"<HostType>IP</HostType>{_tag('IPAddress', address)}</{XML_TAG_IP_HOST}>"
+    )
+
+
+def _rule_body(name: str, zone: str, host: str) -> str:
+    """A local service ACL exception rule: SNMP for one host in one zone.
+
+    Fields: API documentation 22.0, "Admin Service Access"; Position: Sophos'
+    Ansible collection, sfos_service_acl_exception.py. Measured on SFOS 22.0.3
+    (#325): it works while the zone is closed, but only with the zone (without:
+    500) and with an IP host by name (a plain address: 501).
+    """
+    return (
+        f"<{XML_TAG_ACCESS_RULE}>{_tag('RuleName', name)}"
+        "<Description>Created by Home Assistant</Description><Position>bottom</Position>"
+        f"<IPFamily>IPv4</IPFamily>{_tag('SourceZone', zone)}<Hosts>{_tag('Host', host)}</Hosts>"
+        "<Services><Service>SNMP</Service></Services><Action>accept</Action>"
+        f"</{XML_TAG_ACCESS_RULE}>"
+    )
+
+
 def _syslog_body(name: str, address: str, plan: SyslogPlan) -> str:
     """A syslog server that gets the admin events and nothing else.
 
@@ -1285,10 +1394,11 @@ class Provisioner:
         #: Those of them nobody has seen there yet: the answer got lost.
         self._unseen: set[tuple[str, str]] = set()
         self._agent_switched = False
-        self._opened_zones: list[str] = []
+        #: The zone the exception rule was made for.
+        self._rule_for: str | None = None
 
-    def allow_zone(self, zone: str | None) -> None:
-        """Another zone for the next ``set_up_snmp``, picked by the user."""
+    def allow_in(self, zone: str) -> None:
+        """An exception rule there for the next ``set_up_snmp``, as the user says."""
         self.plan = replace(self.plan, snmp_zone=zone)
 
     def change_syslog(self, syslog: SyslogPlan | None) -> None:
@@ -1379,34 +1489,26 @@ class Provisioner:
         self.outcome.found, self.outcome.missing = await client.check_rights()
 
     async def set_up_snmp(self) -> None:
-        """Add the SNMPv3 user, switch the agent and the zone, then ask it.
+        """Add the SNMPv3 user, switch the agent on, let this address through,
+        then ask the agent.
 
-        May be repeated, also with another zone: one that was opened before
-        and isn't wanted any more is closed again first.
+        May be repeated, also with another zone: the rule for the one before
+        is removed first.
         """
         if self.plan.snmp_user is None:
             return
         self.outcome.snmp_error = None
-        self.outcome.snmp_works = self.outcome.snmp_agent_ready = False
+        self.outcome.snmp_works = self.outcome.snmp_ready = False
         try:
             name = await self._snmp_user()
-            # Both are noted before they are sent, and only when they were off:
-            # undo must neither forget a write whose answer got lost nor
-            # switch off what was on before.
+            # Noted before it is sent, and only when it was off: undo must
+            # neither forget a write whose answer got lost nor switch off what
+            # was on before.
             if not await self._admin.snmp_agent_on():
                 await self._switch_agent_on()
-            self.outcome.snmp_agent_ready = True
-            zone = self.plan.snmp_zone
-            for other in [z for z in self._opened_zones if z != zone]:
-                await self._admin.allow_snmp_in_zone(other, False)
-                self._opened_zones.remove(other)
-            if zone is not None and not await self._admin.snmp_allowed_in(zone):
-                if zone in self._opened_zones:  # by an earlier try
-                    await self._save()
-                else:
-                    self._opened_zones.append(zone)
-                    await self._save_new(lambda: self._opened_zones.remove(zone))
-                await self._open_zone(zone)
+            if self.plan.snmp_zone is not None:
+                await self._allow_address(self.plan.snmp_zone, self.plan.address)
+            self.outcome.snmp_ready = True
         except SophosError as err:
             _LOGGER.warning("SNMP could not be set up on the firewall: %s", err)
             self.outcome.snmp_error = str(err)
@@ -1427,23 +1529,82 @@ class Provisioner:
             self._unseen.discard(ours)
             return ours[1]
         major = re.match(r"\d{2}", version)
+        name = await self._add_free(
+            XML_TAG_SNMP_USER, self.plan.snmp_user, "-", taken,
+            lambda name: _snmp_body(
+                name, self.plan.address, self.outcome, int(major.group()) if major else 22
+            ),
+        )
+        self.plan = replace(self.plan, snmp_user=name)
+        return name
+
+    async def _add_free(
+        self, tag: str, wanted: str, separator: str, taken: frozenset[str],
+        body: Callable[[str], str],
+    ) -> str:
+        """Add an object under the first free name; returns the name."""
         # One that may still show up keeps its name.
-        taken |= {name.casefold() for tag, name in self.created if tag == XML_TAG_SNMP_USER}
+        taken |= {name.casefold() for other, name in self.created if other == tag}
         for attempt in range(1, NAME_ATTEMPTS + 1):
-            name = free_name(self.plan.snmp_user, taken, "-")
+            name = free_name(wanted, taken, separator)
             try:
-                await self._add(XML_TAG_SNMP_USER, name, _snmp_body(
-                    name, self.plan.address, self.outcome,
-                    int(major.group()) if major else 22,
-                ))
+                await self._add(tag, name, body(name))
             except NameTakenError:
                 if attempt == NAME_ATTEMPTS:
                     raise  # the firewall says so whatever the name is
                 taken |= {name.casefold()}
                 continue
             break
-        self.plan = replace(self.plan, snmp_user=name)
         return name
+
+    async def _allow_address(self, zone: str, address: str) -> None:
+        """Let this address use SNMP in a closed zone, and nobody else.
+
+        Not by opening the zone: that counts for every device in it (#325).
+        """
+        if self._rule_for not in (None, zone):
+            await self._remove_access()
+        _, records = await self._admin.get_many(
+            XML_TAG_ZONE, XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST, XML_TAG_MAC_HOST
+        )
+        rules, hosts = records[XML_TAG_ACCESS_RULE], records[XML_TAG_IP_HOST]
+        if any(
+            (record.findtext("Name") or "").strip() == zone
+            and _is_on(record.findtext("ApplianceAccess/OtherServices/SNMP"))
+            for record in records[XML_TAG_ZONE]
+        ) or (zone, address) in _snmp_exceptions(rules, hosts):
+            if self._rule_for is not None:  # an answer got lost, the rule did not
+                self.outcome.snmp_rule = self._made(XML_TAG_ACCESS_RULE)
+                self.outcome.snmp_host = self._made(XML_TAG_IP_HOST)
+            return
+        host = None if self._rule_for is None else self._made(XML_TAG_IP_HOST)
+        self._rule_for = zone
+        if host is None or host.casefold() not in _names(hosts):
+            # IP and MAC hosts share their names (#52).
+            host = await self._add_free(
+                XML_TAG_IP_HOST, SNMP_HOST_NAME, " ",
+                _names(hosts) | _names(records[XML_TAG_MAC_HOST]),
+                lambda name: _host_body(name, address),
+            )
+        self.outcome.snmp_host = host
+        rule = self.outcome.snmp_rule = await self._add_free(
+            XML_TAG_ACCESS_RULE, SNMP_RULE_NAME, " ", _names(rules),
+            lambda name: _rule_body(name, zone, host),
+        )
+        try:
+            await self._admin.check_rule(rule, zone, host)
+        except RuleNotStoredError:
+            await self._remove_access()  # it may let others in
+            raise
+
+    def _made(self, tag: str) -> str | None:
+        """The object of this type that was created last."""
+        return next((name for other, name in reversed(self.created) if other == tag), None)
+
+    async def _remove_access(self) -> None:
+        """Remove the exception rule and its host; what can't be stays noted."""
+        await self._remove_created(_SNMP_ACCESS)
+        self._rule_for = self.outcome.snmp_rule = self.outcome.snmp_host = None
 
     async def _switch_agent_on(self) -> None:
         async def note(filled: tuple[str, ...]) -> None:
@@ -1464,16 +1625,9 @@ class Provisioner:
                 self.outcome.agent_filled = ()
             raise
 
-    async def _open_zone(self, zone: str) -> None:
-        try:
-            await self._admin.allow_snmp_in_zone(zone)
-        except SophosWriteError:
-            if not await self._admin.snmp_allowed_in(zone):
-                self._opened_zones.remove(zone)
-            raise
-
     async def take_back_snmp(self) -> None:
         """Go on without SNMP: nothing of it stays. The account does."""
+        await self._remove_access()
         await self._remove_created((XML_TAG_SNMP_USER,))
         await self._switch_back()
         await self._save()
@@ -1682,7 +1836,6 @@ class Provisioner:
         return [
             *reversed(self.created),
             *([(XML_TAG_SNMP_AGENT, "")] if self._agent_switched else []),
-            *((XML_TAG_ZONE, zone) for zone in self._opened_zones),
         ]
 
     @property
@@ -1701,11 +1854,11 @@ class Provisioner:
                 "" if outcome.netflow_server is None else outcome.netflow_server.label,
             ))
         if plan.snmp_user is not None:
-            needed.add((XML_TAG_SNMP_USER, plan.snmp_user))
-            return [
-                item for item in self.touched
-                if item not in needed and item[0] not in (XML_TAG_SNMP_AGENT, XML_TAG_ZONE)
-            ]
+            needed |= {
+                (XML_TAG_SNMP_USER, plan.snmp_user), (XML_TAG_SNMP_AGENT, ""),
+                (XML_TAG_ACCESS_RULE, outcome.snmp_rule or ""),
+                (XML_TAG_IP_HOST, outcome.snmp_host or ""),
+            }
         return [item for item in self.touched if item not in needed]
 
     async def _save_new(self, forget: Callable[[], None]) -> None:
@@ -1751,19 +1904,13 @@ class Provisioner:
             await self._save()
 
     async def _switch_back(self) -> None:
-        """The agent off and the zones closed again, if that was us."""
+        """The agent off again, if that was us."""
         if self._agent_switched:
             try:
                 await self._admin.switch_snmp_agent(False)
                 self._agent_switched = False
             except Exception as err:  # noqa: BLE001  (as above)
                 _LOGGER.warning("Could not switch the SNMP agent off again: %s", err)
-        for zone in self._opened_zones[:]:
-            try:
-                await self._admin.allow_snmp_in_zone(zone, False)
-                self._opened_zones.remove(zone)
-            except Exception as err:  # noqa: BLE001  (as above)
-                _LOGGER.warning("Could not take SNMP out of the zone again: %s", err)
 
 
 async def _check_address(admin: SophosAdminClient, name: str) -> None:

@@ -116,7 +116,7 @@ async def change(hass: HomeAssistant, entry: ConfigEntry, port: int = PORT, **va
     details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
                "netflow_port": port, **values.pop("details", {})}
     return await next_page(hass, result, {
-        "mode": "view", "snmp": False, "allow_zone": True, "syslog": False, "netflow": True,
+        "mode": "view", "snmp": False, "syslog": False, "netflow": True,
         "details": details, **values,
     })
 

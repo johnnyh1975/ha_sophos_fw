@@ -38,12 +38,12 @@ def default(key: Any) -> Any:
 
 
 def scope(**changes: Any) -> dict[str, Any]:
-    """What the form sends, with the zone's tick set."""
+    """What the form sends."""
     details = {**ALL, "address": HERE, "syslog_transport": "udp", "syslog_port": 5140,
                "netflow_port": 2055}
     way = changes.pop("way", "create")
     details.update(changes.pop("details", {}))
-    return {"mode": "view", "syslog": False, "netflow": False, "allow_zone": True, "details": details,
+    return {"mode": "view", "syslog": False, "netflow": False, "details": details,
             "other_ways": {"way": way}, **changes}
 
 
@@ -104,16 +104,8 @@ def as_asked(result: Any, data: dict[str, Any]) -> dict[str, Any]:
     return sent
 
 
-async def next_page(
-    hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
-) -> Any:
-    """Submit, confirm a preview, then wait through the pages with progress.
-
-    Transport and ports, given with the "details", go to the pages after."""
-    data, reception = split_reception(data)
-    if data is not None and result.get("step_id") in ("scope_existing", "scope_rights"):
-        data = as_asked(result, data)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+async def answer_reception(hass: HomeAssistant, result: Any, reception: dict[str, Any]) -> Any:
+    """Fill in the pages about transport and ports, if they come."""
     if reception and result.get("step_id") == "syslog_transport":
         check_texts(result)
         result = await hass.config_entries.flow.async_configure(
@@ -125,6 +117,26 @@ async def next_page(
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {k: v for k, v in reception.items() if k in asked}
         )
+    return result
+
+
+async def next_page(
+    hass: HomeAssistant, result: Any, data: dict[str, Any] | None = None, *, confirm: bool = True
+) -> Any:
+    """Submit, allow SNMP if asked, confirm a preview, then wait through the pages with progress.
+
+    Transport and ports, given with the "details", go to the pages after."""
+    data, reception = split_reception(data)
+    if data is not None and result.get("step_id") in ("scope_existing", "scope_rights"):
+        data = as_asked(result, data)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], data)
+    result = await answer_reception(hass, result, reception)
+    if confirm and result.get("step_id") == "snmp_closed":
+        check_texts(result)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "snmp_allow"}
+        )
+        result = await answer_reception(hass, result, reception)
     while confirm and result.get("step_id", "").startswith("preview_"):
         check_texts(result)
         result = await hass.config_entries.flow.async_configure(

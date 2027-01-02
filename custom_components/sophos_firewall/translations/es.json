@@ -89,6 +89,7 @@
           "reconfigure_connection": "Cambiar la conexión",
           "new_account": "Dejar que Home Assistant cree su propia cuenta",
           "change_account": "Cambiar lo que Home Assistant puede hacer",
+          "add_snmp": "Configurar los valores del sistema (SNMP)",
           "syslog_off": "Desactivar syslog, también en el firewall",
           "netflow_off": "Desactivar NetFlow, también en el firewall",
           "remove_account": "Eliminar la integración y su cuenta"
@@ -97,6 +98,7 @@
           "reconfigure_connection": "Dirección, puerto, certificado u otro acceso.",
           "new_account": "Solo con los permisos necesarios; si quieres, también configura syslog y NetFlow. Pide un administrador una vez.",
           "change_account": "Permisos, SNMP, syslog y NetFlow en el firewall. Pide un administrador una vez.",
+          "add_snmp": "CPU, memoria, servicios, VPN, hardware y licencias. Pide un administrador una vez.",
           "syslog_off": "Elimina el servidor que añadió Home Assistant y deja de recibir. Pide un administrador una vez.",
           "netflow_off": "Elimina el servidor que añadió Home Assistant y deja de recibir. Pide un administrador una vez.",
           "remove_account": "Borra este firewall de Home Assistant y la cuenta del firewall."
@@ -129,12 +131,10 @@
         "description": "Este acceso es de un administrador completo. Home Assistant lo usa solo para esta configuración y no lo guarda. Crea su propia cuenta, solo con los permisos necesarios:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`; solo puede iniciar sesión desde la dirección de este Home Assistant\n- Usuario SNMPv3 `{snmp_user}`; el servicio SNMP se activa si está desactivado\n- Los ajustes SNMP vacíos que el firewall exige reciben un texto provisional que se queda ahí: {snmp_filled}\n\nHome Assistant genera las contraseñas y las guarda. Si algo falla, elimina lo que ha creado.",
         "data": {
           "mode": "Home Assistant puede",
-          "allow_zone": "Permitir SNMP en la zona {zone}",
           "syslog": "Avisar de inicios de sesión fallidos de administradores (syslog)",
           "netflow": "Recibir NetFlow"
         },
         "data_description": {
-          "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
           "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant. La página siguiente pregunta el transporte y el puerto.",
           "netflow": "Añade en el firewall un servidor NetFlow que envía a Home Assistant. Por ahora un sensor solo muestra si llega NetFlow."
         },
@@ -162,6 +162,40 @@
               "way": "Cómo continuar"
             }
           }
+        }
+      },
+      "snmp_closed": {
+        "title": "¿Mostrar los valores del sistema?",
+        "description": "El firewall solo muestra por SNMP la CPU, la memoria, los servicios, las conexiones VPN, el estado del hardware y las licencias.\n\nEn la zona **{zone}**, en la que está Home Assistant, SNMP aún no está permitido. Home Assistant puede permitirlo solo para su propia dirección: {address}.",
+        "menu_options": {
+          "snmp_allow": "Sí, solo para Home Assistant",
+          "snmp_leave": "No, sin valores del sistema"
+        },
+        "menu_option_descriptions": {
+          "snmp_allow": "Añade una regla de excepción para esta única dirección. Para todos los demás dispositivos, SNMP sigue bloqueado.",
+          "snmp_leave": "Las reglas, las interfaces y DHCP se muestran de todos modos. Puedes añadir los valores del sistema más tarde en «Reconfigurar»."
+        }
+      },
+      "snmp_unsure": {
+        "title": "¿Mostrar los valores del sistema?",
+        "description": "El firewall solo muestra por SNMP la CPU, la memoria, los servicios, las conexiones VPN, el estado del hardware y las licencias.\n\nNo se puede saber si SNMP está permitido aquí para Home Assistant: su dirección {address} no está en ninguna red del firewall. Probablemente hay otro router en medio.",
+        "menu_options": {
+          "snmp_try": "Probarlo",
+          "snmp_leave": "No, sin valores del sistema"
+        },
+        "menu_option_descriptions": {
+          "snmp_try": "No abre ningún acceso. Si el firewall no responde, tarda un minuto más.",
+          "snmp_leave": "Las reglas, las interfaces y DHCP se muestran de todos modos. Puedes añadir los valores del sistema más tarde en «Reconfigurar»."
+        }
+      },
+      "snmp_only": {
+        "title": "Configurar los valores del sistema",
+        "description": "El firewall solo muestra por SNMP la CPU, la memoria, los servicios, las conexiones VPN, el estado del hardware y las licencias.\n\nHome Assistant no sabe con qué dirección lo ve el firewall, por ejemplo porque se ejecuta en un contenedor o detrás de otro router.",
+        "data": {
+          "address": "Dirección IPv4 de este Home Assistant"
+        },
+        "data_description": {
+          "address": "La dirección con la que el firewall ve a Home Assistant."
         }
       },
       "syslog_transport": {
@@ -354,24 +388,47 @@
       },
       "snmp_missing": {
         "title": "SNMP aún no responde",
-        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nNormalmente SNMP no está permitido en la zona en la que está Home Assistant ({address}). Elige esa zona para permitir SNMP allí, o termina sin SNMP. En ese caso, Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP; puedes configurarlo más tarde con «Reconfigurar» en el menú de la integración.",
-        "data": {
-          "next": "Cómo continuar",
-          "zone": "Permitir SNMP en esta zona"
+        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nProbablemente el firewall no permite SNMP para Home Assistant ({address}).",
+        "menu_options": {
+          "snmp_finish": "Terminar sin SNMP",
+          "snmp_zone": "Permitirlo para Home Assistant",
+          "snmp_retry": "Probar SNMP de nuevo"
+        },
+        "menu_option_descriptions": {
+          "snmp_finish": "Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP. Puedes configurarlo más tarde en «Reconfigurar».",
+          "snmp_zone": "Si sabes por qué zona llega Home Assistant al firewall.",
+          "snmp_retry": "Por ejemplo, porque ya has permitido SNMP en el firewall por tu cuenta."
         }
       },
       "snmp_refused": {
         "title": "No se ha podido configurar SNMP",
-        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nHome Assistant no ha podido crear el usuario SNMP o activar el servicio SNMP. La zona no es la causa. Inténtalo de nuevo o termina sin SNMP. En ese caso, Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP; puedes configurarlo más tarde con «Reconfigurar» en el menú de la integración.",
-        "data": {
-          "next": "Cómo continuar"
+        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nUno de los cambios para SNMP no ha funcionado en el firewall.",
+        "menu_options": {
+          "snmp_finish": "Terminar sin SNMP",
+          "snmp_retry": "Probar SNMP de nuevo"
+        },
+        "menu_option_descriptions": {
+          "snmp_finish": "Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP. Puedes configurarlo más tarde en «Reconfigurar».",
+          "snmp_retry": "Por ejemplo, porque ya has permitido SNMP en el firewall por tu cuenta."
         }
       },
       "snmp_silent": {
         "title": "SNMP aún no responde",
-        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nEl firewall ha aceptado los cambios, pero su servicio SNMP no responde a Home Assistant ({address}). Comprueba en el firewall, en **Administration > Device access**, que SNMP está permitido en la zona en la que está Home Assistant y que nada más bloquea el puerto UDP 161. Después inténtalo de nuevo o termina sin SNMP. En ese caso, Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP; puedes configurarlo más tarde con «Reconfigurar» en el menú de la integración.",
+        "description": "La cuenta funciona, SNMP no:\n\n{error}\n\nEl firewall ha aceptado los cambios, pero su servicio SNMP no responde a Home Assistant ({address}). Comprueba en el firewall, en **Administration > Device access**, que SNMP está permitido, para la zona en la que está Home Assistant o mediante una regla de excepción para su dirección, y que ninguna otra regla de excepción ni nada más bloquea el puerto UDP 161.",
+        "menu_options": {
+          "snmp_finish": "Terminar sin SNMP",
+          "snmp_retry": "Probar SNMP de nuevo"
+        },
+        "menu_option_descriptions": {
+          "snmp_finish": "Home Assistant deshace el usuario SNMP y sus demás cambios para SNMP. Puedes configurarlo más tarde en «Reconfigurar».",
+          "snmp_retry": "Por ejemplo, porque ya has permitido SNMP en el firewall por tu cuenta."
+        }
+      },
+      "snmp_zone": {
+        "title": "Elegir la zona",
+        "description": "¿Por qué zona del firewall llega Home Assistant? Allí SNMP solo se permite para la dirección {address}, no para otros dispositivos.\n\nLa zona hacia internet (WAN) no se ofrece.",
         "data": {
-          "next": "Cómo continuar"
+          "zone": "Zona"
         }
       },
       "syslog_missing": {
@@ -400,11 +457,11 @@
       },
       "done": {
         "title": "Confirma para terminar",
-        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Ajustes SNMP vacíos rellenados: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces"
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Regla de excepción y host IP que permiten SNMP solo para esta dirección: {snmp_rule}\n- Ajustes SNMP vacíos rellenados: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces"
       },
       "done_rights": {
         "title": "Confirma para terminar, con lagunas",
-        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Ajustes SNMP vacíos rellenados: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}"
+        "description": "**Aún no ha terminado: elige Enviar.** Si cierras este diálogo o lo dejas abierto 15 minutos, Home Assistant elimina lo que ha creado este diálogo.\n\nHome Assistant ya tiene su propia cuenta en el firewall:\n\n- Cuenta `{account}` con el perfil de administrador `{profile}`\n- Usuario SNMPv3: {snmp_user}\n- Regla de excepción y host IP que permiten SNMP solo para esta dirección: {snmp_rule}\n- Ajustes SNMP vacíos rellenados: {snmp_filled}\n- Servidor syslog: {syslog_server}\n- Servidor NetFlow: {netflow_server}\n- Leído con ella: {rules} reglas de firewall, {interfaces} interfaces\n\nNo puede leer estas áreas (nombres en inglés) aunque su perfil lo permite. Las entidades correspondientes no estarán disponibles; todo lo demás funciona:\n\n{areas}"
       },
       "admin_login": {
         "title": "Acceso de administrador",
@@ -430,6 +487,14 @@
           "password": "Contraseña"
         }
       },
+      "snmp_login": {
+        "title": "Inicio de sesión de administrador",
+        "description": "Para configurar SNMP en el firewall {host}, introduce un administrador completo. Este inicio de sesión solo se usa ahora y no se guarda. La cuenta que usa Home Assistant queda como está.",
+        "data": {
+          "username": "Nombre de usuario",
+          "password": "Contraseña"
+        }
+      },
       "reauth_account": {
         "title": "Hay que renovar la cuenta",
         "description": "El firewall en {host} ya no acepta la cuenta `{account}` que Home Assistant creó para sí. Se cambió o borró allí, o Home Assistant tiene otra dirección.\n\nIntroduce un administrador completo. Home Assistant usa este acceso solo ahora y no lo guarda. Crea una cuenta nueva y elimina la antigua.",
@@ -440,7 +505,7 @@
       },
       "remove_account": {
         "title": "Eliminar la integración y su cuenta",
-        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador, su usuario SNMP, y el servidor syslog, el servidor NetFlow y la autoridad de certificación que añadió la configuración, del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer. No cambies la lista de servidores NetFlow en la consola web del firewall hasta que termine.\n\nEl servicio SNMP y las zonas quedan como están. Introduce un administrador completo; el acceso no se guarda.",
+        "description": "Al enviar se eliminan la cuenta `{account}`, su perfil de administrador, su usuario SNMP con su regla de excepción, y el servidor syslog, el servidor NetFlow y la autoridad de certificación que añadió la configuración, del firewall en {host}, y después este firewall con todas sus entidades de Home Assistant. No se puede deshacer. No cambies la lista de servidores NetFlow en la consola web del firewall hasta que termine.\n\nEl servicio SNMP queda como está. Introduce un administrador completo; el acceso no se guarda.",
         "data": {
           "username": "Nombre de usuario",
           "password": "Contraseña"
@@ -466,7 +531,6 @@
         "title": "¿Qué puede hacer Home Assistant?",
         "data": {
           "mode": "Home Assistant puede",
-          "allow_zone": "Permitir SNMP en la zona {zone}",
           "snmp": "Crear también un usuario SNMPv3",
           "snmp_again": "SNMP ya funciona: crear un nuevo usuario SNMPv3",
           "syslog": "Avisar de inicios de sesión fallidos de administradores (syslog)",
@@ -475,7 +539,6 @@
           "netflow_again": "NetFlow ya está configurado: configurarlo de nuevo"
         },
         "data_description": {
-          "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
           "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está. Los ajustes SNMP vacíos que el firewall exige reciben un texto provisional que se queda ahí: {snmp_filled}.",
           "snmp_again": "Sin esta casilla, SNMP sigue funcionando igual. Con ella, el nuevo usuario `{snmp_user}` sustituye al acceso SNMP usado hasta ahora.",
           "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant. La página siguiente pregunta el transporte y el puerto. Sin esto, syslog queda como está.",
@@ -507,7 +570,6 @@
         "title": "¿Qué puede hacer Home Assistant?",
         "data": {
           "mode": "Home Assistant puede",
-          "allow_zone": "Permitir SNMP en la zona {zone}",
           "snmp": "Crear también un usuario SNMPv3",
           "snmp_again": "SNMP ya funciona: crear un nuevo usuario SNMPv3",
           "syslog": "Avisar de inicios de sesión fallidos de administradores (syslog)",
@@ -516,7 +578,6 @@
           "netflow_again": "NetFlow ya está configurado: configurarlo de nuevo"
         },
         "data_description": {
-          "allow_zone": "Home Assistant está en esta zona y el firewall aún no responde allí a SNMP. El cambio vale para todos los dispositivos de la zona; siguen necesitando el usuario SNMPv3. Sin él, SNMP no funciona.",
           "snmp": "Usuario `{snmp_user}`; el servicio SNMP se activa si está desactivado. Sustituye al acceso SNMP usado hasta ahora. Sin esto, SNMP queda como está. Los ajustes SNMP vacíos que el firewall exige reciben un texto provisional que se queda ahí: {snmp_filled}.",
           "snmp_again": "Sin esta casilla, SNMP sigue funcionando igual. Con ella, el nuevo usuario `{snmp_user}` sustituye al acceso SNMP usado hasta ahora.",
           "syslog": "Añade en el firewall un servidor syslog que envía sus eventos de administración a Home Assistant. La página siguiente pregunta el transporte y el puerto. Sin esto, syslog queda como está.",
@@ -595,6 +656,7 @@
       "entry_removed": "Este firewall se eliminó de Home Assistant mientras el diálogo estaba abierto. Home Assistant deshace lo que el diálogo había creado en el firewall.",
       "syslog_set_up": "Syslog está configurado. Ha llegado la primera línea del firewall.",
       "netflow_set_up": "NetFlow está configurado en el firewall. El sensor Recepción de NetFlow muestra si llega.",
+      "snmp_set_up": "SNMP está configurado y responde. Los valores del sistema aparecerán enseguida.",
       "server_unchanged": "No se ha cambiado nada. Lo configurado antes queda como está."
     },
     "create_entry": {
@@ -990,7 +1052,7 @@
       },
       "check_snmp_silent": {
         "title": "SNMP no responde",
-        "description": "Comprueba en el firewall, en este orden:\n\n1. **Administration > SNMP**: el agente SNMP está activado.\n2. El usuario o la comunidad coinciden con estas opciones en **SNMP**. Con una comunidad o contraseña de cifrado incorrecta el firewall no responde.\n3. La dirección permitida es la de Home Assistant.\n4. **Administration > Device access**: SNMP está permitido en la zona de Home Assistant."
+        "description": "Comprueba en el firewall, en este orden:\n\n1. **Administration > SNMP**: el agente SNMP está activado.\n2. El usuario o la comunidad coinciden con estas opciones en **SNMP**. Con una comunidad o contraseña de cifrado incorrecta el firewall no responde.\n3. La dirección permitida es la de Home Assistant.\n4. **Administration > Device access**: SNMP está permitido en la zona de Home Assistant, o una regla de excepción lo permite allí para la dirección de Home Assistant."
       },
       "check_untested": {
         "title": "Esta versión aún no se ha probado",
@@ -1580,11 +1642,11 @@
     },
     "snmp_unreachable": {
       "title": "{title}: el agente SNMP no responde",
-      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe una comunidad SNMPv1/v2c cuyo nombre coincide con la comunidad configurada en Home Assistant y cuya dirección IP es la de Home Assistant.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nSi no usas SNMP, desactívalo en las opciones de la integración. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
+      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe una comunidad SNMPv1/v2c cuyo nombre coincide con la comunidad configurada en Home Assistant y cuya dirección IP es la de Home Assistant.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant, o una regla de excepción lo permite allí para la dirección de Home Assistant.\n\nSi no usas SNMP, desactívalo en las opciones de la integración. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
     },
     "snmp_unreachable_v3": {
       "title": "{title}: el agente SNMP no responde",
-      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
+      "description": "El agente SNMP del Sophos Firewall en {host} no ha respondido durante más de 10 minutos desde que se inició la integración, por lo que ningún sensor SNMP está disponible.\n\nComprueba en el firewall:\n- **Administration > SNMP**: el agente SNMP está activado y existe un usuario SNMPv3 con **Accept queries** activado, el nombre de usuario configurado en Home Assistant, el mismo algoritmo y contraseña de autenticación y el mismo algoritmo y contraseña de cifrado. Si la contraseña o el algoritmo de cifrado son incorrectos, el firewall no responde en absoluto.\n- **Administration > Device access**: SNMP está permitido para la zona en la que se encuentra Home Assistant, o una regla de excepción lo permite allí para la dirección de Home Assistant.\n\nPara cambiar el usuario o las contraseñas, abre las opciones de la integración y elige **SNMP**. Si no usas SNMP, desactívalo allí. Este mensaje desaparece en cuanto el agente responda.\n\nPara encontrar la causa, abre las opciones de la integración y elige **Comprobar la conexión**."
     },
     "license_expiring": {
       "title": "{title}: la suscripción {name} vence el {date}",
@@ -1937,17 +1999,6 @@
         "no_snmp": "Crear la cuenta, sin SNMP",
         "own_account": "Usar una cuenta creada por mí",
         "admin": "Continuar con este administrador (se guarda su contraseña)"
-      }
-    },
-    "setup_next": {
-      "options": {
-        "retry": "Probar SNMP de nuevo",
-        "finish": "Terminar sin SNMP"
-      }
-    },
-    "setup_zone": {
-      "options": {
-        "none": "No cambiar ninguna zona"
       }
     },
     "syslog_transport": {

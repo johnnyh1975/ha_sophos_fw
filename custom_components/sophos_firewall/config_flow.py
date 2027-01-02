@@ -998,7 +998,8 @@ class SophosFirewallConfigFlow(OwnLoginFlow, domain=DOMAIN):
             return await (self.async_step_change_account() if own else self.async_step_new_account())
         off = [f"{kind}_off" for kind in ("syslog", "netflow") if own_server(self._entry, kind)]
         return self.async_show_menu(step_id="reconfigure", menu_options=[
-            "reconfigure_connection", "change_account" if own else "new_account", *off,
+            "reconfigure_connection", "change_account" if own else "new_account",
+            *([] if self._entry.options.get(CONF_SNMP_ENABLED, False) else ["add_snmp"]), *off,
             *(["remove_account"] if own else []),
         ])
 

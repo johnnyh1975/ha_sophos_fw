@@ -25,14 +25,18 @@ from .const import (
     CONF_ACCOUNT_NAME,
     CONF_ACCOUNT_NETFLOW_SERVER,
     CONF_ACCOUNT_PROFILE,
+    CONF_ACCOUNT_SNMP_HOST,
+    CONF_ACCOUNT_SNMP_RULE,
     CONF_ACCOUNT_SNMP_USER,
     CONF_ACCOUNT_SYSLOG_CA,
     CONF_ACCOUNT_SYSLOG_SERVER,
     CONF_SNMP_ENABLED,
     DOMAIN,
+    XML_TAG_ACCESS_RULE,
     XML_TAG_ADMIN_PROFILE,
     XML_TAG_CA,
     XML_TAG_FIREWALL_RULE,
+    XML_TAG_IP_HOST,
     XML_TAG_NAT_RULE,
     XML_TAG_NETFLOW,
     XML_TAG_SNMP_AGENT,
@@ -65,7 +69,10 @@ _WHERE: Final = {
     XML_TAG_SNMP_AGENT: "Administration > SNMP",
     XML_TAG_FIREWALL_RULE: "Rules and policies > Firewall rules: {name}",
     XML_TAG_NAT_RULE: "Rules and policies > NAT rules: {name}",
+    # Only in records of 1.6.0b1, which opened the zone (#325).
     XML_TAG_ZONE: "Network > Zones: {name} (SNMP)",
+    XML_TAG_ACCESS_RULE: "Administration > Device access: {name}",
+    XML_TAG_IP_HOST: "Hosts and services > IP host: {name}",
     XML_TAG_SYSLOG_SERVER: "System services > Log settings: {name}",
     XML_TAG_NETFLOW: "Administration > NetFlow: {name}",
     XML_TAG_CA: "Certificates > Certificate authorities: {name}",
@@ -80,6 +87,8 @@ def account_objects(account: Mapping[str, Any]) -> Objects:
         (XML_TAG_CA, account.get(CONF_ACCOUNT_SYSLOG_CA)),  # used by the server
         (XML_TAG_NETFLOW, account.get(CONF_ACCOUNT_NETFLOW_SERVER)),
         (XML_TAG_SNMP_USER, account[CONF_ACCOUNT_SNMP_USER]),
+        (XML_TAG_ACCESS_RULE, account.get(CONF_ACCOUNT_SNMP_RULE)),
+        (XML_TAG_IP_HOST, account.get(CONF_ACCOUNT_SNMP_HOST)),  # used by the rule
         (XML_TAG_USER, account[CONF_ACCOUNT_NAME]),
         (XML_TAG_ADMIN_PROFILE, account[CONF_ACCOUNT_PROFILE]),
     ]
@@ -182,16 +191,16 @@ async def async_forget_entry(hass: HomeAssistant, entry_id: str) -> None:
 
 
 async def async_raise_leftovers(
-    hass: HomeAssistant, *, snmp_zone: tuple[str, str] | None = None,
+    hass: HomeAssistant, *, snmp_host: str | None = None,
     rights_set: tuple[str, str] | None = None,
 ) -> None:
     """Notices for what is left, unless the user ignored them.
 
     What an account uses is left out, also in notices that are shown already:
-    they would tell the user to remove the account that works. ``snmp_zone``
-    is (host, zone) of an SNMP user stored just now: an earlier try may have
-    opened that zone, and this one found it open. ``rights_set`` is (host,
-    profile) of an account whose rights are as chosen since just now.
+    they would tell the user to remove the account that works. ``snmp_host``
+    is the firewall of an SNMP user stored just now that got through without a
+    rule of its own: one that an earlier try left may be what lets it. ``rights_set``
+    is (host, profile) of an account whose rights are as chosen since just now.
     """
     journal = _journal(hass)
     await journal.load()
@@ -217,8 +226,8 @@ async def async_raise_leftovers(
         needed = set()
         if any(entry.options.get(CONF_SNMP_ENABLED, False) for entry in entries):
             needed.add(XML_TAG_SNMP_AGENT)
-        if snmp_zone is not None and snmp_zone[0].lower() == host:
-            used.append((XML_TAG_ZONE, snmp_zone[1]))
+        if snmp_host is not None and snmp_host.lower() == host:
+            needed |= {XML_TAG_ACCESS_RULE, XML_TAG_IP_HOST}
         if any(tag == XML_TAG_SNMP_USER and (tag, name) in used for tag, name in objects):
             needed.add(XML_TAG_ZONE)
         left = [

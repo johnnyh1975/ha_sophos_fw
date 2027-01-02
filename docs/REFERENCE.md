@@ -868,7 +868,9 @@ Writes need *Allow changes*.
 | `SNMPv3User`, `SNMPAgentConfiguration` | Create the SNMPv3 user, turn the agent on; an empty name, location or contact of the agent gets a placeholder, because SFOS requires them |
 | `SyslogServers`, `CertificateAuthority` | Add and remove the syslog server and, for TLS, the certificate authority made for it, if you tick it ⚗️ |
 | `NetFlowConfiguration` | Add and remove the NetFlow server, if you tick it. The record holds all NetFlow servers, so the others are written back unchanged ⚗️ |
-| `Zone`, `VLAN` | Find Home Assistant's zone and allow SNMP there, if you tick it |
+| `Zone`, `VLAN` | Find Home Assistant's zone and whether SNMP is allowed there; never written |
+| `LocalServiceACL` | Look for an exception rule that allows SNMP for Home Assistant's address; add and remove its own, if you agree |
+| `IPHost` | Add and remove the IP host with Home Assistant's address that the exception rule names; SFOS takes no plain address there |
 
 **Rights of the account.** What a profile under **Profiles > Device access**
 needs, measured on SFOS 22.0.3 and 22.0.1 MR-1
