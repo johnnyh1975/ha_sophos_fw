@@ -1094,7 +1094,7 @@
       },
       "check_snmp_zone": {
         "title": "SNMP ne répond pas",
-        "description": "Home Assistant se trouve dans la zone **{zone}**, où le pare-feu n'autorise pas SNMP. Sur le pare-feu, ouvrez **Administration > Device access** et cochez SNMP pour cette zone."
+        "description": "Home Assistant se trouve dans la zone **{zone}**, où le pare-feu ne lui autorise pas SNMP. Sur le pare-feu, ouvrez **Administration > Device access** et ajoutez une règle d'exception avec cette zone, un hôte IP avec l'adresse de Home Assistant, le service SNMP et l'action Accept. Cocher SNMP pour la zone elle-même laisserait passer tous ses appareils."
       },
       "check_snmp_silent": {
         "title": "SNMP ne répond pas",

@@ -858,6 +858,10 @@ availability, traffic, hardware).
 
 Writes need *Allow changes*.
 
+If SNMP stays silent, *Check the connection* also reads `Zone`, `VLAN`, `IPHost` and
+`LocalServiceACL`, to say whether SNMP is allowed for Home Assistant. Without the
+right to read them, that hint is missing.
+
 **Only with an administrator login you enter**, in the setup and under
 *Reconfigure*. The login is not stored:
 

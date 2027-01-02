@@ -278,12 +278,11 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
             address = await hass.async_add_executor_job(
                 setup_flow.own_ipv4, entry.data[CONF_HOST], entry.data.get(CONF_PORT, DEFAULT_PORT)
             )
-            # A closed zone is right where the setup made an exception rule.
-            if not (entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SNMP_RULE):
-                _, zone = await async_try_xml(
-                    entry.data, lambda client: _closed_zone(client, address),
-                    SophosAdminClient, slot=slot,
-                )
+            had_rule = bool((entry.data.get(CONF_ACCOUNT) or {}).get(CONF_ACCOUNT_SNMP_RULE))
+            _, zone = await async_try_xml(
+                entry.data, lambda client: _closed_zone(client, address, had_rule),
+                SophosAdminClient, slot=slot,
+            )
             snmp = SNMP_SILENT if zone is None else SNMP_ZONE
         check = ConnectionCheck(now, None, *answer, snmp, zone)
     hass.data.setdefault(_LAST, {})[entry.entry_id] = check
@@ -296,12 +295,15 @@ async def async_check(hass: HomeAssistant, entry: ConfigEntry) -> ConnectionChec
     return check
 
 
-async def _closed_zone(client: SophosAdminClient, address: str | None) -> str | None:
-    """Only a hint on top: without the right to read zones there is none."""
+async def _closed_zone(
+    client: SophosAdminClient, address: str | None, had_rule: bool
+) -> str | None:
+    """Only a hint on top: without the right to read zones there is none, nor
+    with an exception rule of ours if the account can't read those."""
     try:
-        return await zone_without_snmp(client, address)
+        return await zone_without_snmp(client, address, had_rule=had_rule)
     except SophosAPIError as err:
-        _LOGGER.debug("Could not look at the zones: %s", err)
+        _LOGGER.debug("Could not look at the zones and exception rules: %s", err)
         return None
 
 
