@@ -730,7 +730,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         # a second one (#192 review, findings 3 and 5).
         self._reverting = False
         self._revert_warned: TimedAccess | None = None
-        self._revert_error = ""
+        self._revert_error: Exception | None = None
         # No retry of a failed end write before this (time.monotonic()).
         self._retry_at = 0.0
         # A timer kept after a write that failed but may have changed the
@@ -754,7 +754,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
         return timed is not None and (timed is self._unsure or self.is_on != timed.revert_to)
 
     @property
-    def overdue(self) -> str | None:
+    def overdue(self) -> Exception | None:
         """Why the end is still owed although its time is up and the write was
         tried: the firewall's answer. None if it isn't."""
         failed = self._timed is not None and self._timed is self._revert_warned
@@ -992,7 +992,7 @@ class _TimedSwitch(_SophosWriteSwitch[SophosXmlCoordinator], RestoreEntity):
             # re-read too, so without a pause a lasting refusal (a missing
             # right) was tried again every 10 s, for good.
             self._retry_at = time.monotonic() + END_RETRY_INTERVAL if again else 0.0
-            self._revert_error = str(err.__cause__ or err)
+            self._revert_error = err.__cause__ if isinstance(err.__cause__, SophosError) else err
             log(
                 "Could not %s %s when its time ran out, will keep trying: %s",
                 self._revert_words[0] if timed.revert_to else self._revert_words[1],

@@ -19,9 +19,16 @@ from .const import CONF_PROTECTED_FORWARDS, DOMAIN, EP_NAT_RULES, MANUFACTURER
 from .coordinator import SophosXmlCoordinator
 from .devices import build_device_info, entry_device, remove_entry_device, via_firewall
 from .entity import SophosEntity
-from .issues import ISSUE_PORT_FORWARD_OVERDUE, async_clear_issue, async_raise_issue
+from .issues import (
+    ISSUE_PORT_FORWARD_OVERDUE,
+    PORT_FORWARD_NOT_ALLOWED_TEXT,
+    async_clear_issue,
+    async_raise_issue,
+)
 from .models import XmlData
 from .nat import ForwardedServer, forwarded_servers, port_forward_signal
+from .rights import rights_text
+from .sophos_client import SophosPermissionError, SophosWriteError
 
 if TYPE_CHECKING:
     from .switch import SophosPortForwardSwitch
@@ -70,12 +77,19 @@ def timed_forwards(entry: ConfigEntry) -> list[str]:
     return sorted(name for name, switch in switches.items() if switch.end_owed)
 
 
+def _lacks_right(error: Exception) -> bool:
+    """Whether the firewall refused for want of a right (code 599, read or write)."""
+    return isinstance(error, SophosPermissionError) or (
+        isinstance(error, SophosWriteError) and error.area is not None
+    )
+
+
 @callback
 def async_check_overdue(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Say which servers are open past their time because the firewall
     refused to close them, or take the notice back.
 
-    The switch tries again after polls, with a pause. Nothing but a line in
+    The switch keeps trying. Nothing but a line in
     the log said so, and the server could stay open for days (second
     independent review of 1.6.0).
     """
@@ -84,10 +98,15 @@ def async_check_overdue(hass: HomeAssistant, entry: ConfigEntry) -> None:
         if (error := switch.overdue) is not None
     }
     if overdue:
+        # The right can go while a server is open, e.g. taken away on the
+        # firewall (Tim's test on an XGS, SFOS 22.0.3, #328): then the text
+        # says where to give it back, not "code 599".
+        not_allowed = all(_lacks_right(error) for error in overdue.values())
         async_raise_issue(
             hass, entry, ISSUE_PORT_FORWARD_OVERDUE,
+            text=rights_text(entry, PORT_FORWARD_NOT_ALLOWED_TEXT) if not_allowed else None,
             servers="\n".join(f"- {server}" for server in overdue),
-            error="\n".join(dict.fromkeys(overdue.values())),
+            error="\n".join(dict.fromkeys(str(error) for error in overdue.values())),
         )
     elif not any(switch.end_due for switch in entry.runtime_data.port_forwards.values()):
         # A timer from before a reload whose end was not tried again yet keeps

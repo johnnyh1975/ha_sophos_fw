@@ -1114,7 +1114,7 @@
       "parental_needs_write": "Le contrôle parental modifie le pare-feu, il nécessite donc « Autoriser les modifications ». Activez-le d'abord dans le menu, puis rouvrez cette page. Valider ramène au menu.",
       "parental_create_failed": "Le pare-feu a refusé : {error}",
       "parental_create_not_allowed": "Le compte utilisé par Home Assistant n'est pas autorisé à créer cela. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write.",
-      "parental_create_not_allowed_ha_account": "Le compte de Home Assistant sur le pare-feu n'est pas autorisé à créer cela. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez-le sous Détails.",
+      "parental_create_not_allowed_ha_account": "Le compte de Home Assistant sur le pare-feu n'est pas autorisé à créer cela. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et parcourez les pages. Cela doit être coché sous Détails.",
       "parental_name_taken": "Le pare-feu a déjà une règle nommée {name}. Choisissez un autre nom. S'il s'agit de votre règle de blocage, sélectionnez-la plutôt sous « J'ai déjà une règle de blocage ».",
       "parental_list_name_taken": "Le pare-feu a déjà un objet nommé {name}. Choisissez un autre nom. S'il s'agit de la liste MAC de cet enfant, sélectionnez-la plutôt parmi les hôtes et listes MAC existants.",
       "parental_list_empty": "Choisissez au moins un appareil ou saisissez une adresse MAC.",
@@ -1454,7 +1454,7 @@
       "message": "Impossible de modifier {name} : le compte utilisé par Home Assistant n'y est pas autorisé. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} (nom anglais) sur Read-write."
     },
     "write_not_allowed_ha_account": {
-      "message": "Impossible de modifier {name} : le compte de Home Assistant sur le pare-feu n'y est pas autorisé. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez-le sous Détails."
+      "message": "Impossible de modifier {name} : le compte de Home Assistant sur le pare-feu n'y est pas autorisé. Il lui manque « {area} ». Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et parcourez les pages. Cela doit être coché sous Détails."
     },
     "no_data": {
       "message": "Le Sophos Firewall à l'adresse {host} n'a renvoyé aucune donnée exploitable : {error}"
@@ -1538,7 +1538,7 @@
       "message": "Le compte utilisé par Home Assistant ne peut pas lancer de sauvegarde. Sur le pare-feu, ouvrez Profiles > Device access, modifiez le profil de ce compte et réglez {area} sur Read-write."
     },
     "backup_not_allowed_ha_account": {
-      "message": "Le compte de Home Assistant sur le pare-feu ne peut pas lancer de sauvegarde. Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et cochez « {area} » sous Détails."
+      "message": "Le compte de Home Assistant sur le pare-feu ne peut pas lancer de sauvegarde. Ouvrez le menu ⋮ de l'intégration, choisissez Reconfigurer > Modifier ce que Home Assistant peut faire et parcourez les pages. « {area} » doit être coché sous Détails."
     },
     "backup_unconfirmed": {
       "message": "Le pare-feu n'a pas répondu à temps. La sauvegarde est peut-être quand même en cours : vérifiez la destination de vos sauvegardes avant d'en lancer une autre."
@@ -1645,7 +1645,15 @@
     },
     "port_forward_overdue": {
       "title": "{title} : une redirection de port est encore ouverte",
-      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLa réponse était : {error}\n\nHome Assistant réessaie après chaque interrogation réussie. Pour les fermer maintenant, appuyez sur leur interrupteur ou désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). S'il manque un droit, le compte utilisé par Home Assistant n'est pas autorisé à modifier des règles. Ce message disparaît dès qu'elles sont fermées."
+      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLa réponse était : {error}\n\nHome Assistant réessaie environ toutes les cinq minutes. Pour les fermer maintenant, appuyez sur leur interrupteur ou désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). Ce message disparaît dès qu'elles sont fermées."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title} : une redirection de port est encore ouverte",
+      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLe compte utilisé par Home Assistant ne peut pas y modifier de règles. Sur le pare-feu, ouvrez **Profiles > Device access**, modifiez le profil de ce compte et réglez **Rules and policies** sur **Read-write**. Home Assistant ferme alors les redirections à la prochaine tentative, au plus tard après environ cinq minutes.\n\nPour les fermer maintenant, désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). Ce message disparaît dès qu'elles sont fermées."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title} : une redirection de port est encore ouverte",
+      "description": "Le temps est écoulé, mais Home Assistant n'a pas pu fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} :\n\n{servers}\n\nLe compte de Home Assistant ne peut plus y modifier de règles. Ouvrez le menu ⋮ de l'intégration, choisissez **Reconfigurer**, puis **Modifier ce que Home Assistant peut faire**. Parcourez les pages et laissez **Règles de pare-feu et NAT, contrôle parental** coché. Home Assistant rétablit alors les droits de son compte et ferme les redirections peu après.\n\nPour les fermer maintenant, désactivez les règles dans la console web du pare-feu (**Rules and policies > NAT rules**). Ce message disparaît dès qu'elles sont fermées."
     },
     "setup_leftover": {
       "title": "Restes de la configuration du Sophos Firewall",
@@ -1661,7 +1669,7 @@
     },
     "left_open": {
       "title": "Une redirection de port reste ouverte sur le Sophos Firewall",
-      "description": "Home Assistant devait fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, elles restent donc ouvertes :\n\n{objects}\n\nDésactivez ces règles dans la console web du pare-feu, puis ignorez ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver : elle les ferme alors, aussitôt si le temps est déjà écoulé."
+      "description": "Home Assistant devait fermer ces redirections de ports sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, elles restent donc ouvertes :\n\n{objects}\n\nDésactivez ces règles dans la console web du pare-feu, puis ignorez ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver dans les 7 jours : elle les ferme alors, aussitôt si le temps est déjà écoulé."
     },
     "left_blocked": {
       "title": "Un enfant reste bloqué sur le Sophos Firewall",
@@ -1669,7 +1677,7 @@
     },
     "left_allowed": {
       "title": "Un enfant n'est plus bloqué sur le Sophos Firewall",
-      "description": "Home Assistant devait bloquer de nouveau l'accès à Internet sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, l'accès reste donc autorisé. La règle, avec les autorisés entre parenthèses :\n\n{objects}\n\nPour bloquer, ajoutez leurs appareils aux réseaux source de cette règle dans la console web du pare-feu et activez la règle. Ignorez ensuite ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver : elle bloque alors de nouveau, aussitôt si le temps est déjà écoulé."
+      "description": "Home Assistant devait bloquer de nouveau l'accès à Internet sur le Sophos Firewall à l'adresse {host} une fois le temps écoulé. L'intégration a été supprimée ou désactivée avant, l'accès reste donc autorisé. La règle, avec les autorisés entre parenthèses :\n\n{objects}\n\nPour bloquer, ajoutez leurs appareils aux réseaux source de cette règle dans la console web du pare-feu et activez la règle. Ignorez ensuite ce message. Si l'intégration est seulement désactivée, vous pouvez aussi la réactiver dans les 7 jours : elle bloque alors de nouveau, aussitôt si le temps est déjà écoulé."
     },
     "netflow_servers_lost": {
       "title": "Des serveurs NetFlow manquent sur le Sophos Firewall",

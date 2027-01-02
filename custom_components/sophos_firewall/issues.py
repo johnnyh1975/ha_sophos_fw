@@ -105,6 +105,8 @@ _TYPED_NAMES = tuple(typed_names_removed(action) for action in TYPED_NAMES_ACTIO
 ISSUE_CERTIFICATE_PINNED = "certificate_pinned"
 ISSUE_FULL_ADMIN = "full_admin"
 ISSUE_PORT_FORWARD_OVERDUE = "port_forward_overdue"
+#: Its text when every refusal was for want of a right (and ``_ha_account``, rights.py).
+PORT_FORWARD_NOT_ALLOWED_TEXT = "port_forward_overdue_not_allowed"
 ISSUE_CERTIFICATE_CHANGED = "certificate_changed"
 ISSUE_AFTER_UPDATE = "after_update"
 ISSUE_SYSLOG_PORT = "syslog_port_unavailable"

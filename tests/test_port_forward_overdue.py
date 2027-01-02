@@ -4,6 +4,7 @@ Second independent review of 1.6.0: only a line in the log said so.
 """
 from __future__ import annotations
 
+import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.select import DOMAIN as SELECT_DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
@@ -11,12 +12,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
+from custom_components.sophos_firewall import setup_flow
 from custom_components.sophos_firewall.const import DOMAIN
 from custom_components.sophos_firewall.switch import END_RETRY_INTERVAL
 
 from .conftest import ENTRY_ID
 from .fake_sophos import HOST, FakeSophosApi
-from .setup_pages import STRINGS
+from .setup_pages import STRINGS, default, next_page
+from .test_account_flow import ADMIN, _open, _own_account, _scope
+from .test_account_rights import READS
 from .test_port_forward_switch import (
     A1_FORWARD,
     B1_FORWARD,
@@ -37,12 +41,12 @@ def _issue(hass: HomeAssistant) -> ir.IssueEntry | None:
 
 
 async def _overdue(
-    hass: HomeAssistant, api: FakeSophosApi, freezer: FrozenDateTimeFactory, server: str = SERVER_B
+    hass: HomeAssistant, api: FakeSophosApi, freezer: FrozenDateTimeFactory, code: str = "599"
 ) -> None:
     """Opened for an hour, which is over; the firewall refuses to close."""
-    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", server), "open_1h")
+    await _select(hass, _id(hass, SELECT_DOMAIN, "natmode_", SERVER_B), "open_1h")
     assert _issue(hass) is None
-    api.set_codes["NATRule"] = "599"
+    api.set_codes["NATRule"] = code
     await _later(hass, freezer, 61)
 
 
@@ -59,9 +63,65 @@ async def test_a_notice_names_the_server(
     assert issue.translation_placeholders is not None
     assert issue.translation_placeholders["servers"] == f"- {SERVER_B}"
     assert "599" in issue.translation_placeholders["error"]
-    text = STRINGS["issues"]["port_forward_overdue"]
+    # Code 599: the account may not, so the text says where to give it the right.
+    assert issue.translation_key == "port_forward_overdue_not_allowed"
+    text = STRINGS["issues"][issue.translation_key]
+    assert "{error}" not in text["description"]
     text["title"].format(**issue.translation_placeholders)
     assert SERVER_B in text["description"].format(**issue.translation_placeholders)
+
+
+@pytest.mark.usefixtures("full_admin", "no_waiting")
+async def test_reconfigure_helps_an_account_home_assistant_made(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its right was taken away on the firewall (Tim's test on an XGS, #328).
+    The notice says to go through the pages with the right still ticked; that
+    gives it back, and the server is closed."""
+    entry = await _own_account(
+        hass, xml_api, functions=("rules",), areas={**READS, "Firewall": "Read-Write"},
+        write_access=True, poll_xml_nat_rules=True,
+    )
+    await _overdue(hass, xml_api, freezer)
+    issue = _issue(hass)
+    assert issue is not None
+    assert issue.translation_key == "port_forward_overdue_not_allowed_ha_account"
+    profiles = xml_api.records["AdministrationProfile"]
+    [profile] = [r for r in profiles if r["Name"] == "Home Assistant"]
+    profile["Firewall"] = "Read-Only"
+
+    # The clock stands still here, so a real wait would never end.
+    monkeypatch.setattr(setup_flow, "ENTRY_SAVED_AFTER", 0)
+    result = await next_page(hass, await _open(hass, entry, "change_account"), ADMIN)
+    details = next(v for k, v in result["data_schema"].schema.items() if k == "details")
+    assert {str(k) for k in details.schema.schema if default(k) is True} == {"rules"}
+    off = {key: False for key in ("backup", "objects", "vpn", "web_filter", "wireless")}
+    result = await next_page(hass, result, _scope(mode="switch", details=off))
+    assert not result.get("errors")
+    del xml_api.set_codes["NATRule"]  # the fake does not tie writes to the profile
+    await next_page(hass, result, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "Read-Write" in [
+        r.get("Firewall") for r in xml_api.records["AdministrationProfile"]
+        if r["Name"].startswith("Home Assistant")
+    ]
+    # Changing what it may do reloads the integration, which tries at once.
+    assert _status(xml_api, B1_FORWARD) == "Disable"
+    assert _issue(hass) is None
+
+
+async def test_another_answer_is_shown(
+    hass: HomeAssistant, xml_api: FakeSophosApi, freezer: FrozenDateTimeFactory
+) -> None:
+    """Not a missing right: then the answer is all there is to go by."""
+    await _setup(hass)
+    await _overdue(hass, xml_api, freezer, code="500")
+    issue = _issue(hass)
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_key == "port_forward_overdue"
+    text = STRINGS["issues"]["port_forward_overdue"]["description"]
+    assert "code 500" in text.format(**issue.translation_placeholders)
 
 
 async def test_it_goes_once_the_server_is_closed(
