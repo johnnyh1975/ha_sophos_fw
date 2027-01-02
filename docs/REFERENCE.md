@@ -263,7 +263,8 @@ under the firewall.
     Assistant is off, or can't reach the firewall, the server stays open
     past its time. It closes once Home Assistant runs again and the firewall
     answers: the end time survives a restart, and a close that fails is
-    tried again after the next successful poll. Until then a repair notice
+    tried again after the next successful poll, then about every five
+    minutes. Meanwhile the switch stays on, and a repair notice
     names the server and the firewall's answer.
   - **Deleting or disabling the integration** ends its timers. A repair notice
     then names the rules that stay open. Enabled again within 7 days, it closes
@@ -508,8 +509,9 @@ answer to a timed change is lost or unusable and no read-back shows what became
 of it, the change is reported as failed but may be on the firewall, so its timer
 stays. If the write at
 the end time fails, the timer stays, `until` stays in the past, a warning is
-logged once, and the write is tried again after every successful poll until
-the firewall confirms it. Turning *Allow changes* off removes the switches,
+logged once, and the write is tried again after the next successful poll, then
+about every five minutes, until the firewall confirms it. Until then the switch
+shows what the firewall has. Turning *Allow changes* off removes the switches,
 and their running timers stop. Home Assistant keeps their restore data for 7
 days: if *Allow changes* is turned on again within that time, an overdue
 timer runs at once and writes its end state. The same goes for an integration
