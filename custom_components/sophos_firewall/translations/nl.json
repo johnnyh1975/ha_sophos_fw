@@ -1200,7 +1200,7 @@
       "parental_needs_write": "Ouderlijk toezicht wijzigt de firewall en vereist daarom \"Wijzigingen toestaan\". Schakel dat eerst in het menu in en open deze pagina dan opnieuw. Verzenden gaat terug naar het menu.",
       "parental_create_failed": "De firewall weigerde: {error}",
       "parental_create_not_allowed": "Het account dat Home Assistant gebruikt mag dit niet aanmaken. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write.",
-      "parental_create_not_allowed_ha_account": "Het account van Home Assistant mag dit niet aanmaken op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink het aan onder Details.",
+      "parental_create_not_allowed_ha_account": "Het account van Home Assistant mag dit niet aanmaken op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en doorloop de pagina's. Het moet onder Details aangevinkt zijn.",
       "parental_name_taken": "De firewall heeft al een regel met de naam {name}. Kies een andere naam. Is het je blokkeerregel, kies hem dan onder \"Ik heb al een blokkeerregel\".",
       "parental_list_name_taken": "De firewall heeft al een object met de naam {name}. Kies een andere naam. Is het de MAC-lijst van dit kind, kies die dan uit de bestaande MAC-hosts en -lijsten.",
       "parental_list_empty": "Kies minstens één apparaat of typ een MAC-adres.",
@@ -1552,7 +1552,7 @@
       "message": "Kan {name} niet wijzigen: het account dat Home Assistant gebruikt mag dat niet. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} (Engelse naam) op Read-write."
     },
     "write_not_allowed_ha_account": {
-      "message": "Kan {name} niet wijzigen: het account van Home Assistant mag dat niet op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink het aan onder Details."
+      "message": "Kan {name} niet wijzigen: het account van Home Assistant mag dat niet op de firewall. Het mist '{area}'. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en doorloop de pagina's. Het moet onder Details aangevinkt zijn."
     },
     "no_data": {
       "message": "De Sophos Firewall op {host} gaf geen bruikbare gegevens terug: {error}"
@@ -1636,7 +1636,7 @@
       "message": "Het account van Home Assistant mag geen back-up starten. Open op de firewall Profiles > Device access, bewerk het profiel van dit account en zet {area} op Read-write."
     },
     "backup_not_allowed_ha_account": {
-      "message": "Het account van Home Assistant mag op de firewall geen back-up starten. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en vink '{area}' aan onder Details."
+      "message": "Het account van Home Assistant mag op de firewall geen back-up starten. Open het menu ⋮ van de integratie, kies Herconfigureer > Wijzigen wat Home Assistant mag en doorloop de pagina's. '{area}' moet onder Details aangevinkt zijn."
     },
     "backup_unconfirmed": {
       "message": "De firewall antwoordde niet op tijd. De back-up kan toch lopen: kijk op de bestemming van je back-ups voordat je er nog een start."
@@ -1743,7 +1743,15 @@
     },
     "port_forward_overdue": {
       "title": "{title}: een port forward staat nog open",
-      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet antwoord was: {error}\n\nHome Assistant probeert het na elke geslaagde opvraging opnieuw. Tik op hun schakelaar om ze nu te sluiten, of schakel de regels uit in de webbeheerconsole van de firewall (**Rules and policies > NAT rules**). Ontbreekt er een recht, dan mag het account dat Home Assistant gebruikt geen regels wijzigen. Deze melding verdwijnt zodra ze gesloten zijn."
+      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet antwoord was: {error}\n\nHome Assistant probeert het ongeveer elke vijf minuten opnieuw. Tik op hun schakelaar om ze nu te sluiten, of schakel de regels uit in de webbeheerconsole van de firewall (**Rules and policies > NAT rules**). Deze melding verdwijnt zodra ze gesloten zijn."
+    },
+    "port_forward_overdue_not_allowed": {
+      "title": "{title}: een port forward staat nog open",
+      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet account dat Home Assistant gebruikt, mag daar geen regels wijzigen. Open op de firewall **Profiles > Device access**, bewerk het profiel van dit account en zet **Rules and policies** op **Read-write**. Home Assistant sluit de port forwards dan bij de volgende poging, uiterlijk na ongeveer vijf minuten.\n\nSchakel de regels uit in de webbeheerconsole van de firewall om ze nu te sluiten (**Rules and policies > NAT rules**). Deze melding verdwijnt zodra ze gesloten zijn."
+    },
+    "port_forward_overdue_not_allowed_ha_account": {
+      "title": "{title}: een port forward staat nog open",
+      "description": "De tijd is om, maar Home Assistant kon deze port forwards op de Sophos Firewall op {host} niet sluiten:\n\n{servers}\n\nHet account van Home Assistant mag daar geen regels meer wijzigen. Open het menu ⋮ van de integratie, kies **Herconfigureer** en daar **Wijzigen wat Home Assistant mag**. Doorloop de pagina's en laat **Firewall- en NAT-regels, ouderlijk toezicht** aangevinkt. Home Assistant stelt de rechten van zijn account dan opnieuw in en sluit de port forwards kort daarna.\n\nSchakel de regels uit in de webbeheerconsole van de firewall om ze nu te sluiten (**Rules and policies > NAT rules**). Deze melding verdwijnt zodra ze gesloten zijn."
     },
     "setup_leftover": {
       "title": "Overblijfsel van de installatie van de Sophos Firewall",
@@ -1759,7 +1767,7 @@
     },
     "left_open": {
       "title": "Een port forward blijft open op de Sophos Firewall",
-      "description": "Home Assistant zou deze port forwards op de Sophos Firewall op {host} sluiten als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus ze blijven open:\n\n{objects}\n\nSchakel deze regels uit in de webbeheerconsole van de firewall en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan sluit ze de port forwards, meteen als de tijd al om is."
+      "description": "Home Assistant zou deze port forwards op de Sophos Firewall op {host} sluiten als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus ze blijven open:\n\n{objects}\n\nSchakel deze regels uit in de webbeheerconsole van de firewall en negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook binnen 7 dagen weer inschakelen: dan sluit ze de port forwards, meteen als de tijd al om is."
     },
     "left_blocked": {
       "title": "Een kind blijft geblokkeerd op de Sophos Firewall",
@@ -1767,7 +1775,7 @@
     },
     "left_allowed": {
       "title": "Een kind wordt niet meer geblokkeerd op de Sophos Firewall",
-      "description": "Home Assistant zou de internettoegang op de Sophos Firewall op {host} weer blokkeren als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus de toegang blijft toegestaan. De regel, met de toegestanen tussen haakjes:\n\n{objects}\n\nVoeg om te blokkeren hun apparaten toe aan de bronnetwerken van deze regel in de webbeheerconsole van de firewall en schakel de regel in. Negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook weer inschakelen: dan blokkeert ze weer, meteen als de tijd al om is."
+      "description": "Home Assistant zou de internettoegang op de Sophos Firewall op {host} weer blokkeren als de tijd om is. De integratie is daarvoor verwijderd of uitgeschakeld, dus de toegang blijft toegestaan. De regel, met de toegestanen tussen haakjes:\n\n{objects}\n\nVoeg om te blokkeren hun apparaten toe aan de bronnetwerken van deze regel in de webbeheerconsole van de firewall en schakel de regel in. Negeer daarna deze melding. Is de integratie alleen uitgeschakeld, dan kun je haar ook binnen 7 dagen weer inschakelen: dan blokkeert ze weer, meteen als de tijd al om is."
     },
     "netflow_servers_lost": {
       "title": "Er ontbreken NetFlow-servers op de Sophos Firewall",

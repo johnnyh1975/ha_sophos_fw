@@ -271,7 +271,8 @@ def test_every_text_has_both_ways() -> None:
         page = texts["config"]["step"]["reconfigure"]["menu_options"]["change_account"]
         for group, key in (
             (texts["exceptions"], "write_not_allowed"), (texts["exceptions"], "backup_not_allowed"),
-            (texts["issues"], "missing_rights"), (texts["options"]["step"], "check_rights"),
+            (texts["issues"], "missing_rights"),
+            (texts["issues"], "port_forward_overdue_not_allowed"), (texts["options"]["step"], "check_rights"),
             (texts["options"]["error"], "parental_create_not_allowed"),
         ):
             assert page not in str(group[key])
